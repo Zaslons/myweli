@@ -176,6 +176,8 @@ class _BookingHubScreenState extends State<BookingHubScreen> {
       setState(() {
         if (selection.artistId != null && !keepsArtist) {
           _droppedArtistName = _artistName(p, selection.artistId!);
+          // The « Spécialiste » card opens with its line (§2.4).
+          _activeSection = _HubSection.artist;
         }
         _draft = _draft.copyWith(
           serviceIds: selection.serviceIds,

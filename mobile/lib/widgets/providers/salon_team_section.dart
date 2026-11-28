@@ -202,20 +202,30 @@ class TeamMemberRow extends StatelessWidget {
             ],
           )
         : row;
-    return Semantics(
-      label: semanticsLabel,
-      button: onBook != null,
-      excludeSemantics: true,
-      child: InkWell(
-        onTap: onBook,
-        focusNode: focusNode,
-        canRequestFocus: onBook != null,
-        borderRadius: BorderRadius.circular(AppTheme.radiusLarge),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48), // §13.2 touch target
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppTheme.spacingS),
-            child: body,
+    // One node: the label, the button flag and the InkWell's tap and focus,
+    // merged. The parts below are excluded — the label already says them.
+    return MergeSemantics(
+      child: Semantics(
+        button: onBook != null,
+        child: InkWell(
+          onTap: onBook,
+          focusNode: focusNode,
+          canRequestFocus: onBook != null,
+          borderRadius: BorderRadius.circular(AppTheme.radiusLarge),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: 48,
+            ), // §13.2 touch target
+            child: Semantics(
+              label: semanticsLabel,
+              excludeSemantics: true,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: AppTheme.spacingS,
+                ),
+                child: body,
+              ),
+            ),
           ),
         ),
       ),

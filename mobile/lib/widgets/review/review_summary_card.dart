@@ -42,6 +42,9 @@ class ReviewSummaryCard extends StatelessWidget {
       label:
           'Note moyenne ${Formatters.formatRating(average)} sur 5, $count avis',
       excludeSemantics: true,
+      // Its own node, so a screen reader steps through the average, then each
+      // bar, rather than hearing the whole card as one block.
+      container: true,
       child: Column(
         children: [
           Row(
@@ -84,6 +87,9 @@ class ReviewSummaryCard extends StatelessWidget {
         return Semantics(
           label: '$rating étoile${rating > 1 ? 's' : ''} : $n avis',
           excludeSemantics: true,
+          // Its own node, so a screen reader steps through the average, then each
+          // bar, rather than hearing the whole card as one block.
+          container: true,
           child: Padding(
             padding: const EdgeInsets.only(bottom: AppTheme.spacingXS),
             child: Row(

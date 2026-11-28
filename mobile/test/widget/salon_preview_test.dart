@@ -234,4 +234,28 @@ void main() {
     expect(find.byIcon(Icons.store_outlined), findsOneWidget);
     expect(find.text('Aucune photo pour le moment.'), findsOneWidget);
   });
+
+  /// A5 (salon-team-and-reviews.md §2.2, §2.3, §2.6, §5): the preview shows
+  /// the team as a client sees it, with every client action off — and none of
+  /// them may run here, where there is no client sign-in and no reviews route.
+  testWidgets('A5: the team without « Réserver », no « Voir les N avis », '
+      'no « Signaler »', (tester) async {
+    final base = MockData.providers.firstWhere((p) => p.id == 'provider1');
+    // A live salon previewing its page: a count, and — seeded here, though
+    // /me/provider embeds none — reviews, so « Signaler » could be drawn.
+    final salon = base.copyWith(
+      reviewCount: 120,
+      reviews: MockData.reviews.where((r) => r.providerId == base.id).toList(),
+    );
+    await tester.pumpWidget(wrap(salon: salon));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Équipe'), findsOneWidget);
+    for (final artist in base.artists) {
+      expect(find.text(artist.name), findsWidgets);
+    }
+    expect(find.text('Réserver'), findsNothing, reason: 'no team row books');
+    expect(find.textContaining(RegExp(r'^Voir les \d+ avis$')), findsNothing);
+    expect(find.text('Signaler'), findsNothing);
+  });
 }

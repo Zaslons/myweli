@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:myweli/core/di/dependency_injection.dart';
+import 'package:myweli/core/utils/salon_id.dart';
+import 'package:myweli/models/artist.dart';
 import 'package:myweli/providers/provider_provider.dart';
 import 'package:myweli/screens/admin/widgets/admin_segmented_control.dart';
 import 'package:myweli/widgets/booking/appointment_card.dart';
@@ -10,6 +12,7 @@ import 'package:myweli/widgets/common/myweli_date_picker.dart';
 import 'package:myweli/widgets/common/myweli_date_time_picker.dart';
 import 'package:myweli/widgets/common/myweli_time_picker.dart';
 import 'package:myweli/widgets/notifications/notification_tile.dart';
+import 'package:myweli/widgets/providers/salon_team_section.dart';
 import 'package:myweli/widgets/review/review_tile.dart';
 import 'package:provider/provider.dart';
 
@@ -61,6 +64,33 @@ void main() {
       ReviewTile(review: review(), onReport: () {}),
     );
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    handle.dispose();
+  });
+
+  // A5 (salon-team-and-reviews.md §2.9): each team row is one ≥ 48 dp button
+  // with its own label; a row that cannot book is not a target at all.
+  testWidgets('TeamMemberRow — a bookable person, and one who is not', (
+    tester,
+  ) async {
+    const artist = Artist(
+      id: 'a1',
+      name: 'Awa Koné',
+      providerId: SalonId('provider1'),
+      specialization: 'Coiffeuse',
+      rating: 4.8,
+      reviewCount: 12,
+    );
+    final handle = await pumpForA11y(
+      tester,
+      Column(
+        children: [
+          TeamMemberRow(artist: artist, onBook: () {}),
+          const TeamMemberRow(artist: artist),
+        ],
+      ),
+    );
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     handle.dispose();
   });
 

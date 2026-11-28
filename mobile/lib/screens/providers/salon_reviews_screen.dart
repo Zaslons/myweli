@@ -15,6 +15,7 @@ import '../../widgets/common/app_skeleton.dart';
 import '../../widgets/common/brand_refresh.dart';
 import '../../widgets/common/inline_feedback.dart';
 import '../../widgets/common/salon_unavailable_view.dart';
+import '../../widgets/common/screen_title.dart';
 import '../../widgets/review/report_review_flow.dart';
 import '../../widgets/review/review_summary_card.dart';
 import '../../widgets/review/review_tile.dart';
@@ -95,7 +96,7 @@ class _SalonReviewsScreenState extends State<SalonReviewsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Avis')),
+      appBar: AppBar(title: const ScreenTitle('Avis')),
       body: ListenableBuilder(listenable: _reviews, builder: _body),
       bottomNavigationBar: SafeArea(
         top: false,
