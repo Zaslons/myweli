@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:myweli/core/auth/open_sign_in.dart';
 import 'package:myweli/core/di/dependency_injection.dart';
 import 'package:myweli/core/utils/salon_id.dart';
 import 'package:myweli/models/api_response.dart';
@@ -121,6 +122,10 @@ void main() {
           path: '/booking',
           builder: (_, s) => Scaffold(body: Text('page: ${s.uri}')),
         ),
+        GoRoute(
+          path: '/login',
+          builder: (_, s) => Scaffold(body: Text('page: ${s.uri}')),
+        ),
       ],
     );
     await tester.pumpWidget(
@@ -209,6 +214,28 @@ void main() {
     expect(find.text('Réessayer'), findsNothing);
   });
 
+  testWidgets('a later page says the salon is gone: its sentence, no retry, '
+      'no « Réserver » (the build\'s review #2, #3)', (tester) async {
+    final service = _List()
+      ..fail[2] = ApiResponse.error('x', code: 'not_found');
+    await pump(tester, service);
+    await tester.tap(find.text('Afficher plus d’avis'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ce salon n’est plus disponible sur MyWeli.'), findsOne);
+    expect(find.text('Réessayer'), findsNothing);
+    expect(find.text('Réserver'), findsNothing);
+  });
+
+  testWidgets('a guest\'s « Signaler » here opens the sign-in with its line', (
+    tester,
+  ) async {
+    await pump(tester, _List());
+    await tester.tap(find.text('Signaler').first);
+    await tester.pumpAndSettle();
+    expect(find.text('page: /login?reason=report'), findsOneWidget);
+    SignInGate.reset();
+  });
+
   testWidgets('no review: « Pas encore d’avis. », never « ★ 0,0 · 0 avis »', (
     tester,
   ) async {
@@ -228,9 +255,12 @@ void main() {
     await pump(tester, _List(total: 3, summary: null));
     final salon = MockData.providers.firstWhere((p) => p.id == _salon);
     expect(find.byType(LinearProgressIndicator), findsNothing);
+    // Both figures from the salon, one source (the build's review #9): its
+    // average AND its count, not the count of a 3-review page.
     expect(
       find.bySemanticsLabel(
-        RegExp('^Note moyenne ${salon.rating.toString().replaceAll('.', ',')}'),
+        'Note moyenne ${salon.rating.toString().replaceAll('.', ',')} sur 5, '
+        '${salon.reviewCount} avis',
       ),
       findsOneWidget,
     );
@@ -273,7 +303,7 @@ void main() {
   testWidgets('loading: the skeleton, one label', (tester) async {
     final gate = Completer<void>();
     await pump(tester, _Held(gate));
-    expect(find.bySemanticsLabel('Chargement…'), findsWidgets);
+    expect(find.bySemanticsLabel('Chargement…'), findsOneWidget);
     expect(find.byType(ReviewTile), findsNothing);
     gate.complete();
     await tester.pumpAndSettle();

@@ -204,13 +204,12 @@ class TeamMemberRow extends StatelessWidget {
         : row;
     // One node: the label, the button flag and the InkWell's tap and focus,
     // merged. The parts below are excluded — the label already says them.
-    return MergeSemantics(
+    final button = MergeSemantics(
       child: Semantics(
         button: onBook != null,
         child: InkWell(
           onTap: onBook,
-          focusNode: focusNode,
-          canRequestFocus: onBook != null,
+          focusNode: onBook == null ? null : focusNode,
           borderRadius: BorderRadius.circular(AppTheme.radiusLarge),
           child: ConstrainedBox(
             constraints: const BoxConstraints(
@@ -230,6 +229,13 @@ class TeamMemberRow extends StatelessWidget {
         ),
       ),
     );
+    // A row that cannot book still takes the focus it is handed: the
+    // expansion moves the focus to the sixth person, and focus sent to a
+    // disabled `InkWell` goes nowhere (the build's review #6).
+    if (onBook == null && focusNode != null) {
+      return Focus(focusNode: focusNode, child: button);
+    }
+    return button;
   }
 }
 

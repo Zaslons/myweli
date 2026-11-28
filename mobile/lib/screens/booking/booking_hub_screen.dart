@@ -149,53 +149,66 @@ class _BookingHubScreenState extends State<BookingHubScreen> {
         listen: false,
       );
       await providerProvider.loadProviderById(widget.providerId);
-      // Checked whenever an artist comes, alone or with services (§2.4): it
-      // used to be checked only with services, so a removed member's id from
-      // a team row stayed in the draft and went to the slots and the booking.
-      if (!mounted || (!prefilled && widget.initialArtistId == null)) return;
-
-      final p = providerProvider.selectedProvider;
-      if (p == null) return;
-
-      // Drop any services/stylist that no longer exist on this provider.
-      final selection = sanitizeRebookSelection(
-        serviceIds: widget.initialServiceIds,
-        artistId: widget.initialArtistId,
-        availableServiceIds: p.activeServices.map((s) => s.id).toSet(),
-        availableArtistIds: p.artists.map((a) => a.id).toSet(),
-      );
-      // The check above tests existence, not capability: a rebook whose
-      // specialist no longer does those services drops them, and says so.
-      final keepsArtist =
-          selection.artistId != null &&
-          artistCanDoServices(
-            p.activeServices,
-            selection.artistId!,
-            selection.serviceIds,
-          );
-      setState(() {
-        if (selection.artistId != null && !keepsArtist) {
-          _droppedArtistName = _artistName(p, selection.artistId!);
-          // The « Spécialiste » card opens with its line (§2.4).
-          _activeSection = _HubSection.artist;
-        }
-        _draft = _draft.copyWith(
-          serviceIds: selection.serviceIds,
-          artistId: keepsArtist ? selection.artistId : null,
-          clearArtistId: !keepsArtist,
-        );
-        _artistChosen = keepsArtist;
-        if (selection.artistId == null || !keepsArtist) {
-          // An unknown specialist from a team row: the hub opens as if none
-          // had been asked for.
-          if (!prefilled) _entryPoint = null;
-        }
-      });
-
-      // `SlotPicker` loads itself on mount; the prefill only needs to make
-      // sure it re-asks once the restored services are in.
-      if (selection.serviceIds.isNotEmpty) _reloadSlots();
+      if (!mounted) return;
+      _applyPrefill(providerProvider.selectedProvider);
     });
+  }
+
+  /// Whether what this hub was opened with has been checked against the salon.
+  bool _prefillApplied = false;
+
+  /// Checks what the hub was opened with against the salon, ONCE, on the
+  /// first read of this salon that succeeds (§2.4, the build's review #1):
+  /// it used to run only after the first read, so a read that failed and was
+  /// retried with « Réessayer » kept an unknown specialist and removed
+  /// services in the draft. Called after the first read, and by the build
+  /// whenever the salon is there and this has not run.
+  ///
+  /// Checked whenever an artist comes, alone or with services: it used to be
+  /// checked only with services, so a removed member's id from a team row
+  /// stayed in the draft and went to the slots and the booking.
+  void _applyPrefill(models.Provider? p) {
+    if (_prefillApplied || p == null || p.id != widget.providerId) return;
+    _prefillApplied = true;
+    final prefilled = widget.initialServiceIds.isNotEmpty;
+    if (!prefilled && widget.initialArtistId == null) return;
+
+    // Drop any services/stylist that no longer exist on this provider.
+    final selection = sanitizeRebookSelection(
+      serviceIds: widget.initialServiceIds,
+      artistId: widget.initialArtistId,
+      availableServiceIds: p.activeServices.map((s) => s.id).toSet(),
+      availableArtistIds: p.artists.map((a) => a.id).toSet(),
+    );
+    // The check above tests existence, not capability: a rebook whose
+    // specialist no longer does those services drops them, and says so.
+    final keepsArtist =
+        selection.artistId != null &&
+        artistCanDoServices(
+          p.activeServices,
+          selection.artistId!,
+          selection.serviceIds,
+        );
+    setState(() {
+      if (selection.artistId != null && !keepsArtist) {
+        _droppedArtistName = _artistName(p, selection.artistId!);
+        // The « Spécialiste » card opens with its line (§2.4).
+        _activeSection = _HubSection.artist;
+      }
+      _draft = _draft.copyWith(
+        serviceIds: selection.serviceIds,
+        artistId: keepsArtist ? selection.artistId : null,
+        clearArtistId: !keepsArtist,
+      );
+      _artistChosen = keepsArtist;
+      // An unknown specialist from a team row: the hub opens as if none had
+      // been asked for.
+      if (!keepsArtist && !prefilled) _entryPoint = null;
+    });
+
+    // `SlotPicker` loads itself on mount; the prefill only needs to make
+    // sure it re-asks once the restored services are in.
+    if (selection.serviceIds.isNotEmpty) _reloadSlots();
   }
 
   @override
@@ -425,6 +438,22 @@ class _BookingHubScreenState extends State<BookingHubScreen> {
       );
       return;
     }
+    // The last check (§2.4, the build's review #1): never a specialist who
+    // is not the salon's, or who cannot do the selection. Dropped, and said.
+    final chosen = _draft.artistId;
+    if (chosen != null &&
+        (!p.artists.any((a) => a.id == chosen) ||
+            !_artistCanDoServices(p, chosen, _draft.serviceIds))) {
+      setState(() {
+        _droppedArtistName = p.artists.any((a) => a.id == chosen)
+            ? _artistName(p, chosen)
+            : null;
+        _draft = _draft.copyWith(clearArtistId: true);
+        _artistChosen = false;
+        _activeSection = _HubSection.artist;
+      });
+      return;
+    }
     setState(() => _selectionError = null);
 
     // The booking's sign-in, here at « Confirmer », before the confirmation
@@ -483,6 +512,18 @@ class _BookingHubScreenState extends State<BookingHubScreen> {
               onRetry: () =>
                   providerProvider.loadProviderById(widget.providerId),
             );
+          }
+
+          if (!_prefillApplied) {
+            // A read that succeeded after « Réessayer »: check the prefill
+            // after this frame (setState mid-build throws).
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) {
+                _applyPrefill(
+                  context.read<ProviderProvider>().selectedProvider,
+                );
+              }
+            });
           }
 
           final totalPrice = _totalPrice(p);
@@ -581,6 +622,9 @@ class _BookingHubScreenState extends State<BookingHubScreen> {
                                     // (§2.4): unticking the only service that
                                     // made the specialist possible. They are
                                     // dropped, and the card says so.
+                                    // Any toggle makes an older line stale
+                                    // (the build's review #7).
+                                    _droppedArtistName = null;
                                     if (_draft.artistId != null &&
                                         !_artistCanDoServices(
                                           p,
@@ -1119,9 +1163,11 @@ class _SelectableRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = enabled ? AppColors.textPrimary : AppColors.textTertiary;
-    final spokenNote = noteSemantics ?? note;
+    // One label, each part once (the build's review #4): the visible lines
+    // are excluded below, so the note is not read twice in two wordings.
+    final spoken = [title, ?subtitle, ?(noteSemantics ?? note)].join(', ');
     return Semantics(
-      label: spokenNote == null ? title : '$title, $spokenNote',
+      label: spoken,
       enabled: enabled ? null : false,
       checked: mutuallyExclusive ? null : selected,
       selected: mutuallyExclusive ? selected : null,
@@ -1129,67 +1175,69 @@ class _SelectableRow extends StatelessWidget {
       child: InkWell(
         onTap: enabled ? onTap : null,
         borderRadius: BorderRadius.circular(AppTheme.radiusLarge),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppTheme.spacingSM),
-          child: Row(
-            children: [
-              Container(
-                width: 26,
-                height: 26,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
-                  border: Border.all(
-                    color: selected
-                        ? AppColors.primary
-                        : AppColors.borderStrong,
-                  ),
-                  color: selected
-                      ? AppColors.primary.withValues(alpha: 0.12)
-                      : Colors.transparent,
-                ),
-                child: selected
-                    ? const Icon(
-                        Icons.check,
-                        size: AppTheme.iconS,
-                        color: AppColors.primary,
-                      )
-                    : null,
-              ),
-              const SizedBox(width: AppTheme.spacingSM),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: AppTextStyles.bodyMedium.copyWith(color: color),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+        child: ExcludeSemantics(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppTheme.spacingSM),
+            child: Row(
+              children: [
+                Container(
+                  width: 26,
+                  height: 26,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
+                    border: Border.all(
+                      color: selected
+                          ? AppColors.primary
+                          : AppColors.borderStrong,
                     ),
-                    if (subtitle != null) ...[
-                      const SizedBox(height: AppTheme.spacingXS),
+                    color: selected
+                        ? AppColors.primary.withValues(alpha: 0.12)
+                        : Colors.transparent,
+                  ),
+                  child: selected
+                      ? const Icon(
+                          Icons.check,
+                          size: AppTheme.iconS,
+                          color: AppColors.primary,
+                        )
+                      : null,
+                ),
+                const SizedBox(width: AppTheme.spacingSM),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       Text(
-                        subtitle!,
-                        style: AppTextStyles.bodySmall.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
-                        maxLines: 2,
+                        title,
+                        style: AppTextStyles.bodyMedium.copyWith(color: color),
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                    ],
-                    if (note != null) ...[
-                      const SizedBox(height: AppTheme.spacingXS),
-                      Text(
-                        note!,
-                        style: AppTextStyles.bodySmall.copyWith(
-                          color: AppColors.textSecondary,
+                      if (subtitle != null) ...[
+                        const SizedBox(height: AppTheme.spacingXS),
+                        Text(
+                          subtitle!,
+                          style: AppTextStyles.bodySmall.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                      ),
+                      ],
+                      if (note != null) ...[
+                        const SizedBox(height: AppTheme.spacingXS),
+                        Text(
+                          note!,
+                          style: AppTextStyles.bodySmall.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

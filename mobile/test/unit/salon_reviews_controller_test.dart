@@ -148,6 +148,26 @@ void main() {
   );
 
   test(
+    'a later page answering not_found: the salon is gone, no retry',
+    () async {
+      final svc = _Pages({1: _range(0, 20)});
+      svc.fail[2] = ApiResponse.error('x', code: 'not_found');
+      final c = SalonReviewsController(
+        salonId: const SalonId('s1'),
+        service: svc,
+      );
+      await _idle();
+      await c.loadMore();
+      expect(c.errorCode, 'not_found');
+      expect(
+        c.moreError,
+        isNull,
+        reason: 'not « Impossible d’afficher la suite »',
+      );
+    },
+  );
+
+  test(
     'a pull starts again at page 1, and a failed pull keeps the list',
     () async {
       final svc = _Pages({1: _range(0, 20), 2: _range(20, 40)});

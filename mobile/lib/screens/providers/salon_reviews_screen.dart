@@ -98,20 +98,28 @@ class _SalonReviewsScreenState extends State<SalonReviewsScreen> {
     return Scaffold(
       appBar: AppBar(title: const ScreenTitle('Avis')),
       body: ListenableBuilder(listenable: _reviews, builder: _body),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppTheme.spacingM,
-            AppTheme.spacingS,
-            AppTheme.spacingM,
-            AppTheme.spacingM,
-          ),
-          child: AppButton(
-            text: 'Réserver',
-            icon: Icons.calendar_today,
-            onPressed: () =>
-                context.push('/booking?providerId=${widget.providerId}'),
+      // Not for a salon that is gone, as the salon page shows no bar then
+      // (the build's review #3).
+      bottomNavigationBar: ListenableBuilder(
+        listenable: _reviews,
+        builder: (context, child) => _reviews.errorCode == 'not_found'
+            ? const SizedBox.shrink()
+            : child!,
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppTheme.spacingM,
+              AppTheme.spacingS,
+              AppTheme.spacingM,
+              AppTheme.spacingM,
+            ),
+            child: AppButton(
+              text: 'Réserver',
+              icon: Icons.calendar_today,
+              onPressed: () =>
+                  context.push('/booking?providerId=${widget.providerId}'),
+            ),
           ),
         ),
       ),
@@ -190,7 +198,9 @@ class _SalonReviewsScreenState extends State<SalonReviewsScreen> {
   /// — never « ★ 0,0 · 0 avis » (`app_rating.dart`).
   Widget _header() {
     final summary = _reviews.summary;
-    final count = summary?.count ?? _reviews.total;
+    // One source (the build's review #9): the server's summary; without it,
+    // the salon's own figures, both of them; with neither, the list's total.
+    final count = summary?.count ?? _salonReviewCount ?? _reviews.total;
     final average = summary?.average ?? _salonRating;
     final name = _salonName;
     if (count == 0 && name == null) return const SizedBox.shrink();
@@ -219,7 +229,7 @@ class _SalonReviewsScreenState extends State<SalonReviewsScreen> {
               )
             else if (count > 0)
               Text(
-                '${_salonReviewCount ?? count} avis',
+                '$count avis',
                 style: AppTextStyles.bodyMedium.copyWith(
                   color: AppColors.textSecondary,
                 ),
@@ -264,12 +274,17 @@ class _ReviewsSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // ONE label for the whole loading state (SYSTEM §12.1; the build's
+    // review #5): each list is its own skeleton, so the outer one excludes
+    // theirs.
     return const SingleChildScrollView(
-      child: Column(
-        children: [
-          SkeletonCardList(count: 1, lines: [0.4, 0.7, 0.55]),
-          SkeletonCardList(count: 3, lead: SkeletonLead.avatar),
-        ],
+      child: AppSkeleton(
+        child: Column(
+          children: [
+            SkeletonCardList(count: 1, lines: [0.4, 0.7, 0.55]),
+            SkeletonCardList(count: 3, lead: SkeletonLead.avatar),
+          ],
+        ),
       ),
     );
   }

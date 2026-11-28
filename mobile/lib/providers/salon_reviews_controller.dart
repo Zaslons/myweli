@@ -115,6 +115,11 @@ class SalonReviewsController extends ChangeNotifier {
       _total = page.total;
       _summary = page.summary ?? _summary;
       _morePages++;
+    } else if (res.code == 'not_found') {
+      // The salon stopped being public while its list was read: no retry can
+      // bring it back (the build's review #2, the website's §12 #16).
+      _error = res.error ?? kGenericErrorMessage;
+      _errorCode = 'not_found';
     } else {
       _moreError = res.error ?? kGenericErrorMessage;
     }

@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -13,6 +16,7 @@ import 'package:myweli/providers/auth_provider.dart';
 import 'package:myweli/providers/favorites_provider.dart';
 import 'package:myweli/providers/provider_provider.dart';
 import 'package:myweli/screens/providers/provider_detail_screen.dart';
+import 'package:myweli/services/mock/mock_auth_service.dart';
 import 'package:myweli/services/mock/mock_data.dart';
 import 'package:myweli/widgets/providers/salon_team_section.dart';
 import 'package:provider/provider.dart';
@@ -21,6 +25,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../support/pump_app.dart';
 import '../support/secure_storage.dart';
 import '../support/settle.dart';
+import '../support/sign_in.dart';
 
 Artist _a(String id, String name, {double? rating, int? reviews}) => Artist(
   id: id,
@@ -53,6 +58,15 @@ void main() {
   final seeded = List<models.Provider>.of(MockData.providers);
 
   setUpAll(() async {
+    // The sign-in case runs real async time (`runAsync`) while the page's map
+    // preview is up, and `flutter_map` then opens its tile cache through
+    // `path_provider`, which a test does not have: a temporary folder.
+    final cache = Directory.systemTemp.createTempSync('a5_tiles');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/path_provider'),
+          (call) async => cache.path,
+        );
     await initializeDateFormatting('fr_FR');
     SharedPreferences.setMockInitialValues({});
     stubSecureStorage();
@@ -61,12 +75,14 @@ void main() {
 
   // The mock salon service reads MockData.providers; each case puts its salon
   // in place of provider1 and the seed comes back after it.
-  tearDown(() {
+  tearDown(() async {
     SignInGate.reset();
     MockData.providers
       ..clear()
       ..addAll(seeded);
   });
+
+  late AuthProvider lastAuth;
 
   /// The salon page at `/`, with every place it can push recorded.
   Future<GoRouter> pump(WidgetTester tester, models.Provider salon) async {
@@ -82,6 +98,7 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 25));
       }
     });
+    lastAuth = auth;
     // Each stub says the address it was opened at — what a pushed route is
     // asked for (go_router's own « current location » stays on the base).
     Widget stub(GoRouterState s) => Scaffold(body: Text('page: ${s.uri}'));
@@ -283,5 +300,53 @@ void main() {
     expect(find.textContaining('page:'), findsNothing, reason: 'back on it');
     expect(find.text('Signaler cet avis ?'), findsNothing);
     expect(find.text('Connectez-vous pour signaler un avis.'), findsNothing);
+  });
+
+  testWidgets('a guest who signs in is back on the page, with the report '
+      'dialog for that review', (tester) async {
+    final router = await pump(tester, base);
+    final report = find.text('Signaler').first;
+    await tester.ensureVisible(report);
+    await tester.tap(report);
+    await tester.pumpAndSettle();
+    expect(find.text('page: /login?reason=report'), findsOneWidget);
+    await tester.runAsync(() async {
+      await lastAuth.sendOtp(kConsumerPhone);
+      await lastAuth.verifyOtp(kConsumerPhone, MockAuthService.demoOtp);
+    });
+    expect(lastAuth.isAuthenticated, isTrue);
+    router.pop();
+    SignInGate.answer(true);
+    await tester.pumpAndSettle();
+    expect(find.text('Signaler cet avis ?'), findsOneWidget);
+    await tester.runAsync(serviceLocator.authService.logout);
+  });
+
+  testWidgets('the sixth person takes the focus even when they cannot book', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      base.copyWith(
+        artists: [for (var i = 1; i <= 7; i++) _a('a$i', 'Personne $i')],
+        // Everyone but the sixth does the one service.
+        services: [
+          _svc(
+            'seule',
+            artists: [
+              for (var i = 1; i <= 7; i++)
+                if (i != 6) 'a$i',
+            ],
+          ),
+        ],
+      ),
+    );
+    await tester.tap(find.text('Voir toute l’équipe (7)'));
+    await tester.pumpAndSettle();
+    final sixth = tester.widget<TeamMemberRow>(
+      find.widgetWithText(TeamMemberRow, 'Personne 6'),
+    );
+    expect(sixth.onBook, isNull, reason: 'the case under test');
+    expect(sixth.focusNode?.hasFocus, isTrue);
   });
 }

@@ -84,6 +84,17 @@ void main() {
     await settleMocks(tester, rounds: 3);
   }
 
+  /// The value a hub card shows in its header — « Choisir », or the choice.
+  Finder cardValue(String section, String value) => find.descendant(
+    of: find.ancestor(
+      of: find.text(section),
+      matching: find.byWidgetPredicate(
+        (w) => w.runtimeType.toString() == '_HubSectionCard',
+      ),
+    ),
+    matching: find.text(value),
+  );
+
   Finder rowOf(String title) => find.ancestor(
     of: find.text(title),
     matching: find.byWidgetPredicate(
@@ -96,14 +107,21 @@ void main() {
     await pump(tester, artistId: 'artist2');
     expect(find.text('Diallo Amadou'), findsWidgets, reason: 'Spécialiste');
     expect(find.text('Pas avec Diallo Amadou'), findsNWidgets(2));
-    expect(
-      tester.getSemantics(rowOf('Rasage')).label,
-      contains('non disponible avec Diallo Amadou'),
-    );
+    // Each part once (the build's review #4): the visible « Pas avec … » is
+    // not read a second time.
+    final label = tester.getSemantics(rowOf('Rasage')).label;
+    expect(label, startsWith('Rasage, '));
+    expect(label, endsWith(', non disponible avec Diallo Amadou'));
+    expect(label, isNot(contains('Pas avec')));
+    expect('Rasage'.allMatches(label), hasLength(1));
     // A dimmed service cannot be ticked.
     await tester.tap(find.text('Rasage'));
     await settleMocks(tester, rounds: 3);
-    expect(find.text('Choisir'), findsWidgets, reason: 'nothing ticked');
+    expect(
+      cardValue('Services', 'Choisir'),
+      findsOneWidget,
+      reason: 'nothing ticked',
+    );
     // The one they do can.
     await tester.tap(find.text('Coupe Homme'));
     await settleMocks(tester, rounds: 6);
@@ -209,6 +227,11 @@ void main() {
       ),
       findsOneWidget,
     );
+    // A later toggle makes the line stale (the build's review #7).
+    await open(tester, 'Services');
+    await tester.tap(find.text('Tous'));
+    await settleMocks(tester, rounds: 6);
+    expect(find.textContaining('ne fait pas cette sélection.'), findsNothing);
   });
 
   testWidgets('a ticked service is never dimmed, even when the salon changes '
@@ -244,7 +267,28 @@ void main() {
     );
     await tester.tap(find.text('Coupe Homme').last);
     await settleMocks(tester, rounds: 4);
-    expect(find.text('Choisir'), findsWidgets, reason: 'unticked');
+    expect(
+      cardValue('Services', 'Choisir'),
+      findsOneWidget,
+      reason: 'unticked',
+    );
+  });
+
+  testWidgets('a first read that failed, then « Réessayer »: the specialist '
+      'is still checked (the build\'s review #1)', (tester) async {
+    final i = MockData.providers.indexWhere((p) => p.id == 'provider1');
+    MockData.providers.removeAt(i); // the first read answers not_found
+    await pump(tester, artistId: 'gone');
+    MockData.providers.insert(i, salon);
+    final slot = Provider.of<ProviderProvider>(
+      tester.element(find.byType(BookingHubScreen)),
+      listen: false,
+    );
+    await tester.runAsync(() => slot.loadProviderById(salon.id));
+    await settleMocks(tester, rounds: 4);
+    expect(find.text('Coupe Homme'), findsWidgets, reason: 'the salon is back');
+    expect(find.textContaining('Pas avec'), findsNothing);
+    expect(cardValue('Spécialiste', 'Pas de préférence'), findsOneWidget);
   });
 
   testWidgets('active services only', (tester) async {
