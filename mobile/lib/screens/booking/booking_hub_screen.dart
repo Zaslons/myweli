@@ -8,6 +8,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/colors.dart';
 import '../../core/theme/motion.dart';
 import '../../core/theme/text_styles.dart';
+import '../../core/utils/booking_capability.dart';
 import '../../core/utils/booking_duration.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/rebook.dart';
@@ -103,6 +104,11 @@ class _BookingHubScreenState extends State<BookingHubScreen> {
   // Distinguish "not picked yet" vs "picked 'no preference'".
   bool _artistChosen = false;
 
+  /// The specialist the hub had to drop, said in the « Spécialiste » card
+  /// (salon-team-and-reviews.md §2.4): never silent again. Cleared once a
+  /// specialist, or « Pas de préférence », is chosen.
+  String? _droppedArtistName;
+
   /// The day whose slots are shown. Still here because the hub sets it from
   /// outside the picker (choosing a service jumps to the earliest free day).
   ///
@@ -129,6 +135,11 @@ class _BookingHubScreenState extends State<BookingHubScreen> {
     if (prefilled) {
       // Rebook: land directly on the date/time picker.
       _activeSection = _HubSection.dateTime;
+    } else if (widget.initialArtistId != null) {
+      // A team row's « Réserver » (§2.4): a specialist and no service is
+      // « specialist first », as tapping them first inside the hub — so once
+      // a service is ticked, their earliest slot is proposed.
+      _entryPoint = _HubEntryPoint.artist;
     }
     // Frame 1 belongs to the loader, not the error state.
     context.read<ProviderProvider>().beginProviderLoad();
@@ -138,7 +149,10 @@ class _BookingHubScreenState extends State<BookingHubScreen> {
         listen: false,
       );
       await providerProvider.loadProviderById(widget.providerId);
-      if (!mounted || !prefilled) return;
+      // Checked whenever an artist comes, alone or with services (§2.4): it
+      // used to be checked only with services, so a removed member's id from
+      // a team row stayed in the draft and went to the slots and the booking.
+      if (!mounted || (!prefilled && widget.initialArtistId == null)) return;
 
       final p = providerProvider.selectedProvider;
       if (p == null) return;
@@ -147,16 +161,33 @@ class _BookingHubScreenState extends State<BookingHubScreen> {
       final selection = sanitizeRebookSelection(
         serviceIds: widget.initialServiceIds,
         artistId: widget.initialArtistId,
-        availableServiceIds: p.services.map((s) => s.id).toSet(),
+        availableServiceIds: p.activeServices.map((s) => s.id).toSet(),
         availableArtistIds: p.artists.map((a) => a.id).toSet(),
       );
+      // The check above tests existence, not capability: a rebook whose
+      // specialist no longer does those services drops them, and says so.
+      final keepsArtist =
+          selection.artistId != null &&
+          artistCanDoServices(
+            p.activeServices,
+            selection.artistId!,
+            selection.serviceIds,
+          );
       setState(() {
+        if (selection.artistId != null && !keepsArtist) {
+          _droppedArtistName = _artistName(p, selection.artistId!);
+        }
         _draft = _draft.copyWith(
           serviceIds: selection.serviceIds,
-          artistId: selection.artistId,
-          clearArtistId: selection.artistId == null,
+          artistId: keepsArtist ? selection.artistId : null,
+          clearArtistId: !keepsArtist,
         );
-        _artistChosen = selection.artistId != null;
+        _artistChosen = keepsArtist;
+        if (selection.artistId == null || !keepsArtist) {
+          // An unknown specialist from a team row: the hub opens as if none
+          // had been asked for.
+          if (!prefilled) _entryPoint = null;
+        }
       });
 
       // `SlotPicker` loads itself on mount; the prefill only needs to make
@@ -172,7 +203,7 @@ class _BookingHubScreenState extends State<BookingHubScreen> {
   }
 
   List<Service> _selectedServices(models.Provider p) =>
-      p.services.where((s) => _draft.serviceIds.contains(s.id)).toList();
+      p.activeServices.where((s) => _draft.serviceIds.contains(s.id)).toList();
 
   int _totalDurationMinutes(models.Provider p) {
     if (_draft.serviceIds.isEmpty) return 0;
@@ -181,7 +212,7 @@ class _BookingHubScreenState extends State<BookingHubScreen> {
 
   double _totalPrice(models.Provider p) {
     if (_draft.serviceIds.isEmpty) return 0;
-    return p.services
+    return p.activeServices
         .where((s) => _draft.serviceIds.contains(s.id))
         .fold<double>(0, (sum, s) => sum + s.price);
   }
@@ -194,7 +225,9 @@ class _BookingHubScreenState extends State<BookingHubScreen> {
 
   String _servicesLabel(models.Provider p) {
     if (_draft.serviceIds.isEmpty) return 'Choisir';
-    final services = p.services.where((s) => _draft.serviceIds.contains(s.id));
+    final services = p.activeServices.where(
+      (s) => _draft.serviceIds.contains(s.id),
+    );
     final count = services.length;
     if (count == 1) return services.first.name;
     return '$count services';
@@ -211,18 +244,17 @@ class _BookingHubScreenState extends State<BookingHubScreen> {
     return '${Formatters.formatDateShort(wall)} • ${Formatters.formatTime(wall)}';
   }
 
+  /// The capability rule, shared with the salon page and in step with the
+  /// website and the server (`core/utils/booking_capability.dart`).
   bool _artistCanDoServices(
     models.Provider p,
     String artistId,
     List<String> serviceIds,
-  ) {
-    final selectedServices = p.services
-        .where((s) => serviceIds.contains(s.id))
-        .toList();
-    if (selectedServices.isEmpty) return true;
-    final unrestricted = selectedServices.any((s) => s.artistIds.isEmpty);
-    if (unrestricted) return true;
-    return selectedServices.every((s) => s.artistIds.contains(artistId));
+  ) => artistCanDoServices(p.activeServices, artistId, serviceIds);
+
+  String _artistName(models.Provider p, String artistId) {
+    final a = p.artists.where((a) => a.id == artistId);
+    return a.isEmpty ? 'Ce spécialiste' : a.first.name;
   }
 
   Future<void> _scrollTo(GlobalKey key) async {
@@ -492,15 +524,41 @@ class _BookingHubScreenState extends State<BookingHubScreen> {
                         },
                         child: Column(
                           children: [
-                            ...p.services.map((s) {
+                            ...p.activeServices.map((s) {
                               final selected = _draft.serviceIds.contains(s.id);
+                              // §2.4: with a specialist chosen, a service is
+                              // dimmed when ticking it would make them
+                              // impossible — the rule that fades the
+                              // specialists, over the selection plus this
+                              // service. A ticked service never is: unticking
+                              // always works.
+                              final chosen = _artistChosen
+                                  ? _draft.artistId
+                                  : null;
+                              final notWith =
+                                  chosen != null &&
+                                      !selected &&
+                                      !_artistCanDoServices(p, chosen, [
+                                        ..._draft.serviceIds,
+                                        s.id,
+                                      ])
+                                  ? _artistName(p, chosen)
+                                  : null;
                               return _SelectableRow(
                                 title: s.name,
                                 subtitle: s.durationVariants.isNotEmpty
                                     ? '${Formatters.formatPriceRange(s.price, s.priceMax, currency: p.currency)} • durée selon la longueur'
                                     : '${Formatters.formatDuration(s.durationMinutes)} • ${Formatters.formatPriceRange(s.price, s.priceMax, currency: p.currency)}',
                                 selected: selected,
+                                enabled: notWith == null,
+                                note: notWith == null
+                                    ? null
+                                    : 'Pas avec $notWith',
+                                noteSemantics: notWith == null
+                                    ? null
+                                    : 'non disponible avec $notWith',
                                 onTap: () async {
+                                  if (notWith != null) return;
                                   _setEntryPointIfNeeded(
                                     _HubEntryPoint.services,
                                   );
@@ -517,13 +575,20 @@ class _BookingHubScreenState extends State<BookingHubScreen> {
                                     _draft = _draft.copyWith(
                                       serviceIds: nextIds,
                                     );
-                                    // If currently-selected artist can't do selected services, force re-pick.
+                                    // The one case the dimming cannot prevent
+                                    // (§2.4): unticking the only service that
+                                    // made the specialist possible. They are
+                                    // dropped, and the card says so.
                                     if (_draft.artistId != null &&
                                         !_artistCanDoServices(
                                           p,
                                           _draft.artistId!,
                                           nextIds,
                                         )) {
+                                      _droppedArtistName = _artistName(
+                                        p,
+                                        _draft.artistId!,
+                                      );
                                       _draft = _draft.copyWith(
                                         clearArtistId: true,
                                       );
@@ -589,7 +654,7 @@ class _BookingHubScreenState extends State<BookingHubScreen> {
                                 },
                               );
                             }),
-                            if (p.services.isEmpty)
+                            if (p.activeServices.isEmpty)
                               Padding(
                                 padding: const EdgeInsets.only(
                                   top: AppTheme.spacingS,
@@ -647,6 +712,14 @@ class _BookingHubScreenState extends State<BookingHubScreen> {
                         },
                         child: Column(
                           children: [
+                            // §2.4: a dropped specialist is never silent.
+                            if (_droppedArtistName case final name?) ...[
+                              InlineFeedback(
+                                '$name ne fait pas cette sélection. '
+                                'Choisissez un autre spécialiste.',
+                              ),
+                              const SizedBox(height: AppTheme.spacingS),
+                            ],
                             _SelectableRow(
                               title: 'Pas de préférence',
                               mutuallyExclusive: true,
@@ -657,6 +730,7 @@ class _BookingHubScreenState extends State<BookingHubScreen> {
                                 _setEntryPointIfNeeded(_HubEntryPoint.artist);
                                 setState(() {
                                   _artistChosen = true;
+                                  _droppedArtistName = null;
                                   _draft = _draft.copyWith(clearArtistId: true);
                                 });
                                 await _validateSelectedDateTime(
@@ -681,61 +755,61 @@ class _BookingHubScreenState extends State<BookingHubScreen> {
                                       a.id,
                                       _draft.serviceIds,
                                     );
-                              return Opacity(
-                                opacity: canDoSelectedServices ? 1.0 : 0.45,
-                                child: _SelectableRow(
-                                  title: a.name,
-                                  mutuallyExclusive: true,
-                                  subtitle: a.specialization ?? 'Spécialiste',
-                                  selected: selected,
-                                  enabled: canDoSelectedServices,
-                                  onTap: () async {
-                                    if (!canDoSelectedServices) return;
-                                    _setEntryPointIfNeeded(
-                                      _HubEntryPoint.artist,
-                                    );
-                                    setState(() {
-                                      _artistChosen = true;
-                                      _draft = _draft.copyWith(artistId: a.id);
-                                    });
+                              // §2.4: faded with its reason, not by opacity
+                              // alone (SYSTEM §13: no meaning by colour alone),
+                              // and the line keeps `textSecondary`'s contrast.
+                              return _SelectableRow(
+                                title: a.name,
+                                mutuallyExclusive: true,
+                                subtitle: a.specialization ?? 'Spécialiste',
+                                selected: selected,
+                                enabled: canDoSelectedServices,
+                                note: canDoSelectedServices
+                                    ? null
+                                    : 'Ne fait pas cette sélection',
+                                onTap: () async {
+                                  if (!canDoSelectedServices) return;
+                                  _setEntryPointIfNeeded(_HubEntryPoint.artist);
+                                  setState(() {
+                                    _artistChosen = true;
+                                    _droppedArtistName = null;
+                                    _draft = _draft.copyWith(artistId: a.id);
+                                  });
 
-                                    await _validateSelectedDateTime(
+                                  await _validateSelectedDateTime(
+                                    appointmentProvider: appointmentProvider,
+                                    p: p,
+                                  );
+
+                                  // If user started with artist first AND already has services, auto-pick earliest.
+                                  if (_entryPoint == _HubEntryPoint.artist &&
+                                      _draft.serviceIds.isNotEmpty &&
+                                      _draft.dateTime == null) {
+                                    final earliest = await _findEarliestSlot(
                                       appointmentProvider: appointmentProvider,
                                       p: p,
+                                      daysAhead: 14,
                                     );
-
-                                    // If user started with artist first AND already has services, auto-pick earliest.
-                                    if (_entryPoint == _HubEntryPoint.artist &&
-                                        _draft.serviceIds.isNotEmpty &&
-                                        _draft.dateTime == null) {
-                                      final earliest = await _findEarliestSlot(
-                                        appointmentProvider:
-                                            appointmentProvider,
-                                        p: p,
-                                        daysAhead: 14,
-                                      );
-                                      if (!mounted) return;
-                                      if (earliest != null) {
-                                        setState(() {
-                                          _draft = _draft.copyWith(
-                                            dateTime: earliest,
-                                          );
-                                          _selectedDate = DateTime(
-                                            earliest.year,
-                                            earliest.month,
-                                            earliest.day,
-                                          );
-                                        });
-                                      }
+                                    if (!mounted) return;
+                                    if (earliest != null) {
+                                      setState(() {
+                                        _draft = _draft.copyWith(
+                                          dateTime: earliest,
+                                        );
+                                        _selectedDate = DateTime(
+                                          earliest.year,
+                                          earliest.month,
+                                          earliest.day,
+                                        );
+                                      });
                                     }
+                                  }
 
-                                    await _advance(p);
-                                    if (_activeSection ==
-                                        _HubSection.dateTime) {
-                                      _reloadSlots();
-                                    }
-                                  },
-                                ),
+                                  await _advance(p);
+                                  if (_activeSection == _HubSection.dateTime) {
+                                    _reloadSlots();
+                                  }
+                                },
                               );
                             }),
                             if (p.artists.isEmpty)
@@ -1021,20 +1095,31 @@ class _SelectableRow extends StatelessWidget {
   final bool mutuallyExclusive;
   final VoidCallback onTap;
 
+  /// Why a row is off (salon-team-and-reviews.md §2.4): « Pas avec Awa Koné »
+  /// under a service, « Ne fait pas cette sélection » under a specialist. In
+  /// `textSecondary`, so the reason keeps its contrast while the title fades.
+  final String? note;
+
+  /// What a screen reader says for [note], when it differs from the words.
+  final String? noteSemantics;
+
   const _SelectableRow({
     required this.title,
     this.subtitle,
     required this.selected,
     this.enabled = true,
     this.mutuallyExclusive = false,
+    this.note,
+    this.noteSemantics,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final color = enabled ? AppColors.textPrimary : AppColors.textTertiary;
+    final spokenNote = noteSemantics ?? note;
     return Semantics(
-      label: title,
+      label: spokenNote == null ? title : '$title, $spokenNote',
       enabled: enabled ? null : false,
       checked: mutuallyExclusive ? null : selected,
       selected: mutuallyExclusive ? selected : null,
@@ -1088,6 +1173,15 @@ class _SelectableRow extends StatelessWidget {
                         ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                    if (note != null) ...[
+                      const SizedBox(height: AppTheme.spacingXS),
+                      Text(
+                        note!,
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                     ],
                   ],

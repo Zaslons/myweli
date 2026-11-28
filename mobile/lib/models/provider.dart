@@ -109,6 +109,14 @@ class Provider extends Equatable {
     this.reviews = const [],
   });
 
+  /// The services a client can book: the active ones. The public read sends
+  /// every service, `active: false` included; the website hides those and the
+  /// server refuses them at booking, and the app listed them
+  /// (docs/design/salon-team-and-reviews.md §0, §1). The salon page, the
+  /// booking hub and the team's « Réserver » all read this one list.
+  List<Service> get activeServices =>
+      services.where((s) => s.active).toList(growable: false);
+
   @override
   List<Object?> get props => [
     id,
