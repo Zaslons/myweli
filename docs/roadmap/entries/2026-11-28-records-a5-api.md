@@ -1,0 +1,9 @@
+- 🟡 **Registre : la spec d’A5, A5-api et le test de B0.24 consignés ; A5-api déployé et relu (documentation · 2026-11-28 — BACKLOG B0.10).** Branche `docs/records-a5-api`, depuis `main` `bcb2b312`. Documentation seule : aucun code ne change, rien n’est construit ni déployé.
+  - **Quatre entrées passent au vert**, chacune avec sa fusion relue (l’arbre fusionné est celui de la tête testée, aucune ligne d’attribution) :
+    - le registre de #890 et #896 (#899, `2e148f89`) ;
+    - la spec d’A5 (#903, `5f4902aa`) ;
+    - A5-api (#908, `aaac273f`), déployé en production le 2026-11-28 (`myweli-api-00064-dvx`) et relu sur `api.myweli.com` ;
+    - le test de B0.24 sur l’horloge réelle (#914, `2a96746b`), qui a remis la CI de `main` au vert.
+  - **Les lignes qui disaient encore « non fusionné » ou « non déployé », corrigées :** le statut de la spec et son §14 (le déploiement, la relecture, ce qui ne se voit pas encore en production), la ligne A5 de l’audit, le journal de B0.10 dans le BACKLOG.
+  - **Non touchées :** #911 et #917 (B16.4), #915 (l’horloge des invitations) et les autres PR du jour relèvent d’autres sessions ; chacune consigne les siennes.
+  - **Reste :** la fusion de cette PR, sur le mot du propriétaire ; son entrée passe au vert dans le registre suivant. Ensuite A5, l’app.
