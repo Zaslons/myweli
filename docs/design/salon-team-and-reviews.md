@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Module** | discovery (the salon page, `/provider/:id`), with `public-api` (`GET /providers/{id}/reviews`, A5-api) and `public-web` (`/{slug}`, A5w); the booking hub of both (a specialist chosen first, §2.4) |
-| **Status** | **Written 2026-11-27**, on the owner's « Yes, start A5 ». Read once by an independent reviewer told to refute it: no blocker, 18 findings, each re-read in the code, then taken in (§12). **Approved 2026-11-27:** the owner answered the seven questions of §11 at once, « Approve as recommended » (decisions 277–283 in BACKLOG). The spec merged as `5f4902aa` (#903). **A5-api built 2026-11-27** on the owner's « Yes, build A5-api » (#908, §14); not merged. A5 and A5w next, each on the owner's word. |
+| **Status** | **Written 2026-11-27**, on the owner's « Yes, start A5 ». Read once by an independent reviewer told to refute it: no blocker, 18 findings, each re-read in the code, then taken in (§12). **Approved 2026-11-27:** the owner answered the seven questions of §11 at once, « Approve as recommended » (decisions 277–283 in BACKLOG). The spec merged as `5f4902aa` (#903). **A5-api built 2026-11-27** on the owner's « Yes, build A5-api » (#908, §14). **A5 (the app) built 2026-11-28** on the owner's « Records PR, then A5 » (§15, §15.1); not merged. A5w next, on the owner's word. |
 | **Last updated** | 2026-11-27 |
 | **Audit** | [consumer-app-release-audit.md](consumer-app-release-audit.md) row **A5** (Track A, §7): gap **18** (« No staff section on the salon page; reviews capped at 5 », §2.2). Also §2.2's third « missing » line (a guest's « Signaler », §2.6 here) and §2.10's « the web has, the app lacks: the staff section » |
 | **BACKLOG** | B0.10 (the audit's Track A, decision 160) |
@@ -500,3 +500,137 @@ Branch `feat/a5-api-review-summary`, from `main` `b097e330`, on the owner's « Y
 - then the production backend deploy (`workflow_dispatch` with the image tag), on the owner's word;
 - then read back on `api.myweli.com`: the public salon's list carries `summary`, and its `count` equals `total`; a hidden or unknown id still 404s with no `summary`. The order itself cannot be seen there unless two reviews share an instant.
 
+
+## 15. As built — A5, the app (2026-11-28)
+
+Branch `feat/a5-salon-team-reviews`, from `main` `bcb2b312`, on the owner's « Records PR, then A5 » (decisions 277–283). One app PR; MyWeli Pro shares two of its files (§15.2).
+
+**The data:**
+- `ReviewPage` (`models/review_page.dart`): `items`, `page`, `pageSize`, `total`, `summary?`, `hasMore`.
+- `ReviewServiceInterface.getProviderReviews` returns it. The API service now tells the three failures apart: `networkError` (it used to throw on a dead network), `errorFromResponse` (a gone salon is `not_found`) and `readOrUnreadable`. `summary` is optional, for a server before A5-api.
+- **The mock reconciles one rule** (§5): a seeded salon's missing reviews are made in the review list only, older than the listed ones and with its average. So « Voir les 120 avis » opens 120 reviews at ★ 4,5, while the salon read still embeds the three listed, and no existing picture of the salon page moved for that reason. `failPages` simulates a dead network.
+
+**The screens:**
+- **« Équipe »** (`widgets/providers/salon_team_section.dart`) after « Services »:
+  - each `TeamMemberRow` is one merged button (≥ 48 dp), labelled « Réserver avec Kouassi Jean, Barbier, note 4,8 sur 5, 45 avis »;
+  - the rating shows only from one review;
+  - « Réserver » goes under the name above 1.3× text;
+  - from seven people: five and « Voir toute l’équipe (N) », the focus to the sixth;
+  - no button for a person who does no active service (`artistDoesAnyService`), nor in the « Aperçu »;
+  - a tap pushes `/booking?providerId=…&artistId=…`.
+- **« Voir les N avis »** under the five, when `reviewCount` is more than the reviews shown, and not in the « Aperçu ». It pushes `/provider/:id/avis`.
+- **The reviews screen** (`screens/providers/salon_reviews_screen.dart`, its own `SalonReviewsController`):
+  - the salon's name and fallback figures copied at opening;
+  - `ReviewSummaryCard` with the server's bars, or none without `summary`; no card at 0 reviews;
+  - 20 per page, « Afficher plus d’avis », the footer's failure and « Réessayer »;
+  - « 20 avis de plus, 40 sur 45 » announced;
+  - pull to refresh;
+  - `not_found` → `SalonUnavailableView`;
+  - « Réserver » always at the bottom.
+- **The hub** (`screens/booking/booking_hub_screen.dart`):
+  - active services only;
+  - an `artistId` checked whenever it comes. Alone it is « specialist first », so the earliest slot is proposed after a service; unknown, it opens on « Pas de préférence »;
+  - a service the chosen specialist cannot do (over the selection plus it) is dimmed with « Pas avec {nom} », never when ticked;
+  - a faded specialist says « Ne fait pas cette sélection », and its `Opacity(0.45)` is gone;
+  - both drops (an untick; an incompatible rebook) open the « Spécialiste » card with « {nom} ne fait pas cette sélection. Choisissez un autre spécialiste. ».
+- **The salon page:** active services only, the folded line counting them too.
+- **« Signaler »** (`widgets/review/report_review_flow.dart`):
+  - a guest gets the sign-in with « Connectez-vous pour signaler un avis. » (`SignInReason.report`), then the dialog for that review;
+  - closed, nothing;
+  - `onReport` is null in the « Aperçu ».
+
+**Shared, not copied:**
+- `ReviewSummaryCard` comes out of MyWeli Pro's « Avis ». It stacks at 200 %, and the average and each bar are their own semantics nodes. Pro's 1× picture is byte-identical.
+- `artistCanDoServices` / `artistDoesAnyService` (`core/utils/booking_capability.dart`) come out of the hub. They are one rule with the website's and the server's.
+- `Provider.activeServices`.
+- SYSTEM.md §11.1 lists the two components.
+
+**Departures from the spec:**
+- **A ticked service is never dimmed** holds even when the salon is read again under a ticked selection, which the spec did not name. Without the guard that service could not be unticked (test below).
+- **The reviews screen has no salon name** when the slot did not hold the salon at opening (a deep link): the title alone, as §5 said, and the count from the server.
+- **The team row's 200 % stacking and the card's** are not guarded by a test that measures them. The 200 % goldens show both, and the layout gate holds the bars' length (≥ 24 dp) at 2×.
+- **The last check at « Confirmer »** (§15.1, #1) has no test of its own: reaching it needs a chosen time and a salon read again under it. The check that normally prevents the state (the prefill, then the dimming) is tested and watched red.
+
+**Tests:**
+- unit: the controller (pages, de-duplication, `total`, failures, a page that lands after a pull, no summary, a service that throws), the mock's pages, the capability rule;
+- widget: the salon page's « Équipe » and « Voir les N avis », the « Aperçu », every state of the reviews screen, the hub's seven cases, a guest's « Signaler », the sign-in reason line;
+- a11y: the reviews screen at 360 dp in the layout gate, at 1× and 2×; `TeamMemberRow` against both tap-target guidelines;
+- existing tests moved with the change:
+  - `salon_location_map_test` finds the bar's « Réserver », since team rows say it too;
+  - `route_literals_test` exempts `/provider/{}/avis` in Pro, with its reason, held by `salon_preview_test`;
+  - `design_contrast_test` allows `review_summary_card.dart` (star glyphs only);
+  - the reviews bar is a `ScreenTitle` (`screen_title_guard_test`).
+
+**Mutations: 23, then 8 more for the review's fixes (§15.1), each watched red on committed code.** Two of the 23 survived at first and were each answered with a test, then watched red:
+- M13, a ticked service dimmed: no test reached a ticked service with a specialist who cannot do it. A salon read again under the selection does;
+- M21, the name read live: clearing the slot never redrew the screen. A pull redraws it first.
+
+The others:
+- no « Voir les N avis »;
+- the button at `reviewCount` = shown;
+- no de-duplication;
+- `total` ignored;
+- bars without a summary;
+- the dimming off;
+- either drop silent;
+- the preview's three client actions;
+- an `artistId` alone not checked;
+- not specialist first;
+- inactive services (salon page, hub);
+- a person who does nothing books;
+- the team never folds;
+- a guest's old snackbar;
+- the mock's total;
+- no announcement;
+- a rating at 0 on a person.
+
+**Goldens** (goldens.yml run 46195134863, Linux): exactly six moved, and each was opened.
+- New: `consumer_salon_reviews`, `…_w360_x2` (the bars under the average), `…_more_failed`.
+- Changed: `consumer_provider_detail`, `…_no_photo` and `…_w360_x2` (« Équipe » after « Services »; at 200 % « Réserver » under each name).
+- Every other image is byte-identical, `pro_reviews_w360` and `consumer_booking_hub` included.
+
+**Checks:**
+- `flutter analyze`: no issue;
+- `dart format`: clean;
+- the full suite after the review's fixes: 4,705 passed, 110 skipped (the goldens, which skip on a Mac and were authored on Linux above).
+
+**Rollout:**
+- the merge, on the owner's word;
+- it reaches people with the next client build (Track C), and MyWeli Pro's « Avis » card reaches Pro with its next build;
+- A5w follows.
+- **The BACKLOG journal, the audit's A5 row and the design index** say « built » in the next records PR: records PR #920, open, edits the same lines.
+
+### 15.1 The build's independent review (2026-11-28)
+
+One reviewer, told to refute the build, read the diff against the spec; findings 1, 4 and 5 were confirmed by its own probe tests. **No blocker; nine findings**, each re-read in the code and fixed with a test (commit `075e7d12`, then `ed52ca64`):
+
+1. **A failed first read, then « Réessayer », skipped the specialist's check.** The check ran only after the first read, so an unknown specialist stayed and every service was dimmed. It now runs once on the first read of the salon that succeeds, whichever it is, and « Confirmer » drops an unknown or unable specialist with the line.
+2. **A later page answering 404** showed « Réessayer » forever. It now shows the salon gone.
+3. **« Réserver » stayed on a salon that is gone.** It goes, as on the salon page.
+4. **A hub row read its note twice**, in two wordings. The visible lines are excluded, and the label says each part once. The test's first form read only the row's own node, and the mutation survived it. It now checks the whole subtree.
+5. **Two « Chargement… »** on the reviews screen's loading state. Now one, and its test asserts exactly one.
+6. **« Voir toute l’équipe » could send the focus nowhere** when the sixth person cannot book: a disabled `InkWell` refuses focus. Such a row now takes the focus through its own `Focus`.
+7. **A drop line went stale** after a later toggle. Any toggle now clears it.
+8. **Tests:**
+   - the « Choisir » assertions matched the date card's « Choisir » and could not fail. They read the Services card's own value now;
+   - added: a guest who signs in gets the dialog; « Signaler » on the reviews screen; a later `not_found`; the retried read; the exact hub label.
+9. **The reviews header mixed sources** (the salon's average, the page's count). Both now come from one source.
+
+**Mutations for the fixes (8), each watched red on committed code:**
+- the retried read not checked;
+- a later 404 a retry;
+- « Réserver » on a gone salon;
+- the note read twice;
+- two loading labels;
+- a non-bookable sixth losing the focus;
+- the stale line kept;
+- the count from the page.
+
+**Checked and found right** by the reviewer, among others:
+- the hub's specialist-first, its unknown-id reset and its rebook drop;
+- the controller's races (a pull during a page, a page during a pull);
+- one announcement per page;
+- the slot copy;
+- « Voir les N avis » after a review just written;
+- nothing new reading `AuthProvider` in the « Aperçu »;
+- Pro's card painting as before at 1×.
