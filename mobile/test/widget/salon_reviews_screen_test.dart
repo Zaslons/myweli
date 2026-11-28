@@ -84,7 +84,7 @@ void main() {
     setupDependencyInjection();
   });
 
-  Future<void> pump(
+  Future<SalonReviewsController> pump(
     WidgetTester tester,
     ReviewServiceInterface service, {
     bool slotHoldsSalon = true,
@@ -133,6 +133,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    return controller;
   }
 
   testWidgets('success: the name, the whole salon\'s card with its bars, '
@@ -256,13 +257,15 @@ void main() {
   testWidgets('the name is a copy: the slot emptied later does not take it', (
     tester,
   ) async {
-    await pump(tester, _List());
+    final controller = await pump(tester, _List());
     final salon = MockData.providers.firstWhere((p) => p.id == _salon);
     final element = tester.element(find.byType(SalonReviewsScreen));
     Provider.of<ProviderProvider>(
       element,
       listen: false,
     ).clearSelectedProvider();
+    // A pull redraws the screen: a name read from the slot now would be gone.
+    await controller.refresh();
     await tester.pumpAndSettle();
     expect(find.text(salon.name), findsOneWidget);
   });

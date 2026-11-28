@@ -136,30 +136,31 @@ void main() {
     expect(find.textContaining('Pas avec'), findsNothing);
   });
 
-  testWidgets('a ticked service is never dimmed; a faded specialist says why', (
-    tester,
-  ) async {
-    await pump(tester);
-    await tester.tap(find.text('Rasage'));
-    await settleMocks(tester, rounds: 4);
-    await open(tester, 'Spécialiste');
-    expect(find.text('Ne fait pas cette sélection'), findsOneWidget);
-    expect(
-      tester.getSemantics(rowOf('Diallo Amadou')).label,
-      contains('Ne fait pas cette sélection'),
-    );
-    await tester.tap(find.text('Kouassi Jean'));
-    await settleMocks(tester, rounds: 6);
-    await open(tester, 'Services');
-    expect(
-      find.descendant(
-        of: rowOf('Rasage'),
-        matching: find.textContaining('Pas avec'),
-      ),
-      findsNothing,
-      reason: 'ticked: unticking always works',
-    );
-  });
+  testWidgets(
+    'a faded specialist says why; the one who does it keeps the ticked service',
+    (tester) async {
+      await pump(tester);
+      await tester.tap(find.text('Rasage'));
+      await settleMocks(tester, rounds: 4);
+      await open(tester, 'Spécialiste');
+      expect(find.text('Ne fait pas cette sélection'), findsOneWidget);
+      expect(
+        tester.getSemantics(rowOf('Diallo Amadou')).label,
+        contains('Ne fait pas cette sélection'),
+      );
+      await tester.tap(find.text('Kouassi Jean'));
+      await settleMocks(tester, rounds: 6);
+      await open(tester, 'Services');
+      expect(
+        find.descendant(
+          of: rowOf('Rasage'),
+          matching: find.textContaining('Pas avec'),
+        ),
+        findsNothing,
+        reason: 'ticked: unticking always works',
+      );
+    },
+  );
 
   testWidgets('a rebook whose specialist no longer does it: dropped, and '
       'the card says so', (tester) async {
@@ -208,6 +209,42 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('a ticked service is never dimmed, even when the salon changes '
+      'under it — it can always be unticked', (tester) async {
+    await pump(tester);
+    await tester.tap(find.text('Coupe Homme'));
+    await settleMocks(tester, rounds: 4);
+    await open(tester, 'Spécialiste');
+    await tester.tap(find.text('Diallo Amadou'));
+    await settleMocks(tester, rounds: 6);
+    // The salon is read again and « Coupe Homme » is now Kouassi Jean's
+    // alone: ticked, with a specialist who no longer does it.
+    final slot = Provider.of<ProviderProvider>(
+      tester.element(find.byType(BookingHubScreen)),
+      listen: false,
+    );
+    slot.restoreSalon(
+      salon.copyWith(
+        services: [
+          salon.services[0].copyWith(artistIds: ['artist1']),
+          ...salon.services.skip(1),
+        ],
+      ),
+    );
+    await settleMocks(tester, rounds: 2);
+    await open(tester, 'Services');
+    expect(
+      find.descendant(
+        of: rowOf('Coupe Homme'),
+        matching: find.textContaining('Pas avec'),
+      ),
+      findsNothing,
+    );
+    await tester.tap(find.text('Coupe Homme').last);
+    await settleMocks(tester, rounds: 4);
+    expect(find.text('Choisir'), findsWidgets, reason: 'unticked');
   });
 
   testWidgets('active services only', (tester) async {
