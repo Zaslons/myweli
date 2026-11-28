@@ -149,7 +149,15 @@ void main() {
     expect(mock.registers, 0, reason: 'never a register after the refusal');
     expect(find.text(sentence), findsOneWidget);
     expect(inFeedback(sentence), findsOneWidget);
-    expect(find.text('Créer mon compte'), findsWidgets, reason: 'still here');
-    expect(find.widgetWithText(AppButton, 'Créer mon compte'), findsOneWidget);
+    expect(
+      find.text('Créer mon compte'),
+      findsWidgets,
+      reason: 'still on the sign-up (its title)',
+    );
+    expect(
+      find.widgetWithText(AppButton, 'Continuer avec Google'),
+      findsOneWidget,
+      reason: 'the identities are still offered, the e-mail code among them',
+    );
   });
 }
