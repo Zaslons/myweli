@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Module** | discovery (the salon page, `/provider/:id`), with `public-api` (`GET /providers/{id}/reviews`, A5-api) and `public-web` (`/{slug}`, A5w); the booking hub of both (a specialist chosen first, §2.4) |
-| **Status** | **Written 2026-11-27**, on the owner's « Yes, start A5 ». Read once by an independent reviewer told to refute it: no blocker, 18 findings, each re-read in the code, then taken in (§12). **Approved 2026-11-27:** the owner answered the seven questions of §11 at once, « Approve as recommended » (decisions 277–283 in BACKLOG). The spec merged as `5f4902aa` (#903). **A5-api built 2026-11-27** on the owner's « Yes, build A5-api » (#908, §14); not merged. A5 and A5w next, each on the owner's word. |
+| **Status** | **Written 2026-11-27**, on the owner's « Yes, start A5 ». Read once by an independent reviewer told to refute it: no blocker, 18 findings, each re-read in the code, then taken in (§12). **Approved 2026-11-27:** the owner answered the seven questions of §11 at once, « Approve as recommended » (decisions 277–283 in BACKLOG). The spec merged as `5f4902aa` (#903). **A5-api built 2026-11-27** on the owner's « Yes, build A5-api » (#908, §14), **merged** 2026-11-28 as `aaac273f` and **deployed** the same day (`myweli-api-00064-dvx`, image `2a96746`), read back. A5 and A5w next, each on the owner's word. |
 | **Last updated** | 2026-11-27 |
 | **Audit** | [consumer-app-release-audit.md](consumer-app-release-audit.md) row **A5** (Track A, §7): gap **18** (« No staff section on the salon page; reviews capped at 5 », §2.2). Also §2.2's third « missing » line (a guest's « Signaler », §2.6 here) and §2.10's « the web has, the app lacks: the staff section » |
 | **BACKLOG** | B0.10 (the audit's Track A, decision 160) |
@@ -496,7 +496,16 @@ Branch `feat/a5-api-review-summary`, from `main` `b097e330`, on the owner's « Y
 **What clients see today:** nothing. No app and no page reads this list yet. A5 (the app) and A5w (the website) will, and both work without `summary` until it is deployed (§9).
 
 **Rollout:**
-- the merge, on the owner's word;
-- then the production backend deploy (`workflow_dispatch` with the image tag), on the owner's word;
-- then read back on `api.myweli.com`: the public salon's list carries `summary`, and its `count` equals `total`; a hidden or unknown id still 404s with no `summary`. The order itself cannot be seen there unless two reviews share an instant.
+- **Merged 2026-11-28** (#908, `aaac273f`, 00:15 UTC) on the owner's « Yes, merge #908 ». The merged tree is the tested head's (`f972984f`), with no attribution line. The branch was brought up to date with `main` three times first: #902, #907 and #912 landed meanwhile.
+- **`main`'s CI on `aaac273f` failed, and not on A5-api:** one backend test out of 3,353, B0.24's « deleted mid-accept ». It pinned its own clock and gave its invitation seven days, while the expiry reads the real clock, so it had expired at 2026-11-28T00:00Z, fifteen minutes before this merge. Fixed by #914 (`2a96746b`, test only); `main`'s CI is green on it.
+- **Deployed 2026-11-28** on the owner's « Yes, deploy 2a96746 »:
+  - run 46143174059, `environment=production`, `image_tag=2a96746`. That image is `main` after #914, whose CI is green; its server code is `aaac273f`'s, since only a test and a roadmap entry differ;
+  - dispatched at 12:08 UTC, it waited on `backend-production`'s required review (B19.3b). The owner's « Approved » in chat recorded nothing in GitHub; it was approved through the API as `Zaslons` on the owner's « Yes, approve it via API »;
+  - revision `myweli-api-00064-dvx` at 100 % since 19:11 UTC. The image is index `sha256:f7168069…`, whose `linux/amd64` manifest `sha256:74b8c37b…` is what the revision runs; the workflow checked the serving digest. Rollback: `myweli-api-00063-clx`.
+- **Read back on `api.myweli.com`, against a read taken before the deploy:**
+  - the one public salon (« test », `provider_1794572092706186`): pages 1 and 3 answer `summary` `{average: 0.0, count: 0, distribution: {5: 0 … 1: 0}}` beside `total` 0. Before: no `summary`. `count` equals `total` and the salon read's `reviewCount` (0);
+  - an unknown id: 404 `{"error":"not_found"}`, no `summary`, as before;
+  - `/health` 200;
+  - the production monitor, dispatched after: success (run 46180032935), as its 14:45 UTC scheduled run was.
+- **What cannot be seen in production yet:** the order's tiebreak (it needs two reviews of one instant), and any non-zero summary (the public salon has no review).
 
