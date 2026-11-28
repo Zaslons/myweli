@@ -373,8 +373,9 @@ is the owner's to make. No flag.
 ## 9. As built (2026-11-28)
 
 Branch `fix/app-client-name-legibility`, cut from `main` at `47e46cfd`,
-rebased onto `e9f67684` (#916, #915 and #906: docs, `backend/` and `web/`
-only, so `mobile/` is byte-identical before and after). The spec, the
+rebased onto `main` as it moved, last onto `4de6635a`. Every commit it took
+in (#916, #915, #906, #917, #920) touched docs, `backend/` or `web/` only,
+so `mobile/` is byte-identical before and after each rebase. The spec, the
 approval, the tests red first, one commit per screen, then the goldens. The
 hashes below are the ones the runs were made on, before the last rebase.
 
