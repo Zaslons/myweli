@@ -588,6 +588,19 @@ class MockAuthService implements AuthServiceInterface {
   /// same value in two places.
   static const String mockProAppleEmail = 'mock.apple@salon.test';
 
+  /// The salon Apple identity [signInProviderWithApple] signs in — settable,
+  /// as [proGoogleEmail] is, so a test or a mock build can reach the Apple
+  /// answers too.
+  String proAppleEmail = mockProAppleEmail;
+
+  /// The mock's stand-in for « a Pro account linked to ANOTHER Google account
+  /// (Apple ID) »: the mock keeps no links, so a Google or Apple sign-in with
+  /// this address answers what the server does for that account, `409
+  /// social_link_taken`, and the sign-up stops at its check (B16.4,
+  /// decision 284; docs/design/auth-store-twins.md §5.6). Set it as
+  /// [proGoogleEmail] or [proAppleEmail] to see the refusal.
+  static const String mockProLinkedElsewhereEmail = 'relie.ailleurs@salon.test';
+
   final Map<String, String> _providerEmailOtpStore = {}; // email -> otp
 
   ProviderUser? _providerByEmail(String email) {
@@ -612,7 +625,17 @@ class MockAuthService implements AuthServiceInterface {
 
   /// Three-way login (team access R3): account → signed in · pending
   /// invitations → invited (with the proof to accept) · else not found.
-  ProviderLoginResult _providerLogin(String email, InvitationProof? proof) {
+  ProviderLoginResult _providerLogin(
+    String email,
+    InvitationProof? proof, {
+    String? linkTaken,
+  }) {
+    // [linkTaken] is the Google or Apple call's sentence: only those routes
+    // can meet an account linked elsewhere.
+    if (linkTaken != null &&
+        email.trim().toLowerCase() == mockProLinkedElsewhereEmail) {
+      return ProviderLoginResult.failure(linkTaken, code: 'social_link_taken');
+    }
     final account = _providerByEmail(email);
     if (account != null) {
       _currentProvider = account;
@@ -636,6 +659,7 @@ class MockAuthService implements AuthServiceInterface {
     return _providerLogin(
       proGoogleEmail,
       const GoogleInvitationProof('mock-google-id-token'),
+      linkTaken: kGoogleLinkTakenMessage,
     );
   }
 
@@ -643,7 +667,11 @@ class MockAuthService implements AuthServiceInterface {
   Future<ProviderLoginResult> signInProviderWithApple() async {
     await Future.delayed(AppConstants.mockDelay);
     // No 202 bridge on the Apple route (contract) — never `.invited`.
-    return _providerLogin(mockProAppleEmail, null);
+    return _providerLogin(
+      proAppleEmail,
+      null,
+      linkTaken: kAppleLinkTakenMessage,
+    );
   }
 
   @override
@@ -772,7 +800,11 @@ class MockAuthService implements AuthServiceInterface {
   ) async {
     await Future.delayed(AppConstants.mockDelay);
     const proof = GoogleInvitationProof('mock-google-id-token');
-    return _signUpWith(_providerLogin(proGoogleEmail, proof), proof, fields);
+    return _signUpWith(
+      _providerLogin(proGoogleEmail, proof, linkTaken: kGoogleLinkTakenMessage),
+      proof,
+      fields,
+    );
   }
 
   @override

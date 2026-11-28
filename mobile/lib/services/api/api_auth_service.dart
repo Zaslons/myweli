@@ -527,10 +527,13 @@ class ApiAuthService implements AuthServiceInterface {
   /// Three-way login outcome (team access R3): 200 → signed in ·
   /// 202 → pending invitations (the R2b bridge; [proof] re-proves the
   /// identity on the accept/decline calls) · else → failure with the
-  /// machine code.
+  /// machine code. [linkTaken] is the sentence for `social_link_taken` on
+  /// THIS call's route — the Google or the Apple one (B16.4, §5.6): the code
+  /// is the same on both, the sentence names the button.
   Future<ProviderLoginResult> _providerLoginResultFrom(
     http.Response? res, {
     InvitationProof? proof,
+    String? linkTaken,
   }) async {
     if (res == null) {
       return const ProviderLoginResult.failure(
@@ -558,8 +561,9 @@ class ApiAuthService implements AuthServiceInterface {
     } catch (_) {
       code = null;
     }
+    final linked = code == 'social_link_taken' ? linkTaken : null;
     return ProviderLoginResult.failure(
-      _messageFor(code) ?? kGenericErrorMessage,
+      linked ?? _messageFor(code) ?? kGenericErrorMessage,
       code: code,
     );
   }
@@ -584,6 +588,7 @@ class ApiAuthService implements AuthServiceInterface {
       return await _providerLoginResultFrom(
         res,
         proof: GoogleInvitationProof(idToken),
+        linkTaken: kGoogleLinkTakenMessage,
       );
     } on GoogleSignInException catch (e) {
       if (e.code == GoogleSignInExceptionCode.canceled) {
@@ -623,7 +628,10 @@ class ApiAuthService implements AuthServiceInterface {
         ..._appleCode(credential),
       });
       // No 202 bridge on the Apple route (contract) — never `.invited`.
-      return await _providerLoginResultFrom(res);
+      return await _providerLoginResultFrom(
+        res,
+        linkTaken: kAppleLinkTakenMessage,
+      );
     } on SignInWithAppleAuthorizationException catch (e) {
       if (e.code == AuthorizationErrorCode.canceled) {
         return const ProviderLoginResult.failure('', code: 'cancelled');
@@ -740,6 +748,7 @@ class ApiAuthService implements AuthServiceInterface {
         GoogleInvitationProof(idToken),
         fields,
         () => _post('/auth/provider/google', {'idToken': idToken}),
+        linkTaken: kGoogleLinkTakenMessage,
       );
     } on GoogleSignInException catch (e) {
       if (e.code == GoogleSignInExceptionCode.canceled) {
@@ -786,9 +795,14 @@ class ApiAuthService implements AuthServiceInterface {
   Future<ProviderSignUpResult> _signUpWith(
     InvitationProof proof,
     ProSignUpFields fields,
-    Future<http.Response?> Function() check,
-  ) async {
-    final login = await _providerLoginResultFrom(await check(), proof: proof);
+    Future<http.Response?> Function() check, {
+    String? linkTaken,
+  }) async {
+    final login = await _providerLoginResultFrom(
+      await check(),
+      proof: proof,
+      linkTaken: linkTaken,
+    );
     final provider = login.provider;
     if (provider != null) return ProviderSignUpSignedIn(provider);
     final held = login.proof;

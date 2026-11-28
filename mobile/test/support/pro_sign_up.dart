@@ -78,6 +78,7 @@ class ScriptedSignUpAuth extends MockAuthService {
     googleChecks = emailChecks = registers = codeRequests = 0;
     lastEmailSignUp = null;
     proGoogleEmail = MockAuthService.mockProGoogleEmail;
+    proAppleEmail = MockAuthService.mockProAppleEmail;
   }
 
   Future<ProviderSignUpResult?> _scriptedCheck() async {
