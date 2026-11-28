@@ -1,0 +1,13 @@
+- 🟡 **B16.4b : l’application Pro dit « relié à un autre compte Google / identifiant Apple » (app · 2026-11-28 — BACKLOG B16.4, décision 284).** Branche `fix/b16-4b-pro-link-sentence`, créée depuis `main` (`bcb2b312`, B16.4a fusionnée). Spec : [auth-store-twins.md](../../design/auth-store-twins.md) §5.6, tel que construit au §8.8. Construit sur le « Yes, build B16.4b » du propriétaire.
+  - **Rouge d’abord,** sur le code d’avant : pour `409 social_link_taken`, la connexion Google, la connexion Apple et la vérification Google de l’inscription Android disaient « Une erreur est survenue. Réessayez. » ; le double répondait « Aucun compte MyWeli Pro… » et l’inscription allait jusqu’à créer un compte.
+  - **Ce qui change :**
+    - la phrase nomme le bouton utilisé : « Votre compte MyWeli Pro est relié à un autre compte Google » (ou « identifiant Apple »), « Connectez-vous avec celui-là, ou avec un code reçu par e-mail » ;
+    - la ligne du formulaire est ramenée à la vue quand elle paraît, sur la connexion et sur l’inscription Android (`RevealWhenShown`, nouveau, partagé) ;
+    - sous ce refus, plus de « Pas encore de compte ? » : le compte existe ; l’inscription propose « Se connecter » ;
+    - le double répond de même, et un compte se tient derrière son identité : le code par e-mail le connecte, comme sur le serveur.
+  - **Relu une fois par un lecteur indépendant,** chargé de le réfuter : deux bloquants et quatre corrections, chacun relu dans le code, puis intégré. Le test renforcé les a reproduits : après un appui là où se trouve le bouton, la ligne finissait à 1 088 px, puis à 1 284 px, sur un écran de 640.
+  - **Vert :** la suite de l’application entière, 4 651 tests ; 17 mutations, toutes rouges.
+  - **Reste, sur le mot du propriétaire :**
+    - la fusion, puis la prochaine version de l’application Pro, qui la porte ;
+    - B16.4c (la phrase du site) ;
+    - le déploiement de B16.4a, une fois celle du site en ligne.
