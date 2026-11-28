@@ -31,6 +31,7 @@ import '../../../widgets/common/google_g_logo.dart';
 import '../../../widgets/common/inline_feedback.dart';
 import '../../../widgets/common/legal_consent_text.dart';
 import '../../../widgets/common/phone_number_field.dart';
+import '../../../widgets/common/reveal_when_shown.dart';
 import '../../../widgets/common/screen_title.dart';
 import '../../../widgets/team/invitation_card.dart';
 
@@ -493,6 +494,14 @@ class _ProSignUpScreenState extends State<ProSignUpScreen> {
         case 'provider_exists':
           _formFault = _kAccountExists;
           _offerSignIn = true;
+        // The account exists, linked to another Google account: the line
+        // says so and where the way in is, and « Se connecter » goes there
+        // (B16.4b, docs/design/auth-store-twins.md §5.6).
+        case 'social_link_taken':
+          _formFault = failure.message.isEmpty
+              ? kGenericErrorMessage
+              : failure.message;
+          _offerSignIn = true;
         default:
           final codeFault = codeFieldFault(code);
           if (codeFault != null && identity != _kGoogle) {
@@ -775,8 +784,9 @@ class _ProSignUpScreenState extends State<ProSignUpScreen> {
             : _emailStep(busy)),
       ],
     },
-    // §14 rule 3 + §15: an outcome that is no field's, in a live region.
-    InlineFeedback(_formFault),
+    // §14 rule 3 + §15: an outcome that is no field's, in a live region —
+    // brought into view when it appears (B16.4b).
+    RevealWhenShown(message: _formFault, child: InlineFeedback(_formFault)),
     if (_offerSignIn)
       AppButton(
         text: 'Se connecter',
