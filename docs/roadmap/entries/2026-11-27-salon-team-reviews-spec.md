@@ -1,4 +1,4 @@
-- 🟡 **MyWeli (client) et site, A5 : l’équipe du salon et tous ses avis — la spec, avant tout code (documentation · app · site · serveur · 2026-11-27 — BACKLOG B0.10, décision 160, piste A ; écart 18 de l’audit ; FR-DISC-006, FR-REV-002, FR-REV-003, FR-REV-005).** Branche `docs/a5-salon-team-reviews-spec`, depuis `main` `2e148f89`. Spec : [salon-team-and-reviews.md](../../design/salon-team-and-reviews.md). Documentation seule : aucun code, aucun build, aucun déploiement.
+- 🟢 **MyWeli (client) et site, A5 : l’équipe du salon et tous ses avis — la spec, avant tout code (documentation · app · site · serveur · 2026-11-27 — BACKLOG B0.10, décision 160, piste A ; écart 18 de l’audit ; FR-DISC-006, FR-REV-002, FR-REV-003, FR-REV-005).** Branche `docs/a5-salon-team-reviews-spec`, depuis `main` `2e148f89`. Spec : [salon-team-and-reviews.md](../../design/salon-team-and-reviews.md). Documentation seule : aucun code, aucun build, aucun déploiement.
   - **Pourquoi :**
     - la page du salon, dans l’app, ne montre pas qui y travaille, alors que le serveur l’envoie et que le site l’affiche ;
     - elle montre cinq avis et s’arrête, sans moyen de lire les autres ; le site s’arrête à dix ;
@@ -17,3 +17,4 @@
     - l’app affiche des prestations désactivées, que le site et le serveur cachent : A5 les cache aussi.
   - **Sept questions pour le propriétaire** (décisions 277 à 283), chacune avec une recommandation, **répondues le 2026-11-27 d’un coup : « Approve as recommended ».**
   - **Reste :** la fusion de la spec, sur le mot du propriétaire ; ensuite A5-api, A5 et A5w, chacun dans sa PR.
+  - **Fusionnée le 2026-11-27** (#903, `5f4902aa`, 19:43 UTC), sur le « Yes, merge #903 » du propriétaire : l’arbre fusionné est celui de la tête testée (`5f37d1f2`), sans ligne d’attribution ; la CI de `main` verte sur ce commit. A5-api a été construit, fusionné et déployé ensuite (#908).
