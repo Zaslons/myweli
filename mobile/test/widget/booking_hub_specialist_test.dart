@@ -114,6 +114,14 @@ void main() {
     expect(label, endsWith(', non disponible avec Diallo Amadou'));
     expect(label, isNot(contains('Pas avec')));
     expect('Rasage'.allMatches(label), hasLength(1));
+    // And nothing under the row reads it again (a child node would).
+    expect(
+      find.descendant(
+        of: rowOf('Rasage'),
+        matching: find.bySemanticsLabel(RegExp('Pas avec')),
+      ),
+      findsNothing,
+    );
     // A dimmed service cannot be ticked.
     await tester.tap(find.text('Rasage'));
     await settleMocks(tester, rounds: 3);
