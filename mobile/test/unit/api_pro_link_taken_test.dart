@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:myweli/core/constants/failure_messages.dart';
 import 'package:myweli/models/pro_sign_up_fields.dart';
 import 'package:myweli/models/provider_sign_up_result.dart';
 import 'package:myweli/models/provider_user.dart';
@@ -109,7 +110,6 @@ void main() {
       'something_else',
       paths,
     ).signInProviderWithGoogle();
-    expect(r.error, isNot(google));
-    expect(r.error, isNot(apple));
+    expect(r.error, kGenericErrorMessage);
   });
 }

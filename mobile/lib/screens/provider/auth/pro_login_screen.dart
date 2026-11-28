@@ -26,6 +26,7 @@ import '../../../widgets/common/apple_logo.dart';
 import '../../../widgets/common/code_sent_to.dart';
 import '../../../widgets/common/google_g_logo.dart';
 import '../../../widgets/common/inline_feedback.dart';
+import '../../../widgets/common/reveal_when_shown.dart';
 import '../../../widgets/common/screen_title.dart';
 import '../../../widgets/common/session_ended_notice.dart';
 import '../../../widgets/team/invitation_card.dart';
@@ -527,10 +528,20 @@ class _ProLoginScreenState extends State<ProLoginScreen> {
               ],
               // §14 rule 3 + §15: a server OUTCOME is form-level, and
               // `InlineFeedback` is a live region — a red Text never was.
-              InlineFeedback(_formFault(auth, extras)),
+              // Brought into view when it appears: at 200 % text it sits
+              // below the fold (B16.4b).
+              RevealWhenShown(
+                message: _formFault(auth, extras),
+                child: InlineFeedback(_formFault(auth, extras)),
+              ),
               // The Android block, at the bottom (§2.2) — never on the
-              // « Invitations » step, whose cards are the way in.
-              if (extras != null && _step != _Step.invitations) ...[
+              // « Invitations » step, whose cards are the way in, nor under
+              // `social_link_taken`: that account EXISTS, and « Pas encore de
+              // compte ? » would contradict the line above (B16.4b,
+              // docs/design/auth-store-twins.md §5.6).
+              if (extras != null &&
+                  _step != _Step.invitations &&
+                  auth.errorCode != 'social_link_taken') ...[
                 const SizedBox(height: AppTheme.spacingL),
                 extras.block(
                   context,
