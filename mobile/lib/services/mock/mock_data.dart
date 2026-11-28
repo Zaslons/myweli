@@ -100,6 +100,22 @@ class MockData {
       email: 'ancien.membre@myweli.test',
       createdAt: DateTime(2026, 5, 20),
     ),
+    // The account behind `MockAuthService.mockProLinkedElsewhereEmail`
+    // (B16.4b): linked to another Google account, so a Google or Apple
+    // sign-in with its address is refused — and its e-mail code, the way in
+    // the refusal points to, signs it in, as on the server.
+    ProviderUser(
+      id: 'provider_linked_elsewhere',
+      phoneNumber: '+2250700000099',
+      name: 'Aya Traoré',
+      businessName: 'Salon Aya',
+      businessType: BusinessType.salon,
+      email: 'relie.ailleurs@salon.test',
+      verificationStatus: VerificationStatus.verified,
+      createdAt: DateTime(2026, 11, 1),
+      // provider4: a salon no other account owns or manages.
+      providerId: SalonId('provider4'),
+    ),
   ];
 
   // Build a simple per-day working-hours map (one range per listed weekday).

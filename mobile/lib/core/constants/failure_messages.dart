@@ -24,6 +24,22 @@ const kNoProAccountMessage =
     'Aucun compte MyWeli Pro n’est associé à cette adresse. Si votre salon '
     'vous a invité, connectez-vous avec l’adresse qui a reçu l’invitation.';
 
+/// A Google (or Apple) sign-in whose verified address belongs to a Pro
+/// account linked to ANOTHER Google account (Apple ID): `409
+/// social_link_taken`, never relinked (B16.4, decision 284). The code is the
+/// same on both routes; the sentence names the button that was used, and
+/// points to the way in that still works, the e-mail code — one tap away on
+/// the sign-in and the Android sign-up alike. The API service and the mock
+/// say the same sentence. docs/design/auth-store-twins.md §5.6.
+const kGoogleLinkTakenMessage =
+    'Votre compte MyWeli Pro est relié à un autre compte Google. '
+    'Connectez-vous avec celui-là, ou avec un code reçu par e-mail.';
+
+/// [kGoogleLinkTakenMessage]'s Apple twin.
+const kAppleLinkTakenMessage =
+    'Votre compte MyWeli Pro est relié à un autre identifiant Apple. '
+    'Connectez-vous avec celui-là, ou avec un code reçu par e-mail.';
+
 /// « Continuer avec Apple » failed on the device with iOS error 1000
 /// (`AuthorizationErrorCode.unknown`), before any request — usually a phone
 /// with no Apple Account signed in, an inference the error itself cannot

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Module** | backend: the two sign-in stores (`provider_auth_repository.dart` and `postgres_provider_auth_repository.dart` for MyWeli Pro; `auth_repository.dart` and `postgres_auth_repository.dart` for the client accounts); then one sentence in the Pro app and one on the website |
-| **Status** | **Approved 2026-11-27.** Written on the owner's « Yes, spec B16.4 » and read once by an independent reviewer (§13). The owner answered the five questions of §11 at once, « Approve as recommended »: decisions 284–288 in BACKLOG, batch 16 (#911). **B16.4a (the backend) built 2026-11-28** (§8.7) on the owner's « Yes, build B16.4a »: red first on both twins, then green; read once by an independent reviewer (no blocker; six should-fixes folded in); 30 mutations, all red. Next, each on the owner's word: its merge, the read (decision 287), B16.4b and B16.4c, then B16.4a's deploy. |
+| **Status** | **Approved 2026-11-27.** Written on the owner's « Yes, spec B16.4 » and read once by an independent reviewer (§13). The owner answered the five questions of §11 at once, « Approve as recommended »: decisions 284–288 in BACKLOG, batch 16 (#911). **B16.4a (the backend) built 2026-11-28** (§8.7) on the owner's « Yes, build B16.4a »: red first on both twins, then green; read once by an independent reviewer (no blocker; six should-fixes folded in); 30 mutations, all red. **Merged 2026-11-28** (#917, `bcb2b312`). **Decision 287's read, 2026-11-28:** no Pro account holds an unproven address, so B16.4a deploys as built. **B16.4b (the Pro app's sentence) built 2026-11-28** (§8.8): red first, read once by an independent reviewer (two blockers and four should-fixes folded in), 17 mutations red. Next, each on the owner's word: B16.4b's merge, B16.4c, then B16.4a's deploy. |
 | **Owner** | the project owner: the answers, then each build, read, merge and deploy, each on the owner's word |
 | **Last updated** | 2026-11-28 |
 | **PRD ref / phase** | FR-AUTH (the Pro sign-in) and the admin console's user list · V1 |
@@ -478,6 +478,77 @@ Its nits were folded in as well:
 - B16.4b (the Pro app's sentence) and B16.4c (the website's);
 - the deploy, once B16.4c is live and the read is clean.
 
+### 8.8 As built (B16.4b, the Pro app, 2026-11-28)
+
+Branch `fix/b16-4b-pro-link-sentence`, from `main` (`bcb2b312`, B16.4a merged). Built on the owner's « Yes, build B16.4b »:
+- the tests red first (`455fcac8`);
+- the build (`75bfa7f0`);
+- the review's fixes (`c2ae254f`).
+
+**Red first, on today's code:**
+- `api_pro_link_taken_test`, 3 red: the Pro Google sign-in, the Apple sign-in and the Android sign-up's Google check each said « Une erreur est survenue. Réessayez. » for `409 social_link_taken`. An unknown 409 keeps the generic sentence (a control, green).
+- `pro_link_taken_test`, 2 red: today's mock has no linked-elsewhere identity, so the sign-in said « Aucun compte MyWeli Pro… » and the sign-up went on to register.
+
+**The code:**
+- `failure_messages.dart`: `kGoogleLinkTakenMessage` and `kAppleLinkTakenMessage`, §5.6's copy.
+- `ApiAuthService._providerLoginResultFrom` takes the route's sentence for `social_link_taken`:
+  - the Google sign-in and the Android sign-up's Google check pass Google's;
+  - the Apple sign-in passes Apple's;
+  - any other code keeps its sentence.
+
+  The sign-up's check stops on the refusal and never registers.
+- **The mock** answers the same for its stand-in identity, `mockProLinkedElsewhereEmail`, on Google and Apple. Its Apple identity is now settable (`proAppleEmail`), as its Google one is.
+- **The screens, after the review:**
+  - the form line is brought into view when it appears, on the sign-in and the Android sign-up: `RevealWhenShown`, new and shared, a jump rather than an animation, added to SYSTEM.md §11.1;
+  - under this refusal, the Android sign-in no longer shows « Pas encore de compte ? », since the account exists;
+  - the Android sign-up offers « Se connecter » with it, as for `provider_exists`.
+- **The mock** also seeds the account behind its identity, as owner of `provider4`, which nobody else owns or manages. So the e-mail code the sentence points to signs it in, as on the server.
+
+**Independent review** (read-only, told to refute the change): two blockers and four should-fixes, each checked in the code, then folded in (`c2ae254f`). The stronger test reproduced the main one: after a tap where the button sits, the line's bottom was at 1,088 px on the sign-in and 1,284 px on the sign-up, on a 640 px screen.
+1. On Android, « Pas encore de compte ? » sat under the line, which goes against §5.6's « no link ».
+2. The sign-up did not run at 200 %.
+3. The « in view » check passed only because the helper scrolled the button to the top, and the line was off-screen.
+4. The mock's e-mail code contradicted the sentence: no account stood behind the identity.
+5. The mutations the tests would have missed: the mock's Apple path, the generic control, the e-mail code still offered.
+6. The records, done here.
+
+Its nits were folded in too: the live region is read from semantics, an iOS case covers Apple, and the sign-up offers « Se connecter ».
+
+**Green:**
+- `pro_link_taken_test`: the Android sign-in, the Android sign-up and the iOS Apple sign-in, all at 360 × 640 and 200 % text after a tap where the button sits. The line is shown once, as the form's error, in a live region, wholly in view. The sign-in shows no « no account » sentence and no sign-up nudge; the sign-up offers « Se connecter » and never registers. Following the line by e-mail code signs in;
+- `mock_pro_link_taken_test`: the mock's Google, Apple, sign-up and code paths;
+- the full app suite: 4,651 passed, 107 skipped (the goldens, off Linux);
+- analyze 0, format clean.
+
+**17 mutations, all red** (`b164b_mut.py`, each applied exactly once, the tree clean before and after). M7 was first a compile error, so no result: an `if (false)` broke the null-check promotion. Re-aimed at the address, it went red. R1–R8 pin the review's fixes.
+
+| | Mutation | Red, with its text |
+|---|---|---|
+| M1 | the mapping never matches | the three API cases: « expected … autre compte Google…, actual Une erreur est survenue. Réessayez. » |
+| M2 | the Google sign-in passes Apple's sentence | the Google sign-in: « actual … autre identifiant Apple… » |
+| M3 | the Apple sign-in passes none | the Apple sign-in |
+| M4 | the sign-up's check passes none | the Android sign-up |
+| M5 | the API's sign-up goes on to register | the Android sign-up (API) |
+| M6 | the mock's sign-up goes on to register | the Android sign-up (widget): « registers, expected 0, actual 1 » |
+| M7 | the mock's stand-in identity matches nothing | both widget cases: « expected social_link_taken, actual provider_not_found » |
+| M8 | the mock's Google sign-in passes no sentence | the widget sign-in |
+| M9 | the copy drops « … ou avec un code reçu par e-mail. » | the unit and widget cases |
+| R1 | the sign-in's line not revealed | the Android sign-in and the iOS Apple sign-in: « bottom ≤ 640, actual 1088 » |
+| R2 | the sign-up's line not revealed | the Android sign-up |
+| R3 | the Android block under the line again | « Pas encore de compte ? » found |
+| R4 | no « Se connecter » on the sign-up | the Android sign-up |
+| R5 | the mock's Apple sign-in passes no sentence | the mock's Apple case and the iOS case |
+| R6 | an unknown code answers an empty sentence | the control: « expected Une erreur est survenue. Réessayez., actual '' » |
+| R7 | the mock's account not behind the identity | the mock's e-mail code case and following the line |
+| R8 | `RevealWhenShown` never fires on a change | both Android screens |
+
+**Not here, each on the owner's word:**
+- the merge;
+- B16.4c, the website's sentence;
+- B16.4a's deploy, once B16.4c is live.
+
+The sentence reaches people with the next Pro build.
+
 ---
 
 ## 9. Rollout & scope discipline
@@ -506,6 +577,34 @@ Its nits were folded in as well:
    - `POST /auth/provider/google` with a bad token answers as before;
    - the production monitor;
    - Sentry over the next day.
+
+### 9.1 As run: decision 287's read (2026-11-28)
+
+Run on the owner's « Yes, run the read », after B16.4a's merge (#917).
+
+**Method, B16.3's:**
+- the Auth Proxy on 127.0.0.1:15433, stopped after;
+- the database URL parsed into environment variables, never printed;
+- a session read-only by default, and every query in `BEGIN READ ONLY … ROLLBACK`;
+- the probe write `UPDATE provider_users SET id = id WHERE false` was **refused**.
+
+The script was first rehearsed on a throwaway local database (every migration, seven Pro rows and two codes, each count matched by hand), then dropped.
+
+**Production, read at 19:11 UTC:**
+- **6 Pro accounts, every one holding a proven address:** Apple 1, e-mail 2, Google 3. **None unproven**, so B16.4a deploys as built and no account is locked out (§2.2).
+- **The demo identity:** one account, proven.
+- **Links:** Google 3, Apple 1, both 0. These are the 4 accounts the new refusal can ever touch.
+- **Also:**
+  - no address stored in a case the writers never produce;
+  - Pro codes: none live, 16 expired rows;
+  - the newest Pro account dates from 2026-11-24.
+- **The default collation is `en_US.UTF8`.** So §5.3's byte-order tie-break does change production's order. CI's cluster is `C.UTF-8`, which differs; that is noted, not decided (§12).
+
+**Sentry**, read in the owner's browser session: 2026-10-29 00:00 → 2026-11-28 19:30 UTC, all projects, all environments, no status filter.
+- « UniqueViolationException », « provider_users » and « 23505 » each match no issue.
+- The controls worked: the empty query lists 17 issues, and « PgException » finds MYWELI-BACKEND-7.
+
+So the race's 500 left no report in 30 days.
 
 **Rollback.** Safe: no schema change. An older image relinks again and races again, as today.
 
@@ -577,7 +676,8 @@ Numbered from **284**, after the A5 spec's 279–283.
 - **The invitation decline spends the code when an account exists.** `invitations/decline.dart:55-60` calls `verifyEmailOtp` « WITHOUT consuming it ». That is true only when there is no account. With one, the call consumes the code, marks the address proven and mints a session that nobody receives. Not changed here: B16.4a keeps `verifyEmailOtp`'s answers. For the access module's next pass.
 - **The Pro app's `provider_exists` sentence talks about a number:** « Un compte existe déjà pour ce numéro. Connectez-vous. » (`api_auth_service.dart:1093-1094`). Pro accounts have been found by address since the auth overhaul, and the Android sign-up has its own sentence for it. A stale sentence, for the next Pro copy pass.
 - **The console's search ignores accents only as typed:** « elodie » does not find « Élodie », on either twin (§2.1's controls). Q3's alternative.
-- **Production's collation is not visible from the repository.** The case-folding controls pass on the local Postgres 16 and on CI's; Cloud SQL's `LC_CTYPE` is unverified. The byte-order tie-break of §5.3 does not depend on it.
+- **Production's collation is `en_US.UTF8`**, read at decision 287's read (§9.1). The byte-order tie-break of §5.3 is what makes the order the same everywhere.
+- **CI's Postgres orders text in byte order** (the runner's `C.UTF-8`), unlike production and the local database, so a test that depends on the default collation cannot fail in CI. [tie, collation] skips there with its reason (§8.7). Matching CI's cluster to production's collation is not decided here.
 
 ---
 
@@ -613,3 +713,5 @@ Numbered from **284**, after the A5 spec's 279–283.
   **Added to §12:** the invitation decline's spent code.
 - **2026-11-27, answered:** « Approve as recommended », all five (decisions 284–288, batch 16 in the BACKLOG).
 - **2026-11-28, B16.4a built** (§8.7): red first on both twins, then green; read once by an independent reviewer (no blocker, six should-fixes folded in); 30 mutations, all red.
+- **2026-11-28, B16.4a merged** (#917); **decision 287's read:** no unproven Pro address, 4 accounts with a link, production's collation `en_US.UTF8`, and Sentry with no race report in 30 days.
+- **2026-11-28, B16.4b built** (§8.8): red first, then green; read once by an independent reviewer (two blockers and four should-fixes folded in, among them the line brought into view at 200 % and no sign-up nudge under it); 17 mutations, all red.
