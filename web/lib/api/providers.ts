@@ -48,7 +48,13 @@ export async function getPublicReviewSummary(
       params: { path: { id: providerId }, query: { page: 1, pageSize: 1 } },
     });
     const s = data?.summary;
-    return s && typeof s.count === 'number' && typeof s.average === 'number'
+    // Each field the bars read, or no bars: a summary without its split
+    // would throw while the page is generated (the build's review #8).
+    return s &&
+      typeof s.count === 'number' &&
+      typeof s.average === 'number' &&
+      s.distribution != null &&
+      typeof s.distribution === 'object'
       ? s
       : null;
   } catch {

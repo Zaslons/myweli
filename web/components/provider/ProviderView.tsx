@@ -25,6 +25,7 @@ import { MapEmbed } from './MapEmbed';
 import { ReviewList } from './ReviewList';
 import { ServiceList } from './ServiceList';
 import { TeamSection } from './TeamSection';
+import { teamRows } from '../../lib/provider/team';
 
 /// The salon's place words come from ITS market fields (multi-pays MP3):
 /// commune/city ride the provider payload; the country display name is the
@@ -198,7 +199,7 @@ export function ProviderView({
 
         {/* « Équipe » right after « Services », as in the app: the person
             chooses what, then who (salon-team-and-reviews.md §2.2, §2.7). */}
-        <TeamSection provider={p} slug={slug} preview={preview} />
+        <TeamSection rows={teamRows(p, slug, preview)} />
 
         <BeforeAfter pairs={p.beforeAfters ?? []} />
 

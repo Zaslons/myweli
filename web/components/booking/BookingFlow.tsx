@@ -210,6 +210,20 @@ export function BookingFlow({
   const hasArtists = artists.length > 0;
   const nameOf = (id: string) =>
     artists.find((a) => a.id === id)?.name ?? "Ce spécialiste";
+
+  // The drop, said (§2.4; the build's review #3): this region is mounted with
+  // the hub and empty, and the sentence lands in it AFTER mount — a region
+  // that mounts with its text is not read (WEB-SYSTEM §7), and the card that
+  // shows the line may be closed or just opened.
+  const [dropSaid, setDropSaid] = useState("");
+  useEffect(() => {
+    setDropSaid(
+      s.droppedArtistId
+        ? `${nameOf(s.droppedArtistId)} ne fait pas cette sélection. Choisissez un autre spécialiste.`
+        : "",
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.droppedArtistId]);
   const selection = selectedServices(provider, s.serviceIds);
   const duration = totalDuration(provider, s.serviceIds, s.lengthVariant);
 
@@ -762,6 +776,10 @@ export function BookingFlow({
           ) : null}
         </SectionCard>
 
+        <p role="status" className="sr-only">
+          {dropSaid}
+        </p>
+
         {/* SPÉCIALISTE */}
         <SectionCard
           title="Spécialiste"
@@ -781,8 +799,10 @@ export function BookingFlow({
           ) : (
             <div className="space-y-s">
               {s.droppedArtistId ? (
-                // §2.4: a dropped specialist is never silent.
-                <p role="status" className="text-bodyMedium text-textSecondary">
+                // §2.4: a dropped specialist is never silent — shown here, and
+                // said by the hub's own status region (below), which exists
+                // before the sentence lands.
+                <p className="text-bodyMedium text-textSecondary">
                   {nameOf(s.droppedArtistId)} ne fait pas cette sélection.
                   Choisissez un autre spécialiste.
                 </p>

@@ -47,6 +47,14 @@ describe('getPublicReviewSummary (A5w)', () => {
     expect(await getPublicReviewSummary('p1')).toBeNull();
   });
 
+  it('a summary without its split: null, or the page would throw drawing the bars', async () => {
+    GET.mockResolvedValue({
+      data: { items: [], page: 1, pageSize: 1, total: 25, summary: { average: 4.2, count: 25 } },
+      response: new Response(null, { status: 200 }),
+    });
+    expect(await getPublicReviewSummary('p1')).toBeNull();
+  });
+
   it('a refusal, a 404 or no answer: null, never a throw (fails open)', async () => {
     GET.mockResolvedValue({
       error: { error: 'not_found' },

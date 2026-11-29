@@ -156,8 +156,47 @@ describe('the salon page’s « Avis » (A5w)', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Afficher plus d’avis' }));
     });
-    await waitFor(() => expect(screen.getByText('Ce salon n’est plus disponible sur MyWeli.')).toBeTruthy());
+    // Shown, and said by the region that was already there (WEB-SYSTEM §7).
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toBe(
+        'Ce salon n’est plus disponible sur MyWeli.',
+      ),
+    );
+    expect(
+      screen.getByText('Ce salon n’est plus disponible sur MyWeli.', {
+        selector: 'p:not([role=status])',
+      }),
+    ).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Réessayer|Afficher plus/ })).toBeNull();
+  });
+
+  it('a read that embeds none starts at page 1, not 2 (the build’s review #1)', async () => {
+    api({ 1: ok(ten) });
+    list({ reviews: [] });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Afficher plus d’avis' }));
+    });
+    await waitFor(() => expect(screen.getAllByText(/^Avis \d+$/)).toHaveLength(10));
+    expect(new URL(asked[0], 'https://myweli.com').searchParams.get('page')).toBe('1');
+    expect(screen.getByText('Cliente 0')).toBeTruthy();
+  });
+
+  it('a short page is the last, whatever an older count says (the build’s review #1)', async () => {
+    // The summary says 28 (three reviews written in the ISR window); the list
+    // holds 25.
+    api({
+      2: ok(Array.from({ length: 10 }, (_, i) => r(10 + i)), 28),
+      3: ok(Array.from({ length: 5 }, (_, i) => r(20 + i)), 28),
+    });
+    list({ summary: { ...summary, count: 28 } });
+    for (let i = 0; i < 2; i++) {
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Afficher plus d’avis' }));
+      });
+      await waitFor(() => expect(asked).toHaveLength(i + 1));
+    }
+    await waitFor(() => expect(screen.getAllByText(/^Avis \d+$/)).toHaveLength(25));
+    expect(screen.queryByRole('button', { name: 'Afficher plus d’avis' })).toBeNull();
   });
 
   it('everything already shown, or the owner’s « Aperçu »: no button', () => {

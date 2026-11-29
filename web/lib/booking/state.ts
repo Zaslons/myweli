@@ -240,6 +240,10 @@ export function serviceBlockedBy(
 /// Port of the app's `_nextSection`: where the hub auto-advances after an
 /// interaction, given what's still missing and how the user entered.
 export function nextSection(s: HubState, hasArtists: boolean): Section {
+  // A dropped specialist opens their card, whatever the entry point: the line
+  // that says so lives there (salon-team-and-reviews.md §2.4; the build's
+  // review #3 — from a time-first entry it stayed on « Date et heure »).
+  if (hasArtists && s.droppedArtistId != null) return 'artist';
   const artistSatisfied = !hasArtists || s.artistChosen;
   switch (s.entryPoint) {
     case 'services':

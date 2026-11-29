@@ -1,12 +1,13 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Chip } from '../Chip';
 import { Rating } from '../Rating';
 import { focusOnMount } from '../../lib/focusOnMount';
 import type { Review, ReviewSummary } from '../../lib/api/providers';
 import { statsFromSummary } from '../../lib/pro/reviews';
 import {
+  AVIS_PAGE_SIZE,
   appendReviews,
   fetchMoreReviews,
 } from '../../lib/provider/review-pages';
@@ -53,28 +54,67 @@ export function ReviewList({
   const [lightbox, setLightbox] = useState<string | null>(null);
   const [shown, setShown] = useState<Review[]>(reviews);
   const [total, setTotal] = useState<number>(summary?.count ?? reviewCount);
-  // The embedded ten are page 1 at size 10 (A5-api's order ends on the id).
-  const [nextPage, setNextPage] = useState(2);
+  // The page after what is already shown: the embedded ten are page 1 at size
+  // 10 (A5-api's order ends on the id), and a read that embeds none — the
+  // owner's « Aperçu » of a live salon — starts at page 1. The build's review
+  // #1: a fixed page 2 skipped the first ten there.
+  const [nextPage, setNextPage] = useState(
+    Math.floor(reviews.length / AVIS_PAGE_SIZE) + 1,
+  );
+  // A page shorter than a page is the last one, whatever `total` says: a
+  // count newer than the list (the ISR window, two caches) would otherwise
+  // keep the button for good (the build's review #1).
+  const [done, setDone] = useState(false);
   const [more, setMore] = useState<'idle' | 'loading' | 'failed' | 'gone'>(
     'idle',
   );
   const [status, setStatus] = useState('');
+  // Where the focus lands after a read, and a counter so the same target
+  // twice still lands (the build's review #2).
+  const [landing, setLanding] = useState<{
+    n: number;
+    to: 'new' | 'retry' | 'gone' | null;
+    id?: string;
+  }>({ n: 0, to: null });
   const moreButton = useRef<HTMLButtonElement>(null);
+  const goneLine = useRef<HTMLParagraphElement>(null);
   const items = useRef(new Map<string, HTMLLIElement>());
+
+  // After a read the keyboard continues where it makes sense — the first new
+  // review, « Réessayer », the salon-gone sentence — but only if the person
+  // has not moved the focus meanwhile: it is on the button, or on the page
+  // because the busy button let it go (A4w's rule, RechercheClient.tsx).
+  useEffect(() => {
+    if (landing.to == null) return;
+    const target =
+      landing.to === 'new'
+        ? (items.current.get(landing.id ?? '') ?? null)
+        : landing.to === 'retry'
+          ? moreButton.current
+          : goneLine.current;
+    const active = document.activeElement;
+    if (
+      target &&
+      (!active || active === document.body || active === moreButton.current)
+    ) {
+      target.focus();
+    }
+  }, [landing]);
 
   async function loadMore() {
     if (!providerId || more === 'loading') return;
-    // The focus moves to the first new review only from the button (A4w's
-    // rule): a person who has moved it elsewhere keeps it there.
-    const fromButton = document.activeElement === moreButton.current;
     setMore('loading');
     const r = await fetchMoreReviews(providerId, nextPage);
     if (r.kind === 'gone') {
       setMore('gone');
+      // The live region exists already, so this is heard (WEB-SYSTEM §7).
+      setStatus('Ce salon n’est plus disponible sur MyWeli.');
+      setLanding((l) => ({ n: l.n + 1, to: 'gone' }));
       return;
     }
     if (r.kind === 'failed') {
       setMore('failed');
+      setLanding((l) => ({ n: l.n + 1, to: 'retry' }));
       return;
     }
     const merged = appendReviews(shown, r.items);
@@ -82,22 +122,25 @@ export function ReviewList({
     setShown(merged);
     setTotal(r.total);
     setNextPage((n) => n + 1);
+    if (r.items.length < AVIS_PAGE_SIZE) setDone(true);
     setMore('idle');
     setStatus(
       added > 0
         ? `${added} avis de plus, ${merged.length} sur ${r.total}`
         : `Aucun avis de plus, ${merged.length} sur ${r.total}`,
     );
-    if (fromButton && added > 0) {
-      const first = merged[shown.length];
-      // After the new rows are in the DOM.
-      requestAnimationFrame(() => items.current.get(first.id)?.focus());
-    }
+    setLanding((l) =>
+      added > 0
+        ? { n: l.n + 1, to: 'new', id: merged[shown.length].id }
+        : { n: l.n + 1, to: null },
+    );
   }
 
-  const count = summary?.count ?? reviewCount;
-  if (count === 0) return null;
-  const hasMore = !preview && providerId != null && shown.length < total;
+  // The newest figure wins (§2.8): the heading follows the list's `total`.
+  const count = total;
+  if (count === 0 && shown.length === 0) return null;
+  const hasMore =
+    !preview && providerId != null && !done && shown.length < total;
   return (
     <section className="px-m py-l">
       <h2 className="text-titleLarge font-semibold text-textPrimary">
@@ -181,8 +224,12 @@ export function ReviewList({
       <p role="status" aria-live="polite" className="sr-only">
         {status}
       </p>
-      {hasMore && more === 'gone' ? (
-        <p className="mt-m text-bodyMedium text-textSecondary">
+      {more === 'gone' ? (
+        <p
+          ref={goneLine}
+          tabIndex={-1}
+          className="mt-m text-bodyMedium text-textSecondary"
+        >
           Ce salon n’est plus disponible sur MyWeli.
         </p>
       ) : hasMore ? (

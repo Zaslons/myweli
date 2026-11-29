@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({
@@ -68,11 +68,54 @@ describe('a specialist chosen first, in the funnel (A5w)', () => {
     expect(screen.getByText('Ne fait pas cette sélection')).toBeTruthy();
   });
 
-  it('a rebook whose specialist no longer does it: the card opens with the line', () => {
+  const SERVICES = /^(Prestations|Services)/;
+  const SAID = /Binta ne fait pas cette sélection\.\s+Choisissez un autre spécialiste\./;
+  const saidBy = () =>
+    screen.getAllByRole('status').filter((n) => SAID.test(n.textContent ?? ''));
+
+  it('a rebook whose specialist no longer does it: the card opens with the line, and it is said', async () => {
     render(<BookingFlow provider={salon} prefillServiceIds={['s2']} prefillArtistId="a2" />);
-    expect(screen.getByRole('status').textContent).toMatch(
-      /Binta ne fait pas cette sélection\.\s+Choisissez un autre spécialiste\./,
-    );
+    // Shown in the open « Spécialiste » card…
+    expect(screen.getByText(SAID, { selector: 'p:not([role=status])' })).toBeTruthy();
+    // …and said by the hub's region, after it mounted empty.
+    await waitFor(() => expect(saidBy()).toHaveLength(1));
+  });
+
+  it('the untick that drops the specialist: the card opens, the line is shown and said', async () => {
+    const tous: Provider = {
+      ...salon,
+      services: [
+        ...salon.services!,
+        { ...salon.services![0], id: 's3', name: 'Tous les cheveux', artistIds: [] },
+      ],
+    };
+    render(<BookingFlow provider={tous} />);
+    // « Tous » (anyone) beside « Soin visage » (Awa only) accepts Binta (§13).
+    const openCard = async (name: RegExp) => {
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name }));
+      });
+    };
+    await act(async () => {
+      fireEvent.click(box('Tous les cheveux'));
+    });
+    // Each tick advances the hub to its next card: open « Services » again.
+    await openCard(SERVICES);
+    await act(async () => {
+      fireEvent.click(box('Soin visage'));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Spécialiste/ }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('radio', { name: /^Binta/ }));
+    });
+    await openCard(SERVICES);
+    await act(async () => {
+      fireEvent.click(box('Tous les cheveux'));
+    });
+    await waitFor(() => expect(saidBy()).toHaveLength(1));
+    expect(screen.getByText(SAID, { selector: 'p:not([role=status])' })).toBeTruthy();
   });
 
   it('an unknown specialist: nothing dimmed', () => {

@@ -15,8 +15,12 @@ export function RatingBars({ stats }: { stats: ReviewStats }) {
     <dl className="w-56 grow">
       {stats.distribution.map((d) => (
         <div key={d.rating} className="flex items-center gap-s py-xs">
+          {/* Read « 5 étoiles », once: the glyph is hidden, the bar carries the
+              count, and the visible count beside it is not read again (the
+              build's review #7). */}
           <dt className="w-8 shrink-0 text-bodyMedium text-textSecondary">
-            {d.rating} ★
+            {d.rating} <span aria-hidden="true">★</span>
+            <span className="sr-only"> étoiles</span>
           </dt>
           <dd className="flex flex-1 items-center gap-s">
             <div
@@ -32,7 +36,10 @@ export function RatingBars({ stats }: { stats: ReviewStats }) {
                 style={{ width: `${d.pct}%` }}
               />
             </div>
-            <span className="w-6 shrink-0 text-right text-bodyMedium text-textSecondary">
+            <span
+              aria-hidden="true"
+              className="w-6 shrink-0 text-right text-bodyMedium text-textSecondary"
+            >
               {d.count}
             </span>
           </dd>
