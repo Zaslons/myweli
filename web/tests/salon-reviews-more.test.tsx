@@ -104,8 +104,11 @@ describe('the salon page’s « Avis » (A5w)', () => {
       page: '2',
     });
     expect(screen.getByRole('status').textContent).toBe('10 avis de plus, 20 sur 25');
+    // The element itself — `body`'s text contains every review too.
     await waitFor(() =>
-      expect(document.activeElement?.textContent).toContain('Cliente 10'),
+      expect(document.activeElement).toBe(
+        screen.getByText('Cliente 10').closest('li'),
+      ),
     );
   });
 

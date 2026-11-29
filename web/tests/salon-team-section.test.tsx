@@ -91,7 +91,8 @@ describe('« Équipe » (A5w)', () => {
     });
     expect(screen.getAllByRole('listitem')).toHaveLength(7);
     expect(screen.queryByRole('button')).toBeNull();
-    expect(document.activeElement?.textContent).toContain('Personne 6');
+    // The element itself — `body`'s text contains every name too.
+    expect(document.activeElement).toBe(screen.getAllByRole('listitem')[5]);
   });
 
   it('no team: no section', () => {
