@@ -373,14 +373,14 @@ is the owner's to make. No flag.
 ## 9. As built (2026-11-28)
 
 Branch `fix/app-client-name-legibility`, cut from `main` at `47e46cfd`,
-rebased onto `main` as it moved, last onto `645537f7`. The commits it took
-in before that one (#916, #915, #906, #917, #920) touched docs, `backend/`
-or `web/` only. The last (#921, B16.4b) changed `mobile/`'s auth mocks, which
-the new test signs in through: the gate file, the three screens' tests, the
-golden file and analyze were run again on the rebased tree (221 passed, the
-goldens skipped off Linux), and CI ran everything. The spec, the
-approval, the tests red first, one commit per screen, then the goldens. The
-hashes below are the ones the runs were made on, before the last rebase.
+rebased onto `main` each time it moved before the merge (#916, #915, #906,
+#917, #920, #921, #922). Where the commits taken in touched `mobile/`
+(#921's auth mocks, which the new test signs in through; #922's A5), the
+gate file, the three screens' tests, the golden file and analyze were run
+again on the rebased tree, green, and CI ran everything on the head it
+merged from. The spec, the approval, the tests red first, one commit per
+screen, then the goldens. The hashes below are the ones the runs were made
+on, before the rebases.
 
 - **Red first, on today's code:** 52 of 54 tests, each for a reason §2
   measured: the crush gate (the card at 1×, « Aïcha Koné » in 77 dp; the
