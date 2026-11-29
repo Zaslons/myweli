@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Module** | backend — a salon purge on the daily maintenance cron (`POST /internal/cron/maintenance`), a stamp in `ProviderAccountService.deleteAccount`, migration `0046`; then three text PRs (web, privacy policy, Play's Data safety record) |
-| **Status** | **Approved 2026-11-20: the owner answered Q1–Q6 « Approve as recommended », decisions 153–158 (§11). Built (§6.8), merged 2026-11-21 (#823, `80e65185`) and deployed the same day: revision `myweli-api-00053-5ls`, image `80e6518`, `SALON_PURGE_MODE=rehearse` (§10 step 4). Real purges are off;** each next step waits for the owner's yes (§10, §12). **Since 2026-11-21 each night's answer is logged** as one `salon_purge summary` line (§6.9: #826, `a1fe8b7f`, deployed as revision `myweli-api-00054-7lb`). Night 1 (2026-11-22) was read and matches the production count; nights 2–7 and the before/after fingerprint are owed (§6.6 step 3). *2026-11-20: production counted read-only (§6.6 step 1): 3 salons with no owner, no member row and no shared file.* An independent review against the code found 7 problems in the first draft, all folded in (§13). Decision 138 filed this item; android-play-release step 10 needs it **decided** (this spec answered), not built |
+| **Status** | **Approved 2026-11-20: the owner answered Q1–Q6 « Approve as recommended », decisions 153–158 (§11). Built (§6.8), merged 2026-11-21 (#823, `80e65185`) and deployed the same day: revision `myweli-api-00053-5ls`, image `80e6518`, `SALON_PURGE_MODE=rehearse` (§10 step 4). Real purges are off;** each next step waits for the owner's yes (§10, §12). **Since 2026-11-21 each night's answer is logged** as one `salon_purge summary` line (§6.9: #826, `a1fe8b7f`, deployed as revision `myweli-api-00054-7lb`). Nights 1–8 (2026-11-22 to 29) were read and match the production count, and the before/after fingerprint around night 8 found nothing changed: §6.6 step 3 is done (2026-11-29). Next, on the owner's yes: `execute` limited to one salon (§6.6 step 4). *2026-11-20: production counted read-only (§6.6 step 1): 3 salons with no owner, no member row and no shared file.* An independent review against the code found 7 problems in the first draft, all folded in (§13). Decision 138 filed this item; android-play-release step 10 needs it **decided** (this spec answered), not built |
 | **Owner** | the project owner: the answers, the merge, every production read, the deploy, and the switch from rehearsals to real purges, each on the owner's yes |
-| **Last updated** | 2026-11-28 |
+| **Last updated** | 2026-11-29 |
 | **PRD ref / phase** | FR-AUTH-005 [V1] (`docs/PRD.md:344`, account deletion) · V1 · gates android-play-release step 10 (decided, not built) |
 | **BACKLOG item** | B0.24 · decision 138 (and 137, 139, 140, 142, 143, 144 for what the texts say today) · touches B0.27 (photos) and B0.28 (backups) |
 | **ROADMAP entry** | [2026-11-20-deleted-owner-salon-purge-spec.md](../roadmap/entries/2026-11-20-deleted-owner-salon-purge-spec.md) |
@@ -672,8 +672,59 @@ Each step is on the owner's yes; every read is read-only.
    - **Owed, each on the owner's yes:**
      - nights 2–7 (the lines are kept 30 days);
      - the before/after fingerprint below, a read-only database read.
+
+   *Nights 2–7, read 2026-11-28 at 13:26 UTC on the owner's yes, read-only (OBSERVED by that read):*
+   - **One line a night,** 2026-11-23 to 2026-11-28 at 03:30:03–04 UTC, each 1,709 characters on one line,
+     with no `@`. Each job answered 200 (2,057–2,062 bytes, 1.8–2.9 s).
+   - **Every night ran `rehearse`,** across revisions `00054-7lb` (23), `00057-pg2` (24), `00058-tnp` (25),
+     `00059-w28` (26) and `00063-clx` (27, 28). Those were later deploys by other work, none of which
+     changed the mode.
+   - **Every night shows the same three salons with the same counts as night 1.** `unqueued` 0,
+     `wouldStartClocks` 3, `reminded` 0, nothing postponed or skipped, `listFailed` 0, `budgetHit` false.
+   - **The one change:** `queriesWouldScrub` 0 (nights 1–4) → 8 (nights 5–7), from 2026-11-26.
+     - INFERRED: Clients search texts crossing 90 days. Step 1 found 10 with a query and said none could
+       reach 90 days before 2026-11-24.
+     - Staying at 8 three nights running shows the rehearsal only counted them.
+   - **No tripwire or failure line** (`salon_purge_`) in 8 days. The control: the same query shape
+     returns the 7 summary lines.
+
+   *The fingerprint, around night 8 (2026-11-29), on the owner's « Yes, tonight », read-only:*
+   - **The tool,** `backend/tool/salon_purge_fingerprint.sql`, with its runner `salon_purge_fingerprint.py`
+     and `salon_purge_fingerprint_compare.py`.
+     - **Read-only:** `default_transaction_read_only=on`, then `BEGIN READ ONLY`, and a probe write that
+       must be refused with 25006 before anything is read.
+     - **Per salon and per whole table,** it hashes:
+       - every table with a `provider_id`, taken from the catalogue;
+       - the four child tables (booking reminders, disputes, review reports, client notes);
+       - the team feed, and MyWeli's decision log;
+       - every written reason, and every kept Clients search text.
+     - **The target set,** by the purge's own predicate.
+     - **A guard:** it refuses the read if a foreign key ties a table to a salon and nothing hashes it.
+     - **It prints** salon keys (md5 prefixes), counts, hashes and timestamps only.
+   - **Proven first on a throwaway local database:**
+     - a rehearsal → PASS, nothing changed;
+     - an owned salon's write → PASS, listed as activity in that salon;
+     - a real purge → FAIL, every table it reached named;
+     - a queue row for a target → FAIL;
+     - a new child table nothing hashes → INVALID;
+     - a session that can write → stopped by the probe, INVALID.
+   - **BEFORE** at 03:20:22–03:20:30 UTC and **AFTER** at 03:40:25–03:40:33. Both passed every guard and
+     named the same 3 targets.
+   - **Between them, night 8:** one summary line at 03:30:03 on `myweli-api-00064-dvx`, `rehearse`, with
+     the same three salons and counts, and the job's 200.
+   - **The compare: PASS, nothing changed at all.** 91 of 91 lines are identical, over the 9 salons
+     production now holds (8 on 2026-11-20):
+     - every salon's rows in each of the 26 hashed tables, and each table whole;
+     - the target set;
+     - the written reasons (0);
+     - the 10 kept search texts.
+   - **Not covered by it:** R2's objects (a rehearsal only lists them), and tables outside the purge's
+     reach (sign-in and the like).
+
+   **Step 3 is done,** 2026-11-29: 8 rehearsals read, their counts equal to step 1's, nothing due, and the
+   fingerprint unchanged. The tool is also step 5's read-back.
    - A read-only fingerprint of every salon, taken before and after one rehearsal, must be unchanged,
-     which proves the rollback.
+     which proves the rollback. *Done 2026-11-29: PASS.*
    - Nothing is due during this time, because no clock has started (§3).
 4. **Switch to `execute` with `SALON_PURGE_MAX_PER_RUN=1`**, on the owner's yes. Step 1 starts the
    clocks, and the members are told (Q4).
@@ -950,7 +1001,8 @@ Then:
        from a scanner asking for `/.env`.
    - **The next run's `salonPurge`** was read the next night (§6.6 step 3, night 1).
 5. **The rehearsal reads**, then `execute` limited to 1, then the first purge read back, then the limit
-   raised (§6.6 steps 3–5), each on the owner's yes.
+   raised (§6.6 steps 3–5), each on the owner's yes. *The reads are done (2026-11-22 to 29, and the
+   fingerprint 2026-11-29: §6.6 step 3).*
 6. **The text PRs.** They come only once `execute` is on, since a page never promises a purge that is not
    running. Each stays outside the freezes then in force: Google's reviews for `/pro/suppression-compte`
    (decision 140), Apple's for the policy. The drafts below use 90 days, under Q3 (a), Q4 (a), Q5 (a) and
@@ -1025,7 +1077,8 @@ option not taken. Q4's wording (§5.1) is still signed off in the backend PR.
       done. The rehearsal reads wait for a summary log line (§6.6 step 3); `execute` and the first purge
       wait for them. The line is built (§6.9); its deploy is the owner's yes.* *2026-11-28: the line
       deployed 2026-11-21 (#826, `myweli-api-00054-7lb`), and night 1 read 2026-11-22. Nights 2–7 and
-      the fingerprint are next.*
+      the fingerprint are next.* *2026-11-29: nights 1–8 read, and the fingerprint PASSED (§6.6 step 3,
+      done). Next: `execute` limited to 1.*
 - [ ] The three text PRs, after `execute` is on, outside the freezes.
 - [ ] Feature branches and PRs; CI green; no Claude attribution.
 
