@@ -1,0 +1,24 @@
+- 🟡 **Les répétitions de la purge sont prouvées : huit nuits lues, et l’empreinte de chaque salon avant et après une répétition n’a pas bougé ; #916 consignée comme fusionnée (backend · documentation · 2026-11-29 — BACKLOG B0.24 ; décisions 153 à 158).** Non fusionné : branche `ops/salon-purge-fingerprint`, créée depuis `main`. Aucun code du serveur ne change, rien n’est déployé : la PR ajoute un outil de lecture et la documentation. Spec : [deleted-owner-salon-purge.md](../../design/deleted-owner-salon-purge.md) §6.6 étape 3.
+  - **Les nuits 2 à 7, lues le 2026-11-28 sur le oui du propriétaire, en lecture seule :**
+    - une ligne par nuit, chaque tâche répond 200, toujours en `rehearse`, sur les révisions qui se sont succédé ;
+    - chaque nuit, les trois mêmes salons et les mêmes nombres que la première ;
+    - le seul changement : 8 textes cherchés dans « Clients » passent les 90 jours à partir du 2026-11-26. Ils sont comptés, jamais effacés, puisqu’on ne fait que répéter ;
+    - aucune ligne de fil-piège ni d’échec en 8 jours ; le contrôle : la même forme de requête trouve les 7 lignes de résumé.
+  - **L’outil,** `backend/tool/salon_purge_fingerprint.sql` avec son lanceur et sa comparaison :
+    - il lit en lecture seule, et une écriture d’essai doit être refusée avant toute lecture ;
+    - il calcule une empreinte de chaque salon dans chaque table que la purge atteint ;
+    - il refuse la lecture si une table liée à un salon lui échappe ;
+    - il n’affiche que des clés tronquées, des nombres et des empreintes.
+    - **Prouvé d’abord sur une base locale jetable :**
+      - une répétition donne PASS ;
+      - l’écriture d’un salon possédé est notée comme activité ;
+      - une vraie purge donne FAIL et nomme chaque table touchée ;
+      - une table enfant oubliée donne INVALID ;
+      - une session qui peut écrire est arrêtée.
+  - **L’empreinte, autour de la nuit 8 (2026-11-29), sur le « Yes, tonight » du propriétaire :**
+    - la lecture « avant » à 03:20 UTC et la lecture « après » à 03:40, avec la répétition entre les deux, à 03:30 (sur la révision `00064-dvx`, réponse 200) ;
+    - **PASS, rien n’a changé : 91 lignes sur 91 identiques,** pour les 9 salons de la production et chacune des 26 tables ;
+    - ce qu’elle ne couvre pas : les fichiers dans R2 (une répétition ne fait que les lister) et les tables hors de portée de la purge.
+  - **L’étape 3 du §6.6 est faite.** Il reste, sur le oui du propriétaire : `execute` limité à un salon, par une PR du manifeste et un déploiement. Cela démarre les horloges de 90 jours des trois salons ; ils n’ont aucun membre, donc aucun e-mail ne part.
+  - **Consignée comme fusionnée :** #916 (`83af1264`). Le contenu de `main` est identique à celui de la PR qu’a testé la CI, et son entrée passe au vert.
+  - **Mis à jour :** la spec (le statut, l’étape 3 du §6.6, le §10 et la définition de fini), la ligne T84 de BACKEND.md, l’élément 9 de DEPLOYMENT.md (comment prendre l’empreinte) et BACKLOG B0.24.
