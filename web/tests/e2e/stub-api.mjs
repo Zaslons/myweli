@@ -146,6 +146,69 @@ const LOGO_SALON = {
   logoUrl: 'https://cdn.stub/p1-logo.png',
 };
 
+// A5w (docs/design/salon-team-and-reviews.md §2.7): a salon with SEVEN people and 25
+// reviews, so « Équipe » folds and « Afficher plus d’avis » has pages. Its own slug,
+// for the same reason as the logo salon: every other spec's page stays as it is.
+// - « Tresses » is everyone's but Grace's; « Soin visage » is Awa's alone; Grace
+//   (a7) does no service, so her row has no « Réserver ».
+// - Its read embeds the ten newest reviews, page 1 at size 10, as the server does.
+// - `POST /__stub/avis {mode}` makes its later pages fail (`fail`), answer the
+//   first page again (`repeat`: nothing new), or its list answer 404 (`gone`);
+//   `ok` puts them back.
+const TEAM_NAMES = ['Awa', 'Binta', 'Chantal', 'Djeneba', 'Esther', 'Fanta', 'Grace'];
+const TEAM_REVIEWS = Array.from({ length: 25 }, (_, i) => ({
+  id: `re${String(i + 1).padStart(2, '0')}`,
+  providerId: 'p-equipe',
+  userId: `ue${i + 1}`,
+  userName: `Cliente ${i + 1}`,
+  rating: i < 15 ? 5 : i < 20 ? 4 : 2,
+  text: `Avis numéro ${i + 1}.`,
+  verified: true,
+  artistId: i % 2 === 0 ? 'a1' : 'a2',
+  artistName: i % 2 === 0 ? 'Awa' : 'Binta',
+  createdAt: new Date(Date.UTC(2026, 5, 30) - i * 86_400_000).toISOString(),
+}));
+const TEAM_SALON = {
+  ...JSON.parse(JSON.stringify(provider)),
+  id: 'p-equipe',
+  slug: 'equipe-et-avis',
+  name: 'Équipe et Avis',
+  // (15 × 5 + 5 × 4 + 5 × 2) / 25 = 4.2
+  rating: 4.2,
+  reviewCount: TEAM_REVIEWS.length,
+  artists: TEAM_NAMES.map((name, i) => ({
+    id: `a${i + 1}`,
+    name,
+    specialization: 'Coiffeuse',
+    providerId: 'p-equipe',
+    ...(i === 0 ? { rating: 4.8, reviewCount: 13 } : {}),
+  })),
+  services: [
+    {
+      id: 's1',
+      name: 'Tresses',
+      description: '',
+      price: 15000,
+      durationMinutes: 120,
+      providerId: 'p-equipe',
+      artistIds: ['a1', 'a2', 'a3', 'a4', 'a5', 'a6'],
+      active: true,
+    },
+    {
+      id: 's2',
+      name: 'Soin visage',
+      description: '',
+      price: 5000,
+      durationMinutes: 30,
+      providerId: 'p-equipe',
+      artistIds: ['a1'],
+      active: true,
+    },
+  ],
+  reviews: TEAM_REVIEWS.slice(0, 10),
+};
+let avisMode = 'ok';
+
 // B18 (docs/design/web-salon-page-live-fallback.md §8.1): a salon validated AFTER
 // the last build. Public by slug, NOT in `/sitemap/providers`, so the build does
 // not prerender it: before the live fallback its page was the 404 while search
@@ -1234,6 +1297,10 @@ createServer(async (req, res) => {
     }
     return json(res, 200, { validation: validationViewOf(id, 'owner'), status: doc.status });
   }
+  if (url.pathname === '/__stub/avis' && req.method === 'POST') {
+    avisMode = (await readBody(req)).mode ?? 'ok';
+    return json(res, 200, { mode: avisMode });
+  }
   if (url.pathname === '/__stub/by-slug-calls') {
     const slug = url.searchParams.get('slug') ?? '';
     return json(res, 200, { calls: bySlugCalls.get(slug) ?? 0 });
@@ -1243,7 +1310,9 @@ createServer(async (req, res) => {
     return json(res, 200, { created: bookingsByKey.get(key) ?? 0 });
   }
   if (url.pathname === '/sitemap/providers') {
-    return json(res, 200, { items: [{ slug: 'beaute-divine' }, { slug: LOGO_SALON.slug }] });
+    return json(res, 200, {
+      items: [{ slug: 'beaute-divine' }, { slug: LOGO_SALON.slug }, { slug: TEAM_SALON.slug }],
+    });
   }
   if (url.pathname === '/localities') {
     res.writeHead(200, {
@@ -1259,6 +1328,7 @@ createServer(async (req, res) => {
     bySlugCalls.set(m[1], (bySlugCalls.get(m[1]) ?? 0) + 1);
     if (m[1] === 'beaute-divine') return json(res, 200, provider);
     if (m[1] === LOGO_SALON.slug) return json(res, 200, LOGO_SALON);
+    if (m[1] === TEAM_SALON.slug) return json(res, 200, TEAM_SALON);
     if (m[1] === 'institut-acompte') return json(res, 200, depositProvider);
     if (m[1] === JUSTE_VALIDE.slug) return json(res, 200, JUSTE_VALIDE);
     return json(res, 404, { error: 'not_found' });
@@ -2484,6 +2554,24 @@ createServer(async (req, res) => {
     return json(res, 200, { status: 'reported' });
   }
   const pubReviews = url.pathname.match(/^\/providers\/([^/]+)\/reviews$/);
+  // A5w's salon: the public list as A5-api answers it — paged, newest first,
+  // the whole salon's `summary` on every page.
+  if (pubReviews && pubReviews[1] === TEAM_SALON.id) {
+    if (avisMode === 'gone') return json(res, 404, { error: 'not_found' });
+    const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
+    const size = Math.min(50, Math.max(1, Number(url.searchParams.get('pageSize')) || 20));
+    if (avisMode === 'fail' && page > 1) return json(res, 500, { error: 'server_error' });
+    const from = avisMode === 'repeat' ? 0 : (page - 1) * size;
+    const split = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+    for (const r of TEAM_REVIEWS) split[r.rating] += 1;
+    return json(res, 200, {
+      items: TEAM_REVIEWS.slice(from, from + size),
+      page,
+      pageSize: size,
+      total: TEAM_REVIEWS.length,
+      summary: { average: 4.2, count: TEAM_REVIEWS.length, distribution: split },
+    });
+  }
   if (pubReviews && !['p1', 'p2'].includes(pubReviews[1])) {
     return json(res, 404, { error: 'not_found' });
   }

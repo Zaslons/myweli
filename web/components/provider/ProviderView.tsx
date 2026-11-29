@@ -1,6 +1,6 @@
 import { addressWithCommune } from '../../lib/address';
 import type { Metadata } from 'next';
-import type { Provider } from '../../lib/api/providers';
+import type { Provider, ReviewSummary } from '../../lib/api/providers';
 import { formatFcfa } from '../../lib/format';
 import {
   breadcrumbJsonLd,
@@ -24,6 +24,8 @@ import { Hours } from './Hours';
 import { MapEmbed } from './MapEmbed';
 import { ReviewList } from './ReviewList';
 import { ServiceList } from './ServiceList';
+import { TeamSection } from './TeamSection';
+import { teamRows } from '../../lib/provider/team';
 
 /// The salon's place words come from ITS market fields (multi-pays MP3):
 /// commune/city ride the provider payload; the country display name is the
@@ -126,10 +128,14 @@ export function ProviderView({
   slug,
   preview = false,
   countryName,
+  reviewSummary = null,
 }: {
   provider: Provider;
   slug: string;
   preview?: boolean;
+  /// The whole salon's rating card (A5-api), read with the page; null = no
+  /// bars (salon-team-and-reviews.md §2.7).
+  reviewSummary?: ReviewSummary | null;
   /// The salon country's display name (tree lookup on p.countryCode);
   /// omitted → the Wave-0 fallback.
   countryName?: string | null;
@@ -139,7 +145,6 @@ export function ProviderView({
   const country = countryName ?? 'Côte d’Ivoire';
   const cat = categoryLabelFr(p.category).toLowerCase();
   const faq = buildFaq(p, country);
-  const artists = p.artists ?? [];
   const min = minActivePrice(p.services);
 
   return (
@@ -192,26 +197,11 @@ export function ProviderView({
 
         <ServiceList services={p.services ?? []} currency={p.currency} />
 
-        <BeforeAfter pairs={p.beforeAfters ?? []} />
+        {/* « Équipe » right after « Services », as in the app: the person
+            chooses what, then who (salon-team-and-reviews.md §2.2, §2.7). */}
+        <TeamSection rows={teamRows(p, slug, preview)} />
 
-        {artists.length > 0 ? (
-          <section className="px-m py-l">
-            <h2 className="text-titleLarge font-semibold text-textPrimary">Équipe</h2>
-            <ul className="mt-m flex flex-wrap gap-m text-bodyMedium">
-              {artists.map((a) => (
-                <li key={a.id}>
-                  <span className="text-textPrimary">{a.name}</span>
-                  {a.specialization ? (
-                    <span className="text-textTertiary">
-                      {' '}
-                      · {a.specialization}
-                    </span>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
+        <BeforeAfter pairs={p.beforeAfters ?? []} />
 
         <Hours availability={p.availability} />
 
@@ -224,6 +214,9 @@ export function ProviderView({
           reviewCount={p.reviewCount}
           slug={p.slug ?? ''}
           tz={p.timezone}
+          providerId={p.id}
+          summary={reviewSummary}
+          preview={preview}
         />
 
         <MapEmbed

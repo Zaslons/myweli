@@ -17,6 +17,7 @@ import { formatDateFr } from '../../lib/format';
 import { type ReviewSummary, reviewStats, statsFromSummary } from '../../lib/pro/reviews';
 import { Button } from '../Button';
 import { SkeletonRows } from '../Skeleton';
+import { RatingBars } from '../provider/RatingBars';
 
 /// « Avis » (docs/design/web-pro-reviews.md) — the pro app's ReviewsScreen,
 /// web-adapted: summary card (average + 5→1 distribution) over the review
@@ -126,40 +127,8 @@ export function AvisClient() {
                 {shownCount} avis
               </p>
             </div>
-            {/* 14 rem beside the average, else a line of its own, where it may
-                shrink to the card: `min-w-56` was 448 px at a 32 px root, and
-                the page scrolled sideways (web-report-rows-doubled-text.md §3.3).
-                No `min-w-0` needed: a flex item's automatic minimum is the
-                smaller of its width and its content's, about 128 px here. Not
-                `flex-1`: its 0 % basis would never send the list to its own
-                line. */}
-            <dl className="w-56 grow">
-              {stats.distribution.map((d) => (
-                <div key={d.rating} className="flex items-center gap-s py-xs">
-                  <dt className="w-8 shrink-0 text-bodyMedium text-textSecondary">
-                    {d.rating} ★
-                  </dt>
-                  <dd className="flex flex-1 items-center gap-s">
-                    <div
-                      className="h-2 flex-1 overflow-hidden rounded-pill bg-surface"
-                      role="progressbar"
-                      aria-label={`${d.rating} étoiles`}
-                      aria-valuenow={d.count}
-                      aria-valuemin={0}
-                      aria-valuemax={stats.count}
-                    >
-                      <div
-                        className="h-full rounded-pill bg-primary"
-                        style={{ width: `${d.pct}%` }}
-                      />
-                    </div>
-                    <span className="w-6 shrink-0 text-right text-bodyMedium text-textSecondary">
-                      {d.count}
-                    </span>
-                  </dd>
-                </div>
-              ))}
-            </dl>
+            {/* The bars are shared with the salon page's « Avis » (A5w). */}
+            <RatingBars stats={stats} />
           </Card>
 
           {/* Review cards */}

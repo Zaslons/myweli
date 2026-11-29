@@ -11,6 +11,7 @@ export type Provider = components['schemas']['Provider'];
 export type Service = components['schemas']['Service'];
 export type Review = components['schemas']['Review'];
 export type Artist = components['schemas']['Artist'];
+export type ReviewSummary = components['schemas']['ReviewSummary'];
 
 /// Public provider read by slug (web M1 endpoint). `null` for a real 404 only,
 /// so the page can `notFound()`. Any other failure is [unreadable]: it used to
@@ -29,6 +30,36 @@ export async function getProviderBySlug(slug: string): Promise<Provider | null> 
     cause = e;
   }
   return unreadable(`GET /providers/by-slug/${slug}`, null, cause);
+}
+
+/// The salon's WHOLE rating card — average, count, 5 → 1 split — which the
+/// public review list carries since A5-api (docs/design/salon-team-and-
+/// reviews.md §2.7, §3). Asked for one review, only for `summary`.
+///
+/// **It fails open.** A server before A5-api sends no `summary`, and any read
+/// that fails answers `null`: the page shows no bars. Never [unreadable],
+/// which throws in a production build and would stop every salon page from
+/// building for want of a histogram.
+export async function getPublicReviewSummary(
+  providerId: string,
+): Promise<ReviewSummary | null> {
+  try {
+    const { data } = await api.GET('/providers/{id}/reviews', {
+      params: { path: { id: providerId }, query: { page: 1, pageSize: 1 } },
+    });
+    const s = data?.summary;
+    // Each field the bars read, or no bars: a summary without its split
+    // would throw while the page is generated (the build's review #8).
+    return s &&
+      typeof s.count === 'number' &&
+      typeof s.average === 'number' &&
+      s.distribution != null &&
+      typeof s.distribution === 'object'
+      ? s
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 /// A list read: the answer's `items`, or [unreadable]. A real empty list is

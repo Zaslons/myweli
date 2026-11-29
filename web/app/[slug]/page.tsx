@@ -9,7 +9,10 @@ import {
   providerMetadata,
 } from '../../components/provider/ProviderView';
 import { countryName, getLocalityTree } from '../../lib/api/localities';
-import { getProviderBySlug } from '../../lib/api/providers';
+import {
+  getProviderBySlug,
+  getPublicReviewSummary,
+} from '../../lib/api/providers';
 import { parseFlatLanding } from '../../lib/landing';
 import { parseFlatServiceLanding } from '../../lib/service-landing';
 import { staticSalonSlugs } from '../../lib/salon-fallback';
@@ -99,12 +102,17 @@ export default async function SlugPage({
 
   const provider = await getProviderBySlug(params.slug);
   if (provider) {
-    const tree = await getLocalityTree();
+    const [tree, reviewSummary] = await Promise.all([
+      getLocalityTree(),
+      // Fails open: no summary is no bars, never a page that cannot build.
+      getPublicReviewSummary(provider.id),
+    ]);
     return (
       <ProviderView
         provider={provider}
         slug={params.slug}
         countryName={countryName(tree, provider.countryCode)}
+        reviewSummary={reviewSummary}
       />
     );
   }
