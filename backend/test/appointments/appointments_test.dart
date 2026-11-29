@@ -35,17 +35,50 @@ class _MockRequestContext extends Mock implements RequestContext {}
 class _MockAuth extends Mock implements AuthRepository {}
 
 /// A future Mon–Sat at [hour]:00 UTC — an open slot in the seed schedule.
-DateTime _slotAt(int hour) {
-  final now = DateTime.now().toUtc();
+///
+/// Today + 7 days, moved off a Sunday: 7 days + [hour] away on six days of the
+/// week, but 8 days + [hour] on a Sunday. Its distance from now is not a
+/// constant, so a window tested against it must be DERIVED from it
+/// ([_noticeCovering]) — a fixed 8-day notice missed it every Sunday from
+/// 00:00 to 09:00 UTC (docs/design/backend-a14d-notice-fixture.md).
+DateTime _slotAt(int hour, {DateTime? now}) {
+  final today = (now ?? DateTime.now()).toUtc();
   var d = DateTime.utc(
-    now.year,
-    now.month,
-    now.day,
+    today.year,
+    today.month,
+    today.day,
   ).add(const Duration(days: 7));
   while (d.weekday == DateTime.sunday) {
     d = d.add(const Duration(days: 1));
   }
   return DateTime.utc(d.year, d.month, d.day, hour);
+}
+
+/// A minimum notice that [slot] falls inside, seen from [now], whatever the
+/// weekday and the hour: the minutes until it, plus a day.
+int _noticeCovering(DateTime slot, DateTime now) =>
+    slot.difference(now).inMinutes + 24 * 60;
+
+/// Every hour of the coming week, Sunday 00:00 UTC first, plus the edges of
+/// the window a fixed notice missed: Sunday 00:24, 08:59:59.999 and 09:00
+/// exactly (main's run 46204548149 failed at 00:04 UTC on 2026-11-29), and
+/// Saturday 23:59:59.999. Anchored to the NEXT Sunday so every instant, and
+/// every slot derived from it, is in the real future: the tokens and the slot
+/// gate keep the wall clock.
+List<DateTime> _aWeekOfInstants() {
+  final now = DateTime.now().toUtc();
+  var sunday = DateTime.utc(now.year, now.month, now.day + 1);
+  while (sunday.weekday != DateTime.sunday) {
+    sunday = sunday.add(const Duration(days: 1));
+  }
+  const ms = Duration(milliseconds: 1);
+  return [
+    for (var h = 0; h < 7 * 24; h++) sunday.add(Duration(hours: h)),
+    sunday.add(const Duration(minutes: 24)),
+    sunday.add(const Duration(hours: 9) - ms),
+    sunday.add(const Duration(hours: 9)),
+    sunday.add(const Duration(days: 7) - ms),
+  ];
 }
 
 void main() {
@@ -267,7 +300,9 @@ void main() {
           userId: 'u',
           providerId: 'provider1',
           serviceIds: const ['service1'],
-          appointmentDateTime: _slotAt(9), // the file-wide fixture: 7 days out
+          // The file-wide fixture is 7 or 8 days out: past a 3-day horizon
+          // whatever the weekday, so no clock is pinned here.
+          appointmentDateTime: _slotAt(9),
         );
         expect(r.ok, isFalse);
         expect(
@@ -279,21 +314,43 @@ void main() {
       },
     );
 
-    test('A14d: booking inside the notice says too_soon', () async {
+    test('A14d: booking inside the notice says too_soon — at every hour of the '
+        'week, Sunday included', () async {
+      // Until 2026-11-29 this set a FIXED 8-day notice against `_slotAt(9)`.
+      // On a Sunday that slot is the Monday after next, 8 days + 9 h out, so
+      // from Sunday 00:00 to 09:00 UTC it sat OUTSIDE the notice and the
+      // booking went through: main's required check failed at 00:04 UTC
+      // (run 46204548149) and blocked every merge. Now the notice is derived
+      // from the slot, and the service clock is pinned at each instant of a
+      // week — the weekday and the hour are swept, not left to the day CI
+      // happens to run.
       final avail = (await providers.byId('provider1'))!['availability'] as Map;
       final restore = avail['minimumNoticeMinutes'];
       addTearDown(() => avail['minimumNoticeMinutes'] = restore);
-      // 8 days of notice pushes past the 7-day fixture.
-      avail['minimumNoticeMinutes'] = 8 * 24 * 60;
 
-      final r = await booking.book(
-        userId: 'u',
-        providerId: 'provider1',
-        serviceIds: const ['service1'],
-        appointmentDateTime: _slotAt(9),
-      );
-      expect(r.ok, isFalse);
-      expect(r.error, 'too_soon');
+      final instants = _aWeekOfInstants();
+      expect(instants.first.weekday, DateTime.sunday, reason: 'not vacuous');
+      final missed = <String>[];
+      for (final now in instants) {
+        final slot = _slotAt(9, now: now);
+        avail['minimumNoticeMinutes'] = _noticeCovering(slot, now);
+        final r =
+            await BookingService(
+              providers,
+              appts,
+              SlotService(providers, appts),
+              clock: () => now,
+            ).book(
+              userId: 'u',
+              providerId: 'provider1',
+              serviceIds: const ['service1'],
+              appointmentDateTime: slot,
+            );
+        if (r.error != 'too_soon') {
+          missed.add('$now (weekday ${now.weekday}) → ${r.error ?? 'booked'}');
+        }
+      }
+      expect(missed, isEmpty);
     });
 
     test(
@@ -310,7 +367,7 @@ void main() {
         expect(
           r.ok,
           isTrue,
-          reason: 'the fixture is 7 days out, well inside 365',
+          reason: 'the fixture is 7 or 8 days out, well inside 365',
         );
       },
     );
@@ -513,20 +570,41 @@ void main() {
           avail['minimumNoticeMinutes'] = restoreN;
         });
 
-        avail['bookingHorizonDays'] = 3;
-        final far = await list.onRequest(
-          ctx(bookReq(accessA, bookBody(_slotAt(9)))),
-        );
-        expect(far.statusCode, HttpStatus.conflict);
-        expect((await jsonOf(far))['error'], 'beyond_horizon');
+        // Pinned at every instant of a week, like the service test above: this
+        // one went red with it on 2026-11-29 (a 201 where 409 was expected).
+        final missed = <String>[];
+        for (final now in _aWeekOfInstants()) {
+          booking = BookingService(
+            providers,
+            appts,
+            SlotService(providers, appts),
+            clock: () => now,
+          );
+          final slot = _slotAt(9, now: now);
 
-        avail['bookingHorizonDays'] = restoreH;
-        avail['minimumNoticeMinutes'] = 8 * 24 * 60;
-        final soon = await list.onRequest(
-          ctx(bookReq(accessA, bookBody(_slotAt(9)))),
-        );
-        expect(soon.statusCode, HttpStatus.conflict);
-        expect((await jsonOf(soon))['error'], 'too_soon');
+          avail['bookingHorizonDays'] = 3;
+          avail['minimumNoticeMinutes'] = restoreN;
+          final far = await list.onRequest(
+            ctx(bookReq(accessA, bookBody(slot))),
+          );
+          final farCode = (await jsonOf(far))['error'];
+          if (far.statusCode != HttpStatus.conflict ||
+              farCode != 'beyond_horizon') {
+            missed.add('$now far → ${far.statusCode} $farCode');
+          }
+
+          avail['bookingHorizonDays'] = restoreH;
+          avail['minimumNoticeMinutes'] = _noticeCovering(slot, now);
+          final soon = await list.onRequest(
+            ctx(bookReq(accessA, bookBody(slot))),
+          );
+          final soonCode = (await jsonOf(soon))['error'];
+          if (soon.statusCode != HttpStatus.conflict ||
+              soonCode != 'too_soon') {
+            missed.add('$now soon → ${soon.statusCode} $soonCode');
+          }
+        }
+        expect(missed, isEmpty);
       },
     );
 
