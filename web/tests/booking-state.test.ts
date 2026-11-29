@@ -92,6 +92,14 @@ describe('entry-point orderings (nextSection)', () => {
     expect(nextSection(s, true)).toBe('artist');
   });
 
+  it('a dropped specialist opens « Spécialiste », whatever the entry point (A5w review #3)', () => {
+    // Time first, no slot yet: the hub would stay on « Date et heure », and the
+    // line that says who was dropped lives in the « Spécialiste » card.
+    const s = { ...initialHubState(), entryPoint: 'time' as const, droppedArtistId: 'a2' };
+    expect(nextSection(s, true)).toBe('artist');
+    // The control: without the drop, the same state stays on the time.
+    expect(nextSection({ ...s, droppedArtistId: null }, true)).toBe('time');
+  });
   it('no artists in the salon → the artist stop is skipped', () => {
     let s = initialHubState();
     s = toggleService(s, salon, 's1');

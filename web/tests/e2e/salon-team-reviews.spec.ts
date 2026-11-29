@@ -64,6 +64,9 @@ test('a later page that fails: « Impossible d’afficher la suite. », and « R
   await avis.getByRole('button', { name: 'Afficher plus d’avis' }).click();
   await expect(avis.getByRole('alert')).toHaveText('Impossible d’afficher la suite.');
   await expect(avis.getByRole('listitem')).toHaveCount(10);
+  // The busy button let the focus go; it lands back on « Réessayer » — only a
+  // browser drops it, so only this suite can see it (the build's review #2).
+  await expect(avis.getByRole('button', { name: 'Réessayer' })).toBeFocused();
   await request.post(`${STUB}/__stub/avis`, { data: { mode: 'ok' } });
   await avis.getByRole('button', { name: 'Réessayer' }).click();
   await expect(avis.getByRole('listitem')).toHaveCount(20);
@@ -74,8 +77,23 @@ test('the salon gone while its page was open: its sentence, no retry', async ({ 
   await request.post(`${STUB}/__stub/avis`, { data: { mode: 'gone' } });
   const avis = page.locator('section', { has: page.getByRole('heading', { name: /^Avis \(25\)$/ }) });
   await avis.getByRole('button', { name: 'Afficher plus d’avis' }).click();
-  await expect(avis.getByText('Ce salon n’est plus disponible sur MyWeli.')).toBeVisible();
+  // Said by the status region, and shown as a line that takes the focus.
+  await expect(avis.getByRole('status')).toHaveText('Ce salon n’est plus disponible sur MyWeli.');
+  const gone = avis.locator('p:not([role=status])', { hasText: 'Ce salon n’est plus disponible sur MyWeli.' });
+  await expect(gone).toBeVisible();
+  await expect(gone).toBeFocused();
   await expect(avis.getByRole('button', { name: /Afficher plus|Réessayer/ })).toHaveCount(0);
+});
+
+test('a page that brings nothing new: said, and the focus back on the button', async ({ page, request }) => {
+  await page.goto(PAGE);
+  await request.post(`${STUB}/__stub/avis`, { data: { mode: 'repeat' } });
+  const avis = page.locator('section', { has: page.getByRole('heading', { name: /^Avis \(25\)$/ }) });
+  const more = avis.getByRole('button', { name: 'Afficher plus d’avis' });
+  await more.click();
+  await expect(avis.getByRole('status')).toHaveText('Aucun avis de plus, 10 sur 25');
+  await expect(avis.getByRole('listitem')).toHaveCount(10);
+  await expect(more).toBeFocused();
 });
 
 test('axe: the page with the team unfolded and a page of reviews more', async ({ page }) => {

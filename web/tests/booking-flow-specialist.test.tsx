@@ -111,10 +111,14 @@ describe('a specialist chosen first, in the funnel (A5w)', () => {
       fireEvent.click(screen.getByRole('radio', { name: /^Binta/ }));
     });
     await openCard(SERVICES);
+    // The regions on the page before the drop: the one that says it must be
+    // one of them, or its text lands with it and is not read (WEB-SYSTEM §7).
+    const before = new Set(screen.getAllByRole('status'));
     await act(async () => {
       fireEvent.click(box('Tous les cheveux'));
     });
     await waitFor(() => expect(saidBy()).toHaveLength(1));
+    expect(before.has(saidBy()[0])).toBe(true);
     expect(screen.getByText(SAID, { selector: 'p:not([role=status])' })).toBeTruthy();
   });
 

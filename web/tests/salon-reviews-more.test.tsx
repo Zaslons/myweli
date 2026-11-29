@@ -66,6 +66,15 @@ describe('the salon page’s « Avis » (A5w)', () => {
     const bars = screen.getAllByRole('progressbar');
     expect(bars).toHaveLength(5);
     expect(screen.getByRole('progressbar', { name: '2 étoiles' }).getAttribute('aria-valuenow')).toBe('5');
+    // Read once, « 2 étoiles, 5 avis »: the bar says both; what is drawn beside
+    // it is hidden (§2.9; the build's review #7).
+    const two = screen.getByRole('progressbar', { name: '2 étoiles' });
+    expect(two.getAttribute('aria-valuetext')).toBe('5 avis');
+    // The bar's own row (`flex-1` is another class: this is the row's div).
+    const row = two.closest('div.flex')!;
+    expect(row.querySelector('dt')!.textContent).toBe('2 ★');
+    expect(row.querySelector('dt')!.getAttribute('aria-hidden')).toBe('true');
+    expect(two.nextElementSibling?.getAttribute('aria-hidden')).toBe('true');
   });
 
   it('no summary (a server before A5-api): no bars, the salon’s own figures', () => {
@@ -142,6 +151,10 @@ describe('the salon page’s « Avis » (A5w)', () => {
     });
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Impossible d’afficher la suite.'));
     expect(screen.getAllByText(/^Avis \d+$/)).toHaveLength(10);
+    // On « Réessayer », from the page (the e2e proves a browser drops it there).
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Réessayer' })),
+    );
     fail = false;
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
@@ -162,11 +175,10 @@ describe('the salon page’s « Avis » (A5w)', () => {
         'Ce salon n’est plus disponible sur MyWeli.',
       ),
     );
-    expect(
-      screen.getByText('Ce salon n’est plus disponible sur MyWeli.', {
-        selector: 'p:not([role=status])',
-      }),
-    ).toBeTruthy();
+    const gone = screen.getByText('Ce salon n’est plus disponible sur MyWeli.', {
+      selector: 'p:not([role=status])',
+    });
+    await waitFor(() => expect(document.activeElement).toBe(gone));
     expect(screen.queryByRole('button', { name: /Réessayer|Afficher plus/ })).toBeNull();
   });
 
@@ -197,6 +209,55 @@ describe('the salon page’s « Avis » (A5w)', () => {
     }
     await waitFor(() => expect(screen.getAllByText(/^Avis \d+$/)).toHaveLength(25));
     expect(screen.queryByRole('button', { name: 'Afficher plus d’avis' })).toBeNull();
+  });
+
+  it('a page of repeats: « Aucun avis de plus », the focus on the button (review #2)', async () => {
+    api({ 2: ok(ten) });
+    list();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Afficher plus d’avis' }));
+    });
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toBe('Aucun avis de plus, 10 sur 25'),
+    );
+    expect(screen.getAllByText(/^Avis \d+$/)).toHaveLength(10);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'Afficher plus d’avis' }),
+      ),
+    );
+  });
+
+  it('the heading follows the newest total (§2.8; the build’s review #6)', async () => {
+    api({ 2: ok(Array.from({ length: 10 }, (_, i) => r(10 + i)), 26) });
+    list();
+    expect(screen.getByRole('heading', { name: 'Avis (25)' })).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Afficher plus d’avis' }));
+    });
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Avis (26)' })).toBeTruthy());
+    expect(screen.getByRole('status').textContent).toBe('10 avis de plus, 20 sur 26');
+  });
+
+  it('a focus moved during the load stays where the person put it (A4w’s rule; review #2)', async () => {
+    let release: (r: Response) => void = () => {};
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>((done) => (release = done))),
+    );
+    list();
+    const button = screen.getByRole('button', { name: 'Afficher plus d’avis' });
+    button.focus();
+    await act(async () => {
+      fireEvent.click(button);
+    });
+    const elsewhere = screen.getByText('Cliente 3').closest('li')!;
+    elsewhere.focus();
+    await act(async () => {
+      release(ok(Array.from({ length: 10 }, (_, i) => r(10 + i))));
+    });
+    await waitFor(() => expect(screen.getAllByText(/^Avis \d+$/)).toHaveLength(20));
+    expect(document.activeElement).toBe(elsewhere);
   });
 
   it('everything already shown, or the owner’s « Aperçu »: no button', () => {

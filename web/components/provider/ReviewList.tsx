@@ -73,7 +73,7 @@ export function ReviewList({
   // twice still lands (the build's review #2).
   const [landing, setLanding] = useState<{
     n: number;
-    to: 'new' | 'retry' | 'gone' | null;
+    to: 'new' | 'button' | 'gone' | null;
     id?: string;
   }>({ n: 0, to: null });
   const moreButton = useRef<HTMLButtonElement>(null);
@@ -81,7 +81,8 @@ export function ReviewList({
   const items = useRef(new Map<string, HTMLLIElement>());
 
   // After a read the keyboard continues where it makes sense — the first new
-  // review, « Réessayer », the salon-gone sentence — but only if the person
+  // review, the button (« Réessayer », or nothing new), the salon-gone
+  // sentence — but only if the person
   // has not moved the focus meanwhile: it is on the button, or on the page
   // because the busy button let it go (A4w's rule, RechercheClient.tsx).
   useEffect(() => {
@@ -89,7 +90,7 @@ export function ReviewList({
     const target =
       landing.to === 'new'
         ? (items.current.get(landing.id ?? '') ?? null)
-        : landing.to === 'retry'
+        : landing.to === 'button'
           ? moreButton.current
           : goneLine.current;
     const active = document.activeElement;
@@ -114,7 +115,7 @@ export function ReviewList({
     }
     if (r.kind === 'failed') {
       setMore('failed');
-      setLanding((l) => ({ n: l.n + 1, to: 'retry' }));
+      setLanding((l) => ({ n: l.n + 1, to: 'button' }));
       return;
     }
     const merged = appendReviews(shown, r.items);
@@ -129,10 +130,12 @@ export function ReviewList({
         ? `${added} avis de plus, ${merged.length} sur ${r.total}`
         : `Aucun avis de plus, ${merged.length} sur ${r.total}`,
     );
+    // Nothing new (a page of repeats): back on the button, if it is still
+    // there, rather than on the page the busy button let it go to.
     setLanding((l) =>
       added > 0
         ? { n: l.n + 1, to: 'new', id: merged[shown.length].id }
-        : { n: l.n + 1, to: null },
+        : { n: l.n + 1, to: 'button' },
     );
   }
 

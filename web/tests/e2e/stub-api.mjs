@@ -152,8 +152,9 @@ const LOGO_SALON = {
 // - « Tresses » is everyone's but Grace's; « Soin visage » is Awa's alone; Grace
 //   (a7) does no service, so her row has no « Réserver ».
 // - Its read embeds the ten newest reviews, page 1 at size 10, as the server does.
-// - `POST /__stub/avis {mode}` makes its later pages fail (`fail`) or its list
-//   answer 404 (`gone`); `ok` puts them back.
+// - `POST /__stub/avis {mode}` makes its later pages fail (`fail`), answer the
+//   first page again (`repeat`: nothing new), or its list answer 404 (`gone`);
+//   `ok` puts them back.
 const TEAM_NAMES = ['Awa', 'Binta', 'Chantal', 'Djeneba', 'Esther', 'Fanta', 'Grace'];
 const TEAM_REVIEWS = Array.from({ length: 25 }, (_, i) => ({
   id: `re${String(i + 1).padStart(2, '0')}`,
@@ -2560,10 +2561,11 @@ createServer(async (req, res) => {
     const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
     const size = Math.min(50, Math.max(1, Number(url.searchParams.get('pageSize')) || 20));
     if (avisMode === 'fail' && page > 1) return json(res, 500, { error: 'server_error' });
+    const from = avisMode === 'repeat' ? 0 : (page - 1) * size;
     const split = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
     for (const r of TEAM_REVIEWS) split[r.rating] += 1;
     return json(res, 200, {
-      items: TEAM_REVIEWS.slice((page - 1) * size, page * size),
+      items: TEAM_REVIEWS.slice(from, from + size),
       page,
       pageSize: size,
       total: TEAM_REVIEWS.length,
