@@ -374,7 +374,8 @@ is the owner's to make. No flag.
 
 Branch `fix/app-client-name-legibility`, cut from `main` at `47e46cfd`,
 rebased onto `main` each time it moved before the merge (#916, #915, #906,
-#917, #920, #921, #922). Where the commits taken in touched `mobile/`
+#917, #920, #921, #922, #924, #919, #925 — the last the Sunday test fix,
+which the merge waited for). Where the commits taken in touched `mobile/`
 (#921's auth mocks, which the new test signs in through; #922's A5), the
 gate file, the three screens' tests, the golden file and analyze were run
 again on the rebased tree, green, and CI ran everything on the head it
