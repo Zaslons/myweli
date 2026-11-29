@@ -255,6 +255,9 @@ void main() {
         'lib/screens/admin/admin_moderation_screen.dart',
         'lib/screens/provider/reviews/reviews_screen.dart',
         'lib/widgets/review/review_tile.dart',
+        // A5: the « Avis » card's head star and each bar's star — glyphs; the
+        // bars themselves are `gold` (salon-team-and-reviews.md §5).
+        'lib/widgets/review/review_summary_card.dart',
         'lib/widgets/review/submit_review_sheet.dart',
       };
       final users = dartFiles

@@ -36,6 +36,7 @@ void main() {
         SignInReason.profile.line,
         'Connectez-vous pour modifier votre profil.',
       );
+      expect(SignInReason.report.line, 'Connectez-vous pour signaler un avis.');
       expect(
         SignInReason.sessionEnded.line,
         'Votre session a expiré. Reconnectez-vous.',

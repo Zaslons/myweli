@@ -22,17 +22,19 @@ import '../../providers/auth_provider.dart';
 import '../../providers/favorites_provider.dart';
 import '../../providers/provider_provider.dart';
 import '../../widgets/booking/compact_appointment_tile.dart';
+import '../../widgets/common/app_button.dart';
 import '../../widgets/common/app_card.dart';
 import '../../widgets/common/app_rating.dart';
 import '../../widgets/common/app_skeleton.dart';
 import '../../widgets/common/app_snack_bar.dart';
-import '../../widgets/common/confirm_dialog.dart';
 import '../../widgets/common/salon_unavailable_view.dart';
 import '../../widgets/common/section_heading.dart';
 import '../../widgets/common/timed_cached_image.dart';
 import '../../widgets/provider/heart_after_sign_in.dart';
 import '../../widgets/providers/before_after_section.dart';
 import '../../widgets/providers/salon_location_preview.dart';
+import '../../widgets/providers/salon_team_section.dart';
+import '../../widgets/review/report_review_flow.dart';
 import '../../widgets/review/review_tile.dart';
 import '../../widgets/review/submit_review_sheet.dart';
 
@@ -198,39 +200,6 @@ class _ProviderDetailScreenState extends State<ProviderDetailScreen> {
       }
     }
     return lines;
-  }
-
-  /// « Signaler » (FR-REV-005, parity 2.14): optional reason → POST report.
-  Future<void> _reportReview(String reviewId) async {
-    final auth = Provider.of<AuthProvider>(context, listen: false);
-    if (!auth.isAuthenticated) {
-      AppSnackBar.show(context, 'Connectez-vous pour signaler un avis.');
-      return;
-    }
-    // The reason is optional, so `null` (cancel) is the only stop signal —
-    // and the dialog owns its controller, which this one used to leak.
-    final reason = await showInputDialog(
-      context,
-      title: 'Signaler cet avis ?',
-      confirmLabel: 'Signaler',
-      field: const ConfirmField(
-        hint: 'Raison (optionnel)',
-        isRequired: false,
-        maxLength: 500,
-      ),
-    );
-    if (reason == null || !mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
-    final ok = await Provider.of<ProviderProvider>(
-      context,
-      listen: false,
-    ).reportReview(reviewId, reason: reason);
-    AppSnackBar.outcomeOn(
-      messenger,
-      ok: ok,
-      success: 'Merci. Notre équipe va examiner cet avis.',
-      error: 'Le signalement a échoué. Réessayez.',
-    );
   }
 
   /// « Voir sur la carte » — the location preview and the address row
@@ -657,7 +626,7 @@ class _ProviderDetailScreenState extends State<ProviderDetailScreen> {
                           firstChild: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              if (p.services.isEmpty)
+                              if (p.activeServices.isEmpty)
                                 Padding(
                                   padding: const EdgeInsets.only(
                                     bottom: AppTheme.spacingM,
@@ -670,7 +639,9 @@ class _ProviderDetailScreenState extends State<ProviderDetailScreen> {
                                   ),
                                 )
                               else
-                                ...p.services.map(
+                                // Active services only (§1): the website hides
+                                // the others and the server refuses them.
+                                ...p.activeServices.map(
                                   (service) => _ServiceTile(
                                     service: service,
                                     currency: p.currency,
@@ -683,7 +654,7 @@ class _ProviderDetailScreenState extends State<ProviderDetailScreen> {
                               vertical: AppTheme.spacingS,
                             ),
                             child: Text(
-                              '${p.services.length} service${p.services.length > 1 ? 's' : ''} • Voir les tarifs',
+                              '${p.activeServices.length} service${p.activeServices.length > 1 ? 's' : ''} • Voir les tarifs',
                               style: AppTextStyles.bodySmall.copyWith(
                                 color: AppColors.textTertiary,
                               ),
@@ -691,6 +662,26 @@ class _ProviderDetailScreenState extends State<ProviderDetailScreen> {
                           ),
                         ),
                       ),
+
+                      // Section: Équipe — who works there, each person leading
+                      // to the booking with them chosen (salon-team-and-
+                      // reviews.md §2.2, decision 277). After « Services »: the
+                      // person chooses what, then who. In the « Aperçu » the
+                      // rows show without « Réserver », as its disabled bar.
+                      if (p.artists.isNotEmpty)
+                        _SectionCard(
+                          title: 'Équipe',
+                          child: SalonTeamSection(
+                            artists: p.artists,
+                            services: p.activeServices,
+                            onBook: widget.preview
+                                ? null
+                                : (artist) => context.push(
+                                    '/booking?providerId=${p.id}'
+                                    '&artistId=${Uri.encodeQueryComponent(artist.id)}',
+                                  ),
+                          ),
+                        ),
 
                       // Section: Contact
                       _SectionCard(
@@ -1043,11 +1034,34 @@ class _ProviderDetailScreenState extends State<ProviderDetailScreen> {
                                       ),
                                       child: ReviewTile(
                                         review: review,
-                                        onReport: () =>
-                                            _reportReview(review.id),
+                                        // None in the « Aperçu »: MyWeli Pro
+                                        // has no client sign-in (§2.6, §5).
+                                        onReport: widget.preview
+                                            ? null
+                                            : () => reportReviewFlow(
+                                                context,
+                                                reviewId: review.id,
+                                              ),
                                       ),
                                     ),
                                   ),
+                            ],
+                            // « Voir les N avis » (§2.3, decision 279) while
+                            // the salon has more than the five shown. Not in
+                            // the « Aperçu »: its read embeds no review, and
+                            // the screen is a client route.
+                            if (!widget.preview &&
+                                p.reviewCount >
+                                    (p.reviews.length < 5
+                                        ? p.reviews.length
+                                        : 5)) ...[
+                              const SizedBox(height: AppTheme.spacingS),
+                              AppButton(
+                                text: 'Voir les ${p.reviewCount} avis',
+                                type: AppButtonType.secondary,
+                                onPressed: () =>
+                                    context.push('/provider/${p.id}/avis'),
+                              ),
                             ],
                             if (!widget.preview)
                               Consumer2<AuthProvider, AppointmentProvider>(

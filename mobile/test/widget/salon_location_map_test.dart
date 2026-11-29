@@ -885,7 +885,12 @@ void main() {
         2,
         reason: 'A once, B once — A’s own copy, not a third read',
       );
-      final book = find.text('Réserver');
+      // The bar's « Réserver » — since A5 each team row says it too
+      // (salon-team-and-reviews.md §2.2).
+      final book = find.ancestor(
+        of: find.text('Réserver'),
+        matching: find.byWidgetPredicate((w) => w is ElevatedButton),
+      );
       expect(book, findsOneWidget);
       await tester.tap(book);
       await frames(tester);

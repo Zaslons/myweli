@@ -107,9 +107,80 @@ void main() {
         token: null,
       ).getProviderReviews(SalonId('provider1'), page: 2);
       expect(res.success, isTrue);
-      expect(res.data!.single.serviceName, 'Coupe');
+      expect(res.data!.items.single.serviceName, 'Coupe');
+      expect(res.data!.total, 1);
+      expect(res.data!.page, 2);
+      // A server before A5-api sends no summary: the page still reads.
+      expect(res.data!.summary, isNull);
     },
   );
+
+  // A5 (salon-team-and-reviews.md §3): the page, the whole salon's summary,
+  // and the three failures the salon list already tells apart.
+  group('getProviderReviews — the page and its failures', () {
+    test('reads summary when A5-api sends it', () async {
+      final client = MockClient(
+        (req) async => http.Response(
+          jsonEncode({
+            'items': [_reviewJson()],
+            'total': 45,
+            'page': 1,
+            'pageSize': 20,
+            'summary': {
+              'average': 4.3,
+              'count': 45,
+              'distribution': {'5': 25, '4': 15, '3': 0, '2': 5, '1': 0},
+            },
+          }),
+          200,
+        ),
+      );
+      final res = await _service(
+        client,
+        token: null,
+      ).getProviderReviews(SalonId('provider1'));
+      expect(res.data!.summary!.average, 4.3);
+      expect(res.data!.summary!.count, 45);
+      expect(res.data!.summary!.distribution[2], 5);
+      expect(res.data!.hasMore, isTrue);
+    });
+
+    test('nothing answered → « Pas de connexion », code network', () async {
+      final client = MockClient(
+        (req) async => throw const SocketExceptionLike('down'),
+      );
+      final res = await _service(
+        client,
+        token: null,
+      ).getProviderReviews(SalonId('provider1'));
+      expect(res.success, isFalse);
+      expect(res.code, 'network');
+    });
+
+    test('a salon no longer public → not_found', () async {
+      final client = MockClient(
+        (req) async => http.Response('{"error":"not_found"}', 404),
+      );
+      final res = await _service(
+        client,
+        token: null,
+      ).getProviderReviews(SalonId('gone'));
+      expect(res.success, isFalse);
+      expect(res.code, 'not_found');
+    });
+
+    test('an answer that does not read → unreadable, never a throw', () async {
+      final client = MockClient(
+        (req) async => http.Response('<html>portail</html>', 200),
+      );
+      final res = await _service(
+        client,
+        token: null,
+      ).getProviderReviews(SalonId('provider1'));
+      expect(res.success, isFalse);
+      expect(res.code, 'unreadable');
+    });
+  });
 
   test(
     'reportReview POSTs /reviews/{id}/report with the trimmed reason',
@@ -134,4 +205,11 @@ void main() {
     expect(res.success, isFalse);
     expect(res.error, contains('Connectez-vous'));
   });
+}
+
+/// What a dead network throws through `http` (any exception: the service
+/// catches them all and says « Pas de connexion »).
+class SocketExceptionLike implements Exception {
+  const SocketExceptionLike(this.message);
+  final String message;
 }

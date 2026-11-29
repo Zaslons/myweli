@@ -9,6 +9,7 @@ import 'package:myweli/models/api_response.dart';
 import 'package:myweli/models/provider.dart';
 import 'package:myweli/models/provider_page.dart';
 import 'package:myweli/models/review.dart';
+import 'package:myweli/models/review_page.dart';
 import 'package:myweli/providers/favorites_provider.dart';
 import 'package:myweli/providers/provider_provider.dart';
 import 'package:myweli/services/interfaces/favorites_service_interface.dart';
@@ -1022,11 +1023,13 @@ class _Reviews implements ReviewServiceInterface {
       : ApiResponse.success(stored ?? review);
 
   @override
-  Future<ApiResponse<List<Review>>> getProviderReviews(
+  Future<ApiResponse<ReviewPage>> getProviderReviews(
     SalonId providerId, {
     int page = 1,
     int pageSize = 20,
-  }) async => ApiResponse.success(const []);
+  }) async => ApiResponse.success(
+    const ReviewPage(items: [], page: 1, pageSize: 20, total: 0),
+  );
 
   @override
   Future<ApiResponse<void>> reportReview(
