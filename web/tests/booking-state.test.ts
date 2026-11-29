@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Provider } from '../lib/api/providers';
 import {
+  activeServices,
   advance,
+  artistDoesAnyService,
   artistCanDoServices,
   autoPickSlot,
   availableLengthVariants,
@@ -17,6 +19,7 @@ import {
   priceTotal,
   sanitizeRebookSelection,
   selectedServices,
+  serviceBlockedBy,
   setDate,
   shouldAutoPickEarliest,
   slotFetchDuration,
@@ -198,7 +201,11 @@ describe('confirm gate + totals', () => {
 describe('rebook prefill', () => {
   it('sanitizes stale ids against the live catalogue', () => {
     const clean = sanitizeRebookSelection(salon, ['s1', 'gone'], 'nobody');
-    expect(clean).toEqual({ serviceIds: ['s1'], artistId: null });
+    expect(clean).toEqual({
+      serviceIds: ['s1'],
+      artistId: null,
+      droppedArtistId: null,
+    });
   });
 
   it('prefilled state lands on the time section, artist chosen', () => {
@@ -215,3 +222,93 @@ describe('rebook prefill', () => {
     expect(s.slot).toBe('2026-12-01T09:00:00.000Z');
   });
 });
+
+/// A5w (docs/design/salon-team-and-reviews.md §2.4): a specialist chosen
+/// first limits the services and says so; a team row's specialist is
+/// « specialist first »; a drop is never silent. Awa does « Soin visage »
+/// alone; « Tresses » is everyone's.
+describe('a specialist chosen first (A5w)', () => {
+  it("a team row's specialist alone is « specialist first »", () => {
+    const s = initialHubState({ artistId: 'a2' });
+    expect(s.entryPoint).toBe('artist');
+    expect(s.artistChosen).toBe(true);
+    // With services too (a rebook) the entry point is left to the person.
+    expect(
+      initialHubState({ artistId: 'a1', serviceIds: ['s1'] }).entryPoint,
+    ).toBeNull();
+  });
+
+  it('dims what the chosen specialist does not do — never a ticked service', () => {
+    const s = initialHubState({ artistId: 'a2' });
+    expect(serviceBlockedBy(s, salon, 's2')).toBe('a2');
+    expect(serviceBlockedBy(s, salon, 's1')).toBeNull();
+    // « Pas de préférence »: nothing dimmed.
+    const none = chooseArtist(initialHubState(), salon, null);
+    expect(serviceBlockedBy(none, salon, 's2')).toBeNull();
+    // A ticked service stays tickable, even if the specialist cannot do it
+    // any more (the salon changed under the selection).
+    const ticked = {
+      ...initialHubState({ artistId: 'a2' }),
+      serviceIds: ['s2'],
+    };
+    expect(serviceBlockedBy(ticked, salon, 's2')).toBeNull();
+  });
+
+  it('a toggle that drops the specialist remembers them; the next forgets', () => {
+    const tous: Provider = {
+      ...salon,
+      services: [
+        ...salon.services!,
+        { ...salon.services![1], id: 's3', name: 'Tous', artistIds: [] },
+      ],
+    };
+    // « Tous » (anyone) beside « Soin visage » (Awa only) accepts Binta: the
+    // rule's leniency (§13). Unticking « Tous » drops her.
+    let s = toggleService(initialHubState(), tous, 's3');
+    s = toggleService(s, tous, 's2');
+    s = chooseArtist(s, tous, 'a2');
+    expect(s.artistId).toBe('a2');
+    s = toggleService(s, tous, 's3');
+    expect(s.artistId).toBeNull();
+    expect(s.droppedArtistId).toBe('a2');
+    s = toggleService(s, tous, 's3');
+    expect(s.droppedArtistId).toBeNull();
+  });
+
+  it('a rebook whose specialist no longer does it: dropped, the card opens', () => {
+    const clean = sanitizeRebookSelection(salon, ['s2'], 'a2');
+    expect(clean).toEqual({
+      serviceIds: ['s2'],
+      artistId: null,
+      droppedArtistId: 'a2',
+    });
+    const s = initialHubState(clean);
+    expect(s.activeSection).toBe('artist');
+    expect(s.droppedArtistId).toBe('a2');
+    expect(chooseArtist(s, salon, 'a1').droppedArtistId).toBeNull();
+  });
+
+  it('active services only, in the prefill and the team rule', () => {
+    const off: Provider = {
+      ...salon,
+      services: [salon.services![0], { ...salon.services![1], active: false }],
+    };
+    expect(activeServices(off).map((x) => x.id)).toEqual(['s1']);
+    expect(sanitizeRebookSelection(off, ['s1', 's2'], null).serviceIds).toEqual([
+      's1',
+    ]);
+    const awaOnly: Provider = {
+      ...salon,
+      services: [{ ...salon.services![1], artistIds: ['a1'] }],
+    };
+    expect(artistDoesAnyService(awaOnly, 'a1')).toBe(true);
+    expect(artistDoesAnyService(awaOnly, 'a2')).toBe(false);
+    expect(
+      artistDoesAnyService(
+        { ...awaOnly, services: [{ ...awaOnly.services![0], active: false }] },
+        'a1',
+      ),
+    ).toBe(false);
+  });
+});
+

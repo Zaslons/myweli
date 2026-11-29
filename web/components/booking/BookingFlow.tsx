@@ -17,10 +17,10 @@ import {
   fetchSlots,
 } from "../../lib/booking/client";
 import {
-  type HubState,
-  type Section,
+  activeServices,
   advance,
   artistCanDoServices,
+  autoPickSlot,
   availableLengthVariants,
   bookingHasVariants,
   canConfirm,
@@ -32,10 +32,10 @@ import {
   lengthVariantLabel,
   openSection,
   pickSlot,
-  autoPickSlot,
   priceTotal,
   sanitizeRebookSelection,
   selectedServices,
+  serviceBlockedBy,
   setDate,
   setVariant,
   shouldAutoPickEarliest,
@@ -43,6 +43,8 @@ import {
   todayYmd,
   toggleService,
   totalDuration,
+  type HubState,
+  type Section,
 } from "../../lib/booking/state";
 import {
   formatDateFr,
@@ -130,6 +132,9 @@ export function BookingFlow({
     provider.availability?.minimumNoticeMinutes ?? DEFAULT_NOTICE_MINUTES;
   const currency = provider.currency ?? undefined;
   const [s, setS] = useState<HubState>(() => {
+    // Checked against the salon's team and its ACTIVE services, capability
+    // included: a specialist who no longer does the services is dropped and
+    // the card says so (salon-team-and-reviews.md §2.4).
     const clean = sanitizeRebookSelection(
       provider,
       prefillServiceIds ?? [],
@@ -200,9 +205,11 @@ export function BookingFlow({
 
   const cta = bookingErrorCta(errorCode);
 
-  const services = (provider.services ?? []).filter((x) => x.active !== false);
+  const services = activeServices(provider);
   const artists = provider.artists ?? [];
   const hasArtists = artists.length > 0;
+  const nameOf = (id: string) =>
+    artists.find((a) => a.id === id)?.name ?? "Ce spécialiste";
   const selection = selectedServices(provider, s.serviceIds);
   const duration = totalDuration(provider, s.serviceIds, s.lengthVariant);
 
@@ -681,6 +688,9 @@ export function BookingFlow({
             <ul className="divide-y divide-divider">
               {services.map((svc) => {
                 const on = s.serviceIds.includes(svc.id);
+                // §2.4: with a specialist chosen, a service is dimmed when
+                // ticking it would make them impossible — never when ticked.
+                const blockedBy = serviceBlockedBy(s, provider, svc.id);
                 const hasVariants =
                   svc.durationVariants &&
                   (svc.durationVariants.court != null ||
@@ -688,19 +698,35 @@ export function BookingFlow({
                     svc.durationVariants.long != null);
                 return (
                   <li key={svc.id}>
-                    <label className="flex cursor-pointer items-center justify-between gap-m py-s">
+                    <label
+                      className={`flex items-center justify-between gap-m py-s ${
+                        blockedBy ? "cursor-not-allowed" : "cursor-pointer"
+                      }`}
+                    >
                       <span>
-                        <span className="text-textPrimary">{svc.name}</span>
+                        <span
+                          className={
+                            blockedBy ? "text-textTertiary" : "text-textPrimary"
+                          }
+                        >
+                          {svc.name}
+                        </span>
                         <span className="block text-bodyMedium text-textTertiary">
                           {hasVariants
                             ? `${priceRange(svc.price, svc.priceMax, currency)} · durée selon la longueur`
                             : `${formatDuration(svc.durationMinutes)} · ${priceRange(svc.price, svc.priceMax, currency)}`}
                         </span>
+                        {blockedBy ? (
+                          <span className="block text-bodyMedium text-textSecondary">
+                            Pas avec {nameOf(blockedBy)}
+                          </span>
+                        ) : null}
                       </span>
                       <input
                         type="checkbox"
                         className="h-5 w-5 shrink-0 accent-primary"
                         checked={on}
+                        disabled={blockedBy != null}
                         onChange={() => onToggleService(svc.id)}
                       />
                     </label>
@@ -754,6 +780,13 @@ export function BookingFlow({
             </p>
           ) : (
             <div className="space-y-s">
+              {s.droppedArtistId ? (
+                // §2.4: a dropped specialist is never silent.
+                <p role="status" className="text-bodyMedium text-textSecondary">
+                  {nameOf(s.droppedArtistId)} ne fait pas cette sélection.
+                  Choisissez un autre spécialiste.
+                </p>
+              ) : null}
               <label className="flex min-h-12 cursor-pointer items-center gap-s">
                 <input
                   type="radio"
@@ -777,7 +810,7 @@ export function BookingFlow({
                   <label
                     key={a.id}
                     className={`flex min-h-12 items-center gap-s ${
-                      canDo ? "cursor-pointer" : "cursor-not-allowed opacity-45"
+                      canDo ? "cursor-pointer" : "cursor-not-allowed"
                     }`}
                   >
                     <input
@@ -789,10 +822,23 @@ export function BookingFlow({
                       onChange={() => onChooseArtist(a.id)}
                     />
                     <span>
-                      <span className="text-textPrimary">{a.name}</span>
+                      <span
+                        className={
+                          canDo ? "text-textPrimary" : "text-textTertiary"
+                        }
+                      >
+                        {a.name}
+                      </span>
                       <span className="block text-bodyMedium text-textTertiary">
                         {a.specialization ?? "Spécialiste"}
                       </span>
+                      {/* Faded with its reason, not by opacity alone (§2.4;
+                          WEB-SYSTEM: no meaning by colour alone). */}
+                      {!canDo ? (
+                        <span className="block text-bodyMedium text-textSecondary">
+                          Ne fait pas cette sélection
+                        </span>
+                      ) : null}
                     </span>
                   </label>
                 );

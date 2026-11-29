@@ -16,7 +16,13 @@ test('provider page renders sections + valid structured data', async ({
     page.getByRole('heading', { level: 1, name: 'Beauté Divine' }),
   ).toBeVisible();
   await expect(page.getByText('Services & tarifs')).toBeVisible();
-  await expect(page.getByText('Tresses', { exact: true })).toBeVisible();
+  // In the services list: since A5w a team member's specialty can read the
+  // same (« Awa · Tresses » in « Équipe »).
+  await expect(
+    page
+      .locator('section', { has: page.getByRole('heading', { name: 'Services & tarifs' }) })
+      .getByText('Tresses', { exact: true }),
+  ).toBeVisible();
   await expect(page.getByText(/Avis \(/)).toBeVisible();
   await expect(page.getByText('Questions fréquentes')).toBeVisible();
 
