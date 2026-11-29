@@ -238,10 +238,13 @@ class _ClientRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A count stays with its noun, a relative time stays whole: both come
+    // glued from Formatters (docs/design/app-count-noun-glue.md). The line
+    // may break at « · » or after « dernière », never at « 12 » / « visites ».
     final subtitleParts = <String>[
       if (client.phone != null) maskClientPhone(client.phone),
       if (client.visits > 0)
-        '${client.visits} visite${client.visits > 1 ? 's' : ''}',
+        Formatters.count(client.visits, 'visite', 'visites'),
       if (client.lastVisitAt != null)
         'dernière ${Formatters.formatRelative(client.lastVisitAt!, midSentence: true)}',
     ];

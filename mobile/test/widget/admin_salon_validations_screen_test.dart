@@ -83,7 +83,7 @@ void main() {
       expect(find.text('SN'), findsOneWidget);
       expect(find.text('sans propriétaire'), findsOneWidget);
       expect(find.text('3'), findsOneWidget);
-      expect(find.text('2 demandes'), findsOneWidget, reason: 'the pager');
+      expect(find.text('2\u00a0demandes'), findsOneWidget, reason: 'the pager');
       expect(find.text('Page 1'), findsOneWidget);
     });
 
@@ -183,7 +183,7 @@ void main() {
       final server = FakeAdminServer();
       server.queue['pending'] = jsonResponse(queuePage(total: 120));
       final p = await pumpConsole(t, server, location: queuePath);
-      expect(find.text('120 demandes'), findsOneWidget);
+      expect(find.text('120\u00a0demandes'), findsOneWidget);
       await t.tap(find.byTooltip('Suivant'));
       await t.pumpAndSettle();
       expect(server.to(queuePath).last.url.queryParameters['page'], '2');
@@ -310,7 +310,7 @@ void main() {
       expect(_badge(), findsOneWidget);
       expect(
         find.bySemanticsLabel(
-          RegExp(r'Salons à valider\n3 demandes en attente'),
+          RegExp(r'Salons à valider\n3\u00a0demandes en attente'),
         ),
         findsOneWidget,
       );
