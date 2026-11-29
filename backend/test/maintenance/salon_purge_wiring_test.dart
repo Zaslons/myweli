@@ -136,5 +136,56 @@ void main() {
         reason: 'a mistyped mode runs as rehearse — read it here instead',
       );
     });
+
+    // §6.6 steps 4–5: real purges start limited to one salon a night, and the
+    // limit is raised only on the owner's yes. `dependencies.dart` reads it
+    // with `int.tryParse(...) ?? 10`, so a value it cannot parse, or none at
+    // all, would quietly allow ten — the limit must be declared, a string (an
+    // env value is one, #824), and a whole number from 1 to the default.
+    test('$name: `execute` only with SALON_PURGE_MAX_PER_RUN declared, '
+        'quoted, and 1 to ${SalonPurgeService.kDefaultMaxPerRun}', () {
+      final doc = loadYaml(File(path).readAsStringSync()) as YamlMap;
+      final containers =
+          ((doc['spec'] as YamlMap)['template'] as YamlMap)['spec'] as YamlMap;
+      final values = <String, Object?>{};
+      for (final c in containers['containers'] as YamlList) {
+        for (final e in ((c as YamlMap)['env'] as YamlList?) ?? YamlList()) {
+          final m = e as YamlMap;
+          values[m['name'] as String] = m['value'];
+        }
+      }
+      final mode = SalonPurgeMode.parse(values['SALON_PURGE_MODE']?.toString());
+      if (mode != SalonPurgeMode.execute) return;
+      expect(
+        values.containsKey('SALON_PURGE_MAX_PER_RUN'),
+        isTrue,
+        reason: 'execute with no limit declared purges up to the default',
+      );
+      final limit = values['SALON_PURGE_MAX_PER_RUN'];
+      expect(
+        limit,
+        isA<String>(),
+        reason: 'quote it: an env value is a string',
+      );
+      final n = int.tryParse((limit! as String).trim());
+      expect(n, isNotNull, reason: 'an unparseable limit falls back to 10');
+      expect(n, inInclusiveRange(1, SalonPurgeService.kDefaultMaxPerRun));
+    });
   }
+
+  test('production purges for real, one salon a night (§6.6 step 4)', () {
+    final text = File('../infra/gcp/service.yaml').readAsStringSync();
+    final doc = loadYaml(text) as YamlMap;
+    final containers =
+        ((doc['spec'] as YamlMap)['template'] as YamlMap)['spec'] as YamlMap;
+    final values = <String, Object?>{};
+    for (final c in containers['containers'] as YamlList) {
+      for (final e in ((c as YamlMap)['env'] as YamlList?) ?? YamlList()) {
+        final m = e as YamlMap;
+        values[m['name'] as String] = m['value'];
+      }
+    }
+    expect(values['SALON_PURGE_MODE'], 'execute');
+    expect(values['SALON_PURGE_MAX_PER_RUN'], '1');
+  });
 }
