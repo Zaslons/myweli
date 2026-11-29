@@ -610,7 +610,8 @@ void expectKeptTogether(WidgetTester tester, String phrase, String at) {
       final first = lineOf(from);
       for (var k = from + 1; k < to; k++) {
         final line = lineOf(k);
-        final apart = first == null || line == null || (line - first).abs() >= 1;
+        final apart =
+            first == null || line == null || (line - first).abs() >= 1;
         expect(
           apart,
           isFalse,

@@ -132,7 +132,7 @@ void main() {
       find.textContaining('1er – 25 oct. 2026, même avancement'),
       findsOneWidget,
     );
-    expect(find.text('4 rendez-vous passés à clôturer'), findsOneWidget);
+    expect(find.text('4\u00a0rendez-vous passés à clôturer'), findsOneWidget);
     expect(find.text('Voir'), findsOneWidget);
     expect(find.text('Réalisé'), findsOneWidget);
     expect(find.text('+12 %'), findsNothing, reason: 'in a rich text');
@@ -583,7 +583,7 @@ void main() {
     await scrollTo(tester, find.text('Awa Koné'));
     expect(
       find.bySemanticsLabel(
-        'Awa Koné, 420 000 FCFA, 34 % du réalisé, 16 rendez-vous, '
+        'Awa Koné, 420 000 FCFA, 34 % du réalisé, 16\u00a0rendez-vous, '
         'panier moyen 26 250 FCFA, en hausse de 9 % par rapport à la '
         'période 1er – 25 oct. 2026, même avancement. Ouvrir le détail.',
       ),
@@ -606,7 +606,7 @@ void main() {
     await tester.pump();
     expect(
       tester.getSemantics(chart).value,
-      'dim. 1er nov. · 21 000 FCFA · 2 rendez-vous',
+      'dim. 1er nov. · 21 000 FCFA · 2\u00a0rendez-vous',
     );
     final fills = tester
         .widgetList<DecoratedBox>(
@@ -650,7 +650,7 @@ void main() {
     expect(service.ledgerAsked.single.query.serviceId, 'svc1');
     expect(find.text('sur 12 000 FCFA'), findsWidgets);
     await scrollTo(tester, find.text('Afficher plus'));
-    expect(find.text('20 sur 25 rendez-vous'), findsOneWidget);
+    expect(find.text('20 sur 25\u00a0rendez-vous'), findsOneWidget);
     await tester.ensureVisible(find.text('Afficher plus'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Afficher plus'));

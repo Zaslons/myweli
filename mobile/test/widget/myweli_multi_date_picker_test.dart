@@ -88,10 +88,10 @@ void main() {
       await open(tester, initial: {const CalendarDay(2026, 3, 12)});
 
       // 1 chosen → tap it → 0 chosen. The summary is the observable.
-      expect(find.text('1 date bloquée'), findsOneWidget);
+      expect(find.text('1\u00a0date bloquée'), findsOneWidget);
       await tester.tap(find.text('12'));
       await tester.pump();
-      expect(find.text('1 date bloquée'), findsNothing);
+      expect(find.text('1\u00a0date bloquée'), findsNothing);
     });
   });
 

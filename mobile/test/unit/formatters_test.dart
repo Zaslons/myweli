@@ -170,9 +170,18 @@ void main() {
       expect(at(const Duration(hours: 30), mid: true), 'hier');
       expect(at(const Duration(hours: 30), mid: false), 'Hier');
       // The others never had one.
-      expect(at(const Duration(minutes: 5), mid: true), 'il\u00a0y\u00a0a\u00a05\u00a0min');
-      expect(at(const Duration(hours: 2), mid: true), 'il\u00a0y\u00a0a\u00a02\u00a0h');
-      expect(at(const Duration(days: 3), mid: true), 'il\u00a0y\u00a0a\u00a03\u00a0j');
+      expect(
+        at(const Duration(minutes: 5), mid: true),
+        'il\u00a0y\u00a0a\u00a05\u00a0min',
+      );
+      expect(
+        at(const Duration(hours: 2), mid: true),
+        'il\u00a0y\u00a0a\u00a02\u00a0h',
+      );
+      expect(
+        at(const Duration(days: 3), mid: true),
+        'il\u00a0y\u00a0a\u00a03\u00a0j',
+      );
     });
 
     /// §13.3: a relative time stands in for a date, and is drawn whole

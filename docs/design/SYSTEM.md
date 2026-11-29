@@ -782,6 +782,14 @@ sets 200% has told the system they cannot read the default; a layout that clips 
     A price is broken when its NUMBER is (« 180 00 » / « 0 FCFA »); the unit
     on the next line is not a break. A phone number stays on one line while
     the screen can give it one — the controls beside it move first.
+  - **A count stays with its noun, and a relative time stays whole**
+    (2026-11-29, §21 row 101): « 12 visites », « il y a 25 min ». « 12 » at a
+    line's end says nothing, where « 180 000 » reads as money.
+    `Formatters.count` and `Formatters.formatRelative` glue them with U+00A0,
+    which Roboto draws exactly as wide as a space; a count drawn in a sentence
+    goes through `Formatters.count`. `expectKeptTogether` checks it by name: a
+    split at a plain space is a legal break, which no token gate can see
+    ([app-count-noun-glue.md](app-count-noun-glue.md)).
   - **An e-mail address breaks only at its seams** (2026-11-27, §21 row 99):
     before its « @ », or before a « . » of its name part — « aminata.kone » /
     « @exemple.ci ». At 200 % on 360dp a line holds about 18 characters, fewer

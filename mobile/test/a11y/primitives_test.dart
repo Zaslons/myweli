@@ -828,4 +828,75 @@ void main() {
       );
     });
   });
+
+  // ---- expectKeptTogether (docs/design/app-count-noun-glue.md §6) ---------
+
+  group('expectKeptTogether', () {
+    final style = AppTextStyles.bodyMedium.copyWith(fontFamily: kRealFont);
+
+    double widthOf(String text) {
+      final tp = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final w = tp.width;
+      tp.dispose();
+      return w;
+    }
+
+    /// [text] in a box that holds « Client · 12 » and not one letter more:
+    /// at a plain space, the engine ends the line on « 12 ».
+    Future<void> pump(WidgetTester tester, String text) => pumpAtWidth(
+      tester,
+      width: 360,
+      scale: 1,
+      home: Scaffold(
+        body: SizedBox(
+          width: widthOf('Client · 12') + 4,
+          child: Text(text, style: style),
+        ),
+      ),
+    );
+
+    // The falsifier: the split the client list drew at 2× (« … · 12 » /
+    // « visites »). Both halves fit, so no token gate fires on it.
+    testWidgets('fails when the count ends one line and its noun starts the '
+        'next', (tester) async {
+      await pump(tester, 'Client · 12 visites');
+      expect(
+        () => expectKeptTogether(tester, '12 visites', 'the falsifier'),
+        throwsA(isA<TestFailure>()),
+      );
+    });
+
+    // The twin, and the engine's half of the claim: at U+00A0 it moves the
+    // whole count to the next line, and the phrase is named with a space.
+    testWidgets('passes when a no-break space glues them', (tester) async {
+      await pump(tester, 'Client · 12\u00A0visites');
+      expectKeptTogether(tester, '12 visites', 'the twin');
+    });
+
+    // The vacuity guard: a phrase nobody drew is an error, not a pass.
+    testWidgets('fails LOUDLY when the phrase is not on screen', (
+      tester,
+    ) async {
+      await pump(tester, 'Client · 12\u00A0visites');
+      expect(
+        () => expectKeptTogether(tester, '3 visites', 'the empty check'),
+        throwsA(isA<TestFailure>()),
+      );
+    });
+
+    // « 2 visites » inside « 12 visites » is not the phrase: checking it
+    // there would pass a split « 1 » / « 2 visites » unseen.
+    testWidgets('does not read a phrase inside a longer number', (
+      tester,
+    ) async {
+      await pump(tester, 'Client · 12\u00A0visites');
+      expect(
+        () => expectKeptTogether(tester, '2 visites', 'inside « 12 »'),
+        throwsA(isA<TestFailure>()),
+      );
+    });
+  });
 }
