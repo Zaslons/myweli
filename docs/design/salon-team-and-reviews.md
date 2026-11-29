@@ -643,3 +643,106 @@ One reviewer, told to refute the build, read the diff against the spec; findings
 - « Voir les N avis » after a review just written;
 - nothing new reading `AuthProvider` in the « Aperçu »;
 - Pro's card painting as before at 1×.
+
+## 16. As built — A5w, the website (2026-11-29)
+
+Branch `feat/a5w-web-team-reviews`, from `main` `8c292a01`, on the owner's « Yes, build A5w » (decision 282). One web PR. **Its merge deploys `myweli.com`.**
+
+**The data:**
+- **`GET /api/avis?salon={id}&page={n}`** (`web/app/api/avis/route.ts`), same origin:
+  - the salon id must match `SALON_ID_PATTERN`, else 400;
+  - `page` must be 1–9999, else 1; the size is fixed at 10 (`AVIS_PAGE_SIZE`), never the caller's;
+  - no cookie, `cache: 'no-store'`;
+  - a 404 passes through; a lost 2xx body is 502, as `/api/recherche`.
+- **The client's read** (`lib/provider/review-pages.ts`): `fetchMoreReviews` answers `page`, `gone` (404) or `failed`; `appendReviews` de-duplicates by id.
+- **The bars' summary** (`getPublicReviewSummary`, `lib/api/providers.ts`):
+  - page 1 at size 1, read on both salon routes beside the locality tree;
+  - null unless `count`, `average` and `distribution` are all there;
+  - never `unreadable()`: no summary means no bars, never a page that cannot build.
+- **The team's rows** (`teamRows`, `lib/provider/team.ts`) are worked out on the server: `{id, name, specialization, imageUrl (https only), rating, reviewCount, href | null}`. The client component receives only them.
+
+**The salon page:**
+- **« Équipe »** (`components/provider/TeamSection.tsx`), after « Services »:
+  - photo or initial, and the initial when a photo fails;
+  - the rating from one review, with a hidden « Note »;
+  - « Réserver » links to `/{slug}/reserver?artist={id}`. Its accessible name is §2.10's line: « Réserver avec Binta, Coiffeuse, note 4,8 sur 5, 12 avis »;
+  - no link for a person who does no active service, nor in the « Aperçu »;
+  - from seven people: five and « Voir toute l’équipe (N) », the focus to the sixth.
+- **« Avis »** (`components/provider/ReviewList.tsx`):
+  - the whole salon's bars from the summary;
+  - « avec {artiste} » and a « Réservation vérifiée » chip on each review;
+  - **« Afficher plus d’avis »**, in place:
+    - the next page follows what is embedded: page 2 after ten, page 1 when nothing is (a live salon's « Aperçu »);
+    - a page shorter than ten is the last, whatever an older count says;
+    - the heading follows the newest `total`;
+    - the status region, on the page before its text, says « 10 avis de plus, 20 sur 25 », or « Aucun avis de plus, … » for a page of repeats;
+  - **the focus after a read** lands only if it was on the button, or on the page because the busy button let it go (A4w's rule). It goes to the first new review; to the button after a failure (« Réessayer ») or a page of repeats; to the gone sentence;
+  - **a failure:** « Impossible d’afficher la suite. » (`role=alert`) and « Réessayer »;
+  - **the salon gone:** « Ce salon n’est plus disponible sur MyWeli. », shown and said, with no retry;
+  - none of it in the « Aperçu ».
+- **`RatingBars`** (`components/provider/RatingBars.tsx`) comes out of MyWeli Pro's « Avis » (`AvisClient`). Pro's card uses it unchanged in layout. Each row is read once, « 5 étoiles, 12 avis ».
+
+**The funnel** (`lib/booking/state.ts`, `components/booking/BookingFlow.tsx`):
+- active services only, in the prefill too;
+- a prefilled specialist is checked for capability, not only existence. Alone, they make the entry « specialist first »;
+- a specialist chosen dims what they cannot do, with « Pas avec {nom} » under it, never a ticked service (`serviceBlockedBy`);
+- a faded specialist says « Ne fait pas cette sélection »; the faded opacity is gone;
+- **a drop** (an untick, or a rebook the specialist no longer does) opens « Spécialiste » from any entry point, with the line in the card. A hub-level status region, always on the page, says it.
+
+**Departures from the spec:**
+- **A long name or specialty wraps; nothing is clipped.** §2.8 says « two lines, then an ellipsis », as the app does. On the website, every clipping class needs a written reason (`tokens.theme-pin.test.ts`, WEB-SYSTEM §9). In the « Aperçu », and on a row without a link, the visible text is the only copy, so an ellipsis would lose it (WCAG 1.4.10).
+- **A bar row is read through the bar,** by its name (« 5 étoiles ») and value text (« 12 avis »). §2.9 excludes the bar, as the app does. On the website the bar is a `progressbar` that Pro's tests and the e2e reach by role, and the « 5 ★ » and count drawn beside it are hidden instead. The row is still read once, in the spec's words.
+- **A page of repeats** (every review already shown) was not named. It says « Aucun avis de plus, 10 sur 25 » and puts the focus back on the button.
+- **The team link's accessible name** follows §2.10 (name, specialty, rating) where §2.7 named only the name; the review asked for the spec to settle it, and §2.10 is the fuller line.
+
+**Tests:**
+- unit: the route (5); the review list (13: the bars and how they read, « avec … », the chip, paging, de-duplication, the last page, a failure, the salon gone, an empty embed, a short page, repeats, the heading's total, a focus moved during the load, the « Aperçu »); the team (5); the funnel component (5, the untick drop through the component among them); the hub's state (new cases for the dimming, the drop, the prefill, the drop's section); the summary read (fail open, its split);
+- e2e (`tests/e2e/salon-team-reviews.spec.ts`, on a new stub salon `equipe-et-avis` with seven people and 25 reviews, `POST /__stub/avis {ok|fail|repeat|gone}`):
+  - « Équipe » after « Services », folded, the focus on the sixth;
+  - « Réserver avec Binta » opens the funnel with her, what she does not do dimmed;
+  - the bars, then two pages to the last review;
+  - a failing page, the focus on « Réessayer », then « Réessayer » works;
+  - the salon gone: said, shown, focused, no retry;
+  - a page of repeats: said, the focus on the button;
+  - axe with the team unfolded and a page more;
+- existing tests moved with the change: the SEO snapshot's h2 order (« Équipe » before « Avant / Après »); `provider.spec.ts` finds « Tresses » in the services section, since a team specialty says it too.
+
+**Mutations: 23 on the first build (W1–W23), then 26 for the review's fixes (R1–R26), each watched red on committed code.**
+- **W14 survived at first:** the team's focus test compared `body`'s text, which holds every name. It compares the element now (`e578cbd6`), and the review list's focus tests do the same.
+- W1–W23: the route's id check, its fixed size, its 502; the summary read failing closed; no de-duplication; « Afficher plus » in the « Aperçu »; no « avec … »; no chip; the focus not moved; gone read as a failure; a person who does nothing books; a rating at 0; the team never folds; the focus to nothing; a ticked service dimmed; the drop forgotten; the prefill checking existence only; not specialist first; no « Pas avec … »; a faded specialist silent; inactive services in the prefill; « Réserver » links all alike; the drop line not shown.
+- R1–R26: paging from 2; a short page not the last; the old heading count; a moved focus pulled back; the focus not moved; gone silent; the gone line not focused; « Réessayer » not focused; repeats leaving the focus on the page; the « Aperçu » paging; a bar read without its count; the « 5 ★ » read again; the count read again; a failed photo kept; a non-https photo drawn; a person who does nothing books; the « Aperçu » books; a rating at 0; never folding; no focus to the sixth; links all alike; the name without specialty and rating; the summary's split unchecked; the drop not opening « Spécialiste »; the drop not said; the region mounted with its text.
+
+- **And in the browser,** where jsdom cannot drop the focus from a busy button: R7, R8 and R9 again, against the e2e alone, on one build. Each went red on its own `toBeFocused` line, and a control test on the same build passed. A first attempt failed for another reason (the scratch config did not typecheck, so the build stopped) and counted as no result.
+
+**Checks:**
+- typecheck and lint clean;
+- the full unit suite: 3,695 passed, 1 skipped;
+- the full e2e suite on `37e1d0b6`: 830 passed. The one failure, foreseen: the « gone » test found its sentence twice (the status region and the line), fixed in `37b4b672`. The axe test after it did not run, the file being serial;
+- the affected specs again on `37b4b672` (A5w's, `pro`, `controls-shape`, `type-overflow`, `provider`, `salon-page`, `booking`, `axe`, `salon-validation`): 365 passed.
+
+**Rollout:**
+- the merge, on the owner's word, deploys `myweli.com`;
+- then the read-back on `myweli.com`. Production has one public salon (« test », §9): its page, its team and reviews as they are, and the funnel. « Afficher plus » and seven people exist only in the stub, and the read-back says so;
+- the BACKLOG journal, the audit's A5 row and the design index say « built » in the next records PR.
+
+### 16.1 The build's independent review (2026-11-29)
+
+One reviewer, told to refute the build, read the diff against the spec. **No blocker; four should-fix findings, four minor ones, and one on the tests.** Finding 1 was proven by the reviewer's own probe test. Each was re-read in the code and fixed with a test (`37e1d0b6`, then `37b4b672`):
+
+1. **« Afficher plus d’avis » skipped reviews or never went away.** Page 2 was fixed, so a live salon's « Aperçu », which embeds no review, never showed the first ten. A count newer than the list (the ISR window, two caches) kept the button for good. The next page now follows what is embedded, and a short page ends the list.
+2. **The focus was lost after a read, and « gone » was silent.** The busy button lets the focus go to the page, and nothing brought it back after a failure, a 404 or a page that added nothing; the gone sentence had no live role; a focus moved during the load was still pulled to the new review. The landing now follows A4w's rule, and the status region says « gone ». Only a browser drops the focus from a disabled button, so the e2e holds that half.
+3. **The funnel's drop could be silent or unseen.** Its `role=status` mounted with its text, so it was not read, and from a time-first entry the « Spécialiste » card, where the line lives, stayed closed. A hub-level region now exists before its text, and a drop opens that card from any entry point; the untick is driven through the component.
+4. **`TeamSection` received the whole provider** (performance): every salon page's payload carried services, hours, galleries and the embedded reviews a second time, and the booking rules in its JavaScript. The rows are worked out on the server now.
+5. **A photo that failed did not fall back** to the initial, and non-https photos (`asset:` seeds, outside the CSP's `img-src`) were drawn. Both fixed. The long-name rule became the departure above.
+6. **The heading kept the old count** while the status said the newer one. It follows `total`.
+7. **Accessible names fell short of §2.9–§2.10:** the team link said the name only; a person's rating had no « Note »; a bar row read « 5 ★ » and its count twice. All three now read as the spec says.
+8. **The fail-open read could still break a build:** a summary without `distribution` passed the check and threw while the page was generated. It is checked.
+9. **Tests that could not catch these:** the jsdom focus test passed whatever the browser did; no test had an empty embed or an exhausted list; the untick drop was tested in the state only. Each now has a test that was watched red.
+
+**Checked and found right** by the reviewer, among others:
+- no stale state between salons (Next keys the `[slug]` segment by value, and nothing on the page calls `router.refresh`);
+- the route: `..`, `/` and `%2F` stopped, the size fixed, no cookie, the 404 passed through, the 502; `no-public-provider-read`, `public-reads-strict`, `bff-unreadable-2xx` and the CSP pins pass;
+- page 2 starts at the 11th review on the public page (both reads in `created_at DESC, id DESC`);
+- no booking reaches « Confirmer » with someone who cannot do the services;
+- no « Réserver » and no « Afficher plus » in the « Aperçu »; the JSON-LD unchanged;
+- tokens only, no arbitrary values, `min-h-12` on every link and button, French copy.
