@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Approved by the owner 2026-11-29: §5 as recommended (1a, 2a, 3) |
+| **Status** | Approved by the owner 2026-11-29: §5 as recommended (1a, 2a, 3). Built in PR #928 (§6.1) |
 | **Owner** | Sadreddine Daher |
 | **Last updated** | 2026-11-29 |
 | **Module / phase** | `clients` (the client list) · `revenue` (« Revenus ») · the shared formatter (`Formatters`) · V1 |
@@ -295,6 +295,53 @@ change.
   re-broken as in §4.1). Any other picture that changes must be one where a
   count or a relative time crossed a line's end; all others byte-identical.
 
+### 6.1 What the run said (2026-11-29, on `main` 640b98ac)
+
+- **Red first**, on the code before the change (commit « red first »):
+  `count_noun_test.dart` **14 of 18** red, as §2 measured: the list at
+  360 × 1× (« il y a 25 » / « min ») and at every width at 2× (« 12 » /
+  « visites »), « Revenus » and its detail at 375 and 390 × 1× and at every
+  width at 2× (« 1234 » / « rendez-vous »). The unit tests: 9 red. The test's
+  base is §2's, with « 23 visits, 23 hours ago » in place of « 6 days ago »,
+  so the « h » form is drawn too.
+- **The instrument**, four tests in `primitives_test.dart`: it fails on
+  « Client · 12 » / « visites » (the falsifier), passes when U+00A0 glues
+  them (the twin, and the engine's half of the claim: it moves « 12 visites »
+  to the next line whole), fails when the phrase is not on screen, and does
+  not read « 2 visites » inside « 12 visites ».
+- **Eight mutations, on committed code, all red:**
+
+  | Mutation | Red |
+  |---|---|
+  | `Formatters.count` back to a plain space | 13 of 18 subjects (every one that splits today; the list at 1× never did) + 4 unit tests |
+  | `_ClientRow` back to its own string | the list at 2×, three widths |
+  | `formatRelative` back to plain spaces | the list at 360 × 1× and at 2× + 5 unit tests + `client_screens_test` |
+  | `formatRelative` gluing only the unit (C2) | the same 4 subjects (« il y a » / « 25 min ») + 5 unit tests |
+  | `expectKeptTogether` returning at once | the falsifier, the vacuity check, the longer-number check |
+  | its word boundary removed | the longer-number check |
+  | U+00A0 no longer read as a space | all 18 subjects (« not on screen ») + the twin |
+  | its line test never firing | the falsifier |
+
+- **The suite:** 15 strings in 7 test files read a count or a relative time
+  with a plain space (the estimate was about 34 in 16; most of those draw
+  through hand-built strings, not the formatter). They read U+00A0 now. Full
+  `flutter test`: 4,796 passed, 115 skipped (the goldens, drawn on Linux only), after the change and on `main` 640b98ac; `flutter analyze`: 0.
+  The golden tests' own count strings (« 1 salon », « 50 salons sur 64 »)
+  are hand-built, so unchanged.
+- **Goldens**, drawn on Linux (`goldens.yml`, run 46313248472): **4 of 115**
+  changed, each looked at, the other 111 byte-identical.
+  `pro_client_list_w360_x2` is §4.1 exactly: « +225 07 •• •• •01 · » /
+  « 12 visites · dernière » / « il y a 3 j »; « Aïcha Koné »'s row gains a
+  line, « Koffi Yao » and « Tante Marie » keep theirs. `pro_revenus`,
+  `pro_revenus_detail` and `pro_revenus_w360_x2` change in the chart summary
+  only, the second line of §2.4: « … FCFA · 48 » / « rendez-vous » becomes
+  « … FCFA · » / « 48 rendez-vous », at 1× too with the golden's ordinary
+  figures; the number of lines does not move.
+- **The sweep, again:** §2.4's probe (not committed) over the same 10 gate
+  files, on the fixed code: **0** counts split from their noun (41 before,
+  prices aside). The 117 prices broken before their « FCFA » are the same
+  117, a legal break (§2.3). What is left is §7's long dates.
+
 ## 7. Not covered: follow-ups
 
 - **Long dates broken between their words:** « vendredi 13 » / « mars 2026 à
@@ -305,9 +352,12 @@ change.
   seams ([app-team-email-seams.md](app-team-email-seams.md)).
 - **Counts built by hand**, not through `Formatters.count`: the trial banner
   (« Essai gratuit — 12 jours restants ») and the availability screen's labels
-  (« 45 min », « 3 mois ») can wrap and were not measured. The absence chips
-  and « · 2 absences » are one line and cannot split. Moving them onto the
-  helper is a later pass.
+  (« 45 min », « 3 mois ») can wrap and were not measured; nor « Revenus »'
+  « 617 rdv · panier … » on its rows and « … · 12 rdv » in the chart's list
+  form (the swept rows draw the count first, where it did not split). The
+  consumer search's « 1 salon » and the map's « 50 salons sur 64 » are
+  hand-built too. The absence chips and « · 2 absences » are one line and
+  cannot split. Moving them onto the helper is a later pass.
 - **The website** (`web/`) has its own formatter and was not measured.
 
 ## 8. What does not change
