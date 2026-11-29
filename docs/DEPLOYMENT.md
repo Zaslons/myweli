@@ -596,6 +596,13 @@ which is how the reminder cron came to be switched off without anyone noticing.
 
    `gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="myweli-api" AND textPayload:"salon_purge summary "' --freshness=8d --format='value(timestamp,textPayload)'`
 
+   **Proving a night changed nothing it should not** (also a production read, on the owner's yes): take
+   `python3 -I backend/tool/salon_purge_fingerprint.py production before.txt` before a 03:30 run and the
+   same into `after.txt` after it, then `python3 -I backend/tool/salon_purge_fingerprint_compare.py
+   before.txt after.txt`. Read-only, it prints hashes and salon keys only. It answers PASS, FAIL (something
+   the purge reaches changed) or INVALID (the read was not read-only, or a table escaped it). It is also
+   the first real purge's read-back (the spec's §6.6 step 5).
+
 ### Staging retired for cost (2026-10-07) — the switch, and the way back
 
 **Owner decision, 2026-10-07:** delete staging while there are no users
