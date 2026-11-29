@@ -165,14 +165,43 @@ void main() {
         now: now,
         midSentence: mid,
       );
-      expect(at(const Duration(seconds: 20), mid: true), 'à l’instant');
-      expect(at(const Duration(seconds: 20), mid: false), 'À l’instant');
+      expect(at(const Duration(seconds: 20), mid: true), 'à\u00a0l’instant');
+      expect(at(const Duration(seconds: 20), mid: false), 'À\u00a0l’instant');
       expect(at(const Duration(hours: 30), mid: true), 'hier');
       expect(at(const Duration(hours: 30), mid: false), 'Hier');
       // The others never had one.
-      expect(at(const Duration(minutes: 5), mid: true), 'il y a 5 min');
-      expect(at(const Duration(hours: 2), mid: true), 'il y a 2 h');
-      expect(at(const Duration(days: 3), mid: true), 'il y a 3 j');
+      expect(at(const Duration(minutes: 5), mid: true), 'il\u00a0y\u00a0a\u00a05\u00a0min');
+      expect(at(const Duration(hours: 2), mid: true), 'il\u00a0y\u00a0a\u00a02\u00a0h');
+      expect(at(const Duration(days: 3), mid: true), 'il\u00a0y\u00a0a\u00a03\u00a0j');
+    });
+
+    /// §13.3: a relative time stands in for a date, and is drawn whole
+    /// (docs/design/app-count-noun-glue.md). A plain space let the client list
+    /// end a line on « il y a 25 » and start the next on « min », at the
+    /// default size on a 360 dp phone.
+    test('every relative form is one token: no plain space', () {
+      final now = DateTime(2026, 10, 13, 12);
+      for (final ago in const [
+        Duration(seconds: 20),
+        Duration(minutes: 25),
+        Duration(hours: 23),
+        Duration(hours: 30),
+        Duration(days: 3),
+        Duration(days: 12),
+      ]) {
+        for (final mid in const [true, false]) {
+          final drawn = Formatters.formatRelative(
+            now.subtract(ago),
+            now: now,
+            midSentence: mid,
+          );
+          expect(
+            drawn,
+            isNot(contains(' ')),
+            reason: '« $drawn » ($ago ago) may break at its plain space',
+          );
+        }
+      }
     });
 
     final now = DateTime(2024, 6, 24, 12, 0);
@@ -183,7 +212,7 @@ void main() {
           now.subtract(const Duration(minutes: 5)),
           now: now,
         ),
-        'il y a 5 min',
+        'il\u00a0y\u00a0a\u00a05\u00a0min',
       );
     });
 
@@ -193,7 +222,7 @@ void main() {
           now.subtract(const Duration(hours: 2)),
           now: now,
         ),
-        'il y a 2 h',
+        'il\u00a0y\u00a0a\u00a02\u00a0h',
       );
     });
 
@@ -213,7 +242,7 @@ void main() {
           now.subtract(const Duration(days: 3)),
           now: now,
         ),
-        'il y a 3 j',
+        'il\u00a0y\u00a0a\u00a03\u00a0j',
       );
     });
   });

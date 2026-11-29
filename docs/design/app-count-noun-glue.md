@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft, awaiting the owner's sign-off on §5 |
+| **Status** | Approved by the owner 2026-11-29: §5 as recommended (1a, 2a, 3) |
 | **Owner** | Sadreddine Daher |
 | **Last updated** | 2026-11-29 |
 | **Module / phase** | `clients` (the client list) · `revenue` (« Revenus ») · the shared formatter (`Formatters`) · V1 |
@@ -231,7 +231,7 @@ no-break space as a space, so « 12 visites » is heard as today. This is
 expected behaviour of both readers, **not checked on a device** in this
 change.
 
-## 5. Decisions (for the owner)
+## 5. Decisions (approved 2026-11-29: 1a, 2a, 3)
 
 1. **Where the count's glue lives.**
    - **(a) In `Formatters.count` (recommended).** Every count the three apps

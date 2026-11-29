@@ -560,6 +560,78 @@ void expectEmailAddressOnItsOwnLine(
   }
 }
 
+/// U+00A0, the no-break space: [expectKeptTogether] reads it as a space.
+const String _kNoBreakSpace = '\u00A0';
+
+/// A letter or a digit: an occurrence of a phrase that runs into one is part
+/// of a longer word or number (« 2 visites » inside « 12 visites »).
+final RegExp _kWordChar = RegExp(r'[\p{L}\p{N}]', unicode: true);
+
+/// Fails unless every painted paragraph that draws [phrase] draws all of it on
+/// one line (§13.3): a count and the noun it counts, « 12 visites », and a
+/// relative time, « il y a 25 min » (docs/design/app-count-noun-glue.md).
+///
+/// **Why the other checks cannot see it.** [expectNoMidWordBreak] and
+/// [expectNoGluedTokenBreaks] measure tokens against their box. A count split
+/// from its noun at a plain space is two tokens, each of which fits, at a break
+/// the engine is allowed to take: « … · 12 » / « visites » passed both.
+///
+/// **U+00A0 in the drawn text is read as a space**, so [phrase] is named the
+/// way a reader reads it, and the check means the same thing before the glue
+/// (red) and after it (green). An occurrence that runs into a letter or a digit
+/// is part of a longer word and is not this phrase.
+///
+/// **By name, never a sweep**, like [expectNoMidWordBreak]: a heading may
+/// wrap. Fails, too, if no paragraph draws [phrase], so it never passes on
+/// nothing.
+void expectKeptTogether(WidgetTester tester, String phrase, String at) {
+  var checked = 0;
+  for (final p
+      in tester.allRenderObjects.whereType<RenderParagraph>().toSet()) {
+    if (!p.hasSize || !_isPainted(p)) continue;
+    final shown = p.text.toPlainText().replaceAll(_kNoBreakSpace, ' ');
+    for (
+      var from = shown.indexOf(phrase);
+      from >= 0;
+      from = shown.indexOf(phrase, from + 1)
+    ) {
+      final to = from + phrase.length;
+      if (from > 0 && _kWordChar.hasMatch(shown[from - 1])) continue;
+      if (to < shown.length && _kWordChar.hasMatch(shown[to])) continue;
+      checked += 1;
+
+      double? lineOf(int i) {
+        final boxes = p.getBoxesForSelection(
+          TextSelection(baseOffset: i, extentOffset: i + 1),
+        );
+        return boxes.isEmpty ? null : boxes.first.top;
+      }
+
+      final first = lineOf(from);
+      for (var k = from + 1; k < to; k++) {
+        final line = lineOf(k);
+        final apart = first == null || line == null || (line - first).abs() >= 1;
+        expect(
+          apart,
+          isFalse,
+          reason:
+              '« $phrase » is drawn on two lines at $at: '
+              '« ${shown.substring(from, k).trimRight()} » / '
+              '« ${shown.substring(k, to).trimLeft()} », in « $shown ». '
+              '§13.3: a count stays with its noun, a relative time stays '
+              'whole (Formatters.count, Formatters.formatRelative)',
+        );
+        if (apart) break;
+      }
+    }
+  }
+  expect(
+    checked,
+    greaterThan(0),
+    reason: 'C: « $phrase » is not on screen at $at, so this asserts nothing',
+  );
+}
+
 /// Characters that glue their neighbours together: the engine never breaks a
 /// line at them. A paragraph without one cannot have a broken « glued » token.
 final RegExp _kGlue = RegExp('[\\u00A0\\u2007\\u202F\\u2011]');
