@@ -1,0 +1,11 @@
+- 🟡 **MyWeli (client), A5 : l’équipe du salon et tous ses avis, dans l’app (app · 2026-11-28 — BACKLOG B0.10, décisions 277 à 283 ; écart 18 de l’audit ; FR-DISC-006, FR-REV-002, FR-REV-003, FR-REV-005).** Branche `feat/a5-salon-team-reviews`, depuis `main` `bcb2b312`. Spec : [salon-team-and-reviews.md](../../design/salon-team-and-reviews.md) §2 et §15.
+  - **Pourquoi :** la page du salon ne montrait pas qui y travaille et s’arrêtait à cinq avis ; choisir une spécialiste puis une prestation qu’elle ne fait pas l’oubliait sans un mot ; un visiteur qui touchait « Signaler » ne pouvait pas se connecter depuis là ; et l’app affichait des prestations désactivées, que le site et le serveur cachent.
+  - **Ce qui change :**
+    - **« Équipe »**, après « Services » : photo ou initiale, nom, spécialité, note à partir d’un avis ; toucher une personne ouvre la réservation avec elle. À partir de sept personnes, cinq et « Voir toute l’équipe (N) ». Une personne qui ne fait aucune prestation active n’est pas un bouton ;
+    - **« Voir les N avis »**, sous les cinq avis : un écran avec le nom du salon, la note, le nombre et la répartition des étoiles (celle du serveur, A5-api), les avis vingt par vingt, « Afficher plus d’avis », et « Réserver » toujours en bas ;
+    - **la réservation**, une spécialiste choisie : les prestations qu’elle ne fait pas sont grisées avec « Pas avec … » ; une spécialiste grisée dit pourquoi ; quand il faut l’oublier, la réservation le dit ; arriver depuis « Équipe » compte comme « spécialiste d’abord », donc son premier créneau est proposé ; une spécialiste inconnue est ignorée ;
+    - **les prestations actives seulement**, sur la page du salon et dans la réservation ;
+    - **« Signaler »** connecte d’abord un visiteur, puis ouvre le signalement de cet avis ;
+    - **dans l’« Aperçu » de MyWeli Pro**, l’équipe s’affiche sans « Réserver », sans « Voir les N avis » ni « Signaler ».
+  - **Partagé plutôt que copié :** la carte de la note (`ReviewSummaryCard`), sortie de l’écran « Avis » de MyWeli Pro, qui la garde à l’identique ; la règle « qui peut faire quoi », sortie de la réservation pour servir aussi la page du salon.
+  - **Reste :** la fusion, sur le mot du propriétaire ; l’app atteint les gens avec le prochain build client. Ensuite A5w, le site.

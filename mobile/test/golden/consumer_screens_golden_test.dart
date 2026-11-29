@@ -7,11 +7,14 @@ import 'package:myweli/core/auth/open_sign_in.dart';
 import 'package:myweli/core/di/dependency_injection.dart';
 import 'package:myweli/core/utils/app_clock.dart';
 import 'package:myweli/core/utils/salon_id.dart';
+import 'package:myweli/models/api_response.dart';
+import 'package:myweli/models/review_page.dart';
 import 'package:myweli/providers/appointment_provider.dart';
 import 'package:myweli/providers/auth_provider.dart';
 import 'package:myweli/providers/favorites_provider.dart';
 import 'package:myweli/providers/notification_preferences_provider.dart';
 import 'package:myweli/providers/provider_provider.dart';
+import 'package:myweli/providers/salon_reviews_controller.dart';
 import 'package:myweli/screens/appointments/my_bookings_screen.dart';
 import 'package:myweli/screens/auth/login_screen.dart';
 import 'package:myweli/screens/booking/booking_hub_screen.dart';
@@ -19,7 +22,9 @@ import 'package:myweli/screens/home/home_screen.dart';
 import 'package:myweli/screens/notifications/notifications_screen.dart';
 import 'package:myweli/screens/profile/notification_preferences_screen.dart';
 import 'package:myweli/screens/providers/provider_detail_screen.dart';
+import 'package:myweli/screens/providers/salon_reviews_screen.dart';
 import 'package:myweli/services/mock/mock_data.dart';
+import 'package:myweli/services/mock/mock_review_service.dart';
 import 'package:myweli/widgets/common/app_text_field.dart';
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
@@ -320,6 +325,64 @@ void main() {
       expect(find.text('Aucune photo pour le moment.'), findsOneWidget);
       await expectGolden(tester, 'consumer_provider_detail_no_photo');
     });
+
+    // ---- A5: every review (salon-team-and-reviews.md §2.5) ---------------
+    //
+    // The reviews screen as « Voir les N avis » opens it: the slot holds the
+    // salon (its name in the card), the mock's 120 reviews with their split.
+
+    testWidgets('the reviews screen', (tester) async {
+      await _pumpScreen(
+        tester,
+        const SalonReviewsScreen(providerId: SalonId('provider1')),
+        size: const Size(390, 1200),
+        extraProviders: [
+          ChangeNotifierProvider.value(value: _slotOn('provider1')),
+        ],
+      );
+      expect(find.byType(LinearProgressIndicator), findsNWidgets(5));
+      await expectGolden(tester, 'consumer_salon_reviews');
+    });
+
+    testWidgets('the reviews screen at the floor, at 200% text', (
+      tester,
+    ) async {
+      await _pumpScreen(
+        tester,
+        const SalonReviewsScreen(providerId: SalonId('provider1')),
+        size: const Size(360, 2400),
+        scale: 2,
+        extraProviders: [
+          ChangeNotifierProvider.value(value: _slotOn('provider1')),
+        ],
+      );
+      expect(find.byType(LinearProgressIndicator), findsNWidgets(5));
+      await expectGolden(tester, 'consumer_salon_reviews_w360_x2');
+    });
+
+    testWidgets('the reviews screen, a later page failed', (tester) async {
+      final controller = SalonReviewsController(
+        salonId: const SalonId('provider1'),
+        service: _SecondPageFails(),
+        pageSize: 3,
+      );
+      addTearDown(controller.dispose);
+      await _pumpScreen(
+        tester,
+        SalonReviewsScreen(
+          providerId: const SalonId('provider1'),
+          controller: controller,
+        ),
+        size: const Size(390, 1400),
+        extraProviders: [
+          ChangeNotifierProvider.value(value: _slotOn('provider1')),
+        ],
+      );
+      await tester.tap(find.text('Afficher plus d’avis'));
+      await settleMocks(tester);
+      expect(find.text('Impossible d’afficher la suite.'), findsOneWidget);
+      await expectGolden(tester, 'consumer_salon_reviews_more_failed');
+    });
   }, skip: kGoldensSkip);
 }
 
@@ -400,4 +463,26 @@ Future<void> _pumpScreen(
   // clock CAN drive. pumpAndSettle would never return (the Lottie repeats
   // forever), so advance it by hand — [rounds] = the deepest sequential chain.
   await settleMocks(tester, rounds: rounds);
+}
+
+/// The shared slot holding [id], as the salon page leaves it when « Voir les
+/// N avis » pushes the reviews screen (salon-team-and-reviews.md §5).
+ProviderProvider _slotOn(String id) =>
+    ProviderProvider()
+      ..showPreloaded(MockData.providers.firstWhere((p) => p.id == id));
+
+/// The mock's own pages, with page 2 refused — the footer's failure (§2.5).
+class _SecondPageFails extends MockReviewService {
+  @override
+  Future<ApiResponse<ReviewPage>> getProviderReviews(
+    SalonId providerId, {
+    int page = 1,
+    int pageSize = 20,
+  }) async {
+    if (page > 1) {
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      return ApiResponse.error('Pas de connexion', code: 'network');
+    }
+    return super.getProviderReviews(providerId, page: page, pageSize: pageSize);
+  }
 }
