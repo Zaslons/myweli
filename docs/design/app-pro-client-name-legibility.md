@@ -360,7 +360,10 @@ as fixed, together with what §2.2 found.
   (« … · 12 » / « visites », « · 1 » / « visite »), as it did before; the
   masked number itself stays whole. A no-break space between the count and
   its noun would keep them together. It is outside these rows' names, and
-  is left for its own change.
+  is left for its own change. **Taken up 2026-11-29** in
+  [app-count-noun-glue.md](app-count-noun-glue.md) (SYSTEM.md §21 row 101):
+  measured, it also split « il y a 25 » / « min » at 1× on 360, and
+  « Revenus » split « 1234 » / « rendez-vous » the same way.
 
 ## 8. What does not change
 

@@ -30,8 +30,28 @@ class Formatters {
   /// test that constructs neither would silently measure the English rule.
   ///
   /// The CLDR data has been wired since A9 and had **zero callers** until now.
-  static String count(int n, String one, String other) =>
-      Intl.plural(n, one: '$n $one', other: '$n $other', locale: kAppLocale);
+  ///
+  /// **The count is glued to its noun** with a no-break space (SYSTEM.md
+  /// §13.3, docs/design/app-count-noun-glue.md). « 12 » at a line's end says
+  /// nothing, and a plain space let the engine put it there: the client list
+  /// drew « … · 12 » / « visites » on every row at 2×, and « Revenus »
+  /// « … FCFA · 1234 » / « rendez-vous » at the default size. A count drawn in
+  /// a sentence goes through here, so it is glued without the screen knowing.
+  static String count(int n, String one, String other) => Intl.plural(
+    n,
+    one: '$n$_noBreakSpace$one',
+    other: '$n$_noBreakSpace$other',
+    locale: kAppLocale,
+  );
+
+  /// U+00A0: the engine never ends a line at it, and Roboto draws it exactly
+  /// as wide as a space, so a line whose breaks do not move draws the same
+  /// pixels (docs/design/app-count-noun-glue.md §2.5). Written as an escape:
+  /// the raw character is invisible in review.
+  static const String _noBreakSpace = '\u00a0';
+
+  /// [words] drawn on one line: each space made a no-break space.
+  static String _whole(String words) => words.replaceAll(' ', _noBreakSpace);
 
   /// The noun alone, for the sites that render the number separately (a big
   /// figure above a small label, e.g. `my_bookings_screen`'s summary metrics).
@@ -230,6 +250,11 @@ class Formatters {
   /// Two of those phrases stand alone with a capital. Set [midSentence] when
   /// the result follows other words — the clients list wrote « dernière À
   /// l’instant » and « dernière Hier ».
+  ///
+  /// **Each phrase is drawn whole**, its spaces no-break (SYSTEM.md §13.3): it
+  /// stands in for a date, and a date never breaks. With plain spaces the
+  /// client list drew « dernière il y a 25 » / « min » at the default size on
+  /// a 360 dp phone (docs/design/app-count-noun-glue.md §2.1).
   static String formatRelative(
     DateTime time, {
     DateTime? now,
@@ -237,11 +262,13 @@ class Formatters {
   }) {
     final ref = now ?? AppClock.now();
     final diff = ref.difference(time);
-    if (diff.inMinutes < 1) return midSentence ? 'à l’instant' : 'À l’instant';
-    if (diff.inMinutes < 60) return 'il y a ${diff.inMinutes} min';
-    if (diff.inHours < 24) return 'il y a ${diff.inHours} h';
+    if (diff.inMinutes < 1) {
+      return _whole(midSentence ? 'à l’instant' : 'À l’instant');
+    }
+    if (diff.inMinutes < 60) return _whole('il y a ${diff.inMinutes} min');
+    if (diff.inHours < 24) return _whole('il y a ${diff.inHours} h');
     if (diff.inDays == 1) return midSentence ? 'hier' : 'Hier';
-    if (diff.inDays < 7) return 'il y a ${diff.inDays} j';
+    if (diff.inDays < 7) return _whole('il y a ${diff.inDays} j');
     return formatDateShort(time);
   }
 

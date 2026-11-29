@@ -125,7 +125,7 @@ void main() {
     );
     await tester.pump();
     // Probe: the summary proves the toggle landed before we commit.
-    expect(find.text('1 date bloquée'), findsOneWidget);
+    expect(find.text('1\u00a0date bloquée'), findsOneWidget);
     await tester.tap(find.text('Enregistrer'));
     await settleMocks(tester, rounds: 3);
 

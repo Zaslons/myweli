@@ -456,7 +456,10 @@ void main() {
       await pumpConsole(t, serving(detail()), location: path);
       expect(find.text('Awa Koné'), findsOneWidget);
       expect(find.text('awa@example.com'), findsOneWidget);
-      expect(find.text('12 jours · depuis le 31 oct. 2026'), findsOneWidget);
+      expect(
+        find.text('12\u00a0jours · depuis le 31 oct. 2026'),
+        findsOneWidget,
+      );
       expect(find.text('aucun document'), findsOneWidget);
       expect(find.text('Ouvrir le dossier KYC'), findsNothing);
       expect(find.text('Beauté Divine 2'), findsOneWidget);
@@ -472,7 +475,7 @@ void main() {
         serving(detail(owner: {'kycDocCount': 2, 'kycStatus': 'pending'})),
         location: path,
       );
-      expect(find.text('2 documents · En attente'), findsOneWidget);
+      expect(find.text('2\u00a0documents · En attente'), findsOneWidget);
       await t.ensureVisible(find.text('Ouvrir le dossier KYC'));
       await t.tap(find.text('Ouvrir le dossier KYC'));
       await t.pumpAndSettle();

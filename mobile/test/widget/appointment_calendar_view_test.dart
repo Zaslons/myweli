@@ -127,7 +127,7 @@ void main() {
                 .first,
           )
           .label,
-      contains('2 rendez-vous'),
+      contains('2\u00a0rendez-vous'),
       reason: 'the salon has two bookings on 11 March',
     );
 

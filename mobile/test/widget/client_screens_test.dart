@@ -365,7 +365,7 @@ void main() {
       ];
       await tester.pumpWidget(app());
       await settle(tester);
-      expect(find.textContaining('dernière à l’instant'), findsOneWidget);
+      expect(find.textContaining('dernière à\u00a0l’instant'), findsOneWidget);
       expect(find.textContaining('dernière hier'), findsOneWidget);
       expect(find.textContaining('dernière À'), findsNothing);
       expect(find.textContaining('dernière Hier'), findsNothing);
