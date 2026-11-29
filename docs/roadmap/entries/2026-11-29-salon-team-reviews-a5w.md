@@ -1,4 +1,4 @@
-- 🟡 **Site, A5w : l’équipe du salon et tous ses avis, sur myweli.com (site · 2026-11-29 — BACKLOG B0.10, décision 282 ; écart 18 de l’audit ; FR-DISC-006, FR-REV-002, FR-REV-003).** Branche `feat/a5w-web-team-reviews`, depuis `main` `8c292a01`. Spec : [salon-team-and-reviews.md](../../design/salon-team-and-reviews.md) §2.7, §16 et §16.1. La moitié site d’A5 : l’app est fusionnée (#922), le serveur déployé (#908).
+- 🟢 **Site, A5w : l’équipe du salon et tous ses avis, sur myweli.com (site · 2026-11-29 — BACKLOG B0.10, décision 282 ; écart 18 de l’audit ; FR-DISC-006, FR-REV-002, FR-REV-003).** Branche `feat/a5w-web-team-reviews`, depuis `main` `8c292a01`. Spec : [salon-team-and-reviews.md](../../design/salon-team-and-reviews.md) §2.7, §16, §16.1 et §16.2. La moitié site d’A5 : l’app est fusionnée (#922), le serveur déployé (#908).
   - **Pourquoi :** sur la page d’un salon, le site montrait les noms de l’équipe sans moyen de réserver avec quelqu’un, et s’arrêtait aux dix avis les plus récents. Chaque avis taisait qui l’avait fait et qu’il suivait une vraie réservation, ce que l’app montre.
   - **Ce qui change :**
     - **« Équipe »**, juste après « Services », comme dans l’app : photo ou initiale, nom, spécialité, note à partir d’un avis, et « Réserver », qui ouvre la réservation avec cette personne. Pas de lien pour une personne qui ne fait aucune prestation active, ni dans l’« Aperçu ». À partir de sept personnes, cinq et « Voir toute l’équipe (N) ». Un nom long passe à la ligne, il n’est jamais coupé.
@@ -12,4 +12,9 @@
     - 3 695 tests unitaires ;
     - la suite e2e complète : 830 réussis. Le seul échec était prévu (la phrase « salon parti » trouvée deux fois) et il est corrigé. Puis les specs concernées sur le dernier commit : 365 réussis, dont axe ;
     - 49 mutations (23, puis 26 pour les corrections de la relecture), chacune vue en rouge sur le code commité, plus 3 dans le navigateur pour le focus. Une seule a d’abord survécu : un test de focus vérifiait le texte de `body` au lieu de l’élément ; il compare l’élément désormais.
-  - **Reste :** la fusion, qui déploie myweli.com, sur le mot du propriétaire. Puis la relecture du site en production : un seul salon y est public (« test ») ; « Afficher plus » et sept personnes n’existent que dans le stub.
+  - **Fusionné et en ligne** (#927, `bd3c73af`, 2026-11-29 22:05 UTC) sur le « Yes, merge #927 » du propriétaire : l’arbre fusionné est celui de la tête testée, aucune ligne d’attribution. myweli.com l’a déployé à 22:07 UTC.
+  - **Relu sur myweli.com** (spec §16.2) :
+    - `/api/avis`, qui répondait 404 avant : 200 pour le salon public, dix par page avec la répartition ; 400 pour un identifiant invalide ; le 404 de l’API transmis pour un salon inconnu ;
+    - `/test-3` et sa réservation : 200, et leur code contient les nouveaux textes, absents du code d’avant (« Afficher plus d’avis », « Voir toute l’équipe », « Pas avec », …) ;
+    - la surveillance de production lancée sur ce commit : ses 13 contrôles passés.
+  - **Pas visible en production :** l’équipe et « Afficher plus d’avis » sur une vraie page. Le seul salon public n’a ni équipe ni avis. Les barres de MyWeli Pro demandent une session.
