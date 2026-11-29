@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | **Module** | discovery (the salon page, `/provider/:id`), with `public-api` (`GET /providers/{id}/reviews`, A5-api) and `public-web` (`/{slug}`, A5w); the booking hub of both (a specialist chosen first, §2.4) |
-| **Status** | **Written 2026-11-27**, on the owner's « Yes, start A5 ». Read once by an independent reviewer told to refute it: no blocker, 18 findings, each re-read in the code, then taken in (§12). **Approved 2026-11-27:** the owner answered the seven questions of §11 at once, « Approve as recommended » (decisions 277–283 in BACKLOG). The spec merged as `5f4902aa` (#903). **A5-api built 2026-11-27** on the owner's « Yes, build A5-api » (#908, §14), **merged** 2026-11-28 as `aaac273f` and **deployed** the same day (`myweli-api-00064-dvx`, image `2a96746`), read back. **A5 (the app) built 2026-11-28** on the owner's « Records PR, then A5 » (§15, §15.1); not merged. A5w next, on the owner's word. |
-| **Last updated** | 2026-11-27 |
+| **Status** | **Written 2026-11-27**, on the owner's « Yes, start A5 ». Read once by an independent reviewer told to refute it: no blocker, 18 findings, each re-read in the code, then taken in (§12). **Approved 2026-11-27:** the owner answered the seven questions of §11 at once, « Approve as recommended » (decisions 277–283 in BACKLOG). The spec merged as `5f4902aa` (#903). **A5-api built 2026-11-27** on the owner's « Yes, build A5-api » (#908, §14), **merged** 2026-11-28 as `aaac273f` and **deployed** the same day (`myweli-api-00064-dvx`, image `2a96746`), read back. **A5 (the app) built 2026-11-28** on the owner's « Records PR, then A5 » (§15, §15.1), **merged** 2026-11-29 as `b8e2c6b7` (#922); it reaches people with the next client build. **A5w (the website) built 2026-11-29** on the owner's « Yes, build A5w » (§16, §16.1), **merged** the same day as `bd3c73af` (#927), **live on `myweli.com`** and read back (§16.2). |
+| **Last updated** | 2026-11-29 |
 | **Audit** | [consumer-app-release-audit.md](consumer-app-release-audit.md) row **A5** (Track A, §7): gap **18** (« No staff section on the salon page; reviews capped at 5 », §2.2). Also §2.2's third « missing » line (a guest's « Signaler », §2.6 here) and §2.10's « the web has, the app lacks: the staff section » |
 | **BACKLOG** | B0.10 (the audit's Track A, decision 160) |
 | **PRD ref / phase** | V1 · **FR-DISC-006** (« staff/artists … reviews summary + list ») · FR-REV-002 (the verified badge, on the website too) · FR-REV-003 (per-stylist attribution) · FR-REV-005 (report, a guest included) · FR-BOOK-001…006 (the hub, §2.4) |
@@ -746,3 +746,23 @@ One reviewer, told to refute the build, read the diff against the spec. **No blo
 - no booking reaches « Confirmer » with someone who cannot do the services;
 - no « Réserver » and no « Afficher plus » in the « Aperçu »; the JSON-LD unchanged;
 - tokens only, no arbitrary values, `min-h-12` on every link and button, French copy.
+
+### 16.2 Merged and read back (2026-11-29)
+
+**A5, the app** (#922): merged 2026-11-29 00:03 UTC as `b8e2c6b7`, on the owner's « Yes, merge both ». Its tree is the tested head's, with no attribution line, and `main`'s CI passed after. Nothing to read back in production until the next client build, and the next Pro build for Pro's « Avis » card.
+
+**A5w, the website** (#927): merged 22:05 UTC as `bd3c73af`, on the owner's « Yes, merge #927 ». Its tree is the tested head's (`5ec46a75`), with no attribution line, and its parent is the `main` CI tested (`640b98ac`). Vercel's production deployment of it succeeded at 22:07 UTC.
+
+**Read on `myweli.com`, before (21:36 UTC) and after (22:08–22:09 UTC):**
+- **`GET /api/avis`** was a 404 for every query before. After:
+  - the public salon (`test-3`) answers 200 `{items: [], page: 1, pageSize: 10, total: 0, summary: …}`;
+  - `salon=..%2F` answers 400 `invalid_input`;
+  - an unknown salon answers the API's own 404 `not_found`, passed through;
+  - `page=abc` is read as page 1.
+- **`/test-3`** answers 200 with the same six headings as before (« Galerie », « Services & tarifs », « Horaires », « Localisation », « Contact », « Questions fréquentes »). That is right: the salon has no team and no review (§2.8, a salon with no team: no section).
+- **Its served chunks** hold « Afficher plus d’avis », « Voir toute l’équipe » (compiled as `l’\xe9quipe`), « Réservation vérifiée » and `/api/avis`. **`/test-3/reserver`** answers 200 with its three active services, and its chunks hold « Pas avec » and « Ne fait pas cette sélection ». Each of these texts is absent from the website's code at `640b98ac`, so their presence shows the new build is the one served.
+- **The production monitor**, dispatched on `bd3c73af` (run 46316227407): its 13 checks passed, every public salon served by the build and the mobile Core Web Vitals among them.
+
+**Not read in production:**
+- the team rows, « Afficher plus d’avis » across real pages, the bars with reviews, and the funnel's dimming. No public salon has a team or a review yet; the e2e stub holds them (§16);
+- Pro's « Avis » bars, behind a session.
