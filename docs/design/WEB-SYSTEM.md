@@ -403,6 +403,7 @@ navigation must announce itself:
 - **Errors that interrupt** → `role="alert"` (assertive; use sparingly).
 - **Async results** ("12 salons trouvés") → a polite live region.
 - The region must exist in the DOM **before** the text lands, or nothing is read.
+- **An alert heard is not one seen:** a form's outcome line (`role="alert"`) that a person did not scroll to is **brought into view** when it appears, with `scrollIntoView({ block: 'nearest' })`. That is a jump, not an animation: no `behavior: 'smooth'`, so reduced motion has nothing to undo, and there is no move when the line is already in view. At doubled text on a 320 phone, the line under the sign-in's buttons sits below the fold. This is the web twin of the app's `RevealWhenShown` (SYSTEM.md §11.1). It was first applied on `/pro/connexion` (B16.4c, [auth-store-twins.md](auth-store-twins.md) §8.9), and `tests/e2e/pro-link-taken.spec.ts` holds the line's box inside the visual viewport at doubled text.
 
 **Shipped in B5** — `components/Toast.tsx` + `lib/useToast.ts` is the single
 transient-feedback entry point (SYSTEM §15's kind/duration table: success/info

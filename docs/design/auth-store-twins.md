@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Module** | backend: the two sign-in stores (`provider_auth_repository.dart` and `postgres_provider_auth_repository.dart` for MyWeli Pro; `auth_repository.dart` and `postgres_auth_repository.dart` for the client accounts); then one sentence in the Pro app and one on the website |
-| **Status** | **Approved 2026-11-27.** Written on the owner's « Yes, spec B16.4 » and read once by an independent reviewer (§13). The owner answered the five questions of §11 at once, « Approve as recommended »: decisions 284–288 in BACKLOG, batch 16 (#911). **B16.4a (the backend) built 2026-11-28** (§8.7) on the owner's « Yes, build B16.4a »: red first on both twins, then green; read once by an independent reviewer (no blocker; six should-fixes folded in); 30 mutations, all red. **Merged 2026-11-28** (#917, `bcb2b312`). **Decision 287's read, 2026-11-28:** no Pro account holds an unproven address, so B16.4a deploys as built. **B16.4b (the Pro app's sentence) built 2026-11-28** (§8.8): red first, read once by an independent reviewer (two blockers and four should-fixes folded in), 17 mutations red. Next, each on the owner's word: B16.4b's merge, B16.4c, then B16.4a's deploy. |
+| **Status** | **Approved 2026-11-27.** Written on the owner's « Yes, spec B16.4 » and read once by an independent reviewer (§13). The owner answered the five questions of §11 at once, « Approve as recommended »: decisions 284–288 in BACKLOG, batch 16 (#911). **B16.4a (the backend) built 2026-11-28** (§8.7) on the owner's « Yes, build B16.4a »: red first on both twins, then green; read once by an independent reviewer (no blocker; six should-fixes folded in); 30 mutations, all red. **Merged 2026-11-28** (#917, `bcb2b312`). **Decision 287's read, 2026-11-28:** no Pro account holds an unproven address, so B16.4a deploys as built. **B16.4b (the Pro app's sentence) built 2026-11-28** (§8.8): red first, read once by an independent reviewer (two blockers and four should-fixes folded in), 17 mutations red. **B16.4b merged 2026-11-28** (#921, `645537f7`). **B16.4c (the website's sentence) built 2026-11-29** (§8.9): red first; an e2e at doubled text; read once by an independent reviewer (one blocker and three should-fixes folded in); 11 mutations red, plus one on the e2e. Next, each on the owner's word: B16.4c's merge (a production deploy of the website), then B16.4a's deploy. |
 | **Owner** | the project owner: the answers, then each build, read, merge and deploy, each on the owner's word |
-| **Last updated** | 2026-11-28 |
+| **Last updated** | 2026-11-29 |
 | **PRD ref / phase** | FR-AUTH (the Pro sign-in) and the admin console's user list · V1 |
 | **ROADMAP entry** | [2026-11-27-auth-store-twins-spec.md](../roadmap/entries/2026-11-27-auth-store-twins-spec.md) |
 | **Skills checked** | myweli-dev-guardrails · myweli-backend-guardrails · myweli-verification-guardrails · [BACKEND.md](../BACKEND.md) §1, §3, §5 (decision 223), §7 (T32, T33, T35) |
@@ -549,6 +549,66 @@ Its nits were folded in too: the live region is read from semantics, an iOS case
 
 The sentence reaches people with the next Pro build.
 
+### 8.9 As built (B16.4c, the website, 2026-11-29)
+
+Branch `fix/b16-4c-web-link-sentence`, from `main` (`645537f7`, B16.4b merged). Built on the owner's « Yes, build B16.4c »:
+- the test red first (`4cf07c65`);
+- the build (`4a5a3c24`);
+- the review's fixes and the e2e (`72d129a2`).
+
+**Red first, on today's code:** `pro-login-link-taken.test.tsx`, 2 red. For `409 social_link_taken`, Google said « Connexion Google impossible. » and Apple « Connexion Apple impossible. ». Another refusal keeps « Connexion Google impossible. » and the sign-up link (a control, green).
+
+**The code** (`web/components/pro/ProLoginOptions.tsx`):
+- `GOOGLE_LINK_TAKEN` and `APPLE_LINK_TAKEN`, the Pro app's exact words. `socialRefusal()` picks the sentence for the button that was used; any other refusal keeps its sentence.
+- Under it, the footer « Pas encore de compte ? Créer mon compte » is hidden, because the account exists. This is the Pro app's Android block, treated the same way. After the review, it is keyed on the error code and set only by an answer, so it does not flash back while a retry runs.
+- The form's alert is brought into view when it appears (`scrollIntoView({ block: 'nearest' })`, no move when already in view), as the app's `RevealWhenShown`. The alert is still `role="alert"`, so it is announced.
+
+**The e2e §8.5 asks for:** `tests/e2e/pro-link-taken.spec.ts`. It stands in for Apple's one script and Google's GSI client at the network, and the BFF routes answer `409 social_link_taken`. At 320 × 568, in both of `type-overflow.spec.ts`'s doubled-text modes (Android-style `text-size-adjust`, and the browser font at 200 %), each case checks that the line:
+- reads its sentence;
+- sits wholly inside the visual viewport;
+- has no « Créer mon compte » link on the page.
+
+The build's first version had skipped this e2e on the false ground that no e2e here could drive the two SDKs. The review found that they can.
+- 4 passed, locally, on ports 3100/8887 through an untracked config, so no other session's servers were touched. CI runs it in « Web — e2e (Playwright) ».
+- WEB-SYSTEM §7 gains the rule « an alert heard is not one seen », the web twin of `RevealWhenShown`.
+
+**Independent review** (read-only, told to refute the change): one blocker and three should-fixes, each checked in the code, then folded in (`72d129a2`):
+1. The missing e2e, above.
+2. Mutations the unit test would miss:
+   - the scroll's arguments, now pinned (`{ block: 'nearest' }`: a jump, not an animation);
+   - the code step's and the invitations step's alerts;
+   - a second identical refusal, which must be announced and scrolled again;
+   - the Apple path's scroll.
+3. The records, done here.
+
+Its nits were folded in too: the constants are no longer exported, two blocks are re-indented, a vacuous assertion is dropped, the stub is restored, and the footer flash on a retry is gone.
+
+**Green:**
+- the website's unit suite: 3,660 passed on the build;
+- the new e2e: 4 passed;
+- `next lint` 0 and `tsc` 0;
+- `next build` passed inside the e2e's run. A bare local `next build` stops on the missing `NEXT_PUBLIC_API_BASE_URL`, as CI's would without it.
+
+**11 mutations on the unit test, all red** (`b164c_mut.py`, each applied exactly once, the tree clean before and after). **One on the e2e,** W5 (no reveal), applied and restored by hand: all 4 cases red, the line's bottom between 749 and 931 px on a 568 px screen. That is the defect the unit test cannot see.
+
+| | Mutation | Red, with its text |
+|---|---|---|
+| W1 | the refusal never matched | Google and Apple: « expected Connexion Google impossible. to be Votre compte MyWeli Pro… » |
+| W2 | Google says Apple's sentence | Google |
+| W3 | Apple says Google's sentence | Apple |
+| W4 | the footer always shown | « the account exists: no sign-up link » |
+| W5 | no reveal | « expected spy to be called » |
+| W6 | the copy drops the e-mail code | Google |
+| W7 | every refusal says « relié… » | the control |
+| W8 | a smooth scroll to the top | « last called with { block: 'nearest' } » |
+| W9 | the nudge cleared when a retry starts | a second tap: « no flash of the sign-up nudge » |
+| W10 | the error kept when a retry starts | a second tap: not announced again |
+| W11 | the code step's alert not revealed | the code step |
+
+**Not here, each on the owner's word:**
+- the merge, which is a production deploy of the website;
+- B16.4a's deploy, once this is live.
+
 ---
 
 ## 9. Rollout & scope discipline
@@ -715,3 +775,5 @@ Numbered from **284**, after the A5 spec's 279–283.
 - **2026-11-28, B16.4a built** (§8.7): red first on both twins, then green; read once by an independent reviewer (no blocker, six should-fixes folded in); 30 mutations, all red.
 - **2026-11-28, B16.4a merged** (#917); **decision 287's read:** no unproven Pro address, 4 accounts with a link, production's collation `en_US.UTF8`, and Sentry with no race report in 30 days.
 - **2026-11-28, B16.4b built** (§8.8): red first, then green; read once by an independent reviewer (two blockers and four should-fixes folded in, among them the line brought into view at 200 % and no sign-up nudge under it); 17 mutations, all red.
+- **2026-11-28, B16.4b merged** (#921).
+- **2026-11-29, B16.4c built** (§8.9): red first; an e2e at 320 × 568 in both doubled-text modes; read once by an independent reviewer (one blocker, the e2e first skipped, and three should-fixes folded in); 11 mutations red, plus one on the e2e.

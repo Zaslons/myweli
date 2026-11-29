@@ -143,8 +143,22 @@ spec:
             # always rolled back. `execute` purges for real — only on the
             # owner's yes, after the rehearsals are read, and with
             # SALON_PURGE_MAX_PER_RUN=1 for the first real run.
+            #
+            # **`execute` since the switch on the owner's yes** (§6.6 step 4),
+            # after eight rehearsals read and a fingerprint unchanged
+            # (2026-11-22 to 29). The first night records every ownerless salon
+            # and starts its 90-day clock, e-mails its active members (none
+            # today), and erases the Clients search texts older than 90 days
+            # (decision 157). From then on an owner's deletion starts the clock
+            # at once. Nothing is purged before a clock reaches 90 days.
             - name: SALON_PURGE_MODE
-              value: rehearse
+              value: execute
+            # One salon a night until the first purge is read back (§6.6 step
+            # 5); raised only on the owner's yes. QUOTED: an env value must be
+            # a string (#824), and a value the code cannot parse would fall back
+            # to 10 — `salon_purge_wiring_test.dart` refuses both.
+            - name: SALON_PURGE_MAX_PER_RUN
+              value: '1'
             # **Every secret is pinned to a version, never `latest`.**
             #
             # Cloud Run resolves a secret reference when the CONTAINER STARTS,

@@ -728,6 +728,31 @@ Each step is on the owner's yes; every read is read-only.
    - Nothing is due during this time, because no clock has started (§3).
 4. **Switch to `execute` with `SALON_PURGE_MAX_PER_RUN=1`**, on the owner's yes. Step 1 starts the
    clocks, and the members are told (Q4).
+
+   *Prepared 2026-11-29 on the owner's « Prepare the switch », branch `infra/salon-purge-execute`:
+   `service.yaml` says `execute` and `SALON_PURGE_MAX_PER_RUN: '1'`; staging stays `rehearse`. Not merged,
+   not deployed. Each is the owner's yes. It is live only after its deploy.*
+   - **The first `execute` night** (the next 03:30 run after the deploy) does, by the eight rehearsals:
+     - **it records the 3 ownerless salons and starts their 90-day clocks.** No e-mail goes, because none
+       of them has a member. Their day is 90 days from that night: about 2027-02-28 for a deploy before
+       2026-11-30;
+     - **it erases the Clients search texts older than 90 days in every salon** (decision 157): `meta`
+       loses its `query` key, and the row stays. That is 8 rows as of night 8, and more as later ones
+       age;
+     - **it erases the reasons of deleted accounts past the retention** (decision 158): 0 as of night 8;
+     - **it purges nothing,** since no clock is 90 days old. `SALON_PURGE_MAX_PER_RUN` limits the purges
+       only, not the clocks or the scrubs.
+   - **From the deploy on, an owner's deletion starts its salons' clocks at once** and e-mails their
+     active members the day (decision 156).
+   - **The read-back,** each a production read on the owner's yes:
+     - the first night's summary line: `mode` `execute`, `recorded` the 3 salons, `clocksStarted` 3,
+       `reminded` 0, `purged` empty, `queriesScrubbed` 8 or so, `reasonsErased` 0;
+     - optionally, the fingerprint around that night. It should FAIL on exactly the expected reach (3
+       queue rows, the search texts) and nothing else; `--expect-change` reads it so.
+   - **The guard:** `salon_purge_wiring_test.dart` refuses `execute` unless the limit is declared, quoted,
+     and 1 to 10, because `dependencies.dart` reads it with `int.tryParse(...) ?? 10`. It also pins
+     production at `execute` and `'1'`, so raising the limit is a PR that says so. Watched red 7 ways: no
+     limit, unquoted, mistyped (`'l'`), `'20'`, `'0'`, `'2'`, and the mode back to `rehearse`.
 5. **The first real purge, 90 days later, read back:**
    - the salon's id is absent from every table of §2.2;
    - every other salon's fingerprint is unchanged (the same read before and after);
@@ -796,7 +821,8 @@ changes what the owner approved.
   the cron past its deadline.
 - **`SALON_PURGE_MODE: rehearse` is declared in both manifests,** so the switch to `execute` is a
   reviewed change to `service.yaml`. `salon_purge_wiring_test.dart` fails on a value the code does not
-  read.
+  read. *The switch (§6.6 step 4) is that change: production `execute` with `SALON_PURGE_MAX_PER_RUN:
+  '1'`; staging stays `rehearse`.*
 - **The web's generated API types** (`web/lib/api/schema.ts`) were regenerated from the contract, with
   the lockfile's `openapi-typescript` 7.13.0. As a control, the same generator reproduced `main`'s file
   byte for byte first.
@@ -1078,7 +1104,8 @@ option not taken. Q4's wording (§5.1) is still signed off in the backend PR.
       wait for them. The line is built (§6.9); its deploy is the owner's yes.* *2026-11-28: the line
       deployed 2026-11-21 (#826, `myweli-api-00054-7lb`), and night 1 read 2026-11-22. Nights 2–7 and
       the fingerprint are next.* *2026-11-29: nights 1–8 read, and the fingerprint PASSED (§6.6 step 3,
-      done). Next: `execute` limited to 1.*
+      done). Next: `execute` limited to 1.* *2026-11-29, later: the switch prepared
+      (`infra/salon-purge-execute`, §6.6 step 4); its merge and deploy are the owner's yes.*
 - [ ] The three text PRs, after `execute` is on, outside the freezes.
 - [ ] Feature branches and PRs; CI green; no Claude attribution.
 
