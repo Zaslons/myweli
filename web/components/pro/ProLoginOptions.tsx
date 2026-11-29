@@ -35,6 +35,31 @@ type InviteProof =
   | { idToken: string }
   | { email: string; code: string };
 
+/// `409 social_link_taken` (B16.4, decision 284): the address's Pro account is
+/// linked to ANOTHER Google account (Apple ID) and is never relinked. The code
+/// is the same on both routes; the sentence names the button that was used,
+/// and points to the way in that still works, the e-mail code — the Pro app
+/// says the same (`kGoogleLinkTakenMessage`).
+/// docs/design/auth-store-twins.md §5.6.
+const GOOGLE_LINK_TAKEN =
+  'Votre compte MyWeli Pro est relié à un autre compte Google. ' +
+  'Connectez-vous avec celui-là, ou avec un code reçu par e-mail.';
+const APPLE_LINK_TAKEN =
+  'Votre compte MyWeli Pro est relié à un autre identifiant Apple. ' +
+  'Connectez-vous avec celui-là, ou avec un code reçu par e-mail.';
+
+/// What a refused Google or Apple sign-in says.
+function socialRefusal(
+  error: string | undefined,
+  linkTaken: string,
+  otherwise: string,
+  notFound: string,
+): string {
+  if (error === 'provider_not_found') return notFound;
+  if (error === 'social_link_taken') return linkTaken;
+  return otherwise;
+}
+
 /// Salon sign-in — Google (env-gated) + email OTP, replacing phone-OTP
 /// (auth overhaul P4). LOGIN-ONLY: `provider_not_found` nudges the pro app
 /// for registration. No phone step (registration requires the salon phone).
@@ -71,6 +96,18 @@ export function ProLoginOptions({ onSuccess }: { onSuccess: () => void }) {
   const [devCode, setDevCode] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The form's line, brought into view when it appears: at 200 % text on a
+  // phone it sits below the fold, and an alert heard is not one seen (B16.4c;
+  // the Pro app's `RevealWhenShown`). `nearest`: no move when it is already in
+  // view. The method is guarded: jsdom has none.
+  const alertRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (error) alertRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [error]);
+  // The account exists, linked elsewhere: no « Créer mon compte » under it.
+  // Keyed on the CODE, and set only by an answer — not cleared when a retry
+  // starts — so the sign-up nudge does not flash back while the retry runs.
+  const [linkTaken, setLinkTaken] = useState(false);
   // §14 rules 1/2/5 — mirrors the LoginOptions reference (web-b4-controls.md).
   const fields = useFieldErrors({
     email: (v: string) =>
@@ -97,6 +134,7 @@ export function ProLoginOptions({ onSuccess }: { onSuccess: () => void }) {
     if (!fields.validate({ email: email.trim() })) return;
     setBusy(true);
     setError(null);
+    setLinkTaken(false);
     const r = await requestEmailOtpPro(email.trim());
     setBusy(false);
     // No answer, a rate limit or an outage is not the e-mail's fault: only
@@ -201,7 +239,11 @@ export function ProLoginOptions({ onSuccess }: { onSuccess: () => void }) {
             </li>
           ))}
         </ul>
-        {error ? <p role="alert" className="text-bodyMedium text-error">{error}</p> : null}
+        {error ? (
+          <p ref={alertRef} role="alert" className="text-bodyMedium text-error">
+            {error}
+          </p>
+        ) : null}
       </div>
     );
   }
@@ -243,7 +285,11 @@ export function ProLoginOptions({ onSuccess }: { onSuccess: () => void }) {
         >
           Changer d’e-mail
         </Button>
-        {error ? <p role="alert" className="text-bodyMedium text-error">{error}</p> : null}
+        {error ? (
+          <p ref={alertRef} role="alert" className="text-bodyMedium text-error">
+            {error}
+          </p>
+        ) : null}
         {error === notFoundMessage ? (
           <Link href="/pro/inscription" className="text-bodyMedium underline">
             Créer mon compte
@@ -271,6 +317,7 @@ export function ProLoginOptions({ onSuccess }: { onSuccess: () => void }) {
             setError(null);
             const r = await loginProWithGoogle(credential);
             setBusy(false);
+            setLinkTaken(r.error === 'social_link_taken');
             if (r.invitations?.length) {
               proofRef.current = { idToken: credential };
               setInvitations(r.invitations);
@@ -278,9 +325,12 @@ export function ProLoginOptions({ onSuccess }: { onSuccess: () => void }) {
             }
             if (!r.ok) {
               return setError(
-                r.error === 'provider_not_found'
-                  ? notFoundMessage
-                  : 'Connexion Google impossible.',
+                socialRefusal(
+                  r.error,
+                  GOOGLE_LINK_TAKEN,
+                  'Connexion Google impossible.',
+                  notFoundMessage,
+                ),
               );
             }
             signedIn();
@@ -302,11 +352,15 @@ export function ProLoginOptions({ onSuccess }: { onSuccess: () => void }) {
             }
             const r = await loginProWithApple(id);
             setBusy(false);
+            setLinkTaken(r.error === 'social_link_taken');
             if (!r.ok) {
               return setError(
-                r.error === 'provider_not_found'
-                  ? notFoundMessage
-                  : 'Connexion Apple impossible.',
+                socialRefusal(
+                  r.error,
+                  APPLE_LINK_TAKEN,
+                  'Connexion Apple impossible.',
+                  notFoundMessage,
+                ),
               );
             }
             signedIn();
@@ -336,18 +390,24 @@ export function ProLoginOptions({ onSuccess }: { onSuccess: () => void }) {
       <Button disabled={busy} isLoading={busy} onClick={sendCode}>
         Continuer avec e-mail
       </Button>
-      {error ? <p role="alert" className="text-bodyMedium text-error">{error}</p> : null}
+      {error ? (
+        <p ref={alertRef} role="alert" className="text-bodyMedium text-error">
+          {error}
+        </p>
+      ) : null}
       {error === notFoundMessage ? (
         <Link href="/pro/inscription" className="text-bodyMedium underline">
           Créer mon compte
         </Link>
       ) : null}
-      <p className="text-bodySmall text-textTertiary">
-        Pas encore de compte ?{' '}
-        <Link href="/pro/inscription" className="underline">
-          Créer mon compte
-        </Link>
-      </p>
+      {linkTaken ? null : (
+        <p className="text-bodySmall text-textTertiary">
+          Pas encore de compte ?{' '}
+          <Link href="/pro/inscription" className="underline">
+            Créer mon compte
+          </Link>
+        </p>
+      )}
       <LegalConsentText lead="En continuant" />
     </div>
   );
