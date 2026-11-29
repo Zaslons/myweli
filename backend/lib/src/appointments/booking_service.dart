@@ -72,10 +72,12 @@ class BookingService {
     UploadVerificationService? verifier,
     RateLimiter? limiter,
     IdentityLimits limits = kDefaultIdentityLimits,
+    DateTime Function()? clock,
   }) : _clients = clients,
        _verifier = verifier,
        _limiter = limiter,
-       _limits = limits;
+       _limits = limits,
+       _now = clock ?? (() => DateTime.now().toUtc());
 
   final ProvidersRepository _providers;
   final AppointmentRepository _appointments;
@@ -99,6 +101,14 @@ class BookingService {
   /// a check, because a null limiter means NO LIMIT with every test green.
   final RateLimiter? _limiter;
   final IdentityLimits _limits;
+
+  /// The instant the A14d bookable window (horizon + notice) is judged from —
+  /// the wall clock in production, pinned by the tests that sweep a whole
+  /// week of instants (docs/design/backend-a14d-notice-fixture.md). Only the
+  /// window reads it: the slot gate in [SlotService] keeps the wall clock, so a
+  /// pinned instant is meaningful for the two refusals that return BEFORE that
+  /// gate (`beyond_horizon`, `too_soon`), not for a booking that goes through.
+  final DateTime Function() _now;
 
   final Random _random = Random.secure();
 
@@ -217,7 +227,7 @@ class BookingService {
     final noticeMinutes =
         (availability['minimumNoticeMinutes'] as num?)?.toInt() ??
         kDefaultMinimumNoticeMinutes;
-    final nowUtc = DateTime.now().toUtc();
+    final nowUtc = _now().toUtc();
     final lastBookableDayStart = salonDayStartPlusUtc(
       nowUtc,
       tzName,

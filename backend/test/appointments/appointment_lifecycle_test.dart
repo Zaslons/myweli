@@ -301,15 +301,29 @@ void main() {
         final id = await seedFor('user_A');
         final avail =
             (await providers.byId('provider1'))!['availability'] as Map;
-        avail['bookingHorizonDays'] = 2;
-        avail['minimumNoticeMinutes'] = 8 * 24 * 60;
+        final restoreH = avail['bookingHorizonDays'];
+        final restoreN = avail['minimumNoticeMinutes'];
         addTearDown(() {
-          avail['bookingHorizonDays'] = 365;
-          avail['minimumNoticeMinutes'] = 60;
+          avail['bookingHorizonDays'] = restoreH;
+          avail['minimumNoticeMinutes'] = restoreN;
         });
 
-        // _slotAt is 7 days out: past a 2-day horizon AND inside an 8-day
-        // notice, so both ends refuse it for a client.
+        // The client's target sits CLEAR of the booking's own window: the
+        // salon moves it to 10:00 just below, and service1 is 180 min, so it
+        // holds 10:00–13:00. Until 2026-11-29 the client asked for 11:00,
+        // inside that window, and was refused for the overlap alone — this
+        // half passed with no window at all, and with the client exempt from
+        // it (docs/design/backend-a14d-notice-fixture.md §5).
+        final clientSlot = _slotAt(14);
+        // Derived from the slot, never a constant: `_slotAt` is 7 days + hour
+        // out, but 8 days + hour on a Sunday, which a fixed 8-day notice
+        // stopped covering every Sunday morning.
+        final notice =
+            clientSlot.difference(DateTime.now().toUtc()).inMinutes + 24 * 60;
+
+        // Both ends at once: past a 2-day horizon AND inside the notice.
+        avail['bookingHorizonDays'] = 2;
+        avail['minimumNoticeMinutes'] = notice;
         final asSalon = await lifecycle.rescheduleByProvider(
           id,
           'provider1',
@@ -323,10 +337,27 @@ void main() {
               'bookManual from the slot engine entirely',
         );
 
-        // The consumer path shares `_moveTo` and must still be bound.
-        final asClient = await lifecycle.reschedule(id, 'user_A', _slotAt(11));
-        expect(asClient.ok, isFalse);
-        expect(asClient.error, 'slot_unavailable');
+        // The consumer path shares `_moveTo` and must still be bound — by
+        // EACH end alone, so neither can pass for the other.
+        avail['minimumNoticeMinutes'] = restoreN;
+        final pastHorizon = await lifecycle.reschedule(
+          id,
+          'user_A',
+          clientSlot,
+        );
+        expect(pastHorizon.error, 'slot_unavailable', reason: 'the horizon');
+
+        avail['bookingHorizonDays'] = restoreH;
+        avail['minimumNoticeMinutes'] = notice;
+        final tooSoon = await lifecycle.reschedule(id, 'user_A', clientSlot);
+        expect(tooSoon.error, 'slot_unavailable', reason: 'the notice');
+
+        // The control: with neither end in the way, the same move goes
+        // through — so the two refusals above were the window's, not the
+        // calendar's.
+        avail['minimumNoticeMinutes'] = restoreN;
+        final allowed = await lifecycle.reschedule(id, 'user_A', clientSlot);
+        expect(allowed.ok, isTrue, reason: 'no window → the slot is free');
       },
     );
 
