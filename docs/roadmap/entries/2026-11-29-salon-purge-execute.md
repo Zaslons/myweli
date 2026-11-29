@@ -1,0 +1,13 @@
+- 🟡 **La purge du salon d’un propriétaire supprimé passe en vrai, un salon par nuit au plus : le manifeste dit `execute` et `SALON_PURGE_MAX_PER_RUN: '1'` ; #924 consignée comme fusionnée (infra · backend · 2026-11-29 — BACKLOG B0.24 ; décisions 153 à 158).** Non fusionné : branche `infra/salon-purge-execute`, créée depuis `main` (`9ddbd72d`), sur le « Prepare the switch » du propriétaire. Non déployé : la fusion et le déploiement sont chacun son oui, et le changement ne vaut qu’après le déploiement. Spec : [deleted-owner-salon-purge.md](../../design/deleted-owner-salon-purge.md) §6.6 étape 4.
+  - **Pourquoi maintenant :** huit répétitions lues (du 22 au 29 novembre), chacune égale au compte de la production, et l’empreinte de chaque salon inchangée autour de l’une d’elles.
+  - **Ce que change le manifeste :** la production passe de `rehearse` à `execute`, avec une limite d’un salon par nuit, entre guillemets. La préproduction reste en `rehearse`.
+  - **La première nuit en vrai**, d’après les répétitions :
+    - les 3 salons sans propriétaire sont inscrits et leur horloge de 90 jours démarre. Aucun e-mail ne part : ils n’ont aucun membre. Leur jour tombe vers le 2027-02-28 ;
+    - les textes cherchés dans « Clients » de plus de 90 jours sont effacés dans tous les salons (décision 157) : 8 lors de la huitième nuit. La ligne reste, seul le texte part ;
+    - les motifs des comptes supprimés au-delà de la durée sont effacés (décision 158) : aucun aujourd’hui ;
+    - rien n’est purgé, puisqu’aucune horloge n’a 90 jours. La limite ne vaut que pour les purges, pas pour les horloges ni les effacements.
+  - **Dès le déploiement,** la suppression d’un compte de propriétaire démarre l’horloge de ses salons et prévient leurs membres actifs par e-mail (décision 156).
+  - **Le garde-fou :** le code lit la limite avec `int.tryParse(...) ?? 10`, si bien qu’une valeur illisible en permettrait dix. Le test refuse donc `execute` sans limite déclarée, entre guillemets et de 1 à 10, et épingle la production à `execute` et `'1'`. Vu rouge de 7 façons : sans limite, sans guillemets, mal tapée (`'l'`), `'20'`, `'0'`, `'2'`, et le mode remis à `rehearse`.
+  - **La relecture,** chacune sur le oui du propriétaire : la ligne de résumé de la première nuit (`recorded` 3, `clocksStarted` 3, rien de purgé, environ 8 textes effacés), et l’empreinte si le propriétaire le souhaite.
+  - **Consignée comme fusionnée :** #924 (`9ddbd72d`). Le contenu de `main` est identique à celui de la PR qu’a testé la CI, et son entrée passe au vert.
+  - **Mis à jour :** la spec (l’étape 4 du §6.6, le §6.8 et la définition de fini), l’élément 9 de DEPLOYMENT.md, la ligne T84 de BACKEND.md et BACKLOG B0.24.

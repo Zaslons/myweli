@@ -581,9 +581,11 @@ which is how the reminder cron came to be switched off without anyone noticing.
 
 9. **The salon purge (B0.24) is switched in the manifest, never by hand.**
    `SALON_PURGE_MODE` in `infra/gcp/service.yaml`:
-   - **`rehearse`** (since 2026-11-21) runs every purge statement nightly, in a transaction that is always
-     rolled back;
-   - **`execute`** purges for real, with `SALON_PURGE_MAX_PER_RUN=1` the first time;
+   - **`rehearse`** (2026-11-21 until the switch's deploy) runs every purge statement nightly, in a
+     transaction that is always rolled back;
+   - **`execute`** purges for real, with `SALON_PURGE_MAX_PER_RUN: '1'` the first time. It is declared in
+     the manifest by the switch's PR, and live from that PR's deploy. The limit must be declared and quoted:
+     the code reads an unparseable value as 10, and `salon_purge_wiring_test.dart` refuses it;
    - **`off`** stops it.
 
    Each switch is a PR and a deploy, on the owner's yes, after the rehearsals are read
