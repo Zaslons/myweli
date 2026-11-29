@@ -41,10 +41,10 @@ type InviteProof =
 /// and points to the way in that still works, the e-mail code — the Pro app
 /// says the same (`kGoogleLinkTakenMessage`).
 /// docs/design/auth-store-twins.md §5.6.
-export const GOOGLE_LINK_TAKEN =
+const GOOGLE_LINK_TAKEN =
   'Votre compte MyWeli Pro est relié à un autre compte Google. ' +
   'Connectez-vous avec celui-là, ou avec un code reçu par e-mail.';
-export const APPLE_LINK_TAKEN =
+const APPLE_LINK_TAKEN =
   'Votre compte MyWeli Pro est relié à un autre identifiant Apple. ' +
   'Connectez-vous avec celui-là, ou avec un code reçu par e-mail.';
 
@@ -105,7 +105,9 @@ export function ProLoginOptions({ onSuccess }: { onSuccess: () => void }) {
     if (error) alertRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [error]);
   // The account exists, linked elsewhere: no « Créer mon compte » under it.
-  const linkTaken = error === GOOGLE_LINK_TAKEN || error === APPLE_LINK_TAKEN;
+  // Keyed on the CODE, and set only by an answer — not cleared when a retry
+  // starts — so the sign-up nudge does not flash back while the retry runs.
+  const [linkTaken, setLinkTaken] = useState(false);
   // §14 rules 1/2/5 — mirrors the LoginOptions reference (web-b4-controls.md).
   const fields = useFieldErrors({
     email: (v: string) =>
@@ -132,6 +134,7 @@ export function ProLoginOptions({ onSuccess }: { onSuccess: () => void }) {
     if (!fields.validate({ email: email.trim() })) return;
     setBusy(true);
     setError(null);
+    setLinkTaken(false);
     const r = await requestEmailOtpPro(email.trim());
     setBusy(false);
     // No answer, a rate limit or an outage is not the e-mail's fault: only
@@ -237,10 +240,10 @@ export function ProLoginOptions({ onSuccess }: { onSuccess: () => void }) {
           ))}
         </ul>
         {error ? (
-        <p ref={alertRef} role="alert" className="text-bodyMedium text-error">
-          {error}
-        </p>
-      ) : null}
+          <p ref={alertRef} role="alert" className="text-bodyMedium text-error">
+            {error}
+          </p>
+        ) : null}
       </div>
     );
   }
@@ -283,10 +286,10 @@ export function ProLoginOptions({ onSuccess }: { onSuccess: () => void }) {
           Changer d’e-mail
         </Button>
         {error ? (
-        <p ref={alertRef} role="alert" className="text-bodyMedium text-error">
-          {error}
-        </p>
-      ) : null}
+          <p ref={alertRef} role="alert" className="text-bodyMedium text-error">
+            {error}
+          </p>
+        ) : null}
         {error === notFoundMessage ? (
           <Link href="/pro/inscription" className="text-bodyMedium underline">
             Créer mon compte
@@ -314,6 +317,7 @@ export function ProLoginOptions({ onSuccess }: { onSuccess: () => void }) {
             setError(null);
             const r = await loginProWithGoogle(credential);
             setBusy(false);
+            setLinkTaken(r.error === 'social_link_taken');
             if (r.invitations?.length) {
               proofRef.current = { idToken: credential };
               setInvitations(r.invitations);
@@ -348,6 +352,7 @@ export function ProLoginOptions({ onSuccess }: { onSuccess: () => void }) {
             }
             const r = await loginProWithApple(id);
             setBusy(false);
+            setLinkTaken(r.error === 'social_link_taken');
             if (!r.ok) {
               return setError(
                 socialRefusal(
