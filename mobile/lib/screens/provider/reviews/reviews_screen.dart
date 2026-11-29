@@ -18,6 +18,7 @@ import '../../../widgets/common/app_snack_bar.dart';
 import '../../../widgets/common/confirm_dialog.dart';
 import '../../../widgets/common/empty_state.dart';
 import '../../../widgets/common/screen_title.dart';
+import '../../../widgets/review/review_summary_card.dart';
 
 class ReviewsScreen extends StatefulWidget {
   const ReviewsScreen({super.key});
@@ -131,115 +132,13 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
           // Summary Card
           Padding(
             padding: const EdgeInsets.all(AppTheme.spacingM),
+            // The card's contents are shared with the client's reviews screen
+            // (`ReviewSummaryCard`, salon-team-and-reviews.md §5).
             child: AppCard(
-              child: Row(
-                children: [
-                  Column(
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          const Icon(
-                            Icons.star,
-                            size: AppTheme.iconL,
-                            color: AppColors.starRating,
-                          ),
-                          const SizedBox(width: AppTheme.spacingS),
-                          Text(
-                            Formatters.formatRating(card.average),
-                            style: AppTextStyles.headlineMedium.copyWith(
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: AppTheme.spacingXS),
-                      Text(
-                        '${card.count} avis',
-                        style: AppTextStyles.bodySmall.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(width: AppTheme.spacingM),
-                  // Rating distribution. `Expanded`, not a `Spacer` before a
-                  // hugging Column: the bars inside are flexed now, so this
-                  // side needs a definite width to divide. With a `Spacer`
-                  // the inner rows are `MainAxisSize.min` against unbounded
-                  // width and an `Expanded` bar has nothing to expand into.
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: List.generate(5, (index) {
-                        final rating = 5 - index;
-                        final count = card.countFor(rating);
-                        final percentage = card.count == 0
-                            ? 0.0
-                            : count / card.count;
-                        return Padding(
-                          padding: const EdgeInsets.only(
-                            bottom: AppTheme.spacingXS,
-                          ),
-                          child: Row(
-                            children: [
-                              Text(
-                                '$rating',
-                                style: AppTextStyles.bodySmall.copyWith(
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                              const SizedBox(width: AppTheme.spacingXS),
-                              const Icon(
-                                Icons.star,
-                                size: AppTheme.iconXS,
-                                color: AppColors.starRating,
-                              ),
-                              const SizedBox(width: AppTheme.spacingS),
-                              // A11 C5. `SizedBox(width: 100)` was the only
-                              // hard-coded width among the app's four
-                              // `LinearProgressIndicator`s — the other three
-                              // are `Expanded` or full width — and the text on
-                              // both sides of it grows with the scale while it
-                              // did not, which is the 4.3dp overflow at 360×2×.
-                              // The house answer to this exact shape (it was
-                              // `reports_analytics_screen.dart:233`'s, deleted
-                              // with R3 — pro-revenue-analytics.md §9.2): the
-                              // bar flexes, the numbers keep their intrinsic
-                              // width.
-                              // The `ClipRRect` + `minHeight` come with it —
-                              // this bar alone shipped 4dp tall with square
-                              // ends while its three siblings did not.
-                              Expanded(
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(
-                                    AppTheme.radiusSmall,
-                                  ),
-                                  child: LinearProgressIndicator(
-                                    value: percentage,
-                                    minHeight: AppTheme.spacingS,
-                                    backgroundColor: AppColors.surface,
-                                    valueColor:
-                                        const AlwaysStoppedAnimation<Color>(
-                                          AppColors.gold,
-                                        ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: AppTheme.spacingS),
-                              Text(
-                                '$count',
-                                style: AppTextStyles.bodySmall.copyWith(
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      }),
-                    ),
-                  ),
-                ],
+              child: ReviewSummaryCard(
+                average: card.average,
+                count: card.count,
+                countFor: card.countFor,
               ),
             ),
           ),

@@ -334,6 +334,10 @@ const _exempt = <String, Map<String, Map<String, String>>>{
       '/carte':
           '« Voir sur la carte » — `_openOnMap` opens the map-app picker when '
           '`widget.preview`; held by salon_location_map_test.dart',
+      '/provider/{}/avis':
+          '« Voir les N avis » — `if (!widget.preview && …)`: the preview '
+          'embeds no review and Pro has no reviews route '
+          '(salon-team-and-reviews.md §2.3); held by salon_preview_test.dart',
     },
     // The client's sign-in helper, reached through the salon page's heart
     // (`heart_after_sign_in.dart`), which the « Aperçu » never shows:
@@ -341,7 +345,9 @@ const _exempt = <String, Map<String, Map<String, String>>>{
     // `/login` (consumer-signin-push.md §8).
     'lib/core/auth/open_sign_in.dart': {
       '/login':
-          'the favourite heart — `if (!widget.preview) _favoriteAction()`',
+          'the favourite heart — `if (!widget.preview) _favoriteAction()` — '
+          'and a guest\'s « Signaler » (`report_review_flow.dart`), whose '
+          '`onReport` is null in the preview (salon-team-and-reviews.md §2.6)',
     },
     // pro_login_screen.dart reads one constant, `kSessionEndedMessage`; the
     // notice itself is the client's root widget, never built in the pro app.

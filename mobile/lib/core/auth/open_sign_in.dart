@@ -16,6 +16,8 @@ enum SignInReason {
     'Connectez-vous pour suivre vos rendez-vous et les réponses des salons.',
   ),
   profile('Connectez-vous pour modifier votre profil.'),
+  // A guest's « Signaler » (salon-team-and-reviews.md §2.6, decision 281).
+  report('Connectez-vous pour signaler un avis.'),
   // `kSessionEndedMessage` (session_ended_notice.dart) — the same words.
   sessionEnded('Votre session a expiré. Reconnectez-vous.');
 

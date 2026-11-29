@@ -40,6 +40,7 @@ import 'package:myweli/screens/provider/earnings/revenue_screen.dart';
 import 'package:myweli/screens/provider/reviews/reviews_screen.dart';
 import 'package:myweli/screens/providers/provider_detail_screen.dart';
 import 'package:myweli/screens/providers/provider_list_screen.dart';
+import 'package:myweli/screens/providers/salon_reviews_screen.dart';
 import 'package:myweli/services/mock/mock_data.dart';
 import 'package:myweli/widgets/common/commune_pill.dart';
 import 'package:myweli/widgets/common/legal_consent_text.dart';
@@ -830,6 +831,50 @@ void main() {
           tester,
           at: 'the salon page without photos at $at',
         );
+        expect(tester.takeException(), isNull, reason: 'A: $at');
+      });
+
+      // ---- the client's reviews screen (A5) -------------------------------
+      //
+      // salon-team-and-reviews.md §2.5, §2.9: the shared summary card stacks
+      // its bars under the average above 1.3× text, so at 2× they keep a
+      // length; the footer's « Afficher plus d’avis » and the bottom
+      // « Réserver » wrap rather than clip.
+      testWidgets('the client\'s reviews screen fits $at', (tester) async {
+        final auth = await signInConsumer(tester);
+        final providers = ProviderProvider()
+          ..showPreloaded(
+            MockData.providers.firstWhere((p) => p.id == 'provider1'),
+          );
+        await pumpPushedAtWidth(
+          tester,
+          width: width,
+          scale: scale,
+          providers: [
+            ChangeNotifierProvider.value(value: auth),
+            ChangeNotifierProvider.value(value: providers),
+          ],
+          // pushed the way the product enters it — « Voir les N avis ».
+          subject: const SalonReviewsScreen(providerId: SalonId('provider1')),
+          rounds: 3,
+        );
+        expect(
+          find.byType(LinearProgressIndicator),
+          findsNWidgets(5),
+          reason: 'C: the whole salon\'s card is the subject',
+        );
+        for (var i = 0; i < 5; i++) {
+          expect(
+            tester.getSize(find.byType(LinearProgressIndicator).at(i)).width,
+            greaterThanOrEqualTo(24),
+            reason: 'bar $i has collapsed at $at',
+          );
+        }
+        expectNoUndeclaredTruncation(tester, context: 'reviews at $at');
+        expectNoLegibilityCrush(tester, context: 'reviews at $at');
+        expectNoVerticalClip(tester, context: 'reviews at $at');
+        expectNoGluedTokenBreaks(tester, context: 'reviews at $at');
+        expectAppBarTitleWhole(tester, at: 'reviews at $at');
         expect(tester.takeException(), isNull, reason: 'A: $at');
       });
 

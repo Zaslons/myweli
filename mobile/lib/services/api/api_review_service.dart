@@ -6,6 +6,8 @@ import '../../core/config/app_config.dart';
 import '../../core/utils/salon_id.dart';
 import '../../models/api_response.dart';
 import '../../models/review.dart';
+import '../../models/review_page.dart';
+import '../../models/review_summary.dart';
 import '../interfaces/review_service_interface.dart';
 import '../interfaces/session_store.dart';
 import 'api_errors.dart';
@@ -65,8 +67,16 @@ class ApiReviewService implements ReviewServiceInterface {
     );
   }
 
+  /// The public, paged list (docs/design/salon-team-and-reviews.md §3).
+  ///
+  /// Three facts, three answers, as the salon list's (app-failure-messages.md
+  /// §1.2): nothing answered → [networkError]; a refusal → [errorFromResponse]
+  /// (a salon no longer public is `not_found`); an answer that does not read →
+  /// [readOrUnreadable]. It used to call `get` bare, so a dead network threw,
+  /// and it kept `items` alone, so nobody could tell whether more existed.
+  /// `summary` is optional here: a server before A5-api sends none.
   @override
-  Future<ApiResponse<List<Review>>> getProviderReviews(
+  Future<ApiResponse<ReviewPage>> getProviderReviews(
     SalonId providerId, {
     int page = 1,
     int pageSize = 20,
@@ -74,14 +84,28 @@ class ApiReviewService implements ReviewServiceInterface {
     final uri = _uri(
       '/providers/$providerId/reviews',
     ).replace(queryParameters: {'page': '$page', 'pageSize': '$pageSize'});
-    final res = await _client.get(uri); // public
+    final http.Response res;
+    try {
+      res = await _client.get(uri); // public
+    } catch (_) {
+      return networkError();
+    }
     if (res.statusCode != 200) return errorFromResponse(res);
-    final items =
-        ((jsonDecode(res.body) as Map<String, dynamic>)['items'] as List? ??
-                const [])
+    return readOrUnreadable(res, (json) {
+      final body = json! as Map<String, dynamic>;
+      final summary = body['summary'];
+      return ReviewPage(
+        items: (body['items']! as List)
             .map((e) => Review.fromJson(e as Map<String, dynamic>))
-            .toList();
-    return ApiResponse.success(items);
+            .toList(),
+        page: (body['page']! as num).toInt(),
+        pageSize: (body['pageSize']! as num).toInt(),
+        total: (body['total']! as num).toInt(),
+        summary: summary is Map<String, dynamic>
+            ? ReviewSummary.fromJson(summary)
+            : null,
+      );
+    });
   }
 
   Uri _uri(String path) => Uri.parse('$_baseUrl$path');

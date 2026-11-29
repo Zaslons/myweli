@@ -16,6 +16,7 @@ import '../../screens/profile/notification_preferences_screen.dart';
 import '../../screens/profile/profile_screen.dart';
 import '../../screens/providers/provider_detail_screen.dart';
 import '../../screens/providers/provider_list_screen.dart';
+import '../../screens/providers/salon_reviews_screen.dart';
 import '../../screens/splash/splash_screen.dart';
 import '../auth/open_sign_in.dart';
 import '../utils/salon_id.dart';
@@ -72,6 +73,18 @@ class AppRouter {
           final id = SalonId(state.pathParameters['id']!);
           return ProviderDetailScreen(providerId: id);
         },
+        routes: [
+          // Every review of the salon (salon-team-and-reviews.md §2.5), pushed
+          // from the salon page's « Voir les N avis ». Not in MyWeli Pro's
+          // router: the « Aperçu » never shows that button (§2.3).
+          GoRoute(
+            path: 'avis',
+            name: 'provider-reviews',
+            builder: (context, state) => SalonReviewsScreen(
+              providerId: SalonId(state.pathParameters['id']!),
+            ),
+          ),
+        ],
       ),
       GoRoute(
         path: '/booking',
