@@ -1,0 +1,4 @@
+- 🟡 **Registres : #918 et #928 fusionnées (docs · 2026-11-29 — app, la suite de #918).** PR #930, branche `docs/records-count-noun-glue`, depuis `main` (`e0456793`).
+  - **Le nom du client sur trois écrans (#918) :** son entrée passe au vert, avec la fusion (`8c292a01`, sur le mot du propriétaire) : l’arbre de `main` est celui de la tête testée, la CI de `main` est verte. Le statut de sa spec et son index le disent aussi.
+  - **Un nombre reste avec son nom (#928) :** son entrée est ajoutée, au vert, avec la fusion (`e0456793`, sur le mot du propriétaire), l’arbre de `main` étant celui de la tête testée et la CI de `main` verte sur ce commit. Le statut de la spec, son index et la ligne 101 de SYSTEM.md §21 le disent aussi.
+  - **Reste, sur le mot du propriétaire :** le prochain build Pro pour les stores, qui livre les deux.

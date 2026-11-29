@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Built (2026-11-28, §9), PR #918, not merged |
+| **Status** | Merged 2026-11-29 (#918, `8c292a01`; `main`'s tree is the tested head). Ships with the next Pro store build |
 | **Approved** | by the owner, 2026-11-28, on §5: « Approve as recommended » (all five decisions) |
 | **Owner** | Sadreddine Daher |
 | **Last updated** | 2026-11-28 |
