@@ -29,6 +29,10 @@ export type HubState = {
   slot: string | null;
   /// The slot came from the earliest-slot auto-pick (« Prochain créneau »).
   autoPicked: boolean;
+  /// The specialist the hub had to drop, said in the « Spécialiste » card
+  /// (salon-team-and-reviews.md §2.4, the app's `_droppedArtistName`): never
+  /// silent. Cleared by the next choice or toggle.
+  droppedArtistId: string | null;
 };
 
 /// « Today » is the SALON's calendar day (multi-pays MP3: pass the viewed
@@ -39,16 +43,29 @@ export function initialHubState(
   prefill?: {
     serviceIds?: string[];
     artistId?: string | null;
+    /// A specialist the prefill check had to drop (§2.4): the card opens on
+    /// them, with its line.
+    droppedArtistId?: string | null;
   },
   tz?: string,
 ): HubState {
   const serviceIds = prefill?.serviceIds ?? [];
   const artistId = prefill?.artistId ?? null;
+  const droppedArtistId = prefill?.droppedArtistId ?? null;
   return {
     phase: 'hub',
-    entryPoint: null,
-    // Rebook prefill lands directly on the date/time picker (the app rule).
-    activeSection: serviceIds.length > 0 ? 'time' : 'services',
+    // A team row's « Réserver » (a specialist and no service) is « specialist
+    // first », as tapping them first in the hub: their earliest slot is
+    // proposed once a service is ticked (salon-team-and-reviews.md §2.4).
+    entryPoint: artistId != null && serviceIds.length === 0 ? 'artist' : null,
+    // Rebook prefill lands directly on the date/time picker (the app rule);
+    // a dropped specialist opens their card instead.
+    activeSection:
+      droppedArtistId != null
+        ? 'artist'
+        : serviceIds.length > 0
+          ? 'time'
+          : 'services',
     serviceIds,
     lengthVariant: null,
     artistId,
@@ -56,6 +73,7 @@ export function initialHubState(
     date: todayYmd(tz),
     slot: null,
     autoPicked: false,
+    droppedArtistId,
   };
 }
 
@@ -63,6 +81,13 @@ export function initialHubState(
 
 export function selectedServices(p: Provider, ids: string[]): Service[] {
   return (p.services ?? []).filter((x) => ids.includes(x.id));
+}
+
+/// The services a client can book: the active ones (§1; the app's
+/// `Provider.activeServices`). The funnel lists these, and the team rows and
+/// the prefill check read the same list.
+export function activeServices(p: Provider): Service[] {
+  return (p.services ?? []).filter((x) => x.active !== false);
 }
 
 /// Hair-length variant keys, in display order (app `booking_duration.dart`).
@@ -168,13 +193,46 @@ export function sanitizeRebookSelection(
   p: Provider,
   serviceIds: string[],
   artistId: string | null,
-): { serviceIds: string[]; artistId: string | null } {
-  const svcIds = new Set((p.services ?? []).map((s) => s.id));
+): {
+  serviceIds: string[];
+  artistId: string | null;
+  droppedArtistId: string | null;
+} {
+  const svcIds = new Set(activeServices(p).map((s) => s.id));
   const artIds = new Set((p.artists ?? []).map((a: Artist) => a.id));
+  const services = serviceIds.filter((id) => svcIds.has(id));
+  const known = artistId && artIds.has(artistId) ? artistId : null;
+  // Existence is not capability: a rebook whose specialist no longer does
+  // those services drops them, and the card says so (§2.4). An unknown
+  // specialist is simply ignored.
+  const capable =
+    known != null && artistCanDoServices(p, known, services) ? known : null;
   return {
-    serviceIds: serviceIds.filter((id) => svcIds.has(id)),
-    artistId: artistId && artIds.has(artistId) ? artistId : null,
+    serviceIds: services,
+    artistId: capable,
+    droppedArtistId: known != null && capable == null ? known : null,
   };
+}
+
+/// Whether [artistId] does at least one active service on its own — what a
+/// team row's « Réserver » needs (§2.2; the app's `artistDoesAnyService`).
+export function artistDoesAnyService(p: Provider, artistId: string): boolean {
+  return activeServices(p).some((s) => artistCanDoServices(p, artistId, [s.id]));
+}
+
+/// The chosen specialist when ticking [serviceId] would make them impossible
+/// — the service is then dimmed with « Pas avec {nom} » (§2.4). Never for a
+/// ticked service: unticking always works.
+export function serviceBlockedBy(
+  s: HubState,
+  p: Provider,
+  serviceId: string,
+): string | null {
+  if (!s.artistChosen || s.artistId == null) return null;
+  if (s.serviceIds.includes(serviceId)) return null;
+  return artistCanDoServices(p, s.artistId, [...s.serviceIds, serviceId])
+    ? null
+    : s.artistId;
 }
 
 // ---- the adaptive ordering ---------------------------------------------------
@@ -182,6 +240,10 @@ export function sanitizeRebookSelection(
 /// Port of the app's `_nextSection`: where the hub auto-advances after an
 /// interaction, given what's still missing and how the user entered.
 export function nextSection(s: HubState, hasArtists: boolean): Section {
+  // A dropped specialist opens their card, whatever the entry point: the line
+  // that says so lives there (salon-team-and-reviews.md §2.4; the build's
+  // review #3 — from a time-first entry it stayed on « Date et heure »).
+  if (hasArtists && s.droppedArtistId != null) return 'artist';
   const artistSatisfied = !hasArtists || s.artistChosen;
   switch (s.entryPoint) {
     case 'services':
@@ -228,7 +290,12 @@ export function toggleService(s: HubState, p: Provider, id: string): HubState {
     : [...next.serviceIds, id];
 
   let { artistId, artistChosen } = next;
+  // The one case the dimming cannot prevent (§2.4): unticking the only
+  // service that made the specialist possible. Dropped, and said; any other
+  // toggle makes an older line stale.
+  let droppedArtistId: string | null = null;
   if (artistId != null && !artistCanDoServices(p, artistId, serviceIds)) {
+    droppedArtistId = artistId;
     artistId = null;
     artistChosen = false;
   }
@@ -244,7 +311,14 @@ export function toggleService(s: HubState, p: Provider, id: string): HubState {
     lengthVariant = defaultLengthVariant(selection);
   }
 
-  return { ...next, serviceIds, artistId, artistChosen, lengthVariant };
+  return {
+    ...next,
+    serviceIds,
+    artistId,
+    artistChosen,
+    lengthVariant,
+    droppedArtistId,
+  };
 }
 
 export function setVariant(s: HubState, variant: string): HubState {
@@ -261,7 +335,12 @@ export function chooseArtist(
   if (artistId != null && !artistCanDoServices(p, artistId, s.serviceIds)) {
     return s;
   }
-  return { ...withEntryPoint(s, 'artist'), artistId, artistChosen: true };
+  return {
+    ...withEntryPoint(s, 'artist'),
+    artistId,
+    artistChosen: true,
+    droppedArtistId: null,
+  };
 }
 
 export function setDate(s: HubState, date: string): HubState {

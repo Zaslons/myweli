@@ -5,7 +5,10 @@ import {
   providerMetadata,
 } from '../../../../components/provider/ProviderView';
 import { countryName, getLocalityTree } from '../../../../lib/api/localities';
-import { getProviderBySlug } from '../../../../lib/api/providers';
+import {
+  getProviderBySlug,
+  getPublicReviewSummary,
+} from '../../../../lib/api/providers';
 
 /// The salon page, rendered live for a salon that is public but not yet in this
 /// build. Design: docs/design/web-salon-page-live-fallback.md §3.3.
@@ -41,12 +44,16 @@ export default async function LiveSalonPage({
 }) {
   const provider = await getProviderBySlug(params.slug);
   if (!provider) notFound();
-  const tree = await getLocalityTree();
+  const [tree, reviewSummary] = await Promise.all([
+    getLocalityTree(),
+    getPublicReviewSummary(provider.id),
+  ]);
   return (
     <ProviderView
       provider={provider}
       slug={params.slug}
       countryName={countryName(tree, provider.countryCode)}
+      reviewSummary={reviewSummary}
     />
   );
 }
