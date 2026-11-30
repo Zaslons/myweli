@@ -223,6 +223,9 @@ costs the reviewer nothing.
 ### 6.2 The automatic reset — one mechanism, three problems
 
 **Owner decision (2026-08-26): the demo resets automatically every 7 days.**
+
+*2026-11-30 — it ran every 7 or 8 days until B16.2's cadence fix: the gate compared exactly 7 days with a nightly tick whose `now` moves by tenths of a second, and every reset in the 30 days of logs fell on the 8th night. It is now due from 6 d 12 h after the last reset, every 7th night ([demo-reset-cadence.md](demo-reset-cadence.md), decision 289).*
+
 The design makes that one mechanism answer three of §10's original questions
 at once:
 

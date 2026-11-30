@@ -1019,7 +1019,8 @@ CREATE TABLE IF NOT EXISTS momo_operators (
       // The store-review demo account's reset (T69,
       // docs/design/backend-demo-review-account.md §6.2): a SINGLE row
       // holding the curated demo-salon document, restored weekly by the
-      // due-gated tick on the subscriptions cron. `CHECK (id = 1)` makes the
+      // due-gated tick (on the subscriptions cron until 2026-10-21, the
+      // maintenance cron since). `CHECK (id = 1)` makes the
       // single-row-ness a database fact rather than a code convention.
       'CREATE TABLE IF NOT EXISTS demo_snapshot ('
           'id int PRIMARY KEY DEFAULT 1 CHECK (id = 1), '

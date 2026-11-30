@@ -32,8 +32,9 @@ class MaintenanceTick {
   /// booking answered. `null` = the prune failed and said so on one line.
   final Future<int?> Function() pruneIdempotency;
 
-  /// The demo-salon reset (T69), due-gated to every 7 days inside its service:
-  /// a no-op six days out of seven. Answers WHY it did not run — `not_due`,
+  /// The demo-salon reset (T69), due-gated to every 7th night inside its
+  /// service (docs/design/demo-reset-cadence.md): a no-op six nights out of
+  /// seven. Answers WHY it did not run — `not_due`,
   /// `no_snapshot`, `refused:not_demo_owned`, `refused:bad_snapshot` (a
   /// snapshot its writers cannot take, refused before anything is written,
   /// docs/design/demo-reset-restore.md §5.1) — or `ran` (B6.9). A throw is

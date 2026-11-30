@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Module** | backend: the store-review demo (`DemoResetService.tickIfDue`, its due-gate only) |
-| **Status** | **Approved 2026-11-30.** The owner answered the two questions of §11 at once, « Approve as recommended »: decisions 289–290 in BACKLOG, batch 16 (#933). Read once by an independent reviewer told to refute it against the code: no blocker, its points folded in (§13). Nothing is built; the build, in its own backend PR, on the owner's word. |
+| **Status** | **Approved 2026-11-30.** The owner answered the two questions of §11 at once, « Approve as recommended »: decisions 289–290 in BACKLOG, batch 16. Read once by an independent reviewer told to refute it against the code: no blocker, its points folded in (§13). **Merged** on the owner's « Merge and build » (#933, `8eda0b92`). **Built 2026-11-30** (§8.4), on the same word, in its own backend PR, branch `fix/b16-2-demo-reset-cadence`: not merged, not deployed. |
 | **Owner** | the project owner: the answers, the build's go, the merge, the deploy and the read after it, each on the owner's word |
 | **Last updated** | 2026-11-30 |
 | **PRD ref / phase** | the store-review account (threat T69) · V1 |
@@ -206,6 +206,31 @@ The same stale « subscriptions cron » is in two more places:
 - `migrations.dart:1020-1022`: a comment only, the statements unchanged;
 - BACKEND.md §7 T69 (« riding the subscriptions cron »), corrected with its dated line (§10).
 
+### 8.4 As built (2026-11-30)
+
+- **Red first, committed alone** (`246b0abe`): the `[cadence]` case, last in `demo_reset_restore_contract.dart`. Red at step 3 on both twins, for the stated reason, every other case green (10 of 11 on Postgres, the restore cases with `[snapshot kept]` among them):
+  - in memory: `Expected: 'ran' Actual: 'not_due'`, « [cadence] the 7th night, earlier in the second than the last reset, did not run »;
+  - on Postgres, a throwaway local database (a `postgres:16` container, deleted after): the same.
+- **The fix** (`b574beae`): `kDemoResetEarlyBy = Duration(hours: 12)`, the comparison `now.difference(last) < kDemoResetInterval - kDemoResetEarlyBy`, and the comments of §8.3. Green on both twins: the demo tests in memory, 50 of 50; the snapshot store and reset contracts on Postgres, 14 of 14.
+- **The full backend suite,** on a throwaway Postgres as CI runs it (`DATABASE_URL` set):
+  - two runs, each on a fresh database with the whole log kept: 3,420 passed, 2 skipped, none failed;
+  - before them, a first run had one failure among 3,422 tests, which did not recur; its name was lost to my output filter, and the Postgres repository file alone then passed 337 of 337.
+- **Analyze** at 0, **format** clean, over all of `backend/`.
+- **Mutations,** each on the committed file, each restored from the commit, the tree checked clean before each:
+
+  | # | Mutation | Red on both twins with |
+  |---|---|---|
+  | m1 | `< kDemoResetInterval` (today's code) | « [cadence] the 7th night, earlier in the second than the last reset, did not run » |
+  | m2 | `kDemoResetEarlyBy = Duration(days: 1)` | « [cadence] the 6th night ran » |
+  | m3 | `<=` for `<` | « [cadence] at 6 d 12 h it did not run » |
+  | m4 | `Duration(hours: 12, microseconds: 1)` | « [cadence] 1 µs before 6 d 12 h ran » |
+  | m5 | `Duration(hours: 12, microseconds: -1)` | « [cadence] at 6 d 12 h it did not run » |
+
+  The control, unmutated, green on both twins.
+- **Where the build differs from §8:**
+  - the contract's header comment now names both cases that run a scenario of their own, `[cadence]` last;
+  - the comment at `:137-141` keeps « the subscriptions cron before » as history, beside the maintenance tick.
+
 ---
 
 ## 9. Rollout & scope discipline
@@ -227,10 +252,10 @@ The same stale « subscriptions cron » is in two more places:
 
 ## 10. Definition of done (for the build)
 
-- [ ] §8.1 red first on both twins for the stated reason, then green; m1–m5 red with their texts.
-- [ ] Full backend suite green; analyze 0; format clean.
-- [ ] The rule and its constant link this spec; the four comments of §8.3 corrected.
-- [ ] BACKEND.md §7 T69 gets a dated line; [backend-demo-review-account.md](backend-demo-review-account.md) §6.2 gets a dated line (« every 7 days » was 7 or 8 until this build); BACKLOG B16.2, this spec's status, the index row and a roadmap entry.
+- [x] §8.1 red first on both twins for the stated reason, then green; m1–m5 red with their texts (§8.4).
+- [x] Full backend suite green (two runs in a row; one earlier failure did not recur, §8.4); analyze 0; format clean.
+- [x] The rule and its constant link this spec; the comments of §8.3 corrected.
+- [x] BACKEND.md §7 T69 gets a dated line; [backend-demo-review-account.md](backend-demo-review-account.md) §6.2 gets a dated line (« every 7 days » was 7 or 8 until this build); BACKLOG B16.2, this spec's status, the index row and a roadmap entry.
 - [ ] Feature branch and PR; CI green; owner-authored, no attribution.
 
 ---
@@ -279,3 +304,4 @@ Numbered from **289**, after B16.4's 284–288.
     - only the in-memory `last` needs a UTC conversion under B;
     - a deploy before 12-01 also decides 12-01.
 - **2026-11-30, answered:** « Approve as recommended », both (decisions 289–290, batch 16 in the BACKLOG).
+- **2026-11-30, merged and built** (§8.4), on the owner's « Merge and build »: the spec merged (#933, `8eda0b92`, the tree of `main` that of the tested head); red first on both twins for §8.1's reason, then green; m1–m5 red with their texts.
