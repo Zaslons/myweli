@@ -272,12 +272,16 @@ second merges `main` in and bumps `LEGAL_UPDATED_AT` again. « Conservation »'s
 (`:322-323`, « survivent volontairement à sa suppression ») stays true under Q1 (a): a sent message
 outlives the account.
 
-Two points are B0.24's to settle, and its session was told on 2026-11-30:
-- its planned « Conservation » sentence (`deleted-owner-salon-purge.md:1105-1106`) says « vos rendez-vous et
-  vos avis »; D2 adds « votre fiche », because the purge deletes the client cards too. The two pages
-  should say the same;
+Two points went to B0.24's session on 2026-11-30:
+- its planned « Conservation » sentence (`deleted-owner-salon-purge.md:1105-1106`) said « vos rendez-vous
+  et vos avis »; D2 adds « votre fiche », because the purge deletes the client cards too. **Settled:** its
+  policy PR, #936 (opened 2026-11-30), says « vos rendez-vous, vos avis et votre fiche chez lui », as D2;
 - « Conservation » ends its list of three with « La page ci-dessus les énumère »; after D5 that page
-  lists four kept items.
+  lists four kept items. Left to B0.24 (« énumère » stays true of a longer list).
+
+B0.24's three PRs are #935 (`/pro/suppression-compte`), #936 (« Conservation », the shared date set to
+2026-11-30) and #937 (play-store-forms §4). #936 and B2w both edit `web/tests/legal.test.tsx`, #936 in
+the B0.23 block only; B2w merges `main` in after it and sets the date again (§6).
 
 ## 6. `LEGAL_UPDATED_AT`
 
