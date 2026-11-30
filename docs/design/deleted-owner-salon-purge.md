@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Module** | backend — a salon purge on the daily maintenance cron (`POST /internal/cron/maintenance`), a stamp in `ProviderAccountService.deleteAccount`, migration `0046`; then three text PRs (web, privacy policy, Play's Data safety record) |
-| **Status** | **Approved 2026-11-20: the owner answered Q1–Q6 « Approve as recommended », decisions 153–158 (§11). Built (§6.8), merged 2026-11-21 (#823, `80e65185`) and deployed the same day: revision `myweli-api-00053-5ls`, image `80e6518`, `SALON_PURGE_MODE=rehearse` (§10 step 4). Real purges are on since 2026-11-29, one salon a night** (§6.6 step 4: #926, `7144f4d2`); each next step waits for the owner's yes (§10, §12). **Since 2026-11-21 each night's answer is logged** as one `salon_purge summary` line (§6.9: #826, `a1fe8b7f`, deployed as revision `myweli-api-00054-7lb`). Nights 1–8 (2026-11-22 to 29) were read and match the production count, and the before/after fingerprint around night 8 found nothing changed: §6.6 step 3 is done (2026-11-29). The first `execute` night (2026-11-30) was read and matches the rehearsals: the 3 salons recorded and their clocks started (their day is about 2027-02-28), 8 search texts erased, nothing purged. Next, each on the owner's yes: the three text PRs (§10 step 6), then the first purge read back (§6.6 step 5). *2026-11-20: production counted read-only (§6.6 step 1): 3 salons with no owner, no member row and no shared file.* An independent review against the code found 7 problems in the first draft, all folded in (§13). Decision 138 filed this item; android-play-release step 10 needs it **decided** (this spec answered), not built |
+| **Status** | **Approved 2026-11-20: the owner answered Q1–Q6 « Approve as recommended », decisions 153–158 (§11). Built (§6.8), merged 2026-11-21 (#823, `80e65185`) and deployed the same day: revision `myweli-api-00053-5ls`, image `80e6518`, `SALON_PURGE_MODE=rehearse` (§10 step 4). Real purges are on since 2026-11-29, one salon a night** (§6.6 step 4: #926, `7144f4d2`); each next step waits for the owner's yes (§10, §12). **Since 2026-11-21 each night's answer is logged** as one `salon_purge summary` line (§6.9: #826, `a1fe8b7f`, deployed as revision `myweli-api-00054-7lb`). Nights 1–8 (2026-11-22 to 29) were read and match the production count, and the before/after fingerprint around night 8 found nothing changed: §6.6 step 3 is done (2026-11-29). The first `execute` night (2026-11-30) was read and matches the rehearsals: the 3 salons recorded and their clocks started (their day is about 2027-02-28), 8 search texts erased, nothing purged. The three text PRs merged 2026-11-30 (§10 step 6: #935, #936, #937), and both pages were read back on `myweli.com`. Next, on the owner's yes: the first purge read back (§6.6 step 5), about 2027-02-28. *2026-11-20: production counted read-only (§6.6 step 1): 3 salons with no owner, no member row and no shared file.* An independent review against the code found 7 problems in the first draft, all folded in (§13). Decision 138 filed this item; android-play-release step 10 needs it **decided** (this spec answered), not built |
 | **Owner** | the project owner: the answers, the merge, every production read, the deploy, and the switch from rehearsals to real purges, each on the owner's yes |
-| **Last updated** | 2026-11-29 |
+| **Last updated** | 2026-11-30 |
 | **PRD ref / phase** | FR-AUTH-005 [V1] (`docs/PRD.md:344`, account deletion) · V1 · gates android-play-release step 10 (decided, not built) |
 | **BACKLOG item** | B0.24 · decision 138 (and 137, 139, 140, 142, 143, 144 for what the texts say today) · touches B0.27 (photos) and B0.28 (backups) |
 | **ROADMAP entry** | [2026-11-20-deleted-owner-salon-purge-spec.md](../roadmap/entries/2026-11-20-deleted-owner-salon-purge-spec.md) |
@@ -1112,6 +1112,19 @@ Then:
    - Play's Data safety form asks no duration (INFERRED), so nothing new is typed. Whether the console
      needs any change is read at that step, UNVERIFIED.
 
+   *Done 2026-11-30.* The words were signed off on the owner's « Sign off as written », and the three
+   PRs merged on « Merge, none in review »: no Google or Apple review was in progress, by the owner's
+   word (the consoles were not read). #935 (`f3ef37be`), #936 (`e8f53c53`) and #937 (`98a08956`).
+   Both pages were read back on `myweli.com` the same afternoon, dated « 30 novembre 2026 », and
+   « Aucune durée » is gone from the policy. Two changes from the drafts above:
+   - the clients' sentence says « vos rendez-vous, vos avis et votre fiche chez lui », since the purge
+     deletes the salon's client cards too (`salon_clients`), and B2's spec gives the client page the
+     same words ([consumer-privacy-truth.md](consumer-privacy-truth.md) D2);
+   - the Data safety row names decisions 153 and 157 where the draft said « décision N ».
+
+   The Play Console was not read: nothing new to type, INFERRED. #936 merged before B2's policy PR,
+   so that PR re-dates `LEGAL_UPDATED_AT`.
+
 ## 11. Open questions for the owner
 
 Each has a recommendation; « Approve as recommended » answers all six.
@@ -1146,8 +1159,9 @@ option not taken. Q4's wording (§5.1) is still signed off in the backend PR.
       (`infra/salon-purge-execute`, §6.6 step 4); its merge and deploy are the owner's yes.* *2026-11-30:
       the switch merged (#926) and deployed 2026-11-29, and its first night read 2026-11-30: it matches
       the rehearsals. Left: the first purge read back, about 2027-02-28.*
-- [ ] The three text PRs, after `execute` is on, outside the freezes. *`execute` is on since 2026-11-29,
-      so they can come, each on the owner's yes.*
+- [x] The three text PRs, after `execute` is on, outside the freezes. *`execute` is on since 2026-11-29,
+      so they can come, each on the owner's yes.* *2026-11-30: merged (#935, #936, #937), outside the
+      freezes by the owner's word, and both pages read back live (§10 step 6).*
 - [ ] Feature branches and PRs; CI green; no Claude attribution.
 
 ## 13. Review log

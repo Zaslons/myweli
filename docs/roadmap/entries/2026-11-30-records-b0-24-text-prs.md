@@ -1,0 +1,14 @@
+- 🟡 **Les trois textes de B0.24 sont en ligne : `/pro/suppression-compte`, la « Conservation » de la politique de confidentialité et la fiche Data safety disent 90 jours ; #931, #935, #936 et #937 consignées comme fusionnées (documentation · 2026-11-30 — BACKLOG B0.24 ; décisions 153 à 158).** Non fusionné : branche `docs/records-b0-24-text-prs`, créée depuis `main` (`98a08956`). Documentation seule : aucun code ne change, rien n’est déployé. Spec : [deleted-owner-salon-purge.md](../../design/deleted-owner-salon-purge.md) §10 étape 6.
+  - **Les fusions, le 2026-11-30, sur le « Merge, none in review » du propriétaire** (aucun examen de Google ni d’Apple en cours, selon lui ; les consoles ne sont pas relues) :
+    - #935 à 13:36 UTC (`f3ef37be`), #936 à 13:59 UTC (`e8f53c53`), #937 à 14:25 UTC (`98a08956`) ;
+    - chacune rebasée sur le dernier `main`, tous ses contrôles au vert et à jour avant la fusion ; l’arbre fusionné est celui de la tête testée ;
+    - la CI de #937 a échoué une fois sur « The production monitor is still firing », qui n’a pas pu joindre l’API de GitHub (« fetch failed ») ; relancé seul, il passe (13 contrôles sur 13). La CI de `main` sur `98a08956` passe (10 sur 10).
+  - **Relu en ligne le 2026-11-30, vers 14:35 UTC :**
+    - `myweli.com/pro/suppression-compte` porte les six phrases et « 30 novembre 2026 » ;
+    - `myweli.com/politique-confidentialite` porte les trois changements de « Conservation », « et votre fiche » compris, et « 30 novembre 2026 ». « Aucune durée » n’y est plus ;
+    - la date tient : les trois PR sont fusionnées le jour qu’elles portent.
+  - **Le serveur en production n’a pas bougé :** #936 touche un test du serveur, et l’envoi automatique qui a suivi n’a construit qu’une image, sans rien déployer (pas de préproduction). La production ne se déploie qu’à la main.
+  - **B2 :** #936 a fusionné la première, donc la PR de politique de B2 se rebase et redéfinit la date commune (`LEGAL_UPDATED_AT` et sa copie dans le manifeste d’immatriculation). Sa session est prévenue.
+  - **Reste, sur le oui du propriétaire :** la première purge, vers le 2027-02-28, relue avec l’empreinte (§6.6 étape 5). À part : une lecture de « Sécurité des données » dans la console de Play (rien à y saisir, INFÉRÉ) et une lecture de la base pour les 3 lignes de la file.
+  - **Consignées comme fusionnées :** #931 (`2e1c2f35`), #935, #936 et #937 ; leurs entrées passent au vert.
+  - **Mis à jour :** la spec (le statut, l’étape 6 du §10, la définition de fini), BACKLOG B0.24, l’étape 10 d’[android-play-release.md](../../design/android-play-release.md) et la ligne de la spec dans l’index des specs.
