@@ -3,13 +3,13 @@
 | | |
 |---|---|
 | **Module** | backend: the store-review demo (`DemoResetService.tickIfDue`, its due-gate only) |
-| **Status** | **Draft (2026-11-30).** Read once by an independent reviewer told to refute it against the code: no blocker, its points folded in (§13). The two questions of §11 are open. Nothing is built. |
+| **Status** | **Approved 2026-11-30.** The owner answered the two questions of §11 at once, « Approve as recommended »: decisions 289–290 in BACKLOG, batch 16 (#933). Read once by an independent reviewer told to refute it against the code: no blocker, its points folded in (§13). Nothing is built; the build, in its own backend PR, on the owner's word. |
 | **Owner** | the project owner: the answers, the build's go, the merge, the deploy and the read after it, each on the owner's word |
 | **Last updated** | 2026-11-30 |
 | **PRD ref / phase** | the store-review account (threat T69) · V1 |
 | **ROADMAP entry** | [2026-11-30-demo-reset-cadence-spec.md](../roadmap/entries/2026-11-30-demo-reset-cadence-spec.md) |
 | **Skills checked** | myweli-backend-guardrails · [BACKEND.md](../BACKEND.md) §5 (decision 223: contracts on both twins), §7 (T69) |
-| **Related** | [demo-reset-restore.md](demo-reset-restore.md) §9.1 step 4 and §12 (where this was found, on records PR #932) · [backend-demo-review-account.md](backend-demo-review-account.md) §6.2 (the owner's decision of 2026-08-26: « every 7 days ») · [infra-cron-maintenance.md](infra-cron-maintenance.md) (the 03:30 UTC tick) · BACKLOG B16.2 |
+| **Related** | [demo-reset-restore.md](demo-reset-restore.md) §9.1 step 4 and §12 (where this was found, merged with records PR #932) · [backend-demo-review-account.md](backend-demo-review-account.md) §6.2 (the owner's decision of 2026-08-26: « every 7 days ») · [infra-cron-maintenance.md](infra-cron-maintenance.md) (the 03:30 UTC tick) · BACKLOG B16.2 |
 
 ---
 
@@ -235,17 +235,17 @@ The same stale « subscriptions cron » is in two more places:
 
 ---
 
-## 11. Questions for the owner
+## 11. Questions for the owner — answered 2026-11-30, « Approve as recommended » (decisions 289–290)
 
 Numbered from **289**, after B16.4's 284–288.
 
 **Q1 (289). What rule should the reset's 7 days follow?**
-- **Recommended: A, due from 6 days 12 hours after the last reset** (§5.1). The reset lands on the 7th night whatever the tick does within half a day, and the twins cannot differ.
+- **Recommended: A, due from 6 days 12 hours after the last reset** (§5.1). The reset lands on the 7th night whatever the tick does within half a day, and the twins cannot differ. → ✅ **Decision 289.**
 - B: compare UTC calendar dates (§5.2). The same on today's tick, but its line is midnight UTC, and both sides must be converted to UTC.
 - C: leave it, and write « every 7 or 8 nights » in the docs.
 
 **Q2 (290). When?**
-- **Recommended: build now as one backend PR, on your word;** then the deploy on your word, before 2026-12-08 03:30 UTC, so that reset is the first weekly one.
+- **Recommended: build now as one backend PR, on your word;** then the deploy on your word, before 2026-12-08 03:30 UTC, so that reset is the first weekly one. → ✅ **Decision 290.**
 - Or with the next backend deploy that carries other work.
 
 ---
@@ -278,3 +278,4 @@ Numbered from **289**, after B16.4's 284–288.
     - coverage after a late capture is about 22.5 days;
     - only the in-memory `last` needs a UTC conversion under B;
     - a deploy before 12-01 also decides 12-01.
+- **2026-11-30, answered:** « Approve as recommended », both (decisions 289–290, batch 16 in the BACKLOG).
