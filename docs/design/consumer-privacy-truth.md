@@ -445,7 +445,7 @@ merged: §8 step 3's count comes first.
 **Tested:**
 - `dart analyze --fatal-infos --fatal-warnings` = 0, format clean.
 - The full suite with Postgres 16, on a throwaway database: 3438 passed, 3 skipped (the real-R2
-  tests). It was re-run after the review's fixes.
+  tests); re-run on the review's fixes (`b131fe18`): **3442 passed**, the same 3 skipped.
 - The website's typecheck passes on the regenerated types.
 - The Postgres file runs on a database of its own, created and dropped by the file.
 
