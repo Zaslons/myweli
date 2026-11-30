@@ -40,6 +40,14 @@ export const metadata: Metadata = {
 /// §2.3); `tests/pro-account-deletion-page.test.tsx` and the « B0.19 » block of
 /// `tests/legal.test.tsx` hold them. A change to a sentence is a new sign-off.
 ///
+/// **B0.24 (2026-11-30)** replaced six of them, in « Ce que devient votre
+/// salon » and « Ce qui est conservé »: a deleted owner's salon is purged 90
+/// days after the deletion (decisions 153–158,
+/// docs/design/deleted-owner-salon-purge.md §10 step 6). They became true when
+/// production switched to `execute` (2026-11-29); the « B0.19 » block pins
+/// each « 90 » to `kSalonPurgeRetention` and to that switch, so neither can
+/// change under the page unnoticed.
+///
 /// **Not one of the five pages the apps open** (decision 73): it may lead to
 /// `/pro/connexion`, and none of the five may lead here. It is not in
 /// `LEGAL_ROUTES`, so no footer links to it. Static, outside `(dash)`: it reads
@@ -225,7 +233,8 @@ export default function Page() {
         carte sont effacés, et l’acompte est désactivé. Une demande de mise en
         ligne «&nbsp;En cours de validation&nbsp;» est retirée. Les autres
         membres de son équipe gardent leur accès au salon dans MyWeli Pro, selon
-        leur rôle. Les salons dont vous êtes seulement membre de l’équipe ne
+        leur rôle, jusqu’à sa suppression définitive&nbsp;; nous les prévenons
+        par e-mail. Les salons dont vous êtes seulement membre de l’équipe ne
         changent pas.
       </P>
 
@@ -235,29 +244,40 @@ export default function Page() {
           l’historique de chaque salon dont vous étiez propriétaire — son nom, sa
           description, ses prestations, ses horaires, son équipe, ses
           rendez-vous, son fichier clients et ses avis — reste dans notre base,
-          caché du public, et les membres de son équipe y gardent accès. Aucune
-          durée de conservation n’est fixée à ce jour&nbsp;: il n’est pas effacé
-          automatiquement&nbsp;;
+          caché du public, et les membres de son équipe y gardent accès.{' '}
+          <strong>
+            Il est supprimé définitivement 90 jours après la suppression de
+            votre compte
+          </strong>{' '}
+          (ou, si un litige sur l’un de ses rendez-vous est en cours, une fois
+          ce litige clos), avec ses rendez-vous, son fichier clients et ses
+          avis&nbsp;;
         </Item>
-        <Item>sa commune et sa ville restent avec lui, cachées du public&nbsp;;</Item>
+        <Item>
+          sa commune et sa ville restent avec lui, cachées du public, et
+          supprimées avec lui&nbsp;;
+        </Item>
         <Item>
           ses photos (galerie, logo, avant/après, photos de l’équipe) ne sont
           plus affichées au public sur MyWeli (les membres de l’équipe les voient
           toujours dans MyWeli Pro), mais restent accessibles à leur adresse
-          existante pour qui la connaît. Aucune durée n’est fixée à ce
-          jour&nbsp;;
+          existante pour qui la connaît, jusqu’à la suppression du
+          salon&nbsp;;
         </Item>
         <Item>
           le journal des actions de l’équipe garde des identifiants techniques,
           les rôles, la date de chaque action et les recherches faites dans{' '}
-          <strong>Clients</strong>, sans votre nom ni votre adresse e-mail.
-          Aucune durée n’est fixée à ce jour&nbsp;;
+          <strong>Clients</strong>, sans votre nom ni votre adresse e-mail. Il
+          est supprimé avec le salon, et le texte d’une recherche est effacé au
+          bout de 90 jours&nbsp;;
         </Item>
         <Item>
           le journal des décisions de notre équipe sur votre compte et vos
           salons — vérification d’identité acceptée ou refusée, avec le motif
-          écrit d’un refus, suspension d’un salon avec son motif. Aucune durée
-          n’est fixée à ce jour&nbsp;;
+          écrit d’un refus, suspension d’un salon avec son motif. Les motifs
+          écrits sont effacés au plus tard 90 jours après la suppression de
+          votre compte&nbsp;; la trace de chaque décision, sans motif, est
+          conservée&nbsp;;
         </Item>
         <Item>
           les e-mails reçus par notre équipe lorsqu’un salon validé a changé
