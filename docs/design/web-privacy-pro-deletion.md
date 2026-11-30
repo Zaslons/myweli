@@ -59,6 +59,13 @@ green with no change.
 **7. « Conservation », a new `<P>` after it** (with option B at the end)
 > Après : « Le journal des actions de l’équipe d’un salon garde des identifiants techniques, les rôles, la date de chaque action et les recherches faites dans sa liste de clients. Aucune durée de conservation n’est fixée à ce jour, et il n’est pas effacé à la suppression d’un compte. Le texte recherché peut être le nom ou le numéro d’un client. »
 
+*2026-11-30 — superseded in part by B0.24* (decisions 153–158,
+[deleted-owner-salon-purge.md](deleted-owner-salon-purge.md) §10 step 6): the « Aucune durée de
+conservation n’est fixée à ce jour » of items 6 and 7 is replaced. The salon and its photos are deleted
+90 days after the owner's deletion, the written reasons by then, and the team log with the salon, its
+search text after 90 days. The first paragraph gains the client's sentence. The live words are the
+page's; `legal.test.tsx` pins them.
+
 **8. The date** — « Dernière mise à jour : 13 novembre 2026 » → the day B0.23 merges, on the four
 `LegalPage`s (§4).
 

@@ -451,7 +451,7 @@ describe('B0.23 — the policy tells a Pro the truth about deletion', () => {
     }
   });
 
-  it('« Conservation » names what a deleted Pro leaves behind, with no limit set (options A and B)', () => {
+  it('« Conservation » names what a deleted Pro leaves behind, and when each goes (options A and B; B0.24)', () => {
     const text = sectionText(/conservation/i);
     for (const phrase of [
       // the salon, kept and hidden (decision 138)
@@ -468,34 +468,68 @@ describe('B0.23 — the policy tells a Pro the truth about deletion', () => {
       'votre fiche de collaborateur dans l’équipe d’un salon dont vous étiez seulement membre',
       // sentence 7, and option B at its end
       'recherches faites dans sa liste de clients',
-      'il n’est pas effacé à la suppression d’un compte',
       'Le texte recherché peut être le nom ou le numéro d’un client',
     ]) {
       expect(text).toContain(phrase);
     }
+    // B0.24 retired both « no limit » denials.
+    expect(text).not.toContain('Aucune durée de conservation');
+    expect(text).not.toContain('il n’est pas effacé à la suppression d’un compte');
+    expect(text).not.toContain('ne sont pas effacées automatiquement');
   });
 
-  it('« Conservation » says no limit is set of the salon and of the team log, each in its own paragraph (decision 138)', () => {
-    // Pinned per paragraph: the phrase is written twice, so one check against
-    // the whole section stayed green when either copy was deleted.
+  // B0.24 (deleted-owner-salon-purge.md §10 step 6, decisions 153–158). Pinned
+  // per paragraph, as decision 138's « no limit » was: a phrase checked once
+  // against the whole section stays green when one paragraph loses it.
+  it('« Conservation » gives each paragraph its end: the client’s, the salon’s, the team log’s (B0.24)', () => {
     const { container } = render(<ConfidentialitePage />);
     const paragraphs = nodesOf(container, /conservation/i).map((n) =>
       (n.textContent ?? '').replace(/\s+/g, ' ').trim(),
     );
-    for (const opening of [
-      'Si vous supprimez un compte professionnel',
-      'Le journal des actions de l’équipe d’un salon',
-    ]) {
+    const para = (opening: string) => {
       const p = paragraphs.find((t) => t.startsWith(opening));
       expect(p, `the « ${opening} » paragraph`).toBeTruthy();
-      expect(p).toContain('Aucune durée de conservation n’est fixée à ce jour');
-    }
+      return p!;
+    };
+    expect(para('Nous conservons vos données')).toContain(
+      'Nous conservons vos données tant que votre compte existe. Si un salon est supprimé, vos rendez-vous, vos avis et votre fiche chez lui le sont avec lui. Certaines informations',
+    );
+    const pro = para('Si vous supprimez un compte professionnel');
+    expect(pro).toContain(
+      'Le salon et ses photos sont supprimés 90 jours après la suppression du compte, et les motifs écrits de nos décisions au plus tard à cette date ; la trace de chaque décision, sans motif, est conservée.',
+    );
+    expect(pro).toContain(
+      'Les e-mails reçus par notre équipe, l’invitation et la fiche de collaborateur restent jusqu’à ce qu’ils soient retirés.',
+    );
+    expect(para('Le journal des actions de l’équipe d’un salon')).toContain(
+      'Il est supprimé avec le salon, et le texte recherché est effacé au bout de 90 jours.',
+    );
+  });
+
+  // Every « 90 » in « Conservation » is the backend's retention, and is true
+  // only while production purges for real: red if the constant moves without
+  // the page, or if the manifest goes back to `rehearse` or `off`.
+  it('the 90 days are kSalonPurgeRetention, and production runs the purge (decision 153)', () => {
+    const REPO = join(__dirname, '..', '..');
+    const dart = readFileSync(join(REPO, 'backend/lib/src/maintenance/salon_purge_repository.dart'), 'utf8')
+      .replace(/^\s*\/\/.*$/gm, '');
+    const days = dart.match(/const Duration kSalonPurgeRetention = Duration\(days: (\d+)\);/)?.[1];
+    expect(days, 'kSalonPurgeRetention in salon_purge_repository.dart').toBeTruthy();
+    const yaml = readFileSync(join(REPO, 'infra/gcp/service.yaml'), 'utf8').replace(/^\s*#.*$/gm, '');
+    const mode = yaml.match(/- name: SALON_PURGE_MODE\n\s*value: '?([a-z]+)'?/)?.[1];
+    expect(mode, 'production SALON_PURGE_MODE (infra/gcp/service.yaml)').toBe('execute');
+    const text = sectionText(/conservation/i);
+    expect(text).toContain(`Le salon et ses photos sont supprimés ${days} jours après la suppression du compte`);
+    expect(text).toContain(`le texte recherché est effacé au bout de ${days} jours`);
+    expect([...text.matchAll(/(\d+) jours/g)].map((m) => m[1])).toEqual([days, days]);
   });
 
   it('the shared date moved with the text (a floor, so the merge day can only be later)', () => {
     // B0.23 is a substantive change under legal.ts's rule. The PR sets the date
     // to its merge day; a later merge raises it, and this floor still holds.
+    // B0.24's « Conservation » (2026-11-30) raised the floor the same way.
     expect(LEGAL_UPDATED_AT.iso >= '2026-11-14').toBe(true);
+    expect(LEGAL_UPDATED_AT.iso >= '2026-11-30').toBe(true);
   });
 });
 
