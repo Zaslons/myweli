@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Approved by the owner 2026-11-29: §5 as recommended (1a, 2a, 3). Built in PR #928 (§6.1) |
+| **Status** | Merged 2026-11-29 (#928, `e0456793`; `main`'s tree is the tested head). Approved by the owner 2026-11-29: §5 as recommended (1a, 2a, 3); results in §6.1. Ships with the next Pro store build |
 | **Owner** | Sadreddine Daher |
 | **Last updated** | 2026-11-29 |
 | **Module / phase** | `clients` (the client list) · `revenue` (« Revenus ») · the shared formatter (`Formatters`) · V1 |
