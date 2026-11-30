@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Module** | backend: the store-review demo (`DemoResetService`, the demo snapshot store) and `providers` (one new writer, `replaceServices`) |
-| **Status** | **Approved 2026-11-25.** The owner answered the five questions of §11 at once, « Approve as recommended »: decisions 250–254 in BACKLOG, batch 16 (#865). **B16.2 built 2026-11-25** (§8.8), on the owner's « Yes, build B16.2 », in its own backend PR, **merged** as `59409ef0` (#869). **Read before the deploy** on 2026-11-25 (§9.1): the live demo equals the snapshot except its hours; the owner chose « Let the reset restore ». **Deployed** on 2026-11-26 (`myweli-api-00060-bwq`, image `59409ef`) and read back. The first fixed reset is due 2026-11-30 03:30 UTC; the read after it, on the owner's word. |
+| **Status** | **Approved 2026-11-25.** The owner answered the five questions of §11 at once, « Approve as recommended »: decisions 250–254 in BACKLOG, batch 16 (#865). **B16.2 built 2026-11-25** (§8.8), on the owner's « Yes, build B16.2 », in its own backend PR, **merged** as `59409ef0` (#869). **Read before the deploy** on 2026-11-25 (§9.1): the live demo equals the snapshot except its hours; the owner chose « Let the reset restore ». **Deployed** on 2026-11-26 (`myweli-api-00060-bwq`, image `59409ef`) and read back. The first fixed reset did not run on 2026-11-30: the tick came 0.39 s short of 7 days, and the cadence has been 8 days on every night the logs still hold (§9.1, step 4). It runs on 2026-12-01 at 03:30 UTC; the read after it, on the owner's word. |
 | **Owner** | the project owner: the answers, the build's go, the merge, the read before the deploy, the deploy and the read after it, each on the owner's word |
 | **Last updated** | 2026-11-26 |
 | **PRD ref / phase** | the store-review account (threat T69) · V1 |
@@ -375,7 +375,25 @@ Branch `fix/b16-2-demo-reset` from `main` (`afd2de97`). Two commits: the tests r
   - `production-checks.yml`, dispatched after the deploy (run 45806803926): 12 checks of 12.
 - **Rollback:** `myweli-api-00059-w28` (image `351568e`, A4-api). Safe: no migration.
 
-**Step 4, the read after the first fixed reset:** not yet. The reset is due 2026-11-30 03:30 UTC; the read runs after it, on the owner's word.
+**Step 4, the read after the first fixed reset:** read on 2026-11-30 at 07:57 UTC, on the owner's « Yes, do the B16.2 read too ». **The reset had not run.**
+- **Method:** step 2's, unchanged: the Auth Proxy, a session read-only by default and again inside `BEGIN READ ONLY … ROLLBACK`, the probe write refused.
+- `last_reset_at` is still 2026-11-23 03:30:01.902302 UTC.
+- **The live demo is as on 2026-11-25:** services, working hours, blocked days, pairs, ratings and the profile equal the snapshot. `bufferMinutes` still differs, and the two breaks are still there.
+- **One change since step 2:** the artists, 3 in the snapshot and 3 live, equal. They are the three demo collaborators added on 2026-11-27 and copied into the snapshot without touching its dates (R3's records entry).
+
+**Why it did not run.** The tick asks whether 7 days have passed since `last_reset_at`: `now.difference(last) < kDemoResetInterval` answers `not_due` (`demo_reset_service.dart`).
+- Cloud Scheduler's call reached the service at 03:30:01.515 UTC, before 03:30:01.902.
+- `not_due` writes no log line. It goes only into the tick's response, which nothing keeps. It is the only outcome that fits:
+  - a snapshot exists;
+  - no `demo_reset ran` or `REFUSED` line was written;
+  - the salon purge ran after it in the same tick (`salon_purge summary` at 03:30:02), so nothing threw.
+
+**It is not the first time.** The logs keep 30 days, and the resets they hold fell on 2026-11-07, 11-15 and 11-23: 8 days apart each time.
+- The call's arrival moves by tenths of a second from night to night: between 03:30:01.515 and 03:30:01.897 over the last 16 nights.
+- So a reset falls on the 7th night only when that night's call comes later in the second than the last reset's. Otherwise it falls on the 8th.
+- The cadence documented as weekly is 7 or 8 days (§12).
+
+**Next:** the reset runs on 2026-12-01 at 03:30 UTC, 8 days on. The read after it, on the owner's word.
 
 ---
 
@@ -426,6 +444,7 @@ Numbered from **250**, after the revenue analytics spec's 237–249.
 - **Artists' ratings** ride the `artists` list in the document, so a restore puts back the snapshot's artist ratings while the reviews stay. It is the same class as `rating`, and unreachable while the demo salon has no reviews; Q4's read counts them.
 - **C-D1:** when the reset wipes the agenda, disputes on those bookings cascade away in Postgres and stay in memory. That belongs to the disputes group of batch 16 (decision 221), not here.
 - **The in-memory store built without an argument is the global seed list itself** (`_all = seed ?? seedProviders`, `providers_repository.dart:225`). `createSalon` appends to it, so the salons one test creates are in every later test of the same file. Found when `demo_reset_test.dart` met the foreign-id refusal (§8.8); its own tests are fixed here. 23 test files build `InMemoryProvidersRepository()` and share it the same way. With A-P6 (B16.11); not decided here.
+- **The weekly reset is 7 or 8 days** (found at step 4's read, §9.1). `tickIfDue` compares the time since `last_reset_at` with exactly 7 days, on a daily tick whose arrival moves by tenths of a second. A reset falls on the 7th night only when that call comes later in the second than the last one; the three resets the logs hold were 8 days apart. A tolerance under a day on that comparison would make it weekly again. Not decided here; the owner's call.
 - **Two sentences go false today, and true again with this build:**
   - the reset's comment, `demo_reset_service.dart:143-145`;
   - T69's « cures defacement » in BACKEND.md §7.
