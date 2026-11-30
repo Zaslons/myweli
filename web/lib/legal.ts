@@ -151,9 +151,21 @@ export function legalRoute(slug: string): LegalRoute {
 /// action log. **This date is the merge day** (that spec, §4): if the PR merges
 /// later, `iso`, `label` and the manifest's `legalUpdatedAtWhenPending` are set
 /// again, together, in its last commit.
+///
+/// **Bumped 2026-11-30** (BACKLOG B0.24, decisions 153–158,
+/// docs/design/deleted-owner-salon-purge.md §10 step 6): « Conservation » now
+/// gives a deleted owner's salon a limit — it and its photos are deleted 90
+/// days after the owner's deletion, the written reasons of our decisions by
+/// then; the team log goes with the salon and its search text after 90 days;
+/// and a client's bookings, reviews and card go with a deleted salon. True
+/// since production runs the purge (`SALON_PURGE_MODE=execute`, 2026-11-29).
+/// **This date is the merge day**: if the PR merges later, `iso`, `label` and
+/// the manifest's `legalUpdatedAtWhenPending` are set again, together, in its
+/// last commit. B2 (the consumer-app audit) also changes the policy: whichever
+/// merges second rebases and sets the date again.
 export const LEGAL_UPDATED_AT = {
-  iso: '2026-11-14',
-  label: '14 novembre 2026',
+  iso: '2026-11-30',
+  label: '30 novembre 2026',
 } as const;
 
 export const COMPANY = {
