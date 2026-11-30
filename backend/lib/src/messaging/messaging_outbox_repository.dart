@@ -35,7 +35,8 @@ abstract interface class MessagingOutboxRepository {
 
 /// How long a message we tried to send stays in the log: as proof of sending
 /// and for support (B2, decision 291, docs/design/consumer-privacy-truth.md
-/// §3.1). The privacy policy and `/suppression-compte` say « 90 jours ».
+/// §3.1). The privacy policy and `/suppression-compte` will say « 90 jours »
+/// (B2w, spec §4), once this runs in production.
 const kOutboundMessageRetention = Duration(days: 90);
 
 class InMemoryMessagingOutboxRepository implements MessagingOutboxRepository {

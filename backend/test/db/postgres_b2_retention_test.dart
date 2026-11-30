@@ -1,7 +1,9 @@
 import 'dart:io';
 
+import 'package:myweli_backend/src/auth/tokens.dart';
 import 'package:myweli_backend/src/db/database.dart';
 import 'package:myweli_backend/src/db/migrations.dart';
+import 'package:myweli_backend/src/db/postgres_auth_repository.dart';
 import 'package:myweli_backend/src/db/postgres_messaging_outbox_repository.dart';
 import 'package:myweli_backend/src/maintenance/expired_code_prune.dart';
 import 'package:myweli_backend/src/messaging/messaging_outbox_repository.dart';
@@ -14,9 +16,13 @@ import 'package:test/test.dart';
 ///
 /// **What memory cannot attest:** the `created_at` the database writes, the
 /// `timestamptz` comparison of the cutoff, the batched `ctid` delete, a
-/// migration run by the real runner, and three real tables. Every row here
-/// carries a key no other file uses, and each assertion reads those keys, so
-/// the suite is re-runnable against a shared database.
+/// migration run by the real runner, and three real tables.
+///
+/// **On a database of its own**, created and dropped here: `dart test` runs
+/// files concurrently on one database, `postgres_repositories_test.dart`
+/// TRUNCATEs `otp_codes` before each of its tests, and this file's prunes and
+/// migration delete table-wide — sharing would flake both ways (the pattern of
+/// `migration_timeouts_postgres_test.dart`).
 void main() {
   final url = Platform.environment['DATABASE_URL'];
   if (url == null || url.isEmpty) {
@@ -30,15 +36,24 @@ void main() {
 
   late Pool<void> pool;
   final run = DateTime.now().microsecondsSinceEpoch;
+  final ownDb = 'myweli_b2_$run';
   var seq = 0;
   String fresh(String what) => 'b2-$what-$run-${seq++}';
 
   setUpAll(() async {
-    pool = createPool(url);
+    final admin = createPool(url);
+    await admin.execute('CREATE DATABASE $ownDb');
+    await admin.close();
+    pool = createPool(Uri.parse(url).replace(path: '/$ownDb').toString());
     await withSchemaLock(pool, () => runMigrations(pool));
   });
 
-  tearDownAll(() async => pool.close());
+  tearDownAll(() async {
+    await pool.close();
+    final admin = createPool(url);
+    await admin.execute('DROP DATABASE IF EXISTS $ownDb WITH (FORCE)');
+    await admin.close();
+  });
 
   Future<void> insertMessage(
     String id, {
@@ -100,13 +115,40 @@ void main() {
     });
   });
 
+  // B2's review: the photo is written only when a save names one (the race
+  // itself is pinned on the statement, `b2_avatar_write_test.dart`).
+  test('the photo write: a name save keeps it, a photo save sets it, '
+      "'' clears it", () async {
+    final id = fresh('user');
+    await pool.execute(
+      Sql.named(
+        'INSERT INTO users (id, email, avatar_url) VALUES (@id, @e, @a)',
+      ),
+      parameters: {'id': id, 'e': '$id@example.test', 'a': 'https://cdn/a'},
+    );
+    final repo = PostgresAuthRepository(
+      pool,
+      tokens: TokenService(secret: 'test-secret'),
+      echoDevCode: true,
+    );
+    expect(
+      (await repo.updateUser(id, name: 'Awa'))!.avatarUrl,
+      'https://cdn/a',
+    );
+    expect(
+      (await repo.updateUser(id, avatarUrl: 'https://cdn/b'))!.avatarUrl,
+      'https://cdn/b',
+    );
+    expect((await repo.updateUser(id, avatarUrl: ''))!.avatarUrl, '');
+  });
+
   group('the expired sign-in codes (decision 293)', () {
     /// One row per table at [expiresIn] from now (negative = already expired).
     Future<Map<String, String>> insertCodes(Duration expiresIn) async {
       final keys = <String, String>{};
       for (final table in kSignInCodeTables) {
         final key = table == 'otp_codes'
-            ? '+225${fresh('p').hashCode.abs() % 10000000000}'
+            ? '+225${fresh('p').hashCode.abs()}'
             : '${fresh('mail')}@example.test';
         final column = table == 'otp_codes' ? 'phone_number' : 'email';
         await pool.execute(

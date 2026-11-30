@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:dart_frog/dart_frog.dart';
@@ -219,6 +220,7 @@ void main() {
       http.Client? client,
       RecordingAppleTokens? apple,
       void Function(String)? log,
+      Duration storageTimeout = kStorageEraseTimeout,
     }) => UserErasureService(
       auth,
       devices,
@@ -239,6 +241,7 @@ void main() {
             return http.Response('', 204);
           }),
       log: log ?? print,
+      storageTimeout: storageTimeout,
     );
 
     RequestContext ctx(Request request, {UserErasureService? erasure}) {
@@ -474,10 +477,12 @@ void main() {
         String? after, {
         http.Client? client,
         void Function(String)? log,
+        Duration storageTimeout = kStorageEraseTimeout,
       }) async {
         await erasureService(
           client: client,
           log: log,
+          storageTimeout: storageTimeout,
         ).eraseReplacedAvatar(userId: victim, before: before, after: after);
         return erasedObjects;
       }
@@ -547,6 +552,21 @@ void main() {
           );
           expect(lines, ['avatar_replace_erase_failed']);
         }
+      });
+
+      // B2's review: PATCH /me awaits this erase, so a storage call that
+      // never answers must not hold the profile save open.
+      test('a delete that never answers times out: one log line', () async {
+        final lines = <String>[];
+        final hung = Completer<http.Response>();
+        await replace(
+          '$cdn/avatar/$victim/a.jpg',
+          '$cdn/avatar/$victim/b.jpg',
+          client: MockClient((_) => hung.future),
+          log: lines.add,
+          storageTimeout: const Duration(milliseconds: 50),
+        ).timeout(const Duration(seconds: 2));
+        expect(lines, ['avatar_replace_erase_failed']);
       });
     });
 

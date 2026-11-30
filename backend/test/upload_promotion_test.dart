@@ -1153,6 +1153,7 @@ void main() {
           expect((await json(res))['error'], 'invalid_input');
         }
         expect((await auth.userById(userId))!.avatarUrl, isNull);
+        expect(erased, isEmpty, reason: 'a refused save erases nothing (B2)');
       },
     );
 
@@ -1199,6 +1200,17 @@ void main() {
           expect(erased, isEmpty, reason: 'compared after promotion');
         },
       );
+
+      test('a save refused for its e-mail erases nothing', () async {
+        await patch({'avatarUrl': url('pending/${mine('a.jpg')}')});
+        final res = await patch({
+          'email': 'someone-else@example.test',
+          'avatarUrl': url('pending/${mine('b.jpg')}'),
+        });
+        expect(res.statusCode, HttpStatus.conflict);
+        expect(erased, isEmpty);
+        expect((await auth.userById(userId))!.avatarUrl, url(mine('a.jpg')));
+      });
 
       test("'' clears the photo and erases the old one", () async {
         await patch({'avatarUrl': url('pending/${mine('a.jpg')}')});

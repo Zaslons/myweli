@@ -548,7 +548,8 @@ class PostgresAuthRepository implements AuthRepository {
     final phoneChanged = newPhone != existing.phoneNumber;
     final rows = await _pool.execute(
       Sql.named(
-        'UPDATE users SET name = @n:text, avatar_url = @a:text, '
+        'UPDATE users SET name = @n:text, '
+        'avatar_url = COALESCE(@a:text, avatar_url), '
         'phone_number = @p:text, phone_verified = @pv '
         'WHERE id = @id RETURNING *',
       ),
@@ -556,7 +557,12 @@ class PostgresAuthRepository implements AuthRepository {
         'n': (name != null && name.isNotEmpty) ? name : existing.name,
         // A changed phone is unverified until proven again. The address is
         // not written here (B16.3): `changeEmail` only.
-        'a': avatarUrl ?? existing.avatarUrl,
+        //
+        // **The photo only when given, from the row itself otherwise** (B2's
+        // review, docs/design/consumer-privacy-truth.md §14): writing back
+        // the value read above let a name save that raced a photo change put
+        // the REPLACED url back — an object `PATCH /me` had just erased.
+        'a': avatarUrl,
         'p': newPhone,
         'pv': phoneChanged ? false : existing.phoneVerified,
         'id': id,

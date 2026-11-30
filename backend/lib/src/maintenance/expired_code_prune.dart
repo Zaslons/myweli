@@ -3,8 +3,9 @@ import 'package:postgres/postgres.dart';
 /// How long a sign-in code's row outlives its expiry before the nightly prune
 /// deletes it (B2, decision 293, docs/design/consumer-privacy-truth.md §3.3).
 ///
-/// **A day, not zero.** A code typed after it expires still finds its row and
-/// answers « code expiré » rather than « no code » for a day. And nothing
+/// **A day, not zero.** The first code typed after it expires still finds its
+/// row and answers « code expiré » rather than « no code » (that answer
+/// deletes the row itself, `postgres_auth_repository.dart`). And nothing
 /// needs it longer: the resend budget treats an expired row as absent
 /// (`postgres_auth_repository.dart`, `_requestOtpIn`; the Pro twin the same),
 /// and the e-mail send budget never reads these tables. With the 03:30 UTC

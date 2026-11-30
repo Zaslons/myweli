@@ -526,6 +526,11 @@ paths:
                     by the `pending/` lifecycle rule (T61). Re-sending the
                     `pending/` URL of the avatar already promoted is the same
                     photo: it is accepted as the stored URL (docs/design/upload-resave-stale-pending.md).
+                    **A replaced photo's file is deleted** once the new value is
+                    stored — a new photo, or `''` which clears it — so its old
+                    URL stops serving (B2, decision 292,
+                    docs/design/consumer-privacy-truth.md §3.2). Best effort,
+                    own prefix only; never a Google picture URL.
                 phone:
                   type: string
                   description: >

@@ -1,7 +1,8 @@
 /// The daily housekeeping (`POST /internal/cron/maintenance`, job
 /// `myweli-maintenance` at 03:30 UTC): two security prunes, the kept answers'
-/// prune, the demo-salon reset and, since B0.24, the salon purge. They rode the subscriptions cron until a
-/// fourth arrived — the rule its comment set — and moved here together
+/// prune, the demo-salon reset and, since B0.24, the salon purge. They rode
+/// the subscriptions cron until a fourth arrived — the rule its comment set —
+/// and moved here together
 /// (docs/design/infra-cron-maintenance.md). Since B2 two more prunes run
 /// with the first three: the message log and the expired sign-in codes
 /// (docs/design/consumer-privacy-truth.md §3.1, §3.3).

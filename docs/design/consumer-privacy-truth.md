@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Module** | web: the text of `web/app/politique-confidentialite/page.tsx` and `web/app/suppression-compte/page.tsx`, the shared date (`web/lib/legal.ts`, `infra/legal/registration-manifest.json`). Backend: three small changes so the text can be short and true (§3): the message log, a replaced profile photo, expired sign-in codes |
-| **Status** | **Approved 2026-11-30: the owner answered Q1–Q5 « Approve as recommended », decisions 291–295 (§11).** Written the same day on the owner's « Yes, start B2 » (audit §7, Track B). Read once by an independent reviewer told to refute it: 1 blocker, 12 should-fix and 5 nits, all taken in (§13). Next, each on the owner's word: this spec's merge, then B2-api (built, counted before its merge, deployed, read back), then B2w (§8) |
+| **Status** | **Approved 2026-11-30: the owner answered Q1–Q5 « Approve as recommended », decisions 291–295 (§11)**, and merged the same day (#934, `605962a5`). Written on the owner's « Yes, start B2 » (audit §7, Track B). Read once by an independent reviewer told to refute it: 1 blocker, 12 should-fix and 5 nits, all taken in (§13). **B2-api built 2026-11-30** on the owner's « Yes, build B2-api » (§14): reviewed, not merged. Next, each on the owner's word: §8 step 3's read-only count, then B2-api's merge and deploy, then B2w (§8) |
 | **Owner** | the project owner: the answers, each merge (the web one deploys `myweli.com`), the backend deploy, and the read-only production reads |
 | **Last updated** | 2026-11-30 |
 | **PRD ref / phase** | FR-AUTH-005 [V1] (account deletion), FR-NOTIF-001 (the message log) · V1 |
@@ -136,8 +136,8 @@ The maintenance tick gains `pruneExpiredCodes`, with the other prunes (before th
   (`postgres_auth_repository.dart:72-79`), the refund only touches an unexpired row (`:53-63`), the
   Pro twin does the same, and the e-mail send budget never reads the code tables (checked by the
   review, §13).
-- **Why a day of grace:** a code typed after it expires still answers « code expiré » rather than « no
-  code » (`:217`).
+- **Why a day of grace:** the first code typed after it expires still answers « code expiré » rather
+  than « no code » (`:217`; that answer deletes the row itself).
 - So a code row lasts at most about two days (a day of grace, then the next night), and the sentence
   in §4 says « au plus tard deux jours ».
 
@@ -346,6 +346,8 @@ store-linked bans, the registration scan, `registration-claim.test.ts:492-499`, 
 |---|---|
 | No real provider ever sent from production (§3.1 step 3) | §8 step 3's count by status |
 | Whether the old revision writes a row during the switch (§8 step 4) | the count after the deploy, by `created_at` against the revision's start |
+| **Residual: a prune that fails every night is seen by nobody** (B2-api's review). A failure is `null` in the tick's answer, which is not kept, and one `*_prune_failed` log line no alert watches, so « 90 jours » or « deux jours » could break silently. The three existing prunes share this posture | a log-based alert on `*_prune_failed` (as `84-demo-reset-alert.sh`), filed as a follow-up (§10) |
+| Uploads under `pending/avatar/{id}/` are not swept at the account's deletion | public until the `pending/` lifecycle rule deletes them, about a day (T61); accepted |
 | Google Cloud's request logs are kept 30 days | already in the policy; B0.28's manifest pattern |
 | CARTO sees the tile area (P7) | INFERRED from tile addressing (`z/x/y`); a request log in the browser's network panel |
 | `com.myweli.app`'s Apple revocation works | the first consumer build's device pass (audit §7 Track C) |
@@ -365,6 +367,8 @@ store-linked bans, the registration scan, `registration-claim.test.ts:492-499`, 
   `user_id`) and enter a booking with a phone number (`clientPhone`). That person has no deletion path on
   either page, nor in the code; only the salon can delete the card. Worth its own question: a sentence
   on `/suppression-compte` pointing them to « Aide & Support », and the procedure behind it.
+- **An alert on a failed prune** (§9's residual): one log-based alert on `*_prune_failed`, which would
+  cover the five prunes, not only B2's two.
 - **For B3**, from this spec: the client's own photo (Photos, F1), the search text (Search History,
   F6), the notification history (F7), and, under Q1 (a), no message data while sending is off.
 
@@ -420,3 +424,70 @@ should-fix, 5 nits**, all taken in.
 - **Checked and correct:** nothing else reads `outbound_messages`; no limit depends on an expired code
   row; no new word breaks decision 73's bans; no existing test pins a replaced sentence; no §4
   sentence lands in « Conservation ».
+
+## 14. As built — B2-api (2026-11-30)
+
+Branch `feat/b2-api-privacy-retention`, from `main` `605962a5`, on the owner's « Yes, build B2-api ». Not
+merged: §8 step 3's count comes first.
+
+**What differs from §3, each on purpose:**
+- `expiredCodesPruned` is one count summed over the three tables, not three keys: one failure makes it
+  `null`, and the per-table split never changes what anyone does next.
+- `_eraseObjects` now dedupes its keys and answers how many deletes failed (a throw, a non-2xx, or a
+  timeout). Erasure still tolerates them; only the replaced-photo path logs one line.
+- **Every storage call of an erasure is bounded to 5 s** (`kStorageEraseTimeout`), because `PATCH /me`
+  awaits the replaced photo's erase before it answers (the review, below).
+- **`updateUser` writes the photo only when a save names one** (`avatar_url = COALESCE(@a, avatar_url)`).
+  It used to write back the value it had read, so a name save racing a photo change could store the
+  replaced url, now an erased object. The race cannot be scheduled by a test; the statement is pinned
+  (`b2_avatar_write_test.dart`), and a Postgres test pins the write's three cases.
+
+**Tested:**
+- `dart analyze --fatal-infos --fatal-warnings` = 0, format clean.
+- The full suite with Postgres 16, on a throwaway database: 3438 passed, 3 skipped (the real-R2
+  tests). It was re-run after the review's fixes.
+- The website's typecheck passes on the regenerated types.
+- The Postgres file runs on a database of its own, created and dropped by the file.
+
+**Mutations,** each applied to the committed code, its test run, the file restored on a clean tree:
+- **18 of the first 19 went red.** The 19th, M8, passed the request's `avatarUrl` instead of the
+  stored value. It is equivalent: the route reassigns `avatarUrl` to the promoted url before the
+  write, and the write stores it as given.
+- **The real risk, mutated instead, went red:** comparing the url **as the request sent it**,
+  captured before promotion, failed « re-sending … the pending url … erases nothing ».
+- The prefix mutations (widened to `avatar/`, the trailing `/` dropped) changed **both** places that
+  check the prefix, the listing and the erase filter. Either one alone is caught by the other: that is
+  defence in depth, and it is why neither was mutated alone.
+- **After the review:** the timeout (dropped) and the `COALESCE` (reverted) each went red too (§14.1).
+
+### 14.1 Independent review of B2-api
+
+One reader, told to refute the change, checked the code: **no blocker, 4 should-fix, 7 nits**. The
+should-fix items were all fixed, and so were the nits that are code; the other nits are noted.
+- **The Postgres test would flake in CI.** It wrote `otp_codes` rows while `postgres_repositories_test`
+  TRUNCATEs that table before each test, on the same database, in parallel. It now has a database of
+  its own.
+- **A hung storage call would hold `PATCH /me` open:** the 5 s bound, with a test of a delete that never
+  answers.
+- **The photo-write race:** the `COALESCE`, above.
+- **A prune that fails every night alerts nobody:** declared as a residual (§9), with an alert filed
+  as a follow-up (§10).
+- **The nits:**
+  - `PATCH /me`'s `avatarUrl` contract now says a replaced photo's file is deleted;
+  - T59 says the prefix listing and the replace-time erase;
+  - the 0053 comment no longer claims a status can tell a real failure from a refusal;
+  - the retention constant's comment says the pages *will* say « 90 jours »;
+  - the grace comment says the *first* late code;
+  - the test phone keys lost a no-op modulo;
+  - two long comment lines reflowed;
+  - a save refused for its e-mail (409) or its url (400) is now pinned to erase nothing.
+  - Noted, not changed: the `pending/avatar/` uploads (§9); a batched prune that fails partway reports
+    `null` though some rows went (the idempotency prune's posture).
+- **Checked and correct:**
+  - only the switched-off provider answers `messaging_disabled`, Termii and Twilio never do;
+  - nothing reads the message rows;
+  - no code limit depends on an expired row;
+  - the `ctid` batching matches the idempotency store's;
+  - 0053 runs under the boot timeouts, and no open branch uses its id;
+  - R2's listing pages and returns full keys;
+  - `PATCH /me` reads the old photo only when the save names one, after the e-mail gate.

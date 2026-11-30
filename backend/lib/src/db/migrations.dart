@@ -1374,9 +1374,12 @@ CREATE TABLE IF NOT EXISTS salon_purge_queue (
       // wrote a `failed` row — the client's number and the full text — and
       // nothing ever deleted one. The service writes none since this change;
       // these are the rows written before it. In production every `failed` row
-      // comes from the switched-off provider: no real provider has sent from
-      // production since G1 (INFERRED; the read-only count of spec §8 step 3,
-      // made before this merges, checks it by status).
+      // comes from the switched-off provider (INFERRED: `MESSAGING_PROVIDER` is
+      // `disabled` in the production manifest since G1). The table keeps no
+      // error word, so a status cannot tell a real provider's failure from a
+      // refusal: the read-only count made before this merges (spec §8 step 3)
+      // reads the rows by status AND by `created_at`, and any row from before
+      // G1 is older than the 90-day prune anyway.
       //
       // Data only, no DDL: an older image runs on the same schema, so this is
       // not rollback-unsafe in the reversibility test's sense. The rollback

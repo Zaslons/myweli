@@ -12,6 +12,12 @@ import '../push/device_token_repository.dart';
 import '../reviews_repository.dart';
 import '../storage/storage_service.dart';
 
+/// How long one storage call of an erasure may take before it counts as
+/// failed (B2's review): `PATCH /me` awaits the replaced photo's erase before
+/// it answers, so a hung storage call must not hold a profile save open — the
+/// photo is saved either way, and the account's deletion sweeps the prefix.
+const kStorageEraseTimeout = Duration(seconds: 5);
+
 /// Consumer ACCOUNT erasure (L1 — threat T59): what `DELETE /me` delegates to.
 ///
 /// The consumer twin of [ProviderAccountService], which has orchestrated the
@@ -40,10 +46,12 @@ class UserErasureService {
     AppleTokenService? apple,
     http.Client? client,
     void Function(String) log = print,
+    Duration storageTimeout = kStorageEraseTimeout,
   }) : _idempotency = idempotency,
        _apple = apple,
        _client = client ?? http.Client(),
-       _log = log;
+       _log = log,
+       _storageTimeout = storageTimeout;
 
   final AuthRepository _auth;
   final DeviceTokenRepository _devices;
@@ -63,6 +71,9 @@ class UserErasureService {
 
   /// One line per failure the caller must not hide; never a key or a url.
   final void Function(String) _log;
+
+  /// [kStorageEraseTimeout] in production; shorter in tests.
+  final Duration _storageTimeout;
 
   /// Erase everything [userId] left behind, then the identity itself.
   ///
@@ -240,10 +251,9 @@ class UserErasureService {
     final keys = <String>[if (current != null && current.isNotEmpty) current];
     try {
       keys.addAll(
-        await _storage.listKeys(
-          prefix: 'avatar/$userId/',
-          bucket: StorageBucket.public,
-        ),
+        await _storage
+            .listKeys(prefix: 'avatar/$userId/', bucket: StorageBucket.public)
+            .timeout(_storageTimeout),
       );
     } catch (e) {
       _log('avatar_list_failed type=${e.runtimeType}');
@@ -270,7 +280,9 @@ class UserErasureService {
       if (!key.startsWith(ownPrefix)) continue;
       try {
         final url = _storage.presignDelete(key: key, bucket: bucket);
-        final res = await _client.delete(Uri.parse(url));
+        final res = await _client
+            .delete(Uri.parse(url))
+            .timeout(_storageTimeout);
         if (res.statusCode >= 300) failed++;
       } catch (_) {
         // Tolerated — see the caller.

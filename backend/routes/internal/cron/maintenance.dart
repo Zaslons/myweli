@@ -9,7 +9,8 @@ import 'package:myweli_backend/src/responses.dart';
 /// `myweli-maintenance`, 03:30 UTC): the admin-throttle and rate-limit
 /// prunes, the kept answers' prune, since B2 the message log's and the
 /// expired sign-in codes' (docs/design/consumer-privacy-truth.md §3.1, §3.3),
-/// the demo-salon reset and the salon purge, with each count in the response. They rode `/internal/cron/subscriptions` until a fourth
+/// the demo-salon reset and the salon purge, with each count in the
+/// response. They rode `/internal/cron/subscriptions` until a fourth
 /// arrived; since the move a failed offers walk no longer skips them, and the
 /// name no longer hides security prunes under « subscriptions ».
 ///
