@@ -41,7 +41,10 @@ with, with no way to stop it because the account that owned the preference is go
 - **`outbound_messages`** (`recipient_phone` + the full rendered body) — keyed by
   phone, and phone numbers get reassigned, so an erasure join on it would delete a
   *different* person's message history. This wants a retention TTL cron, which is
-  its own slice. Recorded as a residual.
+  its own slice. Recorded as a residual. *Closed by B2 (2026-11-30,
+  [consumer-privacy-truth.md](consumer-privacy-truth.md) §3.1, decision 291): 90
+  days on the daily maintenance tick, and no row at all while sending is switched
+  off.*
 - **`messaging_opt_out`** — deliberately **kept**. It records that this person asked
   not to be contacted. Erasing it re-enables marketing to someone who opted out: an
   erasure that makes privacy *worse*.
@@ -320,8 +323,16 @@ was never run — LAUNCH.md §4 stayed unticked because of them.
 
 ## 11. Open questions
 
-- **`outbound_messages` retention.** Phone + full body, growing without bound, and
-  not erasable by a `user_id` join. Needs a TTL and a cron. Filed, not solved here.
+- **~~`outbound_messages` retention.~~ Answered by B2 (decision 291).** Phone + full
+  body, growing without bound, and not erasable by a `user_id` join: now 90 days on
+  the maintenance tick, nothing written while sending is off, and the rows the
+  switched-off provider wrote deleted by migration `0053`
+  ([consumer-privacy-truth.md](consumer-privacy-truth.md) §3.1).
+- **A replaced profile photo** was never erased, at its replacement or at the
+  account's deletion (only the current url was). Since B2 (decision 292) `PATCH /me`
+  erases the photo it replaces, and erasure lists and erases the whole
+  `avatar/{userId}/` prefix ([consumer-privacy-truth.md](consumer-privacy-truth.md)
+  §3.2).
 - **~~Does an anonymised review still need its photos?~~ Answered: no.** This
   entry originally kept them, reasoning that *"the photo belongs to the review,
   and the prefix is opaque"*. The prefix is **not** opaque — it is the primary key

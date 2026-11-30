@@ -85,6 +85,7 @@ import 'idempotency/idempotency_store.dart';
 import 'kyc_service.dart';
 import 'localities/localities_repository.dart';
 import 'localities/localities_service.dart';
+import 'maintenance/expired_code_prune.dart';
 import 'maintenance/maintenance_tick.dart';
 import 'maintenance/salon_purge_repository.dart';
 import 'maintenance/salon_purge_service.dart';
@@ -400,6 +401,29 @@ final IdempotencyStore idempotencyStore = _pool == null
 /// `kIdempotencyWindow`); `null` = the prune failed and said so on one line.
 Future<int?> pruneIdempotencyKeys(Duration olderThan) =>
     pruneOrReport(() => idempotencyStore.prune(olderThan), what: 'idempotency');
+
+/// Prunes the message log's rows older than [olderThan] (the daily cron, with
+/// `kOutboundMessageRetention`, B2 decision 291); `null` = the prune failed
+/// and said so on one line.
+Future<int?> pruneOutboundMessages(Duration olderThan) => pruneOrReport(
+  () => messagingOutboxRepository.prune(olderThan),
+  what: 'outbound_messages',
+);
+
+/// The sign-in code prune (B2, decision 293), hoisted for the same reason the
+/// rate limiter is: Postgres only, so `null` without a database.
+final PostgresExpiredCodePrune? _expiredCodePrune = _pool == null
+    ? null
+    : PostgresExpiredCodePrune(_pool!);
+
+/// Prunes the sign-in code rows expired more than [grace] ago; 0 when there
+/// is no database (the in-memory twins are emptied by a restart), `null` = the
+/// prune failed and said so on one line.
+Future<int?> pruneExpiredCodes(Duration grace) async {
+  final prune = _expiredCodePrune;
+  if (prune == null) return 0;
+  return pruneOrReport(() => prune.prune(grace), what: 'expired_codes');
+}
 
 /// The ceilings, per hour, per identity. Configurable for the same reason the
 /// send budget's are: a launch changes the right number, and a redeploy is a
@@ -828,6 +852,8 @@ final MaintenanceTick maintenanceTick = MaintenanceTick(
   pruneThrottle: () => pruneAdminLoginThrottle(const Duration(hours: 24)),
   pruneRateLimits: () => pruneRateLimitWindows(kRateLimitRetention),
   pruneIdempotency: () => pruneIdempotencyKeys(kIdempotencyWindow),
+  pruneOutboundMessages: () => pruneOutboundMessages(kOutboundMessageRetention),
+  pruneExpiredCodes: () => pruneExpiredCodes(kExpiredCodeGrace),
   demoReset: (now) async => (await demoResetService.tickIfDue(now)).outcome,
   // B0.24 — last; its tripwire's throw is the cron's 500.
   salonPurge: salonPurgeService.run,
@@ -1235,8 +1261,9 @@ final MessagingProvider messagingProvider = () {
     'log' => LogMessagingProvider(),
     // The supported way to run production with no SMS channel at all (G1).
     // Explicit by design: it is never auto-detected, so "nothing configured"
-    // still hits the fail-fast below. Unlike `log`, it reports ok: false, so
-    // the outbox records the truth rather than a phantom `sent`.
+    // still hits the fail-fast below. Unlike `log`, it reports ok: false, and
+    // since B2 the service then records nothing (decision 291): a message
+    // never attempted is not kept, rather than a phantom `sent`.
     'disabled' => DisabledMessagingProvider(),
     // Unset → auto-detect: prefer Termii (CI cost), then Twilio.
     _ => buildTermii() ?? buildTwilio(),

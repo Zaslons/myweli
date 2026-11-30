@@ -233,3 +233,18 @@ Dans l'ordre de §3, chaque étape sur l'accord du propriétaire :
   pour tout non-2xx sur `/internal/cron/*`. Pour vérifier une route de cron,
   forcer son job plutôt que la sonder.
 
+
+## 12. Les tâches ajoutées depuis
+
+Le tick a grandi deux fois après cette spec ; l'ordre et les comptes sont dans
+`maintenance_tick.dart`, et `maintenance_tick_test.dart` les épingle.
+
+- **B0.24 (2026-11-21)** — la purge du salon d'un propriétaire supprimé, **en
+  dernier** : son garde-fou lève une exception exprès
+  ([deleted-owner-salon-purge.md](deleted-owner-salon-purge.md) §6.3).
+- **B2 (2026-11-30)** — deux purges, **avec les trois premières et avant la
+  remise à zéro de la démo**, qui peut lever elle aussi : le journal des messages
+  au-delà de 90 jours (`outboundMessagesPruned`, décision 291) et les codes de
+  connexion expirés depuis plus d'un jour (`expiredCodesPruned`, décision 293).
+  La politique de confidentialité promet ces deux durées
+  ([consumer-privacy-truth.md](consumer-privacy-truth.md) §3.1, §3.3).

@@ -7,6 +7,9 @@ import 'package:test/test.dart';
 /// failed prune is a `null`, never a guess; a demo reset that throws makes the
 /// tick throw (a 500 the cron alert sees, as before the move). Since B0.24 a
 /// fifth, the salon purge, runs LAST (deleted-owner-salon-purge.md §6.3).
+/// Since B2 the message log and the expired codes are pruned with the first
+/// three, BEFORE the demo reset and the purge, which throw on purpose
+/// (docs/design/consumer-privacy-truth.md §3.1, §3.3).
 void main() {
   final calls = <String>[];
   late DateTime? resetAt;
@@ -20,6 +23,8 @@ void main() {
     int? throttle = 3,
     int? windows = 40,
     int? keys = 7,
+    int? messages = 12,
+    int? codes = 5,
     String demo = 'not_due',
     bool demoThrows = false,
     bool purgeThrows = false,
@@ -36,6 +41,14 @@ void main() {
       calls.add('keys');
       return keys;
     },
+    pruneOutboundMessages: () async {
+      calls.add('messages');
+      return messages;
+    },
+    pruneExpiredCodes: () async {
+      calls.add('codes');
+      return codes;
+    },
     demoReset: (now) async {
       calls.add('demo');
       resetAt = now;
@@ -50,15 +63,25 @@ void main() {
   );
 
   test(
-    'the five tasks, in order, each once — and their five answers',
+    'the seven tasks, in order, each once — and their seven answers',
     () async {
       final now = DateTime.utc(2026, 10, 22, 3, 30);
       final body = await tick(demo: 'ran').run(now);
-      expect(calls, ['throttle', 'windows', 'keys', 'demo', 'purge']);
+      expect(calls, [
+        'throttle',
+        'windows',
+        'keys',
+        'messages',
+        'codes',
+        'demo',
+        'purge',
+      ]);
       expect(body, {
         'throttleRowsPruned': 3,
         'rateLimitWindowsPruned': 40,
         'idempotencyKeysPruned': 7,
+        'outboundMessagesPruned': 12,
+        'expiredCodesPruned': 5,
         'demoReset': 'ran',
         'salonPurge': {'mode': 'rehearse', 'rehearsed': <Object>[]},
       });
@@ -67,11 +90,28 @@ void main() {
   );
 
   test('a prune that failed stays a null — the others still run', () async {
-    final body = await tick(windows: null, keys: null).run(DateTime.utc(2026));
-    expect(calls, ['throttle', 'windows', 'keys', 'demo', 'purge']);
+    final body = await tick(
+      windows: null,
+      keys: null,
+      messages: null,
+      codes: null,
+    ).run(DateTime.utc(2026));
+    expect(calls, [
+      'throttle',
+      'windows',
+      'keys',
+      'messages',
+      'codes',
+      'demo',
+      'purge',
+    ]);
     expect(body['rateLimitWindowsPruned'], isNull);
     expect(body['idempotencyKeysPruned'], isNull);
+    expect(body['outboundMessagesPruned'], isNull);
+    expect(body['expiredCodesPruned'], isNull);
     expect(body.containsKey('rateLimitWindowsPruned'), isTrue);
+    expect(body.containsKey('outboundMessagesPruned'), isTrue);
+    expect(body.containsKey('expiredCodesPruned'), isTrue);
     expect(body['throttleRowsPruned'], 3);
   });
 
@@ -88,6 +128,16 @@ void main() {
     expect(tick(demoThrows: true).run(DateTime.utc(2026)), throwsStateError);
   });
 
+  // B2: the policy promises « 90 jours » and « au plus tard deux jours »; a
+  // night whose demo reset throws must still have kept both.
+  test('a demo reset that throws: B2’s two prunes have already run', () async {
+    await expectLater(
+      tick(demoThrows: true).run(DateTime.utc(2026)),
+      throwsStateError,
+    );
+    expect(calls, ['throttle', 'windows', 'keys', 'messages', 'codes', 'demo']);
+  });
+
   // B0.24 §6.5: the tripwire's throw is the cron's 500 — and, run last, it
   // lands after the four others have done their work.
   test(
@@ -97,7 +147,15 @@ void main() {
         tick(purgeThrows: true).run(DateTime.utc(2026)),
         throwsStateError,
       );
-      expect(calls, ['throttle', 'windows', 'keys', 'demo', 'purge']);
+      expect(calls, [
+        'throttle',
+        'windows',
+        'keys',
+        'messages',
+        'codes',
+        'demo',
+        'purge',
+      ]);
     },
   );
 }

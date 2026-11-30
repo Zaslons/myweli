@@ -131,7 +131,7 @@ the contract's two small moves are in §3.4.
 
 The maintenance tick gains `pruneExpiredCodes`, with the other prunes (before the demo reset):
 `DELETE … WHERE expires_at < now() - interval '1 day'` on `otp_codes`, `email_otp_codes` and
-`provider_email_otp_codes`, one count each in the answer.
+`provider_email_otp_codes`, one count in the answer, summed over the three (as built, §14).
 - **Safe for the limits:** the resend budget treats an expired row as absent
   (`postgres_auth_repository.dart:72-79`), the refund only touches an unexpired row (`:53-63`), the
   Pro twin does the same, and the e-mail send budget never reads the code tables (checked by the
@@ -168,7 +168,10 @@ The maintenance tick gains `pruneExpiredCodes`, with the other prunes (before th
 | a storage failure on that delete still answers 200 | rethrow |
 | erasure deletes every key under `avatar/{id}/`, and none of another user's whose id starts with the same characters. The fake's `copyObject` never adds to `listable`, so the test seeds the old keys itself, or the « current url only » mutation stays green; erasure deletes through the HTTP client, so the test counts there, not on `deleteObject` | erase the current url only; widen the prefix to `avatar/`; drop the trailing `/` |
 | codes: a row expired 25 h ago goes, one expired 23 h ago stays, an unexpired one stays, on all three tables | `1 day` → `0`; drop one table |
-| a resend after the prune starts a fresh budget, as for an expired row | — (pins §3.3's safety) |
+
+§3.3's safety (a resend after the prune starts a fresh budget, as for an expired row) is read in the
+code, not tested: the resend path already treats an expired row as absent, so a test of it would pass
+with or without the prune and prove nothing about B2.
 
 `dart analyze --fatal-infos --fatal-warnings` = 0, format clean, the full suite with Postgres. The threat
 model (BACKEND.md §7) gains nothing: no endpoint, no trust boundary.

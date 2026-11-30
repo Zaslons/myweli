@@ -1365,6 +1365,26 @@ CREATE TABLE IF NOT EXISTS salon_purge_queue (
           "CHECK (channel IN ('app', 'web', 'salon'))",
     ],
   ),
+  (
+    id: '0053_outbound_messages_unsent',
+    statements: [
+      // B2, decision 291 (docs/design/consumer-privacy-truth.md §3.1): the
+      // message log keeps no message that was never sent. With messaging
+      // switched off (`MESSAGING_PROVIDER=disabled`, G1) every booking event
+      // wrote a `failed` row — the client's number and the full text — and
+      // nothing ever deleted one. The service writes none since this change;
+      // these are the rows written before it. In production every `failed` row
+      // comes from the switched-off provider: no real provider has sent from
+      // production since G1 (INFERRED; the read-only count of spec §8 step 3,
+      // made before this merges, checks it by status).
+      //
+      // Data only, no DDL: an older image runs on the same schema, so this is
+      // not rollback-unsafe in the reversibility test's sense. The rollback
+      // risk is the OLDER CODE writing `failed` rows again; this does not run
+      // twice (spec §8 step 4).
+      "DELETE FROM outbound_messages WHERE status = 'failed'",
+    ],
+  ),
 ];
 
 /// Gives every booking with no stored currency its salon's currency, else

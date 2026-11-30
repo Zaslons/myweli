@@ -13,13 +13,19 @@ import 'package:test/test.dart';
 ///
 /// The whole design rests on one property, which is what these tests pin: this
 /// provider reports **failure**, where [LogMessagingProvider] reports success.
+///
+/// **And since B2 its failure is recorded nowhere** (decision 291,
+/// docs/design/consumer-privacy-truth.md §3.1): the outbox used to keep a
+/// `failed` row — the number and the full text — for every message this
+/// provider refused, with no limit. `messaging_test.dart` pins that none is
+/// written now; this file pins the answer the service recognises.
 void main() {
   group('DisabledMessagingProvider', () {
     test('reports failure — the property the whole design rests on', () async {
-      // `messaging_service.dart:61` writes `res.ok ? sent : failed` to the
-      // outbox. So ok:false is not a detail: it is what makes the outbox an
-      // honest record of what was never delivered, which is what you want the
-      // day the channel is switched on and someone asks what was missed.
+      // ok:false is what keeps `log`'s phantom `sent` out of production
+      // (`dependencies.dart` refuses `log` there), and the error word is what
+      // `MessagingService` reads to write no outbox row at all (B2, decision
+      // 291): a message never attempted is not kept.
       final res = await DisabledMessagingProvider().send(
         to: '+2250700000000',
         channel: MessageChannel.sms,
@@ -30,9 +36,10 @@ void main() {
       expect(res.providerMessageId, isNull);
       expect(
         res.error,
-        'messaging_disabled',
-        reason: 'the outbox row must say WHY, not just that it failed',
+        kMessagingDisabledError,
+        reason: 'the service writes no row for exactly this answer',
       );
+      expect(kMessagingDisabledError, 'messaging_disabled');
     });
 
     test('and that is exactly where it differs from the log provider', () {

@@ -22,7 +22,8 @@ class MessagingService {
 
   /// Sends a lifecycle [template] to [recipientPhone]. Promotional messages are
   /// skipped for opted-out recipients. Records the attempt in the outbox; returns
-  /// the stored row, or null when skipped/failed-to-record (never throws).
+  /// the stored row, or null when skipped, not attempted (sending switched off)
+  /// or failed-to-record (never throws).
   Future<Map<String, dynamic>?> sendTemplate({
     required String recipientPhone,
     required MessageTemplate template,
@@ -51,6 +52,12 @@ class MessagingService {
           body: body,
         );
       }
+      // **Sending switched off: nothing was attempted, so nothing is kept**
+      // (B2, decision 291, docs/design/consumer-privacy-truth.md §3.1). This
+      // used to write a `failed` row — the number and the full text, for every
+      // booking event, with no limit. A real provider's failure still writes
+      // its row: that message was attempted.
+      if (!res.ok && res.error == kMessagingDisabledError) return null;
       // `await`, not a bare return: a returned Future that fails does so
       // after this `try` has exited, and the error would reach the caller —
       // the "never throws" above would be false for every failed outbox write.

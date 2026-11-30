@@ -32,9 +32,15 @@ abstract interface class MessagingProvider {
 /// **The one thing that separates this from [LogMessagingProvider]** — and the
 /// reason `MESSAGING_PROVIDER=log` is refused in production — is that this
 /// reports `ok: false`. The log provider answers `ok: true`, so the outbox
-/// records a phantom `sent` for a message nobody received. This one leaves an
-/// honest, queryable trail of undelivered messages, which is what you want the
-/// day the channel is switched on and someone asks what was missed.
+/// would record a phantom `sent` for a message nobody received.
+///
+/// **And its refusal is recorded nowhere** (B2, decision 291,
+/// docs/design/consumer-privacy-truth.md §3.1). It used to leave a `failed`
+/// outbox row for every booking event — the client's number and the full text
+/// of a message never sent, kept with no limit — meant as « what was missed »
+/// the day the channel is switched on. A message never sent proves nothing and
+/// helps no client, and the bookings themselves answer that question, so
+/// `MessagingService` writes no row for [kMessagingDisabledError].
 ///
 /// It is never a default. It is selected only by an explicit
 /// `MESSAGING_PROVIDER=disabled`, so "nothing configured" still fails fast.
@@ -44,8 +50,13 @@ class DisabledMessagingProvider implements MessagingProvider {
     required String to,
     required MessageChannel channel,
     required String body,
-  }) async => (ok: false, providerMessageId: null, error: 'messaging_disabled');
+  }) async =>
+      (ok: false, providerMessageId: null, error: kMessagingDisabledError);
 }
+
+/// The [DisabledMessagingProvider]'s answer: sending is switched off, so
+/// nothing was attempted — the one failure the outbox does not record.
+const kMessagingDisabledError = 'messaging_disabled';
 
 /// Dev/CI provider: never touches the network, always "sends". It deliberately
 /// **does not log the body** (OTP-safe) — the outbox is the audit record.

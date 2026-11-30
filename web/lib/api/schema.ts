@@ -255,7 +255,7 @@ export interface paths {
         put?: never;
         /**
          * The daily housekeeping — security prunes, kept answers, demo reset, salon purge (internal)
-         * @description Hit by Cloud Scheduler (`myweli-maintenance`, daily 03:30 UTC). The same door as the other crons: the Google-signed OIDC token only; 404 when the OIDC pair is unconfigured, 403 otherwise. Idempotent per tick: every prune is, and the demo reset is due-gated (every 7 days). A prune that failed is `null` in the answer (and one `*_prune_failed` log line), never a guess; a demo reset that fails is a 500. Since B0.24 a fifth task runs last: the purge of a deleted owner's salon (decisions 153–158); its tripwire's throw — a salon live, linked, owned or the demo reaching a purge — is a 500 too. Design: docs/design/infra-cron-maintenance.md, docs/design/deleted-owner-salon-purge.md.
+         * @description Hit by Cloud Scheduler (`myweli-maintenance`, daily 03:30 UTC). The same door as the other crons: the Google-signed OIDC token only; 404 when the OIDC pair is unconfigured, 403 otherwise. Idempotent per tick: every prune is, and the demo reset is due-gated (every 7 days). A prune that failed is `null` in the answer (and one `*_prune_failed` log line), never a guess; a demo reset that fails is a 500. Since B0.24 a fifth task runs last: the purge of a deleted owner's salon (decisions 153–158); its tripwire's throw — a salon live, linked, owned or the demo reaching a purge — is a 500 too. Since B2 two more prunes run with the first three, before the demo reset and the purge: the message log past 90 days and the sign-in codes expired more than a day (decisions 291, 293). Design: docs/design/infra-cron-maintenance.md, docs/design/deleted-owner-salon-purge.md, docs/design/consumer-privacy-truth.md.
          */
         post: {
             parameters: {
@@ -281,6 +281,10 @@ export interface paths {
                             rateLimitWindowsPruned: number | null;
                             /** @description idempotency_keys rows older than 24 h */
                             idempotencyKeysPruned: number | null;
+                            /** @description outbound_messages rows older than 90 days (B2, decision 291) — the privacy policy's « 90 jours » */
+                            outboundMessagesPruned: number | null;
+                            /** @description Sign-in code rows expired more than a day, summed over otp_codes, email_otp_codes and provider_email_otp_codes (B2, decision 293); 0 without a database */
+                            expiredCodesPruned: number | null;
                             /**
                              * @description What the demo-salon reset did this tick, and why when it did not run. `refused:not_demo_owned` is the demo identity LOST — the salon's owner row is no longer it; an alert watches the matching log line (`infra/gcp/84-demo-reset-alert.sh`). It was a boolean that said `false` for both « not the day » and « refused » (docs/design/backend-integrity-batch6.md §2.9, B6.9).
                              * @enum {string}
@@ -657,13 +661,13 @@ export interface paths {
          *
          *     **Settle the agenda first.** A pending or confirmed booking in the future → **409 `future_bookings`**; cancel it and retry. Same rule, and the same code, as the provider path: a salon holds a slot for a named person, and an account that vanishes without cancelling leaves a booking the salon can neither contact nor fill. The gate runs before any erasure, so a 409 is never a partial deletion.
          *
-         *     **Deleted** — the profile and its credentials; OTP rows and every refresh token; device tokens (so push STOPS); the notification feed and its preferences; favourites; reports this user filed.
+         *     **Deleted** — the profile and its credentials; OTP rows and every refresh token; device tokens (so push STOPS); the notification feed and its preferences; favourites; reports this user filed; the Sign in with Apple authorization, revoked at Apple when a token was kept.
          *
-         *     **Stored files — best-effort.** Deposit screenshots and review photos are erased, and their keys carry the user id so leaving them served would defeat the anonymisation. A storage outage does not block the account erasure, and the keys cannot be re-derived afterwards, so a file may survive: the user-facing copy says so rather than promising deletion.
+         *     **Stored files — best-effort.** Deposit screenshots, review photos and every profile photo under the account's own prefix (the current one and any it replaced, B2 decision 292) are erased, and their keys carry the user id so leaving them served would defeat the anonymisation. A storage outage does not block the account erasure, and the keys cannot be re-derived afterwards, so a file may survive: the user-facing copy says so rather than promising deletion.
          *
          *     **Anonymised, not deleted** — reviews keep their rating and text and lose their author and their photos, because the rating is a public aggregate the salon earned and removing it would re-score a business, while the photos are the person's own; appointments keep the booking and lose the client name, phone and notes, so the salon can still reconcile its takings; the salon-side client card is unlinked and its name and phone cleared, while the salon's own tags and notes on that card stay as its business record (T48).
          *
-         *     **Retained, deliberately** — the transactional message log, which is keyed by phone number rather than by account (and numbers get reassigned); and any recorded objection to being contacted, precisely so it keeps protecting the person after the account is gone.
+         *     **Retained, deliberately** — the transactional message log, which is keyed by phone number rather than by account (and numbers get reassigned): a message we tried to send stays 90 days, and nothing is written while sending is switched off (B2, decision 291); any recorded objection to being contacted, precisely so it keeps protecting the person after the account is gone; and our team's decisions on the account (a suspension, an erasure on request) with any written reason, in the admin log, no duration set (decision 295).
          *
          *     This list is the contract three surfaces paraphrase: the `/suppression-compte` page, the in-app confirmation dialog, and the privacy policy. Design: docs/design/account-deletion-erasure.md.
          */
