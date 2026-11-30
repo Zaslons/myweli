@@ -604,7 +604,7 @@ façon éphémère seulement.
 | Position → **Position exacte** | Facultatif | Fonctionnalités de l'appli | le point du salon (« Utiliser ma position ») — latitude et longitude envoyées et **publiques** |
 | Photos et vidéos → **Photos** | Facultatif | Fonctionnalités de l'appli · Prévention des fraudes, sécurité et conformité | galerie, logo, avant/après, photos d'équipe (publiques) ; images KYC (privées) |
 | Fichiers et documents → **Fichiers et documents** | Facultatif | Fonctionnalités de l'appli · Prévention des fraudes, sécurité et conformité | les pièces KYC envoyées en PDF (`pro_kyc_screen.dart` accepte jpg, png, webp et **pdf**) — *ajouté le 2026-10-28* |
-| Activité dans les applis → **Historique des recherches via une appli** | Facultatif | Fonctionnalités de l'appli · Prévention des fraudes, sécurité et conformité | le texte cherché dans « Clients » (`?query=`) : gardé 30 jours dans les journaux de requêtes de Google Cloud, **et** enregistré dans le journal des actions de l'équipe du salon (`provider_audit_log`, action `clients.list`, avec le filtre d'étiquette et la page), qui sert à savoir qui a consulté quel client (T39, T46), **sans durée fixée à ce jour**, y compris après la suppression du compte (décision 138 ; une purge sera décidée par B0.24) — *ajouté le 2026-10-28 ; corrigé le 2026-11-14 (B0.23, décisions 137 et 143)* |
+| Activité dans les applis → **Historique des recherches via une appli** | Facultatif | Fonctionnalités de l'appli · Prévention des fraudes, sécurité et conformité | le texte cherché dans « Clients » (`?query=`) : gardé 30 jours dans les journaux de requêtes de Google Cloud, **et** enregistré dans le journal des actions de l'équipe du salon (`provider_audit_log`, action `clients.list`, avec le filtre d'étiquette et la page), qui sert à savoir qui a consulté quel client (T39, T46), **effacé au bout de 90 jours** dans le journal, qui est supprimé avec le salon 90 jours après la suppression du compte de son propriétaire (décisions 153 et 157) — *ajouté le 2026-10-28 ; corrigé le 2026-11-14 (B0.23, décisions 137 et 143) ; durée fixée le 2026-11-30 (B0.24)* |
 | Activité dans les applis → **Autre contenu généré par l'utilisateur** | Facultatif | Fonctionnalités de l'appli | prestations et tarifs, descriptions, horaires, notes clients, notes de réservation |
 | Infos et performances des applis → **Journaux de plantage** | Obligatoire | **Analyses** | Sentry — utilisateur, fil d'Ariane, requête et extras retirés avant envoi (`beforeSend`) |
 | Infos et performances des applis → **Diagnostics** | Obligatoire | **Analyses** | les blocages (app hangs) que Sentry envoie quand il en survient |
@@ -622,6 +622,18 @@ façon éphémère seulement.
 > sur le oui du propriétaire. L'étiquette App Store déclare la même donnée
 > (décision 144, app-store-forms §7.3). *(2026-11-19 : la console a cette
 > finalité, avec les trois autres changements de ce jour, §0.4.)*
+>
+> **2026-11-30 — la durée est fixée (B0.24, décisions 153 à 158).** Depuis
+> que la purge tourne en production (`SALON_PURGE_MODE=execute`, le
+> 2026-11-29), le texte cherché est effacé du journal au bout de 90 jours,
+> dans chaque salon (décision 157), et le journal d'un salon dont le
+> propriétaire a supprimé son compte part avec le salon, 90 jours après
+> (décision 153). La ligne ci-dessus le dit ; `/pro/suppression-compte` et la
+> politique le disent aussi (PR de B0.24, #935 et #936). **Rien de nouveau à
+> saisir dans la console** : le formulaire de Play ne demande pas de durée
+> (INFÉRÉ, d'après les questions qu'il pose). La console n'est pas relue
+> aujourd'hui (NON VÉRIFIÉ) : une lecture de « Sécurité des données », sur le
+> oui du propriétaire, le confirmerait.
 
 **Non collectées**, et pourquoi :
 
