@@ -13,8 +13,18 @@ import '../subscription/salon_subscription_repository.dart';
 import '../subscription/subscription.dart';
 import 'demo_snapshot_repository.dart';
 
-/// How often the demo salon is restored to its curated state.
+/// How often the demo salon is restored to its curated state: every 7th
+/// nightly tick of the maintenance cron (03:30 UTC).
 const Duration kDemoResetInterval = Duration(days: 7);
+
+/// How much earlier than a full [kDemoResetInterval] the 7th night's tick may
+/// come and still be due: half a day, midway between the 6th night and the
+/// 7th (decision 289). The tick's `now` moves by tenths of a second from
+/// night to night, and each reset stores its own: compared with exactly
+/// 7 days, the 7th night was due only when its call came at or later in the
+/// second than the last reset's, and every reset the logs held fell on the
+/// 8th (docs/design/demo-reset-cadence.md).
+const Duration kDemoResetEarlyBy = Duration(hours: 12);
 
 /// The snapshot's keys the reset never writes back
 /// (docs/design/demo-reset-restore.md §5.1, decision 251):
@@ -50,7 +60,7 @@ const Set<String> kDemoRestoredByOwnWriter = {
 };
 
 /// The demo salon's reset (T69): capture the curated state once, restore it
-/// on a 7-day clock. One mechanism, three jobs — undo defacement (restore
+/// every 7th night. One mechanism, three jobs — undo defacement (restore
 /// the document), keep the agenda looking alive (regenerate bookings
 /// relative to now), and keep the subscription from ever showing expired
 /// (extend coverage as it runs). Design:
@@ -134,11 +144,14 @@ class DemoResetService {
     return (ok: true, error: null, providerId: providerId);
   }
 
-  /// Runs the reset iff ≥ [kDemoResetInterval] since the last one.
+  /// Runs the reset iff ≥ [kDemoResetInterval] − [kDemoResetEarlyBy] since
+  /// the last one: on every 7th nightly tick, however the tick moves within
+  /// its second (docs/design/demo-reset-cadence.md).
   ///
-  /// Rides the daily subscriptions cron — a no-op on six days out of seven —
-  /// so the cadence needs no Scheduler job of its own and nothing new that
-  /// can stop silently.
+  /// Rides the daily maintenance tick (`POST /internal/cron/maintenance`,
+  /// 03:30 UTC, since 2026-10-21; the subscriptions cron before) — a no-op
+  /// on six nights out of seven — so the cadence needs no Scheduler job of
+  /// its own and nothing new that can stop silently.
   ///
   /// [outcome] is what the maintenance cron answers — `ran`, `not_due`,
   /// `no_snapshot`, `refused:not_demo_owned` or `refused:bad_snapshot` (a
@@ -156,7 +169,7 @@ class DemoResetService {
       return (ran: false, error: null, outcome: 'no_snapshot');
     }
     final last = snap.lastResetAt ?? snap.capturedAt;
-    if (now.difference(last) < kDemoResetInterval) {
+    if (now.difference(last) < kDemoResetInterval - kDemoResetEarlyBy) {
       return (ran: false, error: null, outcome: 'not_due');
     }
 
