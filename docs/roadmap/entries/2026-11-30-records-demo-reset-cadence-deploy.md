@@ -1,0 +1,20 @@
+- 🟡 **Registre : la cadence de B16.2 fusionnée et déployée, la réinitialisation du salon de démonstration est hebdomadaire en production (documentation · 2026-11-30 — BACKLOG B16.2, décisions 289–290).** Branche `docs/b16-2-cadence-records`, créée depuis `main` (`98a08956`), sur le « Yes, write it » du propriétaire. Documentation seule : aucun code ne change, rien n’est construit ni déployé. Spec : [demo-reset-cadence.md](../../design/demo-reset-cadence.md) §9.1.
+  - **La fusion,** sur le « Merge it » du propriétaire : #938, le 2026-11-30 à 12:53 UTC, `3f717193`. L’arbre de `main` est celui de la tête testée (`24872f4f`), un parent, aucune ligne d’attribution, 12 contrôles sur 12.
+  - **Le déploiement,** sur son « Deploy it » puis son « Yes, approve it » :
+    - `deploy-backend.yml`, production, `image_tag=3f71719`, lancé depuis `main` à `3f717193` : run 46426575217. L’approbation de `backend-production` a été donnée par l’API, relue, et le run a réussi à 13:21 UTC ;
+    - l’image a été promue, pas reconstruite : le run de la fusion (46422893191) l’avait poussée, et la préproduction est absente, il n’a donc rien déployé ;
+    - depuis l’image d’avant (`7144f4d`), seuls les cinq fichiers de #938 changent dans `backend/`, et aucun de la purge des salons : sa prochaine nuit tourne sur la nouvelle révision sans rien de différent.
+  - **Relu :**
+    - `myweli-api-00067-ffv` sert 100 % du trafic, suit la dernière révision (sans épingle) et porte l’étiquette `commit: 3f71719` ;
+    - elle sert le digest que le run de la fusion a poussé (`sha256:6690765f…`) ;
+    - `/health` répond 200 avec `env: prod`, sur `api.myweli.com` et sur l’adresse du service ;
+    - aucune ligne de niveau WARNING ou plus haut venue de la nouvelle révision ;
+    - `production-checks.yml` (run 46427663838) : 13 contrôles sur 13.
+  - **Non lu :** Sentry, et la base. Rien ne tourne au déploiement et aucune donnée ne change ; la prochaine réinitialisation est le 2026-12-01 à 03:30 UTC.
+  - **Retour arrière :** `myweli-api-00066-x84` (image `7144f4d`). Sans risque : aucune migration. La cadence redeviendrait de 7 ou 8 soirs.
+  - **Deux entrées passent au vert,** chacune avec sa fusion relue (l’arbre de `main` égal à la tête testée, un parent, aucune ligne d’attribution, 12 contrôles sur 12) : la construction (#938) et le registre de B16.4 (#932, `bc54eb0f`).
+  - **Mis à jour :** la spec (le statut, une §9.1 « As run », la définition de fini, le journal), la ligne d’index, BACKLOG (la ligne 16, B16.2 et une ligne au journal de l’ordre proposé), la ligne T69 de BACKEND.md, la §6.2 de backend-demo-review-account.md et la §12 de demo-reset-restore.md.
+  - **Reste, sur le mot du propriétaire :**
+    - la fusion de cette PR ; son entrée passe au vert dans le registre suivant ;
+    - la lecture après la réinitialisation du 2026-12-01 à 03:30 UTC (B16.2 : ce qu’elle remet) ;
+    - la lecture des journaux après celle du 2026-12-08 à 03:30 UTC, la première que décide la règle : une ligne `demo_reset ran` ce soir-là, aucune du 2026-12-02 au 2026-12-07.

@@ -3,11 +3,11 @@
 | | |
 |---|---|
 | **Module** | backend: the store-review demo (`DemoResetService.tickIfDue`, its due-gate only) |
-| **Status** | **Approved 2026-11-30.** The owner answered the two questions of §11 at once, « Approve as recommended »: decisions 289–290 in BACKLOG, batch 16. Read once by an independent reviewer told to refute it against the code: no blocker, its points folded in (§13). **Merged** on the owner's « Merge and build » (#933, `8eda0b92`). **Built 2026-11-30** (§8.4), on the same word, in its own backend PR, branch `fix/b16-2-demo-reset-cadence`: not merged, not deployed. |
+| **Status** | **Approved 2026-11-30.** The owner answered the two questions of §11 at once, « Approve as recommended »: decisions 289–290 in BACKLOG, batch 16. Read once by an independent reviewer told to refute it against the code: no blocker, its points folded in (§13). **Merged** on the owner's « Merge and build » (#933, `8eda0b92`). **Built 2026-11-30** (§8.4), on the same word, in its own backend PR, branch `fix/b16-2-demo-reset-cadence`. **Merged** on the owner's « Merge it » (#938, `3f717193`). **Deployed 2026-11-30** on the owner's « Deploy it » and « Yes, approve it » (`myweli-api-00067-ffv`, image `3f71719`) and read back (§9.1). The read after the first reset this rule decides (2026-12-08 03:30 UTC), on the owner's word. |
 | **Owner** | the project owner: the answers, the build's go, the merge, the deploy and the read after it, each on the owner's word |
 | **Last updated** | 2026-11-30 |
 | **PRD ref / phase** | the store-review account (threat T69) · V1 |
-| **ROADMAP entry** | [2026-11-30-demo-reset-cadence-spec.md](../roadmap/entries/2026-11-30-demo-reset-cadence-spec.md) |
+| **ROADMAP entry** | [2026-11-30-demo-reset-cadence-spec.md](../roadmap/entries/2026-11-30-demo-reset-cadence-spec.md) (the spec) · [2026-11-30-demo-reset-cadence-b16-2.md](../roadmap/entries/2026-11-30-demo-reset-cadence-b16-2.md) (the build) · [2026-11-30-records-demo-reset-cadence-deploy.md](../roadmap/entries/2026-11-30-records-demo-reset-cadence-deploy.md) (the merge and deploy) |
 | **Skills checked** | myweli-backend-guardrails · [BACKEND.md](../BACKEND.md) §5 (decision 223: contracts on both twins), §7 (T69) |
 | **Related** | [demo-reset-restore.md](demo-reset-restore.md) §9.1 step 4 and §12 (where this was found, merged with records PR #932) · [backend-demo-review-account.md](backend-demo-review-account.md) §6.2 (the owner's decision of 2026-08-26: « every 7 days ») · [infra-cron-maintenance.md](infra-cron-maintenance.md) (the 03:30 UTC tick) · BACKLOG B16.2 |
 
@@ -248,6 +248,28 @@ The same stale « subscriptions cron » is in two more places:
 
 **Residual.** A run forced by hand after 15:30 UTC on the 6th day runs the reset that evening, up to half a night early; the next one keeps its night (§5.1).
 
+### 9.1 As run (2026-11-30)
+
+**The merge,** on the owner's « Merge it »: #938 squash-merged at 12:53 UTC as `3f717193`. Its tree equals the tested head `24872f4f`; one parent; no attribution line; 12 checks of 12.
+- The push run on `main` (46422893191) built and pushed image `3f71719`. `infra/gcp/staging.state` reads `absent`, so it deployed nothing.
+
+**The deploy,** on the owner's « Deploy it », then « Yes, approve it » for the `backend-production` review:
+- `deploy-backend.yml`, production, `image_tag=3f71719`, from `main` at `3f717193`: run 46426575217, dispatched at 13:15 UTC, approved through the API (the approval read back), success at 13:21 UTC.
+- The image was promoted, not rebuilt.
+- Since production's previous image `7144f4d`, `backend/` changed only in #938's five files: no migration, and no file of B0.24's salon purge, whose next night runs on this revision.
+
+**Read back:**
+- `myweli-api-00067-ffv` takes 100 % of the traffic, follows the latest revision (no pin) and carries the label `commit: 3f71719`.
+- It serves index `sha256:6690765f…` (amd64 child `889ad8a4…`), the digest run 46422893191 pushed.
+- `/health` 200 with `env: prod`, on `api.myweli.com` and on the service's own URL.
+- No log line at WARNING or above from the new revision.
+- **`production-checks.yml`,** dispatched afterwards (run 46427663838): 13 checks of 13; its two alarm steps skipped, nothing having failed.
+- **Not read:** Sentry, and the database. Nothing runs at the deploy and no data changes (step 2).
+
+**Rollback:** `myweli-api-00066-x84` (image `7144f4d`). Safe: no migration. The cadence goes back to 7 or 8 nights.
+
+**Next, step 3, on the owner's word.** The reset of 2026-12-01 03:30 UTC answers `ran` under either rule, 8 days after the last one. The first this rule decides is 2026-12-08 03:30 UTC: a `demo_reset ran` line that night, and none on 2026-12-02 to 2026-12-07.
+
 ---
 
 ## 10. Definition of done (for the build)
@@ -256,7 +278,7 @@ The same stale « subscriptions cron » is in two more places:
 - [x] Full backend suite green (two runs in a row; one earlier failure did not recur, §8.4); analyze 0; format clean.
 - [x] The rule and its constant link this spec; the comments of §8.3 corrected.
 - [x] BACKEND.md §7 T69 gets a dated line; [backend-demo-review-account.md](backend-demo-review-account.md) §6.2 gets a dated line (« every 7 days » was 7 or 8 until this build); BACKLOG B16.2, this spec's status, the index row and a roadmap entry.
-- [ ] Feature branch and PR; CI green; owner-authored, no attribution.
+- [x] Feature branch and PR; CI green; owner-authored, no attribution (#938, §9.1).
 
 ---
 
@@ -305,3 +327,4 @@ Numbered from **289**, after B16.4's 284–288.
     - a deploy before 12-01 also decides 12-01.
 - **2026-11-30, answered:** « Approve as recommended », both (decisions 289–290, batch 16 in the BACKLOG).
 - **2026-11-30, merged and built** (§8.4), on the owner's « Merge and build »: the spec merged (#933, `8eda0b92`, the tree of `main` that of the tested head); red first on both twins for §8.1's reason, then green; m1–m5 red with their texts.
+- **2026-11-30, merged and deployed** (§9.1): #938 merged on the owner's « Merge it » (`3f717193`, the tree of `main` that of the tested head); deployed on « Deploy it » and « Yes, approve it » (`myweli-api-00067-ffv`, image `3f71719`); read back: `/health` 200, no warning, production checks 13 of 13.
