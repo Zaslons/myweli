@@ -1,8 +1,11 @@
 /// The daily housekeeping (`POST /internal/cron/maintenance`, job
 /// `myweli-maintenance` at 03:30 UTC): two security prunes, the kept answers'
-/// prune, the demo-salon reset and, since B0.24, the salon purge. They rode the subscriptions cron until a
-/// fourth arrived — the rule its comment set — and moved here together
-/// (docs/design/infra-cron-maintenance.md).
+/// prune, the demo-salon reset and, since B0.24, the salon purge. They rode
+/// the subscriptions cron until a fourth arrived — the rule its comment set —
+/// and moved here together
+/// (docs/design/infra-cron-maintenance.md). Since B2 two more prunes run
+/// with the first three: the message log and the expired sign-in codes
+/// (docs/design/consumer-privacy-truth.md §3.1, §3.3).
 ///
 /// **The tasks are handed in, not looked up**, so the order, the counts and the
 /// failures are testable without a database or a clock. The composition root
@@ -12,6 +15,8 @@ class MaintenanceTick {
     required this.pruneThrottle,
     required this.pruneRateLimits,
     required this.pruneIdempotency,
+    required this.pruneOutboundMessages,
+    required this.pruneExpiredCodes,
     required this.demoReset,
     required this.salonPurge,
   });
@@ -31,6 +36,16 @@ class MaintenanceTick {
   /// docs/design/write-idempotency.md §6 — the kept answers may hold what a
   /// booking answered. `null` = the prune failed and said so on one line.
   final Future<int?> Function() pruneIdempotency;
+
+  /// `outbound_messages` (0015): a message we tried to send is kept 90 days —
+  /// the privacy policy's promise (B2, decision 291). `null` = the prune
+  /// failed and said so on one line.
+  final Future<int?> Function() pruneOutboundMessages;
+
+  /// The three sign-in code tables, a day after each code expires: the policy
+  /// says « au plus tard deux jours » (B2, decision 293). `null` = the prune
+  /// failed and said so on one line.
+  final Future<int?> Function() pruneExpiredCodes;
 
   /// The demo-salon reset (T69), due-gated to every 7th night inside its
   /// service (docs/design/demo-reset-cadence.md): a no-op six nights out of
@@ -56,12 +71,19 @@ class MaintenanceTick {
     final throttle = await pruneThrottle();
     final windows = await pruneRateLimits();
     final keys = await pruneIdempotency();
+    // B2's two, with the prunes and BEFORE the demo reset and the purge,
+    // which throw on purpose: a night that trips them still keeps the
+    // policy's « 90 jours » and « deux jours ».
+    final messages = await pruneOutboundMessages();
+    final codes = await pruneExpiredCodes();
     final demo = await demoReset(now);
     final purge = await salonPurge(now);
     return {
       'throttleRowsPruned': throttle,
       'rateLimitWindowsPruned': windows,
       'idempotencyKeysPruned': keys,
+      'outboundMessagesPruned': messages,
+      'expiredCodesPruned': codes,
       'demoReset': demo,
       'salonPurge': purge,
     };

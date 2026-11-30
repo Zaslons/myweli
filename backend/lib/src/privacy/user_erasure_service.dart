@@ -12,6 +12,12 @@ import '../push/device_token_repository.dart';
 import '../reviews_repository.dart';
 import '../storage/storage_service.dart';
 
+/// How long one storage call of an erasure may take before it counts as
+/// failed (B2's review): `PATCH /me` awaits the replaced photo's erase before
+/// it answers, so a hung storage call must not hold a profile save open — the
+/// photo is saved either way, and the account's deletion sweeps the prefix.
+const kStorageEraseTimeout = Duration(seconds: 5);
+
 /// Consumer ACCOUNT erasure (L1 — threat T59): what `DELETE /me` delegates to.
 ///
 /// The consumer twin of [ProviderAccountService], which has orchestrated the
@@ -39,9 +45,13 @@ class UserErasureService {
     IdempotencyStore? idempotency,
     AppleTokenService? apple,
     http.Client? client,
+    void Function(String) log = print,
+    Duration storageTimeout = kStorageEraseTimeout,
   }) : _idempotency = idempotency,
        _apple = apple,
-       _client = client ?? http.Client();
+       _client = client ?? http.Client(),
+       _log = log,
+       _storageTimeout = storageTimeout;
 
   final AuthRepository _auth;
   final DeviceTokenRepository _devices;
@@ -58,6 +68,12 @@ class UserErasureService {
   /// tests keep compiling — wired in `dependencies.dart`.
   final AppleTokenService? _apple;
   final http.Client _client;
+
+  /// One line per failure the caller must not hide; never a key or a url.
+  final void Function(String) _log;
+
+  /// [kStorageEraseTimeout] in production; shorter in tests.
+  final Duration _storageTimeout;
 
   /// Erase everything [userId] left behind, then the identity itself.
   ///
@@ -176,8 +192,16 @@ class UserErasureService {
     //    a Google OAuth `picture` url sitting in this column is skipped rather
     //    than fetched, and a foreign key planted on the row cannot turn erasure
     //    into a cross-tenant delete primitive.
+    //
+    //    **Every photo of the account, not only the current one** (B2,
+    //    decision 292, docs/design/consumer-privacy-truth.md §3.2). A photo
+    //    replaced before the replace-time erase existed, or whose erase failed
+    //    then, was never deleted and stayed public: only a listing of the
+    //    prefix finds it. The trailing `/` keeps `u1` from matching `u12`. A
+    //    listing that fails falls back to the current url — best effort, as
+    //    the page says.
     await _eraseObjects(
-      [if (user.avatarUrl != null) user.avatarUrl!],
+      await _avatarKeys(userId, user.avatarUrl),
       'avatar/$userId/',
       StorageBucket.public,
     );
@@ -194,27 +218,78 @@ class UserErasureService {
     return ok ? (ok: true, error: null) : (ok: false, error: 'not_found');
   }
 
+  /// The replaced profile photo, erased when the new one is saved (B2,
+  /// decision 292, docs/design/consumer-privacy-truth.md §3.2): `PATCH /me`
+  /// calls this after its write with the stored url [before] and [after] it.
+  ///
+  /// Compared on the STORED values — after promotion — never on the request's:
+  /// the app re-sends the current url on every save, and may send the
+  /// `pending/` url of a photo already promoted, and either must erase
+  /// nothing. `''` (the photo cleared) erases the old one.
+  ///
+  /// Own prefix only, through the same helper erasure uses, so a Google
+  /// `picture` url or a key planted on the row is skipped, never deleted.
+  /// **Best effort:** a storage failure logs one line and never fails the
+  /// request; the account's deletion sweeps the prefix anyway.
+  Future<void> eraseReplacedAvatar({
+    required String userId,
+    required String? before,
+    required String? after,
+  }) async {
+    if (before == null || before.isEmpty || before == after) return;
+    final failed = await _eraseObjects(
+      [before],
+      'avatar/$userId/',
+      StorageBucket.public,
+    );
+    if (failed > 0) _log('avatar_replace_erase_failed');
+  }
+
+  /// Every key under the account's avatar prefix, plus the current url's (a
+  /// listing that fails still erases that one).
+  Future<List<String>> _avatarKeys(String userId, String? current) async {
+    final keys = <String>[if (current != null && current.isNotEmpty) current];
+    try {
+      keys.addAll(
+        await _storage
+            .listKeys(prefix: 'avatar/$userId/', bucket: StorageBucket.public)
+            .timeout(_storageTimeout),
+      );
+    } catch (e) {
+      _log('avatar_list_failed type=${e.runtimeType}');
+    }
+    return keys;
+  }
+
   /// Erase [keys] from [bucket], keeping only those under [ownPrefix].
   ///
   /// Public review photos arrive here as full URLs (that is what the column
   /// stores); deposit screenshots arrive as bare keys. Both are normalised to a
   /// key before the prefix check, so a URL can never smuggle a foreign path
   /// past it.
-  Future<void> _eraseObjects(
+  ///
+  /// Answers how many deletes failed (a throw or a non-2xx answer), so a
+  /// caller that must say so can; erasure itself tolerates them.
+  Future<int> _eraseObjects(
     List<String> keys,
     String ownPrefix,
     StorageBucket bucket,
   ) async {
-    for (final raw in keys) {
-      final key = _keyOf(raw);
+    var failed = 0;
+    for (final key in {for (final raw in keys) _keyOf(raw)}) {
       if (!key.startsWith(ownPrefix)) continue;
       try {
         final url = _storage.presignDelete(key: key, bucket: bucket);
-        await _client.delete(Uri.parse(url));
+        final res = await _client
+            .delete(Uri.parse(url))
+            .timeout(_storageTimeout);
+        if (res.statusCode >= 300) failed++;
       } catch (_) {
         // Tolerated — see the caller.
+        failed++;
       }
     }
+    return failed;
   }
 
   /// `https://cdn…/review/u1/x.jpg` → `review/u1/x.jpg`; a bare key is returned

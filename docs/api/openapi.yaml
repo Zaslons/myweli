@@ -198,9 +198,13 @@ paths:
         log line), never a guess; a demo reset that fails is a 500. Since
         B0.24 a fifth task runs last: the purge of a deleted owner's salon
         (decisions 153–158); its tripwire's throw — a salon live, linked,
-        owned or the demo reaching a purge — is a 500 too.
+        owned or the demo reaching a purge — is a 500 too. Since B2 two more
+        prunes run with the first three, before the demo reset and the purge:
+        the message log past 90 days and the sign-in codes expired more than a
+        day (decisions 291, 293).
         Design: docs/design/infra-cron-maintenance.md,
-        docs/design/deleted-owner-salon-purge.md.
+        docs/design/deleted-owner-salon-purge.md,
+        docs/design/consumer-privacy-truth.md.
       parameters:
         - { in: header, name: Authorization, schema: { type: string } }
       responses:
@@ -211,7 +215,7 @@ paths:
               schema:
                 type: object
                 required:
-                  [throttleRowsPruned, rateLimitWindowsPruned, idempotencyKeysPruned, demoReset, salonPurge]
+                  [throttleRowsPruned, rateLimitWindowsPruned, idempotencyKeysPruned, outboundMessagesPruned, expiredCodesPruned, demoReset, salonPurge]
                 properties:
                   throttleRowsPruned:
                     type: integer
@@ -225,6 +229,19 @@ paths:
                     type: integer
                     nullable: true
                     description: idempotency_keys rows older than 24 h
+                  outboundMessagesPruned:
+                    type: integer
+                    nullable: true
+                    description: >
+                      outbound_messages rows older than 90 days (B2, decision
+                      291) — the privacy policy's « 90 jours »
+                  expiredCodesPruned:
+                    type: integer
+                    nullable: true
+                    description: >
+                      Sign-in code rows expired more than a day, summed over
+                      otp_codes, email_otp_codes and provider_email_otp_codes
+                      (B2, decision 293); 0 without a database
                   demoReset:
                     type: string
                     enum: [ran, not_due, no_snapshot, 'refused:not_demo_owned']
@@ -509,6 +526,11 @@ paths:
                     by the `pending/` lifecycle rule (T61). Re-sending the
                     `pending/` URL of the avatar already promoted is the same
                     photo: it is accepted as the stored URL (docs/design/upload-resave-stale-pending.md).
+                    **A replaced photo's file is deleted** once the new value is
+                    stored — a new photo, or `''` which clears it — so its old
+                    URL stops serving (B2, decision 292,
+                    docs/design/consumer-privacy-truth.md §3.2). Best effort,
+                    own prefix only; never a Google picture URL.
                 phone:
                   type: string
                   description: >
@@ -551,12 +573,14 @@ paths:
 
         **Deleted** — the profile and its credentials; OTP rows and every
         refresh token; device tokens (so push STOPS); the notification feed and
-        its preferences; favourites; reports this user filed.
+        its preferences; favourites; reports this user filed; the Sign in with
+        Apple authorization, revoked at Apple when a token was kept.
 
 
-        **Stored files — best-effort.** Deposit screenshots and review photos are
-        erased, and their keys carry the user id so leaving them served would
-        defeat the anonymisation. A storage outage does not block the account
+        **Stored files — best-effort.** Deposit screenshots, review photos and
+        every profile photo under the account's own prefix (the current one and
+        any it replaced, B2 decision 292) are erased, and their keys carry the
+        user id so leaving them served would defeat the anonymisation. A storage outage does not block the account
         erasure, and the keys cannot be re-derived afterwards, so a file may
         survive: the user-facing copy says so rather than promising deletion.
 
@@ -573,8 +597,12 @@ paths:
 
         **Retained, deliberately** — the transactional message log, which is
         keyed by phone number rather than by account (and numbers get
-        reassigned); and any recorded objection to being contacted, precisely
-        so it keeps protecting the person after the account is gone.
+        reassigned): a message we tried to send stays 90 days, and nothing is
+        written while sending is switched off (B2, decision 291); any recorded
+        objection to being contacted, precisely so it keeps protecting the
+        person after the account is gone; and our team's decisions on the
+        account (a suspension, an erasure on request) with any written reason,
+        in the admin log, no duration set (decision 295).
 
 
         This list is the contract three surfaces paraphrase: the

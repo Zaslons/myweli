@@ -27,9 +27,23 @@ abstract interface class MessagingOutboxRepository {
     int page,
     int pageSize,
   });
+
+  /// Deletes the rows created more than [olderThan] ago and answers how many
+  /// went — the daily maintenance tick, with [kOutboundMessageRetention].
+  Future<int> prune(Duration olderThan);
 }
 
+/// How long a message we tried to send stays in the log: as proof of sending
+/// and for support (B2, decision 291, docs/design/consumer-privacy-truth.md
+/// §3.1). The privacy policy and `/suppression-compte` will say « 90 jours »
+/// (B2w, spec §4), once this runs in production.
+const kOutboundMessageRetention = Duration(days: 90);
+
 class InMemoryMessagingOutboxRepository implements MessagingOutboxRepository {
+  InMemoryMessagingOutboxRepository({DateTime Function()? clock})
+    : _now = clock ?? (() => DateTime.now().toUtc());
+
+  final DateTime Function() _now;
   final List<Map<String, dynamic>> _rows = [];
 
   @override
@@ -52,7 +66,7 @@ class InMemoryMessagingOutboxRepository implements MessagingOutboxRepository {
       'body': body,
       'status': status.name,
       'providerMessageId': providerMessageId,
-      'createdAt': DateTime.now().toUtc().toIso8601String(),
+      'createdAt': _now().toUtc().toIso8601String(),
     };
     _rows.add(row);
     return row;
@@ -83,5 +97,15 @@ class InMemoryMessagingOutboxRepository implements MessagingOutboxRepository {
         ? <Map<String, dynamic>>[]
         : all.sublist(start, (start + pageSize).clamp(0, all.length));
     return (items: items, total: all.length);
+  }
+
+  @override
+  Future<int> prune(Duration olderThan) async {
+    final cutoff = _now().toUtc().subtract(olderThan);
+    final before = _rows.length;
+    _rows.removeWhere(
+      (r) => DateTime.parse(r['createdAt'] as String).isBefore(cutoff),
+    );
+    return before - _rows.length;
   }
 }

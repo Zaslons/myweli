@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dart_frog/dart_frog.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:myweli_backend/src/access/membership_repository.dart';
 import 'package:myweli_backend/src/access/membership_service.dart';
@@ -9,9 +11,15 @@ import 'package:myweli_backend/src/appointments/appointment_repository.dart';
 import 'package:myweli_backend/src/auth/auth_repository.dart';
 import 'package:myweli_backend/src/auth/provider_auth_repository.dart';
 import 'package:myweli_backend/src/auth/tokens.dart';
+import 'package:myweli_backend/src/clients/clients_service.dart';
+import 'package:myweli_backend/src/favorites_repository.dart';
 import 'package:myweli_backend/src/kyc_service.dart';
+import 'package:myweli_backend/src/notifications/notification_prefs_repository.dart';
+import 'package:myweli_backend/src/notifications/notifications_repository.dart';
+import 'package:myweli_backend/src/privacy/user_erasure_service.dart';
 import 'package:myweli_backend/src/provider_catalog_service.dart';
 import 'package:myweli_backend/src/providers_repository.dart';
+import 'package:myweli_backend/src/push/device_token_repository.dart';
 import 'package:myweli_backend/src/reviews_repository.dart';
 import 'package:myweli_backend/src/reviews_service.dart';
 import 'package:myweli_backend/src/storage/storage_service.dart';
@@ -1030,6 +1038,29 @@ void main() {
     late String token;
     final tokens = TokenService(secret: 'test-secret');
 
+    /// B2 (decision 292): the replaced photo is erased through the real
+    /// erasure service; its deletes go through this client, so they are
+    /// counted here, not on the store.
+    late List<String> erased;
+    late List<String> logged;
+    var deleteAnswer = 204;
+    UserErasureService erasure() => UserErasureService(
+      auth,
+      InMemoryDeviceTokenRepository(),
+      InMemoryNotificationsRepository(),
+      InMemoryNotificationPrefsRepository(),
+      InMemoryFavoritesRepository(),
+      InMemoryReviewsRepository(),
+      InMemoryAppointmentRepository(),
+      _MockClients(),
+      store,
+      client: MockClient((req) async {
+        erased.add(req.url.path);
+        return http.Response('', deleteAnswer);
+      }),
+      log: logged.add,
+    );
+
     setUp(() async {
       auth = InMemoryAuthRepository(tokens: tokens, echoDevCode: true);
       store = _PublicStorage();
@@ -1039,6 +1070,9 @@ void main() {
       final login = await auth.verifyOtp(phone, otp.devCode!);
       userId = login.user!.id;
       token = tokens.issueAccessToken(subject: userId, role: 'user').token;
+      erased = [];
+      logged = [];
+      deleteAnswer = 204;
     });
 
     Future<Response> patch(Map<String, dynamic> body) {
@@ -1054,6 +1088,7 @@ void main() {
       when(() => c.read<TokenService>()).thenReturn(tokens);
       when(() => c.read<AuthRepository>()).thenReturn(auth);
       when(() => c.read<UploadVerificationService>()).thenReturn(verifier);
+      when(() => c.read<UserErasureService>()).thenReturn(erasure());
       return me_route.onRequest(c);
     }
 
@@ -1118,6 +1153,7 @@ void main() {
           expect((await json(res))['error'], 'invalid_input');
         }
         expect((await auth.userById(userId))!.avatarUrl, isNull);
+        expect(erased, isEmpty, reason: 'a refused save erases nothing (B2)');
       },
     );
 
@@ -1128,10 +1164,73 @@ void main() {
         expect(res.statusCode, HttpStatus.ok);
         expect(store.copied, isEmpty);
         expect(store.deleted, isEmpty);
+        expect(erased, isEmpty);
       },
     );
+
+    // B2, decision 292 (docs/design/consumer-privacy-truth.md §3.2): a
+    // replaced photo stayed public forever. Keys under the real prefix,
+    // `avatar/{userId}/`, so the erase's own-prefix filter lets them through.
+    group('the replaced photo is erased (B2)', () {
+      String mine(String file) => 'avatar/$userId/$file';
+
+      test('a new photo erases the one it replaces', () async {
+        await patch({'avatarUrl': url('pending/${mine('a.jpg')}')});
+        expect(erased, isEmpty, reason: 'the first photo replaces nothing');
+        final res = await patch({'avatarUrl': url('pending/${mine('b.jpg')}')});
+        expect((await json(res))['avatarUrl'], url(mine('b.jpg')));
+        expect(erased, ['/public/${mine('a.jpg')}']);
+      });
+
+      test(
+        're-sending the current url, or the pending url of the photo already '
+        'promoted, erases nothing',
+        () async {
+          await patch({'avatarUrl': url('pending/${mine('a.jpg')}')});
+          final again = await patch({
+            'name': 'Awa',
+            'avatarUrl': url(mine('a.jpg')),
+          });
+          expect(again.statusCode, HttpStatus.ok);
+          final stale = await patch({
+            'avatarUrl': url('pending/${mine('a.jpg')}'),
+          });
+          expect(stale.statusCode, HttpStatus.ok);
+          expect((await json(stale))['avatarUrl'], url(mine('a.jpg')));
+          expect(erased, isEmpty, reason: 'compared after promotion');
+        },
+      );
+
+      test('a save refused for its e-mail erases nothing', () async {
+        await patch({'avatarUrl': url('pending/${mine('a.jpg')}')});
+        final res = await patch({
+          'email': 'someone-else@example.test',
+          'avatarUrl': url('pending/${mine('b.jpg')}'),
+        });
+        expect(res.statusCode, HttpStatus.conflict);
+        expect(erased, isEmpty);
+        expect((await auth.userById(userId))!.avatarUrl, url(mine('a.jpg')));
+      });
+
+      test("'' clears the photo and erases the old one", () async {
+        await patch({'avatarUrl': url('pending/${mine('a.jpg')}')});
+        final res = await patch({'avatarUrl': ''});
+        expect(res.statusCode, HttpStatus.ok);
+        expect(erased, ['/public/${mine('a.jpg')}']);
+      });
+
+      test('a storage failure on that erase still answers 200', () async {
+        await patch({'avatarUrl': url('pending/${mine('a.jpg')}')});
+        deleteAnswer = 500;
+        final res = await patch({'avatarUrl': url('pending/${mine('b.jpg')}')});
+        expect(res.statusCode, HttpStatus.ok);
+        expect(logged, ['avatar_replace_erase_failed']);
+      });
+    });
   });
 }
+
+class _MockClients extends Mock implements ClientsService {}
 
 class _MockRequestContext extends Mock implements RequestContext {}
 

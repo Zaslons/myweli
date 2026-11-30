@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:dart_frog/dart_frog.dart';
@@ -77,6 +78,7 @@ void main() {
 
     /// Every storage object the cascade asked to erase, in order.
     late List<String> erasedObjects;
+    late FakeStorageService store;
 
     const victim = 'A';
     const bystander = 'B';
@@ -171,6 +173,7 @@ void main() {
       appointments = InMemoryAppointmentRepository();
       clients = InMemoryClientsRepository();
       erasedObjects = <String>[];
+      store = FakeStorageService();
 
       when(() => auth.userById(victim)).thenAnswer(
         (_) async => userRow(
@@ -216,6 +219,8 @@ void main() {
     UserErasureService erasureService({
       http.Client? client,
       RecordingAppleTokens? apple,
+      void Function(String)? log,
+      Duration storageTimeout = kStorageEraseTimeout,
     }) => UserErasureService(
       auth,
       devices,
@@ -225,7 +230,7 @@ void main() {
       reviews,
       appointments,
       clientsService(),
-      FakeStorageService(),
+      store,
       idempotency: idem,
       apple: apple,
       client:
@@ -235,6 +240,8 @@ void main() {
             erasedObjects.add(req.url.path);
             return http.Response('', 204);
           }),
+      log: log ?? print,
+      storageTimeout: storageTimeout,
     );
 
     RequestContext ctx(Request request, {UserErasureService? erasure}) {
@@ -430,6 +437,137 @@ void main() {
         isEmpty,
         reason: 'the bystander is on every assertion, or it proves nothing',
       );
+    });
+
+    // B2, decision 292 (docs/design/consumer-privacy-truth.md §3.2): a photo
+    // replaced before the replace-time erase existed, or whose erase failed
+    // then, stayed public forever — only a listing of the prefix finds it.
+    test(
+      'every photo under the account’s prefix goes, a replaced one included',
+      () async {
+        store.listable[StorageBucket.public] = {
+          'avatar/$victim/face.jpg', // the current one, also on the row
+          'avatar/$victim/old.jpg', // replaced, never erased
+          'avatar/${victim}B/x.jpg', // another account whose id starts with A
+          'avatar/$bystander/face.jpg',
+        };
+        expect((await erase(victim)).statusCode, HttpStatus.noContent);
+        expect(
+          erasedObjects.where((p) => p.contains('avatar/')).toList()..sort(),
+          ['/public/avatar/$victim/face.jpg', '/public/avatar/$victim/old.jpg'],
+          reason: 'each once, and no one else’s — the trailing / matters',
+        );
+      },
+    );
+
+    test('a listing that fails still erases the current photo', () async {
+      store
+        ..listable[StorageBucket.public] = {'avatar/$victim/old.jpg'}
+        ..ioThrows = StateError('storage down');
+      expect((await erase(victim)).statusCode, HttpStatus.noContent);
+      expect(erasedObjects.where((p) => p.contains('avatar/')), [
+        '/public/avatar/$victim/face.jpg',
+      ]);
+    });
+
+    group('the replaced photo, erased at PATCH /me (B2, decision 292)', () {
+      const cdn = 'https://cdn.myweli.com';
+      Future<List<String>> replace(
+        String? before,
+        String? after, {
+        http.Client? client,
+        void Function(String)? log,
+        Duration storageTimeout = kStorageEraseTimeout,
+      }) async {
+        await erasureService(
+          client: client,
+          log: log,
+          storageTimeout: storageTimeout,
+        ).eraseReplacedAvatar(userId: victim, before: before, after: after);
+        return erasedObjects;
+      }
+
+      test('a new photo erases the one it replaces, and only it', () async {
+        expect(
+          await replace(
+            '$cdn/avatar/$victim/a.jpg',
+            '$cdn/avatar/$victim/b.jpg',
+          ),
+          ['/public/avatar/$victim/a.jpg'],
+        );
+      });
+
+      test('the photo cleared (\'\') erases the old one', () async {
+        expect(await replace('$cdn/avatar/$victim/a.jpg', ''), [
+          '/public/avatar/$victim/a.jpg',
+        ]);
+      });
+
+      test(
+        'the same photo, no photo before, or an empty one: nothing',
+        () async {
+          expect(
+            await replace(
+              '$cdn/avatar/$victim/a.jpg',
+              '$cdn/avatar/$victim/a.jpg',
+            ),
+            isEmpty,
+          );
+          expect(await replace(null, '$cdn/avatar/$victim/a.jpg'), isEmpty);
+          expect(await replace('', '$cdn/avatar/$victim/a.jpg'), isEmpty);
+        },
+      );
+
+      test(
+        'a Google picture or another account’s key: never deleted',
+        () async {
+          expect(
+            await replace(
+              'https://lh3.googleusercontent.com/a/ACg8ocK',
+              '$cdn/avatar/$victim/b.jpg',
+            ),
+            isEmpty,
+          );
+          expect(
+            await replace(
+              '$cdn/avatar/$bystander/face.jpg',
+              '$cdn/avatar/$victim/b.jpg',
+            ),
+            isEmpty,
+          );
+        },
+      );
+
+      test('a failed delete is one log line, never a throw', () async {
+        for (final client in [
+          MockClient((_) async => http.Response('', 500)),
+          MockClient((_) async => throw const SocketException('down')),
+        ]) {
+          final lines = <String>[];
+          await replace(
+            '$cdn/avatar/$victim/a.jpg',
+            '$cdn/avatar/$victim/b.jpg',
+            client: client,
+            log: lines.add,
+          );
+          expect(lines, ['avatar_replace_erase_failed']);
+        }
+      });
+
+      // B2's review: PATCH /me awaits this erase, so a storage call that
+      // never answers must not hold the profile save open.
+      test('a delete that never answers times out: one log line', () async {
+        final lines = <String>[];
+        final hung = Completer<http.Response>();
+        await replace(
+          '$cdn/avatar/$victim/a.jpg',
+          '$cdn/avatar/$victim/b.jpg',
+          client: MockClient((_) => hung.future),
+          log: lines.add,
+          storageTimeout: const Duration(milliseconds: 50),
+        ).timeout(const Duration(seconds: 2));
+        expect(lines, ['avatar_replace_erase_failed']);
+      });
     });
 
     test(

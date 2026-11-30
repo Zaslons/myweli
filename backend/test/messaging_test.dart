@@ -54,6 +54,9 @@ class _FailingOutbox implements MessagingOutboxRepository {
     int page = 1,
     int pageSize = 20,
   }) => throw UnimplementedError();
+
+  @override
+  Future<int> prune(Duration olderThan) => throw UnimplementedError();
 }
 
 void main() {
@@ -110,12 +113,61 @@ void main() {
   });
 
   test('a total provider failure records status failed', () async {
+    // A real provider that failed: the message was ATTEMPTED, so its row stays
+    // (B2, decision 291) — only a switched-off provider's refusal leaves none.
     final row = await svc(_FakeProvider(failAll: true)).sendTemplate(
       recipientPhone: '+2250700000000',
       template: MessageTemplate.cancelled,
       params: {'provider': 'X', 'date': '15/06'},
     );
     expect(row!['status'], 'failed');
+    expect((await outbox.list()).total, 1);
+  });
+
+  // B2, decision 291 (docs/design/consumer-privacy-truth.md §3.1): with
+  // messaging switched off, every booking event wrote the client's number and
+  // the full text of a message never sent, kept with no limit. Nothing was
+  // attempted, so nothing is kept.
+  test('a switched-off provider: no row, and null', () async {
+    final row = await svc(DisabledMessagingProvider()).sendTemplate(
+      recipientPhone: '+2250700000000',
+      template: MessageTemplate.bookingConfirmed,
+      params: {'provider': 'X', 'date': '15/06', 'time': '14:30'},
+    );
+    expect(row, isNull);
+    expect((await outbox.list()).total, 0);
+  });
+
+  group('the 90-day prune (B2, decision 291)', () {
+    test('a row of 91 days goes, one of 89 days stays', () async {
+      var now = DateTime.utc(2026, 1, 1);
+      final clocked = InMemoryMessagingOutboxRepository(clock: () => now);
+      final s = MessagingService(_FakeProvider(), clocked, prefs);
+      Future<void> sendAt(DateTime at) async {
+        now = at;
+        await s.sendTemplate(
+          recipientPhone: '+2250700000000',
+          template: MessageTemplate.cancelled,
+          params: {'provider': 'X', 'date': '15/06'},
+        );
+      }
+
+      final today = DateTime.utc(2026, 6, 1);
+      await sendAt(today.subtract(const Duration(days: 91)));
+      await sendAt(today.subtract(const Duration(days: 89)));
+      now = today;
+      expect(await clocked.prune(kOutboundMessageRetention), 1);
+      final left = (await clocked.list()).items;
+      expect(left, hasLength(1));
+      expect(
+        DateTime.parse(left.single['createdAt'] as String),
+        today.subtract(const Duration(days: 89)),
+      );
+    });
+
+    test('the retention is the policy’s « 90 jours »', () {
+      expect(kOutboundMessageRetention, const Duration(days: 90));
+    });
   });
 
   test('an outbox that fails to record returns null — it never throws', () async {

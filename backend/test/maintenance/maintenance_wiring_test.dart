@@ -36,6 +36,9 @@ void main() {
       'pruneThrottle: () => pruneAdminLoginThrottle(const Duration(hours: 24))',
       'pruneRateLimits: () => pruneRateLimitWindows(kRateLimitRetention)',
       'pruneIdempotency: () => pruneIdempotencyKeys(kIdempotencyWindow)',
+      // B2 (docs/design/consumer-privacy-truth.md §3.1, §3.3).
+      'pruneOutboundMessages: () => pruneOutboundMessages(kOutboundMessageRetention)',
+      'pruneExpiredCodes: () => pruneExpiredCodes(kExpiredCodeGrace)',
       'demoReset: (now) async => (await demoResetService.tickIfDue(now)).outcome',
     ]) {
       expect(deps, contains(wiring));

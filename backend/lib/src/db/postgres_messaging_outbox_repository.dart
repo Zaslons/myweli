@@ -8,9 +8,11 @@ import '../messaging/messaging_outbox_repository.dart';
 /// Postgres-backed outbound-message log (table `outbound_messages`, migration
 /// `0015`). Design: docs/design/messaging-notifications.md §4.
 class PostgresMessagingOutboxRepository implements MessagingOutboxRepository {
-  PostgresMessagingOutboxRepository(this._pool);
+  PostgresMessagingOutboxRepository(this._pool, {DateTime Function()? clock})
+    : _now = clock ?? (() => DateTime.now().toUtc());
 
   final Pool<void> _pool;
+  final DateTime Function() _now;
 
   @override
   Future<Map<String, dynamic>> append({
@@ -81,6 +83,29 @@ class PostgresMessagingOutboxRepository implements MessagingOutboxRepository {
     );
   }
 
+  /// Batched, as the other daily prunes are (`postgres_idempotency_store.dart`):
+  /// a first run after months of rows must not hold one long lock.
+  @override
+  Future<int> prune(Duration olderThan) async {
+    final cutoff = _now().toUtc().subtract(olderThan);
+    var total = 0;
+    for (var batch = 0; batch < kOutboxPruneMaxBatches; batch++) {
+      final r = await _pool.execute(
+        Sql.named(
+          'DELETE FROM outbound_messages WHERE ctid = ANY(ARRAY('
+          'SELECT ctid FROM outbound_messages '
+          'WHERE created_at < @cutoff:timestamptz '
+          'LIMIT $kOutboxPruneBatchSize))',
+        ),
+        parameters: {'cutoff': cutoff},
+        timeout: kOutboxQueryTimeout,
+      );
+      total += r.affectedRows;
+      if (r.affectedRows < kOutboxPruneBatchSize) break;
+    }
+    return total;
+  }
+
   Map<String, dynamic> _dto(Map<String, dynamic> m) {
     final raw = m['params'];
     return {
@@ -96,3 +121,12 @@ class PostgresMessagingOutboxRepository implements MessagingOutboxRepository {
     };
   }
 }
+
+/// One prune statement's rows, and how many statements a tick may run: a
+/// backlog larger than this is finished by the next nights, never by one long
+/// transaction.
+const kOutboxPruneBatchSize = 5000;
+const kOutboxPruneMaxBatches = 20;
+
+/// A prune statement's ceiling, as the other housekeeping statements have.
+const kOutboxQueryTimeout = Duration(seconds: 5);

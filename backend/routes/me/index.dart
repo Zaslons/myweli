@@ -85,14 +85,20 @@ Future<Response> onRequest(RequestContext context) async {
       // A null base means dev/Fake storage: no delivery origin exists to
       // validate against, and rejecting here would break the local loop. Same
       // posture as the gallery, which also skips promotion under a Fake.
+      // The stored avatar before this write, so the one it replaces can be
+      // erased after it (B2, decision 292,
+      // docs/design/consumer-privacy-truth.md §3.2). Read only when the
+      // request names an avatar: a save without one changes none.
+      final avatarBefore = avatarUrl == null
+          ? null
+          : (await repo.userById(principal.userId))?.avatarUrl;
       final verifier = context.read<UploadVerificationService>();
       final base = verifier.publicBaseUrl;
       if (avatarUrl != null && avatarUrl.isNotEmpty && base != null) {
-        final current = await repo.userById(principal.userId);
         final v = await verifier.promoteNewUrls(
           [avatarUrl],
           publicBaseUrl: base,
-          alreadyStored: {if (current?.avatarUrl != null) current!.avatarUrl!},
+          alreadyStored: {if (avatarBefore != null) avatarBefore},
           bucket: StorageBucket.public,
         );
         if (!v.ok) {
@@ -108,6 +114,16 @@ Future<Response> onRequest(RequestContext context) async {
       );
       if (updated == null) {
         return jsonError(HttpStatus.notFound, 'not_found');
+      }
+      // After the write, on the STORED values: a re-sent current url, or the
+      // `pending/` url of a photo already promoted, stores the same url and
+      // erases nothing. Best effort — never fails the request.
+      if (avatarUrl != null) {
+        await context.read<UserErasureService>().eraseReplacedAvatar(
+          userId: principal.userId,
+          before: avatarBefore,
+          after: updated.avatarUrl,
+        );
       }
       return Response.json(body: updated.toJson());
 

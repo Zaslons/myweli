@@ -1,0 +1,16 @@
+- 🟡 **Serveur, B2-api : plus aucun message enregistré tant que l’envoi est coupé, 90 jours une fois activé ; l’ancienne photo de profil effacée ; les codes de connexion expirés effacés chaque nuit (serveur · 2026-11-30 — BACKLOG B0.10, piste B de l’audit ; décisions 291 à 294 ; FR-NOTIF-001, FR-AUTH-005).** Branche `feat/b2-api-privacy-retention`, depuis `main` `605962a5`. Spec : [consumer-privacy-truth.md](../../design/consumer-privacy-truth.md) §3 et §14.
+  - **Pourquoi :** la politique de confidentialité et la page « Supprimer votre compte » vont dire ce que MyWeli fait des données d’un client (B2w). Trois choses côté serveur auraient rendu ces phrases fausses, ou longues :
+    - pour chaque événement d’une réservation, le serveur enregistrait le numéro du client et le texte complet d’un message jamais envoyé, et ne l’effaçait jamais ;
+    - une photo de profil remplacée n’était jamais effacée, même à la suppression du compte ;
+    - un code de connexion expiré restait, avec l’adresse ou le numéro auquel il avait été envoyé.
+  - **Ce qui change :**
+    - **le journal des messages :** rien n’est enregistré quand l’envoi est coupé ; un message que nous tentons d’envoyer y reste 90 jours, puis la tâche de chaque nuit l’efface ; la migration `0053` efface les messages jamais envoyés déjà enregistrés ;
+    - **la photo de profil :** l’ancienne est effacée quand elle est remplacée (au mieux, une ligne de journal si le stockage échoue), et toutes les photos du compte le sont à sa suppression, celles remplacées autrefois comprises ;
+    - **les codes de connexion :** effacés chaque nuit un jour après leur expiration, pour les clients et les professionnels ;
+    - le contrat (`openapi.yaml`) : deux comptes de plus dans la réponse de la tâche de nuit, et la description de la suppression d’un compte ; les types du site régénérés.
+  - **Le comptage en lecture seule, avant la fusion** (le 2026-11-30 à 15:08 UTC, sur le oui du propriétaire ; spec §14.2) : une fois sur `main`, n’importe quel déploiement emporterait la migration qui efface ces messages.
+    - **Comment :** par le Cloud SQL Auth Proxy, dans une session `default_transaction_read_only=on` et une transaction `BEGIN READ ONLY … ROLLBACK`. Une écriture d’essai y a été refusée ; la même passait sur une base locale sans ce réglage. Rien d’affiché que des totaux et des dates.
+    - **40 messages, tous « failed »** (jamais envoyés), du 2026-09-04 au 2026-11-25, et aucun envoyé : aucun fournisseur réel n’a jamais envoyé depuis la production. La migration `0053` efface les 40.
+    - **Les codes de connexion :** aucun par SMS ; 45 par e-mail pour les clients et 16 pour les professionnels, tous expirés depuis plus d’un jour. La première nuit après le déploiement les efface.
+    - **La dernière migration appliquée** est la `0052` : la `0053` est la suivante.
+  - **Rien n’est déployé, rien n’est fusionné.** Ensuite, chacun sur le mot du propriétaire : la fusion, le déploiement, puis les mêmes comptes après le déploiement et après la nuit suivante.
