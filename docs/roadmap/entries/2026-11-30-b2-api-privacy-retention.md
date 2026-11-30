@@ -8,4 +8,9 @@
     - **la photo de profil :** l’ancienne est effacée quand elle est remplacée (au mieux, une ligne de journal si le stockage échoue), et toutes les photos du compte le sont à sa suppression, celles remplacées autrefois comprises ;
     - **les codes de connexion :** effacés chaque nuit un jour après leur expiration, pour les clients et les professionnels ;
     - le contrat (`openapi.yaml`) : deux comptes de plus dans la réponse de la tâche de nuit, et la description de la suppression d’un compte ; les types du site régénérés.
-  - **Rien n’est déployé, rien n’est fusionné.** Avant la fusion, un comptage en lecture seule des messages en production, sur le mot du propriétaire : une fois sur `main`, n’importe quel déploiement emporterait la migration qui les efface.
+  - **Le comptage en lecture seule, avant la fusion** (le 2026-11-30 à 15:08 UTC, sur le oui du propriétaire ; spec §14.2) : une fois sur `main`, n’importe quel déploiement emporterait la migration qui efface ces messages.
+    - **Comment :** par le Cloud SQL Auth Proxy, dans une session `default_transaction_read_only=on` et une transaction `BEGIN READ ONLY … ROLLBACK`. Une écriture d’essai y a été refusée ; la même passait sur une base locale sans ce réglage. Rien d’affiché que des totaux et des dates.
+    - **40 messages, tous « failed »** (jamais envoyés), du 2026-09-04 au 2026-11-25, et aucun envoyé : aucun fournisseur réel n’a jamais envoyé depuis la production. La migration `0053` efface les 40.
+    - **Les codes de connexion :** aucun par SMS ; 45 par e-mail pour les clients et 16 pour les professionnels, tous expirés depuis plus d’un jour. La première nuit après le déploiement les efface.
+    - **La dernière migration appliquée** est la `0052` : la `0053` est la suivante.
+  - **Rien n’est déployé, rien n’est fusionné.** Ensuite, chacun sur le mot du propriétaire : la fusion, le déploiement, puis les mêmes comptes après le déploiement et après la nuit suivante.

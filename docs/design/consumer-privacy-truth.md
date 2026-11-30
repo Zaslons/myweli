@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Module** | web: the text of `web/app/politique-confidentialite/page.tsx` and `web/app/suppression-compte/page.tsx`, the shared date (`web/lib/legal.ts`, `infra/legal/registration-manifest.json`). Backend: three small changes so the text can be short and true (§3): the message log, a replaced profile photo, expired sign-in codes |
-| **Status** | **Approved 2026-11-30: the owner answered Q1–Q5 « Approve as recommended », decisions 291–295 (§11)**, and merged the same day (#934, `605962a5`). Written on the owner's « Yes, start B2 » (audit §7, Track B). Read once by an independent reviewer told to refute it: 1 blocker, 12 should-fix and 5 nits, all taken in (§13). **B2-api built 2026-11-30** on the owner's « Yes, build B2-api » (§14): reviewed, not merged. Next, each on the owner's word: §8 step 3's read-only count, then B2-api's merge and deploy, then B2w (§8) |
+| **Status** | **Approved 2026-11-30: the owner answered Q1–Q5 « Approve as recommended », decisions 291–295 (§11)**, and merged the same day (#934, `605962a5`). Written on the owner's « Yes, start B2 » (audit §7, Track B). Read once by an independent reviewer told to refute it: 1 blocker, 12 should-fix and 5 nits, all taken in (§13). **B2-api built 2026-11-30** on the owner's « Yes, build B2-api » (§14): reviewed, not merged. **§8 step 3's read-only count read 2026-11-30 15:08 UTC** on the owner's « Yes, run the count » (§14.2): 40 unsent message rows, none ever sent; 61 expired e-mail codes. Next, each on the owner's word: B2-api's merge and deploy, then B2w (§8) |
 | **Owner** | the project owner: the answers, each merge (the web one deploys `myweli.com`), the backend deploy, and the read-only production reads |
 | **Last updated** | 2026-11-30 |
 | **PRD ref / phase** | FR-AUTH-005 [V1] (account deletion), FR-NOTIF-001 (the message log) · V1 |
@@ -321,6 +321,7 @@ store-linked bans, the registration scan, `registration-claim.test.ts:492-499`, 
 3. **A read-only production count, before the merge** (§3.1 step 4): `outbound_messages` by status and
    the oldest `created_at` of each; the code tables' rows expired more than a day (counts only, never a
    value). Once B2-api is on `main`, any session's deploy runs its migration, so this read cannot wait.
+   **Read 2026-11-30 15:08 UTC (§14.2).**
 4. **The merge**, its description saying that `main` now carries a migration that deletes rows; then
    **the deploy** (it waits on `backend-production`'s review). After the deploy, and again after the next
    03:30 UTC tick, the same counts: `outbound_messages` = 0 rows created after the new revision took the
@@ -344,7 +345,7 @@ store-linked bans, the registration scan, `registration-claim.test.ts:492-499`, 
 
 | Item | How |
 |---|---|
-| No real provider ever sent from production (§3.1 step 3) | §8 step 3's count by status |
+| ~~No real provider ever sent from production (§3.1 step 3)~~ **OBSERVED 2026-11-30 (§14.2):** 40 rows, all `failed`, none `sent` | §8 step 3's count by status |
 | Whether the old revision writes a row during the switch (§8 step 4) | the count after the deploy, by `created_at` against the revision's start |
 | **Residual: a prune that fails every night is seen by nobody** (B2-api's review). A failure is `null` in the tick's answer, which is not kept, and one `*_prune_failed` log line no alert watches, so « 90 jours » or « deux jours » could break silently. The three existing prunes share this posture | a log-based alert on `*_prune_failed` (as `84-demo-reset-alert.sh`), filed as a follow-up (§10) |
 | Uploads under `pending/avatar/{id}/` are not swept at the account's deletion | public until the `pending/` lifecycle rule deletes them, about a day (T61); accepted |
@@ -491,3 +492,35 @@ should-fix items were all fixed, and so were the nits that are code; the other n
   - 0053 runs under the boot timeouts, and no open branch uses its id;
   - R2's listing pages and returns full keys;
   - `PATCH /me` reads the old photo only when the save names one, after the e-mail gate.
+
+### 14.2 The read-only count before the merge (§8 step 3, 2026-11-30 15:08 UTC)
+
+On the owner's « Yes, run the count », with B2-api at `69580a2a` (unmerged).
+- **How:**
+  - the Cloud SQL Auth Proxy 2.26.0 on the owner's gcloud login, stopped afterwards;
+  - the connection string read from Secret Manager (`DATABASE_URL`, version 1, the one `service.yaml`
+    pins) into memory, never printed;
+  - a session with `default_transaction_read_only=on`, the reads inside `BEGIN READ ONLY … ROLLBACK`;
+  - counts and dates only, never a number, an address or a message.
+- **The control:** a `CREATE TEMP TABLE` in the same session was refused (« cannot execute CREATE
+  TABLE in a read-only transaction »). The same statement went through on the local throwaway database
+  without the setting, and was refused there with it.
+- **What was read:**
+  - **`outbound_messages`: 40 rows, all `failed`**, the oldest 2026-09-04 11:00 UTC, the newest
+    2026-11-25 14:00 UTC.
+    - **No `sent` row:** no real provider ever sent from production (§9's first row, now OBSERVED).
+    - Migration `0053` deletes all 40. The 90-day prune alone would have found none: the oldest was 87
+      days old.
+  - **The sign-in codes:**
+    - `otp_codes`: 0;
+    - `email_otp_codes`: **45, all expired more than a day ago**;
+    - `provider_email_otp_codes`: **16, all expired more than a day ago**.
+
+    The first 03:30 UTC tick after the deploy deletes the 61.
+  - **The last migration applied:** `0052_appointment_revenue_facts` (2026-11-26), so `0053` is the
+    next one a deploy runs.
+- **What the after-deploy read expects (§8 step 4):**
+  - `schema_migrations` carries `0053_outbound_messages_unsent`;
+  - `outbound_messages` holds 0 rows, unless the old revision wrote one during the switch (counted
+    and named);
+  - after the next 03:30 UTC tick, no code row expired more than a day.
