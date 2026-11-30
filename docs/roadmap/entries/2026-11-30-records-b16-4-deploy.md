@@ -1,0 +1,15 @@
+- 🟡 **Registre : B16.4 fait — B16.4c fusionnée et en ligne, B16.4a déployée et relue ; la lecture après la réinitialisation de B16.2, qui n’a pas eu lieu (documentation · 2026-11-30 — BACKLOG B16.4 et B16.2, décisions 284–288 et 253).** Branche `docs/records-b16-4-deploy`, créée depuis `main` (`7bc784af`). Documentation seule : aucun code ne change, rien n’est construit ni déployé.
+  - **Ce qui est consigné :**
+    - [auth-store-twins.md](../../design/auth-store-twins.md) : son statut et une §9.2 « As run » (la fusion du site et sa relecture, un run qui ne portait pas B16.4a, le déploiement et sa relecture) ;
+    - [demo-reset-restore.md](../../design/demo-reset-restore.md) : son statut, l’étape 4 de la §9.1 (la lecture du 2026-11-30) et une ligne en §12 ;
+    - le BACKLOG : la ligne 16, B16.2, B16.4 et une ligne au journal de l’ordre proposé ;
+    - l’index des specs.
+  - **Quatre entrées passent au vert,** chacune avec sa fusion relue (l’arbre de `main` égal à la tête testée, un parent, aucune ligne d’attribution) : la spec (#911), B16.4a (#917) avec sa lecture, son déploiement et sa relecture, B16.4b (#921) et B16.4c (#923).
+  - **La lecture de B16.2,** le 2026-11-30 à 07:57 UTC, en lecture seule, l’écriture témoin refusée : **la réinitialisation n’avait pas eu lieu.**
+    - `last_reset_at` vaut toujours 2026-11-23 03:30:01.902 UTC. L’appel de Cloud Scheduler est arrivé à 03:30:01.515, 0,39 s avant les 7 jours : il n’en était pas encore l’heure.
+    - Le salon de démonstration est tel que le 2026-11-25 : seuls ses horaires diffèrent du cliché. Ses trois collaborateurs, ajoutés le 2026-11-27, sont dans les deux.
+    - Les trois réinitialisations que gardent les journaux (30 jours) sont tombées les 7, 15 et 23 novembre, à 8 jours d’écart chaque fois. La cadence dite hebdomadaire est de 7 ou 8 jours.
+  - **Reste, sur le mot du propriétaire :**
+    - la fusion de cette PR ; son entrée passe au vert dans le registre suivant ;
+    - la lecture après la réinitialisation du 2026-12-01 à 03:30 UTC ;
+    - rendre la cadence hebdomadaire, ou non (demo-reset-restore.md §12).

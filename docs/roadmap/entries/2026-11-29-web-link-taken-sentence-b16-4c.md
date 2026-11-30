@@ -1,4 +1,4 @@
-- 🟡 **B16.4c : le site dit « relié à un autre compte Google / identifiant Apple » sur `/pro/connexion` (site · 2026-11-29 — BACKLOG B16.4, décision 284).** Branche `fix/b16-4c-web-link-sentence`, créée depuis `main` (`645537f7`, B16.4b fusionnée). Spec : [auth-store-twins.md](../../design/auth-store-twins.md) §5.6, tel que construit au §8.9. Construit sur le « Yes, build B16.4c » du propriétaire.
+- 🟢 **B16.4c : le site dit « relié à un autre compte Google / identifiant Apple » sur `/pro/connexion` (site · 2026-11-29 — BACKLOG B16.4, décision 284).** Branche `fix/b16-4c-web-link-sentence`, créée depuis `main` (`645537f7`, B16.4b fusionnée). Spec : [auth-store-twins.md](../../design/auth-store-twins.md) §5.6, tel que construit au §8.9. Construit sur le « Yes, build B16.4c » du propriétaire.
   - **Rouge d’abord,** sur le code d’avant : pour `409 social_link_taken`, le site disait « Connexion Google impossible. » et « Connexion Apple impossible. ».
   - **Ce qui change :**
     - les phrases de l’application Pro, mot pour mot, selon le bouton utilisé ;
@@ -7,6 +7,6 @@
   - **Un test de bout en bout** à 320 × 568, dans les deux modes de texte doublé : la ligne entière dans la vue, aucun lien d’inscription. Sans le retour à la vue, les 4 cas virent au rouge (la ligne finissait entre 749 et 931 px sur un écran de 568).
   - **Relu une fois par un lecteur indépendant,** chargé de le réfuter : un bloquant (le test de bout en bout d’abord sauté, à tort) et trois corrections, chacun relu dans le code, puis intégré.
   - **Vert :** les tests du site, et 11 mutations, toutes rouges.
-  - **Reste, sur le mot du propriétaire :**
-    - la fusion, qui déploie le site en production ;
-    - le déploiement de B16.4a, ensuite.
+  - **Fusionné le 2026-11-29** (#923) en `640b98ac`, 17:02 UTC : l’arbre de `main` égal à la tête testée `5da4d470`, 12 contrôles sur 12, aucune ligne d’attribution. Vercel l’a mis en production à 17:05 UTC.
+  - **Relu en ligne :** `/pro/connexion` répond 200, et son code porte les deux phrases et `social_link_taken`. Une première recherche n’en trouvait aucune, parce que l’outil de construction écrit « é » sous la forme `\xe9` ; elle a été refaite sur des fragments sans accent.
+  - **B16.4a déployé ensuite,** le 2026-11-29 (`myweli-api-00066-x84`) : le site reçoit ce refus depuis.
