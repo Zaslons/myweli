@@ -263,14 +263,21 @@ describe('#7 — metadata, and a date of its own', () => {
   });
 });
 
-describe('#8 — durations: only the published log retention', () => {
-  it('every « N jours » is the logging manifest’s maxRetentionDays, and there is one', () => {
+describe('#8 — durations: the published log retention, and the salon purge’s', () => {
+  // B0.24 (2026-11-30) added the second source: a deleted owner's salon is
+  // purged after `kSalonPurgeRetention`. Each figure on the page comes from
+  // one of the two files that make it true, and both appear.
+  it('every « N jours » is the logging manifest’s maxRetentionDays or kSalonPurgeRetention, and both are there', () => {
     const manifest = JSON.parse(read('infra/gcp/logging-manifest.json'));
-    const days = JSON.stringify(manifest).match(/"maxRetentionDays":\s*(\d+)/)?.[1];
-    expect(days, 'maxRetentionDays not found').toBeTruthy();
+    const logDays = JSON.stringify(manifest).match(/"maxRetentionDays":\s*(\d+)/)?.[1];
+    expect(logDays, 'maxRetentionDays not found').toBeTruthy();
+    const purgeDays = read('backend/lib/src/maintenance/salon_purge_repository.dart')
+      .replace(/^\s*\/\/.*$/gm, '')
+      .match(/const Duration kSalonPurgeRetention = Duration\(days: (\d+)\);/)?.[1];
+    expect(purgeDays, 'kSalonPurgeRetention not found').toBeTruthy();
     const figures = [...text(page()).matchAll(/(\d+)\s*jours?/g)].map((m) => m[1]);
     expect(figures.length).toBeGreaterThan(0);
-    expect(new Set(figures)).toEqual(new Set([days]));
+    expect(new Set(figures)).toEqual(new Set([logDays, purgeDays]));
   });
 });
 

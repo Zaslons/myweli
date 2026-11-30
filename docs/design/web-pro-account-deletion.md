@@ -387,14 +387,14 @@ wording reused.
 > - si vous utilisiez Apple, l’autorisation de connexion donnée à MyWeli Pro&nbsp;: nous demandons à Apple de la révoquer&nbsp;;
 > - vos pièces d’identité et justificatifs envoyés pour la vérification du compte. Leur effacement est fait **au mieux**&nbsp;: si notre stockage est indisponible lors de la suppression, ou lorsque vous avez remplacé ou renvoyé un document, un fichier peut subsister dans notre stockage privé, jamais publié (R, widened).
 >
-> **H2 — Ce que devient votre salon** — Chaque salon dont vous êtes propriétaire est retiré du public en quelques minutes&nbsp;: il n’apparaît plus dans les recherches et ne peut plus être réservé. Il est **dépublié** plutôt que détruit, pour que les réservations, avis et fiches passés continuent de se résoudre (R). Chaque salon garde son nom et son historique&nbsp;; ses numéros de téléphone, WhatsApp et Mobile Money, son adresse et son point sur la carte sont effacés, et l’acompte est désactivé. Une demande de mise en ligne «&nbsp;En cours de validation&nbsp;» est retirée. Les autres membres de son équipe gardent leur accès au salon dans MyWeli Pro, selon leur rôle. Les salons dont vous êtes seulement membre de l’équipe ne changent pas.
+> **H2 — Ce que devient votre salon** — Chaque salon dont vous êtes propriétaire est retiré du public en quelques minutes&nbsp;: il n’apparaît plus dans les recherches et ne peut plus être réservé. Il est **dépublié** plutôt que détruit, pour que les réservations, avis et fiches passés continuent de se résoudre (R). Chaque salon garde son nom et son historique&nbsp;; ses numéros de téléphone, WhatsApp et Mobile Money, son adresse et son point sur la carte sont effacés, et l’acompte est désactivé. Une demande de mise en ligne «&nbsp;En cours de validation&nbsp;» est retirée. Les autres membres de son équipe gardent leur accès au salon dans MyWeli Pro, selon leur rôle, jusqu’à sa suppression définitive&nbsp;; nous les prévenons par e-mail *(B0.24, 2026-11-30)*. Les salons dont vous êtes seulement membre de l’équipe ne changent pas.
 >
 > **H2 — Ce qui est conservé, et combien de temps**
-> - l’historique de chaque salon dont vous étiez propriétaire — son nom, sa description, ses prestations, ses horaires, son équipe, ses rendez-vous, son fichier clients et ses avis — reste dans notre base, caché du public, et les membres de son équipe y gardent accès. Aucune durée de conservation n’est fixée à ce jour&nbsp;: il n’est pas effacé automatiquement&nbsp;;
-> - sa commune et sa ville restent avec lui, cachées du public&nbsp;;
-> - ses photos (galerie, logo, avant/après, photos de l’équipe) ne sont plus affichées au public sur MyWeli (les membres de l’équipe les voient toujours dans MyWeli Pro), mais restent accessibles à leur adresse existante pour qui la connaît. Aucune durée n’est fixée à ce jour&nbsp;;
-> - le journal des actions de l’équipe garde des identifiants techniques, les rôles, la date de chaque action et les recherches faites dans **Clients**, sans votre nom ni votre adresse e-mail. Aucune durée n’est fixée à ce jour&nbsp;;
-> - le journal des décisions de notre équipe sur votre compte et vos salons — vérification d’identité acceptée ou refusée, avec le motif écrit d’un refus, suspension d’un salon avec son motif. Aucune durée n’est fixée à ce jour&nbsp;;
+> - l’historique de chaque salon dont vous étiez propriétaire — son nom, sa description, ses prestations, ses horaires, son équipe, ses rendez-vous, son fichier clients et ses avis — reste dans notre base, caché du public, et les membres de son équipe y gardent accès. **Il est supprimé définitivement 90 jours après la suppression de votre compte** (ou, si un litige sur l’un de ses rendez-vous est en cours, une fois ce litige clos), avec ses rendez-vous, son fichier clients et ses avis&nbsp;; *(B0.24)*
+> - sa commune et sa ville restent avec lui, cachées du public, et supprimées avec lui&nbsp;; *(B0.24)*
+> - ses photos (galerie, logo, avant/après, photos de l’équipe) ne sont plus affichées au public sur MyWeli (les membres de l’équipe les voient toujours dans MyWeli Pro), mais restent accessibles à leur adresse existante pour qui la connaît, jusqu’à la suppression du salon&nbsp;; *(B0.24)*
+> - le journal des actions de l’équipe garde des identifiants techniques, les rôles, la date de chaque action et les recherches faites dans **Clients**, sans votre nom ni votre adresse e-mail. Il est supprimé avec le salon, et le texte d’une recherche est effacé au bout de 90 jours&nbsp;; *(B0.24)*
+> - le journal des décisions de notre équipe sur votre compte et vos salons — vérification d’identité acceptée ou refusée, avec le motif écrit d’un refus, suspension d’un salon avec son motif. Les motifs écrits sont effacés au plus tard 90 jours après la suppression de votre compte&nbsp;; la trace de chaque décision, sans motif, est conservée&nbsp;; *(B0.24)*
 > - les e-mails reçus par notre équipe lorsqu’un salon validé a changé d’adresse, de téléphone ou de point sur la carte restent dans notre messagerie. Aucune durée n’est fixée à ce jour&nbsp;;
 > - votre fiche de collaborateur dans l’équipe d’un salon dont vous êtes seulement membre (nom, photo) appartient à ce salon et reste affichée tant qu’il ne la retire pas&nbsp;;
 > - les invitations qu’un autre salon vous avait envoyées et que vous n’aviez pas acceptées restent dans sa liste, avec votre adresse e-mail, jusqu’à ce que ce salon les retire&nbsp;;
@@ -411,6 +411,13 @@ wording reused.
 > **Closing** — Pour le détail de ce que nous traitons et pourquoi, voir la [politique de confidentialité](/politique-confidentialite) (R).
 
 **Notes on the words (not page text).**
+- **2026-11-30 — six sentences replaced by B0.24** (decisions 153–158), marked *(B0.24)* above: a
+  deleted owner's salon is purged 90 days after the deletion, its team log and its photos with it, the
+  written reasons of our decisions erased, and its members told by e-mail. The words are
+  [deleted-owner-salon-purge.md](deleted-owner-salon-purge.md) §10 step 6's drafts, signed off in their
+  PR; they ship only while production runs `SALON_PURGE_MODE=execute` (since 2026-11-29), and
+  `legal.test.tsx` pins each « 90 » to `kSalonPurgeRetention` and to that switch. The rest of §5.1 is
+  unchanged.
 - The KYC bullet and the pin in « Ce que devient votre salon » are true only once **B0.22** is live
   ([pro-deletion-erase-gaps.md](pro-deletion-erase-gaps.md)): the pin then goes with the address,
   and a replaced document is deleted at the re-submit, best effort. So the caveat names **both**

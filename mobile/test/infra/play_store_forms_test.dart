@@ -344,6 +344,51 @@ void main() {
       };
     }
 
+    // B0.24 (2026-11-30, decisions 153 and 157): the row's two « 90 » are
+    // the backend's retention, true only while production purges for real.
+    // Red if the constant moves without the row, if production goes back to
+    // `rehearse` or `off`, or if « sans durée fixée » comes back.
+    test('the search-history row states the purge\'s retention (B0.24)', () {
+      final days =
+          RegExp(
+                r'const Duration kSalonPurgeRetention = Duration\(days: (\d+)\);',
+              )
+              .firstMatch(
+                File(
+                  '../backend/lib/src/maintenance/salon_purge_repository.dart',
+                ).readAsStringSync().replaceAll(
+                  RegExp(r'^\s*//.*$', multiLine: true),
+                  '',
+                ),
+              )
+              ?.group(1);
+      expect(days, isNotNull, reason: 'kSalonPurgeRetention not found');
+      final yaml = File(
+        '../infra/gcp/service.yaml',
+      ).readAsStringSync().replaceAll(RegExp(r'^\s*#.*$', multiLine: true), '');
+      expect(
+        RegExp(
+          r"- name: SALON_PURGE_MODE\n\s*value: '?([a-z]+)'?",
+        ).firstMatch(yaml)?.group(1),
+        'execute',
+        reason: 'production SALON_PURGE_MODE (infra/gcp/service.yaml)',
+      );
+      final row = section(play, '## 4 · ')
+          .split('\n')
+          .where((l) => l.contains('→ **Historique des recherches'))
+          .toList();
+      expect(row, hasLength(1));
+      expect(
+        row.single,
+        contains(
+          '**effacé au bout de $days jours** dans le journal, qui est '
+          'supprimé avec le salon $days jours après la suppression du compte '
+          'de son propriétaire',
+        ),
+      );
+      expect(row.single, isNot(contains('sans durée fixée')));
+    });
+
     test('the iOS label is read (13 types, 2026-10-28)', () {
       expect(iosTypes(), hasLength(13), reason: iosTypes().join(' | '));
     });

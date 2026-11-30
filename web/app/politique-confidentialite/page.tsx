@@ -318,8 +318,10 @@ export default function Page() {
 
       <H2>Conservation</H2>
       <P>
-        Nous conservons vos données tant que votre compte existe. Certaines
-        informations survivent volontairement à sa suppression — le journal
+        Nous conservons vos données tant que votre compte existe. Si un salon
+        est supprimé, vos rendez-vous, vos avis et votre fiche chez lui le sont
+        avec lui. Certaines informations survivent volontairement à sa
+        suppression — le journal
         d’envoi de nos messages, indexé par numéro de téléphone&nbsp;; votre
         éventuelle opposition à être recontacté, précisément pour qu’elle
         continue de vous protéger&nbsp;; et les étiquettes et notes qu’un salon a
@@ -344,15 +346,21 @@ export default function Page() {
         que vous n’aviez pas acceptée, avec votre adresse e-mail&nbsp;; votre
         fiche de collaborateur dans l’équipe d’un salon dont vous étiez
         seulement membre (nom, photo).{' '}
-        <strong>Aucune durée de conservation n’est fixée à ce jour</strong>&nbsp;:
-        ces informations ne sont pas effacées automatiquement.
+        <strong>
+          Le salon et ses photos sont supprimés 90 jours après la suppression
+          du compte
+        </strong>
+        , et les motifs écrits de nos décisions au plus tard à cette date&nbsp;;
+        la trace de chaque décision, sans motif, est conservée. Les e-mails
+        reçus par notre équipe, l’invitation et la fiche de collaborateur
+        restent jusqu’à ce qu’ils soient retirés.
       </P>
       <P>
         Le journal des actions de l’équipe d’un salon garde des identifiants
         techniques, les rôles, la date de chaque action et les recherches faites
-        dans sa liste de clients. Aucune durée de conservation n’est fixée à ce
-        jour, et il n’est pas effacé à la suppression d’un compte. Le texte
-        recherché peut être le nom ou le numéro d’un client.
+        dans sa liste de clients. Il est supprimé avec le salon, et le texte
+        recherché est effacé au bout de 90 jours. Le texte recherché peut être
+        le nom ou le numéro d’un client.
       </P>
 
       <H2>Nous contacter</H2>

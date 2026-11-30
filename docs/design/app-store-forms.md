@@ -595,6 +595,12 @@ déjà déclarés.
 > `backend/lib/src/clients/clients_service.dart:96-104`,
 > `backend/lib/src/db/migrations.dart:616-624`). L'exclusion de la décision
 > 55 devient facultative (pour les journaux seuls).
+> *(2026-11-30 : la durée est fixée depuis — le texte cherché est effacé du
+> journal au bout de 90 jours, et le journal d'un salon dont le propriétaire
+> est parti est supprimé avec le salon, 90 jours après ; B0.24, décisions 153
+> et 157, play-store-forms §4. L'étiquette d'Apple ne demande pas de durée :
+> la déclaration ci-dessous ne change pas, le texte restant au-delà de la
+> requête.)*
 >
 > **Ce qu'on déclare**, App Store Connect → App Privacy → **Search History** :
 > - **Collecté : oui** — le texte part au serveur et y reste au-delà de la

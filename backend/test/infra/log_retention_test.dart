@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:myweli_backend/src/maintenance/salon_purge_repository.dart'
+    show kSalonPurgeRetention;
 import 'package:test/test.dart';
 
 /// **The 30-day log-retention promise, tied to the number behind it.**
@@ -58,7 +60,8 @@ void main() {
         expect(page.existsSync(), isTrue, reason: page.path);
       });
 
-      test('${entry.key}: the page states the manifest number, and only it', () {
+      test('${entry.key}: the page states the manifest number, and only it '
+          '(or the salon purge\'s)', () {
         final src = page.readAsStringSync();
 
         // Every duration figure on the page, with the JSX stripped — the number
@@ -81,11 +84,23 @@ void main() {
         );
         expect(
           figures,
-          {days},
+          contains(days),
           reason:
               'the page and infra/gcp/logging-manifest.json disagree about '
               'how long logs are kept. One of them is now a false statement to '
               'users: the page says $figures, the manifest ceiling is $days',
+        );
+        // B0.24 (2026-11-30): the policy's « Conservation » states the salon
+        // purge's retention too. That figure comes from the backend constant
+        // (and `legal.test.tsx` pins each sentence to it); any other figure is
+        // a duration nothing makes true.
+        expect(
+          figures.difference({days, kSalonPurgeRetention.inDays}),
+          isEmpty,
+          reason:
+              'the page states a duration that is neither the log manifest\'s '
+              '($days) nor the salon purge\'s '
+              '(${kSalonPurgeRetention.inDays}): $figures',
         );
       });
 
