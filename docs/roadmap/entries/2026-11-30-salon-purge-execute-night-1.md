@@ -1,0 +1,15 @@
+- 🟡 **La purge en vrai est en production depuis le 2026-11-29, un salon par nuit au plus, et sa première nuit a fait ce que disaient les répétitions ; #926 consignée comme fusionnée et déployée (backend · documentation · 2026-11-30 — BACKLOG B0.24 ; décisions 153 à 158).** Non fusionné : branche `docs/records-salon-purge-execute`, créée depuis `main`. Aucun code ne change, rien n’est déployé : la PR consigne le déploiement et la première nuit. Spec : [deleted-owner-salon-purge.md](../../design/deleted-owner-salon-purge.md) §6.6 étape 4 et §10 étape 4.
+  - **Le déploiement, le 2026-11-29, sur le « Merge and deploy » du propriétaire :**
+    - l’image est celle que la production servait déjà (`2a96746`), pas celle de la fusion. `main` contenait alors trois changements du serveur que la production n’avait pas (#915, #917, #925), et ils ne devaient pas partir sous le nom de cet interrupteur. Seul le manifeste a donc changé ;
+    - le déploiement attendait l’approbation de l’environnement `backend-production`. Elle a été donnée sur le « Yes, approve it » du propriétaire ;
+    - la révision `myweli-api-00065-q2v` sert 100 % du trafic, en `execute` avec la limite `'1'`. `/health` répond 200, et les vérifications de production passent (13 sur 13).
+  - **La première nuit, lue le 2026-11-30 à 03:43 UTC sur le oui du propriétaire, en lecture seule** (la ligne de résumé, sans empreinte) :
+    - les 3 salons sans propriétaire, les mêmes que pendant les huit répétitions, sont inscrits, et leur horloge de 90 jours démarre : leur jour tombe vers le 2027-02-28 ;
+    - aucun e-mail : ils n’ont aucun membre ;
+    - 8 textes cherchés dans « Clients » de plus de 90 jours sont effacés (décision 157). La ligne reste, seul le texte part ;
+    - rien n’est purgé, aucun motif n’est effacé, rien n’est reporté, sauté ni en échec, et la tâche répond 200.
+  - **Une différence, sans effet sur la purge :** la nuit a tourné sur la révision `myweli-api-00066-x84`, celle du déploiement de B16.4a, le même soir à 22:41 UTC, sur le oui du propriétaire. Elle applique le manifeste de `main` : toujours `execute`, limite `'1'`. Aucun fichier de la purge ne diffère entre les deux images.
+  - **Non vu :** les 3 lignes de la file et les textes effacés eux-mêmes. La ligne est le compte rendu du service ; une lecture de la base le confirmerait, sur le oui du propriétaire.
+  - **La suite, chacune sur le oui du propriétaire :** les trois PR de texte (`/pro/suppression-compte`, la « Conservation » de la politique de confidentialité, Data safety), puis la première purge, vers le 2027-02-28, relue avec l’empreinte.
+  - **Consignée comme fusionnée et déployée :** #926 (`7144f4d2`) ; son entrée passe au vert.
+  - **Mis à jour :** la spec (le statut, l’étape 4 du §6.6, les étapes 4 et 5 du §10, la définition de fini), l’élément 9 de DEPLOYMENT.md, la ligne T84 de BACKEND.md et BACKLOG B0.24.

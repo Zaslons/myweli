@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Module** | backend — a salon purge on the daily maintenance cron (`POST /internal/cron/maintenance`), a stamp in `ProviderAccountService.deleteAccount`, migration `0046`; then three text PRs (web, privacy policy, Play's Data safety record) |
-| **Status** | **Approved 2026-11-20: the owner answered Q1–Q6 « Approve as recommended », decisions 153–158 (§11). Built (§6.8), merged 2026-11-21 (#823, `80e65185`) and deployed the same day: revision `myweli-api-00053-5ls`, image `80e6518`, `SALON_PURGE_MODE=rehearse` (§10 step 4). Real purges are off;** each next step waits for the owner's yes (§10, §12). **Since 2026-11-21 each night's answer is logged** as one `salon_purge summary` line (§6.9: #826, `a1fe8b7f`, deployed as revision `myweli-api-00054-7lb`). Nights 1–8 (2026-11-22 to 29) were read and match the production count, and the before/after fingerprint around night 8 found nothing changed: §6.6 step 3 is done (2026-11-29). Next, on the owner's yes: `execute` limited to one salon (§6.6 step 4). *2026-11-20: production counted read-only (§6.6 step 1): 3 salons with no owner, no member row and no shared file.* An independent review against the code found 7 problems in the first draft, all folded in (§13). Decision 138 filed this item; android-play-release step 10 needs it **decided** (this spec answered), not built |
+| **Status** | **Approved 2026-11-20: the owner answered Q1–Q6 « Approve as recommended », decisions 153–158 (§11). Built (§6.8), merged 2026-11-21 (#823, `80e65185`) and deployed the same day: revision `myweli-api-00053-5ls`, image `80e6518`, `SALON_PURGE_MODE=rehearse` (§10 step 4). Real purges are on since 2026-11-29, one salon a night** (§6.6 step 4: #926, `7144f4d2`); each next step waits for the owner's yes (§10, §12). **Since 2026-11-21 each night's answer is logged** as one `salon_purge summary` line (§6.9: #826, `a1fe8b7f`, deployed as revision `myweli-api-00054-7lb`). Nights 1–8 (2026-11-22 to 29) were read and match the production count, and the before/after fingerprint around night 8 found nothing changed: §6.6 step 3 is done (2026-11-29). The first `execute` night (2026-11-30) was read and matches the rehearsals: the 3 salons recorded and their clocks started (their day is about 2027-02-28), 8 search texts erased, nothing purged. Next, each on the owner's yes: the three text PRs (§10 step 6), then the first purge read back (§6.6 step 5). *2026-11-20: production counted read-only (§6.6 step 1): 3 salons with no owner, no member row and no shared file.* An independent review against the code found 7 problems in the first draft, all folded in (§13). Decision 138 filed this item; android-play-release step 10 needs it **decided** (this spec answered), not built |
 | **Owner** | the project owner: the answers, the merge, every production read, the deploy, and the switch from rehearsals to real purges, each on the owner's yes |
 | **Last updated** | 2026-11-29 |
 | **PRD ref / phase** | FR-AUTH-005 [V1] (`docs/PRD.md:344`, account deletion) · V1 · gates android-play-release step 10 (decided, not built) |
@@ -730,8 +730,9 @@ Each step is on the owner's yes; every read is read-only.
    clocks, and the members are told (Q4).
 
    *Prepared 2026-11-29 on the owner's « Prepare the switch », branch `infra/salon-purge-execute`:
-   `service.yaml` says `execute` and `SALON_PURGE_MAX_PER_RUN: '1'`; staging stays `rehearse`. Not merged,
-   not deployed. Each is the owner's yes. It is live only after its deploy.*
+   `service.yaml` says `execute` and `SALON_PURGE_MAX_PER_RUN: '1'`; staging stays `rehearse`. Merged the
+   same day (#926, `7144f4d2`) and deployed that evening, on the owner's « Merge and deploy » (§10 step 4).
+   The first night was read 2026-11-30 and matches (the read-back below).*
    - **The first `execute` night** (the next 03:30 run after the deploy) does, by the eight rehearsals:
      - **it records the 3 ownerless salons and starts their 90-day clocks.** No e-mail goes, because none
        of them has a member. Their day is 90 days from that night: about 2027-02-28 for a deploy before
@@ -749,6 +750,19 @@ Each step is on the owner's yes; every read is read-only.
        `reminded` 0, `purged` empty, `queriesScrubbed` 8 or so, `reasonsErased` 0;
      - optionally, the fingerprint around that night. It should FAIL on exactly the expected reach (3
        queue rows, the search texts) and nothing else; `--expect-change` reads it so.
+
+     *Done 2026-11-30 at 03:43 UTC, on the owner's « Yes, read it tomorrow »: the summary line only, read
+     from the logs (no fingerprint was taken):*
+     - **one line,** at 03:30:02 UTC, `mode` `execute`, from revision `myweli-api-00066-x84` (§10 step 4
+       says why that one);
+     - **`recorded`** holds the same 3 salon ids as the eight rehearsals; **`clocksStarted`** 3,
+       **`reminded`** 0, **`purged`** empty, **`queriesScrubbed`** 8, **`reasonsErased`** 0; nothing
+       postponed, skipped or failed, and the limit not hit;
+     - **the job** answered 200 (706 bytes, 0.5 s). No `salon_purge_` failure line that night or in the 8
+       before, and no line at warning level from the revision since 03:00. Each empty query had a control
+       that returns lines;
+     - **not observed:** the 3 queue rows and the erased texts themselves. The line is the service's own
+       report; a database read would confirm it, on the owner's yes.
    - **The guard:** `salon_purge_wiring_test.dart` refuses `execute` unless the limit is declared, quoted,
      and 1 to 10, because `dependencies.dart` reads it with `int.tryParse(...) ?? 10`. It also pins
      production at `execute` and `'1'`, so raising the limit is a PR that says so. Watched red 7 ways: no
@@ -1026,9 +1040,33 @@ Then:
        it, and warnings from `00053-5ls`: request-log 401s from the admin console's polling and one 404
        from a scanner asking for `/.env`.
    - **The next run's `salonPurge`** was read the next night (§6.6 step 3, night 1).
+   **The switch's deploy** (§6.6 step 4), *done 2026-11-29, on the owner's « Merge and deploy »:*
+   - **#926** merged at 16:14 UTC (`7144f4d2`). `main`'s content equals the head CI tested (12 of 12), and
+     `main`'s own CI on the merge passed 10 of 10.
+   - **The image is the one production already ran, `2a96746`, not the merge commit's.** By then `main`
+     also held three backend changes production did not run (#915, #917, #925), and the merge commit's
+     image would have shipped them under this switch. So the code stayed as it was, and only the manifest
+     changed.
+   - **The dispatch** (run 46285277615, 16:39 UTC, `image_tag=2a96746`) waited for the
+     `backend-production` environment's reviewer. It was approved at 21:17 UTC on the owner's « Yes,
+     approve it », and succeeded, including the workflow's own check that the revision serves.
+   - **Revision `myweli-api-00065-q2v`** served 100 %. Its image `sha256:74b8c37b…` is the one
+     `00064-dvx` ran, and the `commit` label is `2a96746`. `SALON_PURGE_MODE` is `execute` and
+     `SALON_PURGE_MAX_PER_RUN` is `'1'`; as a control, `00064-dvx` reads `rehearse` and no limit. The
+     rollback target was `00064-dvx`.
+   - **Read back:**
+     - `/health` answers 200 on api.myweli.com (control: a wrong path answers 404);
+     - « Production checks » passed 13 of 13 (run 46311661798);
+     - no line at warning level from the new revision, but the read-back's own 404;
+     - the maintenance job is still scheduled at 03:30 UTC.
+   - **A later deploy carried it.** At 22:41 UTC another change's deploy (B16.4a, run 46315814564, image
+     `7144f4d`, on the owner's yes) created `myweli-api-00066-x84`, which ran the first night. It applies
+     `main`'s manifest, so it is still `execute` with `'1'`. No file of the purge
+     (`backend/lib/src/maintenance/`, `dependencies.dart`) differs between the two images.
 5. **The rehearsal reads**, then `execute` limited to 1, then the first purge read back, then the limit
    raised (§6.6 steps 3–5), each on the owner's yes. *The reads are done (2026-11-22 to 29, and the
-   fingerprint 2026-11-29: §6.6 step 3).*
+   fingerprint 2026-11-29: §6.6 step 3). `execute` limited to 1 is on since 2026-11-29, and its first
+   night was read 2026-11-30 (§6.6 step 4). The first purge is due about 2027-02-28.*
 6. **The text PRs.** They come only once `execute` is on, since a page never promises a purge that is not
    running. Each stays outside the freezes then in force: Google's reviews for `/pro/suppression-compte`
    (decision 140), Apple's for the policy. The drafts below use 90 days, under Q3 (a), Q4 (a), Q5 (a) and
@@ -1105,8 +1143,11 @@ option not taken. Q4's wording (§5.1) is still signed off in the backend PR.
       deployed 2026-11-21 (#826, `myweli-api-00054-7lb`), and night 1 read 2026-11-22. Nights 2–7 and
       the fingerprint are next.* *2026-11-29: nights 1–8 read, and the fingerprint PASSED (§6.6 step 3,
       done). Next: `execute` limited to 1.* *2026-11-29, later: the switch prepared
-      (`infra/salon-purge-execute`, §6.6 step 4); its merge and deploy are the owner's yes.*
-- [ ] The three text PRs, after `execute` is on, outside the freezes.
+      (`infra/salon-purge-execute`, §6.6 step 4); its merge and deploy are the owner's yes.* *2026-11-30:
+      the switch merged (#926) and deployed 2026-11-29, and its first night read 2026-11-30: it matches
+      the rehearsals. Left: the first purge read back, about 2027-02-28.*
+- [ ] The three text PRs, after `execute` is on, outside the freezes. *`execute` is on since 2026-11-29,
+      so they can come, each on the owner's yes.*
 - [ ] Feature branches and PRs; CI green; no Claude attribution.
 
 ## 13. Review log
