@@ -43,8 +43,9 @@ import 'package:test/test.dart';
 /// under the reviewer's zone and reads back a day early (§5.1).
 ///
 /// One scenario, run once ([setUpAll]); one test per part, each with its
-/// reason text in brackets, so one red does not hide the next. The last case
-/// runs a scenario of its own.
+/// reason text in brackets, so one red does not hide the next. The last two
+/// cases each run a scenario of their own, `[cadence]` last of all: on
+/// Postgres the one snapshot row is shared by every case.
 ///
 /// [created] gets each salon id (Postgres deletes them afterwards).
 /// [ratingColumn], Postgres only, reads the `rating` column.
@@ -350,6 +351,59 @@ void demoResetRestoreContract({
       now['services'],
       before['services'],
       reason: '[bad snapshot] services changed',
+    );
+  });
+
+  // Last, after [bad snapshot]: on Postgres the group empties `demo_snapshot`
+  // only around all the cases, the table holds one row, and this case
+  // captures over the row `[snapshot kept]` reads
+  // (docs/design/demo-reset-cadence.md §8.1).
+  test('[cadence] the reset runs on every 7th nightly tick, however the '
+      'tick moves within its second', () async {
+    final w = await demoWorld();
+    Future<String> tick(DateTime now) async =>
+        (await w.service.tickIfDue(now)).outcome;
+
+    // Captured on a 03:30 tick; then each night's `now` as production saw
+    // them (docs/design/demo-reset-restore.md §9.1, step 4).
+    await w.service.capture(DateTime.utc(2026, 11, 16, 3, 30, 1, 700));
+
+    final night7 = DateTime.utc(2026, 11, 23, 3, 30, 1, 902, 302);
+    expect(
+      await tick(night7),
+      'ran',
+      reason: '[cadence] the 7th night after the capture did not run',
+    );
+
+    // 2026-11-30: the 7th night after that, its call 0.387302 s earlier in
+    // the second than the last reset's — the night that did not run.
+    final night14 = DateTime.utc(2026, 11, 30, 3, 30, 1, 515);
+    expect(
+      await tick(night14),
+      'ran',
+      reason:
+          '[cadence] the 7th night, earlier in the second than the last '
+          'reset, did not run',
+    );
+
+    // The 6th night after it, later in the second: not yet.
+    expect(
+      await tick(DateTime.utc(2026, 12, 6, 3, 30, 1, 999)),
+      'not_due',
+      reason: '[cadence] the 6th night ran',
+    );
+
+    // The line itself: 6 d 12 h after the last reset.
+    final line = night14.add(const Duration(days: 6, hours: 12));
+    expect(
+      await tick(line.subtract(const Duration(microseconds: 1))),
+      'not_due',
+      reason: '[cadence] 1 µs before 6 d 12 h ran',
+    );
+    expect(
+      await tick(line),
+      'ran',
+      reason: '[cadence] at 6 d 12 h it did not run',
     );
   });
 }

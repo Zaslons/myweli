@@ -26,7 +26,8 @@ abstract interface class DemoSnapshotRepository {
   /// The snapshot, or null if none was ever captured.
   Future<DemoSnapshot?> read();
 
-  /// Records that a reset ran, for the 7-day due-gate.
+  /// Records that a reset ran, for the due-gate: every 7th night
+  /// (docs/design/demo-reset-cadence.md).
   Future<void> markReset(DateTime at);
 }
 
@@ -49,7 +50,9 @@ class InMemoryDemoSnapshotRepository implements DemoSnapshotRepository {
     required DateTime capturedAt,
   }) async {
     // A capture RESTARTS the reset clock: the freshly-curated state is by
-    // definition clean, so the next reset is due a full window later.
+    // definition clean, so the next reset is due a full window later — at
+    // least 6 d 12 h, the 7th or the 8th nightly tick by the capture's hour
+    // (docs/design/demo-reset-cadence.md §2.4).
     _row = (
       providerId: providerId,
       doc: _copy(doc),
