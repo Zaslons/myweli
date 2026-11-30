@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Module** | web: the text of `web/app/politique-confidentialite/page.tsx` and `web/app/suppression-compte/page.tsx`, the shared date (`web/lib/legal.ts`, `infra/legal/registration-manifest.json`). Backend: three small changes so the text can be short and true (§3): the message log, a replaced profile photo, expired sign-in codes |
-| **Status** | **Draft, 2026-11-30.** Written on the owner's « Yes, start B2 » (audit §7, Track B). Read once by an independent reviewer told to refute it: 1 blocker, 12 should-fix and 5 nits, all taken in (§13). Five questions are open (§11, decisions 291–295). No code is written until they are answered |
+| **Status** | **Approved 2026-11-30: the owner answered Q1–Q5 « Approve as recommended », decisions 291–295 (§11).** Written the same day on the owner's « Yes, start B2 » (audit §7, Track B). Read once by an independent reviewer told to refute it: 1 blocker, 12 should-fix and 5 nits, all taken in (§13). Next, each on the owner's word: this spec's merge, then B2-api (built, counted before its merge, deployed, read back), then B2w (§8) |
 | **Owner** | the project owner: the answers, each merge (the web one deploys `myweli.com`), the backend deploy, and the read-only production reads |
 | **Last updated** | 2026-11-30 |
 | **PRD ref / phase** | FR-AUTH-005 [V1] (account deletion), FR-NOTIF-001 (the message log) · V1 |
@@ -365,6 +365,10 @@ store-linked bans, the registration scan, `registration-claim.test.ts:492-499`, 
 
 Each has a recommendation; « Approve as recommended » answers all five.
 
+**Answered 2026-11-30: « Approve as recommended », all five** (BACKLOG §2): Q1 → decision 291, Q2 → 292,
+Q3 → 293, Q4 → 294, Q5 → 295. The « Under Q1 (c) » and « Under Q2 (b) » sentences in §4 are the options
+not taken.
+
 | # | Question | Options | Recommended |
 |---|---|---|---|
 | **Q1** (291) | The message log (F3): today it records, for every booking event, the client's number and the full text of a message that is never sent, and keeps it forever | (a) no row while sending is off; once on, 90 days; the rows written so far deleted (after a read-only count, before the merge) · (b) as (a) but keep the rows written so far until they are 90 days old · (c) keep today's behaviour and say it on the pages | **(a)**. A message that was never sent proves nothing and helps no client; G1's « what was missed » can be answered from the bookings themselves the day sending starts |
@@ -375,7 +379,7 @@ Each has a recommendation; « Approve as recommended » answers all five.
 
 ## 12. Definition of done
 
-- [ ] Questions answered and recorded (BACKLOG §2, decisions 291–295); this spec → Approved.
+- [x] Questions answered and recorded (BACKLOG §2, decisions 291–295); this spec → Approved (2026-11-30).
 - [ ] B2-api: §3.5's tests green and each watched red; analyze 0; format clean; the full suite with
       Postgres; §3.4's contract and docs; messaging-termii.md §2 and the comments of §3.1 step 5; reviewed;
       merged on the owner's word **after** §8 step 3's count.
