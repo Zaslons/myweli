@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Module** | backend: the two sign-in stores (`provider_auth_repository.dart` and `postgres_provider_auth_repository.dart` for MyWeli Pro; `auth_repository.dart` and `postgres_auth_repository.dart` for the client accounts); then one sentence in the Pro app and one on the website |
-| **Status** | **Approved 2026-11-27.** Written on the owner's « Yes, spec B16.4 » and read once by an independent reviewer (§13). The owner answered the five questions of §11 at once, « Approve as recommended »: decisions 284–288 in BACKLOG, batch 16 (#911). **B16.4a (the backend) built 2026-11-28** (§8.7) on the owner's « Yes, build B16.4a »: red first on both twins, then green; read once by an independent reviewer (no blocker; six should-fixes folded in); 30 mutations, all red. **Merged 2026-11-28** (#917, `bcb2b312`). **Decision 287's read, 2026-11-28:** no Pro account holds an unproven address, so B16.4a deploys as built. **B16.4b (the Pro app's sentence) built 2026-11-28** (§8.8): red first, read once by an independent reviewer (two blockers and four should-fixes folded in), 17 mutations red. **B16.4b merged 2026-11-28** (#921, `645537f7`). **B16.4c (the website's sentence) built 2026-11-29** (§8.9): red first; an e2e at doubled text; read once by an independent reviewer (one blocker and three should-fixes folded in); 11 mutations red, plus one on the e2e. Next, each on the owner's word: B16.4c's merge (a production deploy of the website), then B16.4a's deploy. |
+| **Status** | **Approved 2026-11-27.** Written on the owner's « Yes, spec B16.4 » and read once by an independent reviewer (§13). The owner answered the five questions of §11 at once, « Approve as recommended »: decisions 284–288 in BACKLOG, batch 16 (#911). **B16.4a (the backend) built 2026-11-28** (§8.7) on the owner's « Yes, build B16.4a »: red first on both twins, then green; read once by an independent reviewer (no blocker; six should-fixes folded in); 30 mutations, all red. **Merged 2026-11-28** (#917, `bcb2b312`). **Decision 287's read, 2026-11-28:** no Pro account holds an unproven address, so B16.4a deploys as built. **B16.4b (the Pro app's sentence) built 2026-11-28** (§8.8): red first, read once by an independent reviewer (two blockers and four should-fixes folded in), 17 mutations red. **B16.4b merged 2026-11-28** (#921, `645537f7`). **B16.4c (the website's sentence) built 2026-11-29** (§8.9): red first; an e2e at doubled text; read once by an independent reviewer (one blocker and three should-fixes folded in); 11 mutations red, plus one on the e2e. **B16.4c merged 2026-11-29** (#923, `640b98ac`) and live on myweli.com. **B16.4a deployed 2026-11-29** (`myweli-api-00066-x84`, image `7144f4d`) on the owner's « Deploy it now », and read back (§9.2). **B16.4 is done:** the backend and the website are in production; the Pro app's sentence reaches people with the next Pro build. |
 | **Owner** | the project owner: the answers, then each build, read, merge and deploy, each on the owner's word |
 | **Last updated** | 2026-11-29 |
 | **PRD ref / phase** | FR-AUTH (the Pro sign-in) and the admin console's user list · V1 |
@@ -666,7 +666,35 @@ The script was first rehearsed on a throwaway local database (every migration, s
 
 So the race's 500 left no report in 30 days.
 
-**Rollback.** Safe: no schema change. An older image relinks again and races again, as today.
+### 9.2 As run: the website, then B16.4a's deploy (2026-11-29)
+
+**B16.4c's merge,** on the owner's « Yes, merge it »: #923 squash-merged at 17:02 UTC as `640b98ac`. Its tree equals the tested head `5da4d470`; one parent; no attribution line; 12 checks of 12. Vercel's production deploy finished at 17:05 UTC.
+- **Read on the live site:** `/pro/connexion` answers 200, and its chunks carry both sentences and `social_link_taken`.
+- A first search found neither sentence: the bundler writes « é » as `\xe9`. The search was repeated on ASCII fragments.
+
+**A run that did not carry B16.4a.** Run 46285277615 was dispatched from `7144f4d2` for B0.24's purge switch (#926). It was approved with `image_tag=2a96746` and promoted the image production already ran.
+- Its revision `myweli-api-00065-q2v` has the same image digest as `myweli-api-00064-dvx`; only the service file changed.
+- `2a96746` does not contain B16.4a (`bcb2b312`).
+- Before that run was read, the owner had been told that approving it would ship B16.4a. The run's commit is not the image it ships; the `IMAGE_TAG` line in its log is.
+
+**B16.4a's deploy,** on the owner's « Deploy it now », then « Yes, approve it » for the `backend-production` review:
+- `deploy-backend.yml`, production, `image_tag=7144f4d`, from `main` at `bd3c73af`: run 46315814564, dispatched at 22:05 UTC, approved through the API (the approval read back), success at 22:42 UTC.
+- Since `7144f4d2`, `main` changed only the website, so the service file is #926's. The image was promoted, not rebuilt.
+- **It also ships** #915 (an invitation's expiry by the service's clock) and #925 (a test fixture). #926's purge setting was already live.
+
+**Read back:**
+- `myweli-api-00066-x84` takes 100 % of the traffic, follows the latest revision (no pin) and carries the label `commit: 7144f4d`. Its image digest differs from `myweli-api-00065-q2v`'s: the code changed this time.
+- The run's own checks: the revision serves `sha256:f5d96787…`, `/health`, `ENV=prod`, `/providers`.
+- The same probes before and after the deploy, identical:
+  - `/health` 200 with `env: prod`;
+  - `POST /auth/provider/google` and `/apple` with a bad token, 400 `invalid_token`;
+  - a wrong verb, 405, against a 404 control.
+- In its first minutes, no log line at WARNING or above from the new revision except those four probes.
+- **Sentry,** all projects: no issue in the hour after the deploy, nor in the 12 hours to 2026-11-30 07:55 UTC. The control, 7 days, lists 4 website issues.
+- **`production-checks.yml`,** dispatched afterwards (run 46377474851, 2026-11-30): 13 checks of 13.
+- **Overnight,** one Pro sign-in with Google answered 404 (the Pro app 0.0.2+794): `provider_not_found`, no Pro account holds that address. The old revision answered the same on 2026-11-26. No `409 social_link_taken` yet.
+
+**Rollback:** `myweli-api-00065-q2v` (image `2a96746`). Safe: no schema change. An older image relinks again and races again.
 
 **Scope.** V1 only. No new screen and no flag. The Pro app's change is one sentence.
 

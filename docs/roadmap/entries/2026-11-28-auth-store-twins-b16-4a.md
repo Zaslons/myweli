@@ -1,4 +1,4 @@
-- 🟡 **B16.4a : le lien Google ou Apple d’un compte Pro jamais remplacé ; chaque code Pro vérifié là où il est dépensé ; une règle de liste sur les deux doubles (backend · 2026-11-28 — BACKLOG B16.4, décisions 284–288).** Branche `feat/b16-4a-auth-stores`, créée depuis `main` (`47e46cfd`). Spec : [auth-store-twins.md](../../design/auth-store-twins.md) §5, tel que construit au §8.7. Construit sur le « Yes, build B16.4a » du propriétaire.
+- 🟢 **B16.4a : le lien Google ou Apple d’un compte Pro jamais remplacé ; chaque code Pro vérifié là où il est dépensé ; une règle de liste sur les deux doubles (backend · 2026-11-28 — BACKLOG B16.4, décisions 284–288).** Branche `feat/b16-4a-auth-stores`, créée depuis `main` (`47e46cfd`). Spec : [auth-store-twins.md](../../design/auth-store-twins.md) §5, tel que construit au §8.7. Construit sur le « Yes, build B16.4a » du propriétaire.
   - **Rouge d’abord,** sur le code d’avant :
     - en mémoire, 11 rouges : un second compte Google ou Apple entrait dans le compte Pro, le double dépensait le code d’une inscription refusée, la liste triait et cherchait autrement, les deux routes répondaient 200 ;
     - sur Postgres, 11 rouges, dont trois courses forcées qui levaient la violation d’unicité, donc le 500, et quatre essais faux en vol qui ne coûtaient qu’un essai.
@@ -13,8 +13,14 @@
     - une course de plus ;
     - la condition du déploiement écrite.
   - **Vert :** la suite backend entière sur une base neuve, 3 413 tests ; 30 mutations, toutes rouges.
-  - **Reste, sur le mot du propriétaire :**
-    - la fusion ;
-    - la lecture de la décision 287 : aucun compte Pro dont l’adresse n’est pas prouvée, sinon le déploiement attend son choix ;
-    - B16.4b (la phrase de l’application Pro) et B16.4c (celle du site) ;
-    - le déploiement, une fois celle du site en ligne.
+  - **Fusionné le 2026-11-28** (#917) en `bcb2b312`, 14:04 UTC : l’arbre de `main` égal à la tête testée `c2307b6a`, 12 contrôles sur 12, aucune ligne d’attribution.
+  - **Lecture de la décision 287** (2026-11-28, spec §9.1) : 6 comptes Pro, tous à l’adresse prouvée ; 4 reliés à Google ou Apple ; la collation `en_US.UTF8` ; aucun rapport Sentry de la course en 30 jours.
+  - **Déployé le 2026-11-29** (run 46315814564, `image_tag=7144f4d`), sur le « Deploy it now » du propriétaire puis son « Yes, approve it » pour la revue `backend-production`, et relu (spec §9.2) :
+    - `myweli-api-00066-x84` reçoit 100 % du trafic, étiquetée `commit: 7144f4d` ; son image diffère de celle de la révision d’avant ;
+    - les mêmes réponses avant et après : `/health` 200 en `prod` ; Google et Apple avec un jeton faux, 400 `invalid_token` ; un mauvais verbe, 405, contre un 404 témoin ;
+    - aucune ligne d’avertissement de la révision hors ces quatre sondes ;
+    - aucun problème Sentry en 12 heures, une recherche témoin sur 7 jours en trouvant 4 ;
+    - `production-checks.yml` (run 46377474851) : 13 contrôles sur 13.
+  - **Il porte aussi** #915 (l’expiration d’une invitation selon l’horloge du service) et #925 (une fixture de test).
+  - **Un run d’avant ne le portait pas :** le run 46285277615, lancé pour l’interrupteur des purges de B0.24 (#926), a promu l’image `2a96746`, celle que la production exécutait déjà. On avait dit au propriétaire qu’approuver ce run déploierait B16.4a. Le commit d’un run n’est pas l’image qu’il déploie : c’est la ligne `IMAGE_TAG` de son journal qui le dit.
+  - **Retour arrière :** `myweli-api-00065-q2v`, sûr (aucune migration).
