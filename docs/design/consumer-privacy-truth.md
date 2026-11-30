@@ -273,7 +273,7 @@ second merges `main` in and bumps `LEGAL_UPDATED_AT` again. « Conservation »'s
 outlives the account.
 
 Two points are B0.24's to settle, and its session was told on 2026-11-30:
-- its planned « Conservation » sentence (`deleted-owner-salon-purge.md:1067`) says « vos rendez-vous et
+- its planned « Conservation » sentence (`deleted-owner-salon-purge.md:1105-1106`) says « vos rendez-vous et
   vos avis »; D2 adds « votre fiche », because the purge deletes the client cards too. The two pages
   should say the same;
 - « Conservation » ends its list of three with « La page ci-dessus les énumère »; after D5 that page
