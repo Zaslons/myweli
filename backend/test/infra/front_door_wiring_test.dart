@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:myweli_backend/src/security/origin_front_door.dart';
 import 'package:test/test.dart';
 
 /// The front door is three components that never compile together — a Dart
@@ -211,6 +212,39 @@ void main() {
                 l.contains(r'$ORIGIN'),
           );
       expect(onArgv, isEmpty, reason: 'a value on argv is visible to ps');
+    });
+  });
+
+  // F3 (docs/design/backend-session-end.md §3.6, decision 311): the logout
+  // paths are outside the per-IP limit at the origin AND at the edge — the
+  // same exact set on both sides, or the edge refuses what the origin lets
+  // through (the shared web bucket is the reason they are out at all).
+  group('the edge rule exempts exactly the origin\'s logout paths', () {
+    final expression = RegExp(
+      r'^\s*expression: "(.*)",$',
+      multiLine: true,
+    ).firstMatch(scriptCode)!.group(1)!;
+
+    test(
+      'the same set, matched exactly (`ne`), in the rule the script PUTs',
+      () {
+        final exempt = {
+          for (final m in RegExp(
+            r'http\.request\.uri\.path ne \\"([^\\"]+)\\"',
+          ).allMatches(expression))
+            m.group(1)!,
+        };
+        expect(exempt, kIpUnlimitedLogoutPaths);
+      },
+    );
+
+    test('and still limits the three prefixes', () {
+      for (final prefix in ['/auth/', '/admin/auth/', '/me/email/']) {
+        expect(
+          expression,
+          contains('starts_with(http.request.uri.path, \\"$prefix\\")'),
+        );
+      }
     });
   });
 
