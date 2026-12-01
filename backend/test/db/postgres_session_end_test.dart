@@ -600,6 +600,17 @@ void main() {
       expect(await ownerRows(kClientRefreshTable, owner), 0);
     });
 
+    test('« active » on an active client deletes nothing', () async {
+      final p = consumer();
+      final a = await p.login();
+      final owner =
+          (await rowOf(kClientRefreshTable, a.refreshToken))!['owner']
+              as String;
+      final changed = await consumerRepo(pool).setStatus(owner, 'active');
+      expect(changed!.sessionsEnded, 0);
+      expect(await ownerRows(kClientRefreshTable, owner), 1);
+    });
+
     test('an unknown id → null, nothing written', () async {
       expect(await consumerRepo(pool).setStatus('nobody', 'banned'), isNull);
     });
@@ -698,6 +709,46 @@ void main() {
         );
       });
     }
+
+    test('admin: a password change (one DELETE before F3\'s review)', () async {
+      final p = admin();
+      final t0 = await p.login();
+      final row = (await rowOf(kAdminRefreshTable, t0.refreshToken))!;
+      final owner = row['owner'] as String;
+      final key = await holdChildInserts(
+        'admin_refresh_tokens',
+        row['family_id'] as String,
+      );
+
+      late Future<RefreshResult> minting;
+      late Future<Object?> changing;
+      await pool.runTx((hold) async {
+        await hold.execute('SELECT pg_advisory_xact_lock($kHoldClass, $key)');
+        minting = p.refresh(pool2, t0.refreshToken);
+        await until(
+          () => childInsertWaiting(key),
+          'the refresh holds t0 and waits to insert its child',
+        );
+        changing = adminRepo(pool2).changePassword(
+          adminId: owner,
+          currentPassword: 'secret123456',
+          newPassword: 'another-secret-12',
+        );
+        await until(
+          () =>
+              deleteWaiting('DELETE FROM admin_refresh_tokens WHERE admin_id'),
+          'the password change DELETE waits on the row the refresh holds',
+        );
+      });
+
+      expect((await minting).outcome, RefreshOutcome.rotated);
+      expect(await changing, (ok: true, error: null));
+      expect(
+        await ownerRows(kAdminRefreshTable, owner),
+        0,
+        reason: 'the child committed while the change waited went too',
+      );
+    });
 
     test('consumer: a ban', () async {
       final p = consumer();

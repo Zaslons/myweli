@@ -27,6 +27,13 @@ class _MockRequestContext extends Mock implements RequestContext {}
 
 class _MockErasure extends Mock implements UserErasureService {}
 
+/// A device store that cannot answer.
+class _FailingDevices extends InMemoryDeviceTokenRepository {
+  @override
+  Future<int> deleteForUser(String userId) async =>
+      throw StateError('storage down');
+}
+
 /// One principal's in-memory twin, behind the calls this file needs.
 typedef _Twin = ({
   String name,
@@ -370,6 +377,17 @@ void main() {
       );
     });
 
+    test('« active » on an active client deletes nothing — no « sign out '
+        'everywhere » under the name of an unban', () async {
+      final a = await signIn();
+      final changed = await repo.setStatus(id, 'active');
+      expect(changed!.sessionsEnded, 0);
+      expect(
+        (await repo.refresh(a.refreshToken)).outcome,
+        RefreshOutcome.rotated,
+      );
+    });
+
     test('an unknown id → null', () async {
       expect(await repo.setStatus('nobody', 'banned'), isNull);
     });
@@ -429,6 +447,42 @@ void main() {
         (e) => e['action'] == 'user.unban',
       );
       expect(unban['metadata'], {'sessionsEnded': 0});
+    });
+  });
+
+  group('the ban service when the device store fails', () {
+    test('the ban still answers ok and is audited, devicesRemoved null, and '
+        'one line names the failure by its type only', () async {
+      final auth = InMemoryAuthRepository(
+        tokens: tokens,
+        echoDevCode: true,
+        clock: clock,
+      );
+      final code = (await auth.requestEmailOtp('fail@myweli.test')).devCode!;
+      final t = (await auth.verifyEmailOtp('fail@myweli.test', code)).tokens!;
+      final id = tokens.verifyAccessToken(t.accessToken)!.subject!;
+      final audit = InMemoryAuditLogRepository();
+      final svc = AdminUserService(
+        auth,
+        InMemoryAppointmentRepository(),
+        audit,
+        _MockErasure(),
+        _FailingDevices(),
+      );
+
+      final lines = <String>[];
+      final r = await runZoned(
+        () => svc.ban('admin_1', id, 'abus'),
+        zoneSpecification: ZoneSpecification(
+          print: (_, _, _, line) => lines.add(line),
+        ),
+      );
+      expect(r.ok, isTrue);
+      final ban = (await audit.list()).items.single;
+      expect(ban['action'], 'user.ban');
+      expect(ban['metadata'], {'sessionsEnded': 1, 'devicesRemoved': null});
+      expect(lines, ['ban_devices_delete_failed type=StateError']);
+      expect(lines.single, isNot(contains('storage down')));
     });
   });
 

@@ -691,22 +691,38 @@ class PostgresAuthRepository implements AuthRepository {
   /// sessions deleted until none is left, so a sign-in racing the ban loses.
   /// A row committed after this transaction is refused at refresh
   /// (`suspended`), and lifting the ban deletes once more.
+  ///
+  /// **Only a change to or from `banned` deletes** (F3's review): « active »
+  /// set on an active account would otherwise sign the person out of every
+  /// device under the name `user.unban` — a « sign out everywhere » nobody
+  /// asked for, and out of F3's scope.
   @override
   Future<StatusChange?> setStatus(
     String id,
     String status,
   ) => retriedTransaction(
     () => _pool.runTx((tx) async {
+      // `FOR NO KEY UPDATE`, the lock the UPDATE takes anyway — not
+      // `FOR UPDATE`, which would conflict with the `KEY SHARE` a racing
+      // refresh's child insert takes on this row (its foreign key) while the
+      // DELETE below waits on that refresh's claimed row: a deadlock.
+      final before = await tx.execute(
+        Sql.named('SELECT status FROM users WHERE id = @id FOR NO KEY UPDATE'),
+        parameters: {'id': id},
+      );
+      if (before.isEmpty) return null;
+      final previous = before.first.toColumnMap()['status'] as String;
       final rows = await tx.execute(
         Sql.named('UPDATE users SET status = @s WHERE id = @id RETURNING *'),
         parameters: {'id': id, 's': status},
       );
-      if (rows.isEmpty) return null;
-      final ended = await deleteOwnerSessionsUntilEmpty(
-        tx,
-        on: kClientRefreshTable,
-        ownerId: id,
-      );
+      final ended = previous == 'banned' || status == 'banned'
+          ? await deleteOwnerSessionsUntilEmpty(
+              tx,
+              on: kClientRefreshTable,
+              ownerId: id,
+            )
+          : 0;
       return (user: _userFrom(rows.first.toColumnMap()), sessionsEnded: ended);
     }),
   );

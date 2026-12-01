@@ -127,7 +127,22 @@ class AdminUserService {
     // the devices, and banning again removes them. A device registered later
     // by an access token issued before the ban (≤ 15 min) is the residual
     // BACKEND.md §3.1 states.
-    final devices = status == 'banned' ? await _devices.deleteForUser(id) : 0;
+    //
+    // **A failure here never loses the audit row** (F3's review): the ban
+    // has already committed and signed the person out, so the row is written
+    // with `devicesRemoved: null` and one line says so — the type only, as
+    // the prunes do, since a database message can quote SQL. Banning again
+    // removes the devices.
+    int? devices = 0;
+    if (status == 'banned') {
+      try {
+        devices = await _devices.deleteForUser(id);
+      } catch (e) {
+        // ignore: avoid_print — structured, as the prunes' failure lines.
+        print('ban_devices_delete_failed type=${e.runtimeType}');
+        devices = null;
+      }
+    }
     await _audit.append((
       actorAdminId: adminId,
       action: action,

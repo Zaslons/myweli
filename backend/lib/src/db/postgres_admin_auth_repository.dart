@@ -173,9 +173,13 @@ class PostgresAdminAuthRepository implements AdminAuthRepository {
         Sql.named('UPDATE admins SET password_hash = @h WHERE id = @i'),
         parameters: {'h': next, 'i': adminId},
       );
-      await tx.execute(
-        Sql.named('DELETE FROM admin_refresh_tokens WHERE admin_id = @i'),
-        parameters: {'i': adminId},
+      // Repeated until nothing is left (F3's review): one DELETE misses the
+      // child of a refresh that held a row of this admin's when it began —
+      // a stolen token racing the password change would survive it.
+      await deleteOwnerSessionsUntilEmpty(
+        tx,
+        on: kAdminRefreshTable,
+        ownerId: adminId,
       );
     });
     // Fails open, like login's: the caller just proved they hold the password,

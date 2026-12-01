@@ -377,9 +377,11 @@ abstract interface class AuthRepository {
   /// Set a user's `status` (`active`/`banned`). Banned → login blocked, and
   /// since F3 (docs/design/backend-session-end.md §3.3) every session of the
   /// user is deleted in the same transaction, repeated until nothing is left.
-  /// **Both directions delete**: lifting a ban removes anything a sign-in
-  /// racing the ban committed, and the person signs in again. Returns the
-  /// updated user and how many refresh rows went, or null if absent.
+  /// **A change to or from `banned` deletes, in both directions**: lifting a
+  /// ban removes anything a sign-in racing the ban committed, and the person
+  /// signs in again. « active » on an active account deletes nothing.
+  /// Returns the updated user and how many refresh rows went, or null if
+  /// absent.
   Future<StatusChange?> setStatus(String id, String status);
 
   /// Admin list, filterable by status + free-text, paginated. One rule on
@@ -797,7 +799,12 @@ class InMemoryAuthRepository implements AuthRepository {
   Future<StatusChange?> setStatus(String id, String status) async {
     final user = _usersById[id];
     if (user == null) return null;
+    final previous = user.status;
     user.status = status;
+    // Only a change to or from `banned` deletes, as on Postgres.
+    if (previous != 'banned' && status != 'banned') {
+      return (user: user, sessionsEnded: 0);
+    }
     final before = _refreshByHash.length;
     _refreshByHash.removeWhere((_, r) => r.userId == id);
     return (user: user, sessionsEnded: before - _refreshByHash.length);
