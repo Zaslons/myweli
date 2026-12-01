@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Module** | web: the text of `web/app/politique-confidentialite/page.tsx` and `web/app/suppression-compte/page.tsx`, the shared date (`web/lib/legal.ts`, `infra/legal/registration-manifest.json`). Backend: three small changes so the text can be short and true (§3): the message log, a replaced profile photo, expired sign-in codes |
-| **Status** | **Approved 2026-11-30: the owner answered Q1–Q5 « Approve as recommended », decisions 291–295 (§11)**, and merged the same day (#934, `605962a5`). Written on the owner's « Yes, start B2 » (audit §7, Track B). Read once by an independent reviewer told to refute it: 1 blocker, 12 should-fix and 5 nits, all taken in (§13). **B2-api built 2026-11-30** on the owner's « Yes, build B2-api » (§14). **§8 step 3's read-only count read 2026-11-30 15:08 UTC** on the owner's « Yes, run the count » (§14.2): 40 unsent message rows, none ever sent; 61 expired e-mail codes. **B2-api merged** (#939, `27d37ecf`) **and deployed 2026-11-30** (`myweli-api-00068-h28`), **read back after the deploy and after the first night** (§14.3): 0 message rows, 0 sign-in codes left. **B2w built 2026-12-01** on the owner's « Yes, build B2w » (§15): reviewed, three wordings changed on the owner's answer (decision 296); not merged. Next, on the owner's word: its merge, outside any Apple or Google review, then the live read (§8 steps 5–6) |
+| **Status** | **Approved 2026-11-30: the owner answered Q1–Q5 « Approve as recommended », decisions 291–295 (§11)**, and merged the same day (#934, `605962a5`). Written on the owner's « Yes, start B2 » (audit §7, Track B). Read once by an independent reviewer told to refute it: 1 blocker, 12 should-fix and 5 nits, all taken in (§13). **B2-api built 2026-11-30** on the owner's « Yes, build B2-api » (§14). **§8 step 3's read-only count read 2026-11-30 15:08 UTC** on the owner's « Yes, run the count » (§14.2): 40 unsent message rows, none ever sent; 61 expired e-mail codes. **B2-api merged** (#939, `27d37ecf`) **and deployed 2026-11-30** (`myweli-api-00068-h28`), **read back after the deploy and after the first night** (§14.3): 0 message rows, 0 sign-in codes left. **B2w built 2026-12-01** on the owner's « Yes, build B2w » (§15), three wordings changed on the owner's answer (decision 296), **merged** on « Merge, none in review » (#943, `82c5cc74`) **and live on `myweli.com` since 13:10 UTC, read back** (§15.1). **B2 is done;** this spec's last step is its records PR |
 | **Owner** | the project owner: the answers, each merge (the web one deploys `myweli.com`), the backend deploy, and the read-only production reads |
 | **Last updated** | 2026-12-01 |
 | **PRD ref / phase** | FR-AUTH-005 [V1] (account deletion), FR-NOTIF-001 (the message log) · V1 |
@@ -343,9 +343,10 @@ store-linked bans, the registration scan, `registration-claim.test.ts:492-499`, 
    checked in App Store Connect and the Play Console at that moment, and after or alongside B0.24's
    policy PR per §5. It should also land **before the client app's first submission** (Track C step 4):
    a review that starts first freezes the pages with P7's and the message log's old sentences. The merge
-   deploys `myweli.com`.
+   deploys `myweli.com`. **Merged 2026-12-01 13:06 UTC (#943, `82c5cc74`), on the owner's « Merge,
+   none in review ».**
 6. **The live read:** both pages fetched raw carry the new sentences and the new date, no `/pro`
-   href, no salon words; the production monitor's next run green.
+   href, no salon words; the production monitor's next run green. **Done 2026-12-01 (§15.1).**
 
 ## 9. Not verified — and how each would be checked
 
@@ -403,11 +404,12 @@ not taken.
       merged on the owner's word **after** §8 step 3's count (#939, `27d37ecf`, 2026-11-30).
 - [x] §8 steps 3–4: the count before the merge, the deploy, the counts after it and after the next
       tick: no `outbound_messages` row created after the new revision took the traffic (§14.2, §14.3).
-- [ ] B2w: §7's tests green and each watched red; the five pages' bans; typecheck, lint, `next build`;
+- [x] B2w: §7's tests green and each watched red; the five pages' bans; typecheck, lint, `next build`;
       e2e `legal` and `store-linked-pages`; axe; the date in the last commit; reviewed; merged on the
-      owner's word, outside the review windows. **All but the merge done 2026-12-01 (§15).**
-- [ ] The live read (§8 step 6); a records PR; the audit's B2 row and gap 5's policy half closed.
-- [ ] Feature branches and PRs; CI green; no attribution line.
+      owner's word, outside the review windows (§15; #943, `82c5cc74`, 2026-12-01).
+- [x] The live read (§8 step 6, §15.1); a records PR (B2w's records); the audit's B2 row and gap 5's
+      policy half closed.
+- [x] Feature branches and PRs; CI green; no attribution line.
 
 ## 13. Independent review (2026-11-30)
 
@@ -578,7 +580,8 @@ On the owner's « Yes, run the count », with B2-api at `69580a2a` (unmerged).
 
 ## 15. As built — B2w (2026-12-01)
 
-Branch `feat/b2w-privacy-text`, from `main` `60048331`, on the owner's « Yes, build B2w ». Not merged.
+Branch `feat/b2w-privacy-text`, from `main` `60048331`, on the owner's « Yes, build B2w ». Merged and read
+back on `myweli.com` (§15.1).
 
 **What ships:**
 - the policy's P1–P7 and `/suppression-compte`'s D1–D5 as §4 says, with decision 296's three changes
@@ -650,6 +653,34 @@ after each:
     the hour.
   - **Resend's retention of an e-mail code:** UNVERIFIED. The policy names Resend among the recipients.
 
-**Not done:** the merge, on the owner's word, outside any Apple review and any Google review of an app
-whose listing links these pages (§8 step 5; UNVERIFIED now, read at that moment). Merging deploys
-`myweli.com`. Then the live read (§8 step 6) and a records PR.
+**Then:** the merge, on the owner's word, outside any Apple review and any Google review of an app whose
+listing links these pages (§8 step 5). Merging deploys `myweli.com`. Then the live read (§8 step 6) and
+a records PR. All three done on 2026-12-01 (§15.1).
+
+### 15.1 Merged and read back on `myweli.com` (§8 steps 5–6, 2026-12-01)
+
+- **The merge:** #943, squashed as `82c5cc74` at 13:06:30 UTC on the owner's « Merge, none in review ».
+  - Its tree is the tested head's (`41095ef7`, tree `a5486ce1`). Its parent is `60048331`, the `main`
+    it was tested on. There is no attribution line, and 12 of 12 checks passed before the merge.
+  - The owner said no Apple or Google review was pending: that read is the owner's, from App Store
+    Connect and the Play Console, which this repository cannot see.
+  - The merge day is the date set in the PR (2026-12-01), so the date did not move again.
+- **The deploy:** `myweli.com` served « 1er décembre 2026 » from 13:10:16 UTC.
+- **The read, before and after:** both pages fetched raw with the same checks, the first time at
+  13:05 UTC as the control.
+  - **Before:** the old P7 sentence, « 30 novembre 2026 » and « Ces deux effacements » were present,
+    and every new sentence absent.
+  - **After:**
+    - P1, P2, P3, P6 and P7 on the policy and D1, D2 and D5 on `/suppression-compte`: present;
+    - the old sentences: gone;
+    - `dateModified` 2026-12-01 and « 1er décembre 2026 » on both pages;
+    - no `/pro` href, none of §4.3's phrases or patterns.
+  - **D5** renders « de vos avis, la trace » (raw `avis</strong>, la trace`). A first check stripped
+    the tags with a space and reported it absent; the raw page showed that was the checker's error.
+- **The production monitor** (run 46653629613, dispatched on `82c5cc74`) passed:
+  - the published registration claim matches the manifest;
+  - the privacy promises against `myweli.com`, 10 of 10.
+
+  `main`'s CI on the merge passed as well.
+- **The audit:** the B2 row is done, and gap 5's policy half is closed. The label half (the App Store
+  privacy label and Play's Data safety) stays with B3.
