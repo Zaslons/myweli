@@ -1,4 +1,4 @@
-- 🟡 **Registre : B2-api fusionné, déployé et relu après la première nuit ; la spec de B2 et le registre d’A5w consignés (documentation · 2026-12-01 — BACKLOG B0.10).** Branche `docs/records-b2-api`, depuis `main` `17b2c1ce`. Documentation seule : aucun code ne change, rien n’est construit ni déployé.
+- 🟢 **Registre : B2-api fusionné, déployé et relu après la première nuit ; la spec de B2 et le registre d’A5w consignés (documentation · 2026-12-01 — BACKLOG B0.10).** Branche `docs/records-b2-api`, depuis `main` `17b2c1ce`. Documentation seule : aucun code ne change, rien n’est construit ni déployé.
   - **Trois entrées passent au vert**, chacune avec sa fusion relue (l’arbre fusionné est celui de la tête testée, aucune ligne d’attribution) :
     - le registre d’A5w (#929, `4fabf073`) ;
     - la spec de B2 (#934, `605962a5`) ;
@@ -11,4 +11,4 @@
     - la ligne B2 de l’audit ;
     - l’index des specs ;
     - le journal de B0.10 dans le BACKLOG.
-  - **Reste :** la fusion de cette PR, sur le mot du propriétaire ; son entrée passe au vert dans le registre suivant. Ensuite B2w.
+  - **Fusionné** (#942, `60048331`, 2026-12-01 11:37 UTC) sur le « Yes, merge #942 » du propriétaire : l’arbre fusionné est celui de la tête testée, aucune ligne d’attribution ; la CI de `main` est passée. B2w a suivi (#943). Consigné par le registre de B2w.

@@ -1,4 +1,4 @@
-- 🟡 **MyWeli (client) et site, B2w : la politique de confidentialité et « Supprimer votre compte » disent ce que MyWeli fait des données d’un client (site · 2026-12-01 — BACKLOG B0.10, décisions 291 à 296 ; écart 5 de l’audit ; FR-AUTH-005, FR-NOTIF-001).** Branche `feat/b2w-privacy-text`, depuis `main` `60048331`. Spec : [consumer-privacy-truth.md](../../design/consumer-privacy-truth.md) §4 et §15.
+- 🟢 **MyWeli (client) et site, B2w : la politique de confidentialité et « Supprimer votre compte » disent ce que MyWeli fait des données d’un client (site · 2026-12-01 — BACKLOG B0.10, décisions 291 à 296 ; écart 5 de l’audit ; FR-AUTH-005, FR-NOTIF-001).** Branche `feat/b2w-privacy-text`, depuis `main` `60048331`. Spec : [consumer-privacy-truth.md](../../design/consumer-privacy-truth.md) §4 et §15.
   - **La politique dit maintenant :**
     - qu’une recherche met le texte saisi dans l’adresse que notre hébergeur journalise 30 jours, y compris celle d’un salon et de notre équipe ;
     - qu’un client peut avoir sa propre photo de profil, qu’aucun salon ni aucun autre client ne voit, et que l’ancienne est effacée quand il la change ;
@@ -14,6 +14,10 @@
     - chaque phrase est épinglée entière ;
     - les 90 jours et les deux jours sont liés aux constantes du serveur ;
     - 41 mutations ont été vues rouges.
-  - **Reste :**
-    - la fusion, sur le mot du propriétaire, hors de toute revue Apple ou Google en cours ; elle déploie myweli.com ;
-    - ensuite, la relecture en ligne et un registre.
+  - **Fusionné** (#943, `82c5cc74`, 2026-12-01 13:06 UTC) sur le « Merge, none in review » du propriétaire : l’arbre fusionné est celui de la tête testée, aucune ligne d’attribution. La date posée dans la PR est bien le jour de la fusion.
+  - **En ligne sur myweli.com depuis 13:10 UTC, et relu** (spec §15.1), avant et après, avec les mêmes contrôles :
+    - toutes les nouvelles phrases sont là, et les anciennes ont disparu ;
+    - « 1er décembre 2026 » apparaît sur les deux pages, sans aucun lien `/pro` ;
+    - la surveillance de production est passée, y compris les 10 promesses de confidentialité ;
+    - la CI de `main` est passée.
+  - **B2 est terminé :** la ligne B2 de l’audit et la moitié « politique » de son écart 5 sont fermées. La moitié « étiquettes des stores » revient à B3.
