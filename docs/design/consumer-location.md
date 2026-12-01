@@ -46,7 +46,11 @@ flow (`isLocationServiceEnabled` → `checkPermission` → `requestPermission` �
 commune on the phone (`locality_provider.dart:101-115`, the nearest centre, no
 distance limit) and only the commune's name is sent. The privacy policy says the
 same (`web/app/politique-confidentialite/page.tsx:181-188`). Pro's pin is sent,
-and published, by design.
+and published, by design. *B2w ([consumer-privacy-truth.md](consumer-privacy-truth.md)
+P7): « never leaves the phone » holds for MyWeli only. The map's tile requests show
+CARTO the area displayed, with the IP, and the policy now says so. The nearest
+commune's name goes in `?commune=`, so into the 30-day request logs; B3 weighs it for
+the labels.*
 
 **How the plugin behaves** (geolocator_android 5.1.1+1, geolocator_apple
 2.3.14, read in the pub cache):
@@ -359,7 +363,7 @@ records the person's tap, which can be tested, not the dialog.)
 - **Nothing new leaves the phone.** The client's position is still never sent
   (§0). The privacy policy's paragraph stays true as written; it is not edited.
 - **Play's Data safety and Apple's label** for the client app are unchanged by
-  this (location not collected: it never leaves the phone). B3 derives them
+  this (location not collected: it is never sent to MyWeli; CARTO sees the map's area, B2w P7). B3 derives them
   from the binary anyway.
 - No new dependency (`geolocator` already opens both Settings pages).
 

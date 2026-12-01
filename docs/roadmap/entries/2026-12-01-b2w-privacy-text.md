@@ -1,0 +1,19 @@
+- 🟡 **MyWeli (client) et site, B2w : la politique de confidentialité et « Supprimer votre compte » disent ce que MyWeli fait des données d’un client (site · 2026-12-01 — BACKLOG B0.10, décisions 291 à 296 ; écart 5 de l’audit ; FR-AUTH-005, FR-NOTIF-001).** Branche `feat/b2w-privacy-text`, depuis `main` `60048331`. Spec : [consumer-privacy-truth.md](../../design/consumer-privacy-truth.md) §4 et §15.
+  - **La politique dit maintenant :**
+    - qu’une recherche met le texte saisi dans l’adresse que notre hébergeur journalise 30 jours, y compris celle d’un salon et de notre équipe ;
+    - qu’un client peut avoir sa propre photo de profil, qu’aucun salon ni aucun autre client ne voit, et que l’ancienne est effacée quand il la change ;
+    - que les codes de connexion sont effacés au plus tard deux jours après, et que nous pouvons garder le jeton d’Apple pour révoquer l’autorisation ;
+    - ce qu’un avis montre, et qu’un signalement est gardé avec son motif ;
+    - l’historique des notifications, et que les notifications du navigateur sont celles des professionnels ;
+    - qu’aucun message n’est enregistré tant que l’envoi est coupé, et qu’il sera gardé 90 jours une fois l’envoi activé ;
+    - que la position d’un client ne nous est jamais transmise, mais que CARTO voit la zone de la carte.
+  - **« Supprimer votre compte »** nomme la photo de profil et Apple, dit que les traces d’un client partent avec un salon supprimé, et ajoute à ce qui est conservé le journal d’envoi, les notes du salon et les décisions de notre équipe (suspension, suppression, avis masqué).
+  - **La date des pages légales** passe au 1er décembre 2026, le jour de fusion prévu.
+  - **Relu par un regard indépendant** chargé de la réfuter : aucun bloquant, 5 points à corriger, tous pris. Trois phrases ont changé sur la réponse du propriétaire (décision 296).
+  - **Les tests :**
+    - chaque phrase est épinglée entière ;
+    - les 90 jours et les deux jours sont liés aux constantes du serveur ;
+    - 41 mutations ont été vues rouges.
+  - **Reste :**
+    - la fusion, sur le mot du propriétaire, hors de toute revue Apple ou Google en cours ; elle déploie myweli.com ;
+    - ensuite, la relecture en ligne et un registre.

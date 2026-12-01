@@ -97,7 +97,7 @@ what the code actually sends, for §5 step 6:
 | Name | Yes | Yes | No | Google/Apple credential |
 | Phone number | Yes | Yes | No | mandatory contact phone |
 | User ID | Yes | Yes | No | account id |
-| Precise location | **Consumer: No** — on-device only, never transmitted (policy: « Elle ne quitte jamais votre appareil ») · **Pro: Yes** — the salon pin | Pro: Yes | No | consumer « Près de moi » only centres the map; Pro « Utiliser ma position » sends the salon's latitude/longitude. *Corrected 2026-09-24: this row said « Yes » for both, citing « Près de moi », contradicting [play-store-forms.md](play-store-forms.md) §4.1 and the policy.* |
+| Precise location | **Consumer: No** — never sent to MyWeli; the map's tiles come from CARTO, which sees the area shown (policy since B2w: « Les coordonnées d’un client ne nous sont jamais transmises, et nous n’en conservons aucune ») · **Pro: Yes** — the salon pin | Pro: Yes | No | consumer « Près de moi » only centres the map; Pro « Utiliser ma position » sends the salon's latitude/longitude. *Corrected 2026-09-24: this row said « Yes » for both, citing « Près de moi », contradicting [play-store-forms.md](play-store-forms.md) §4.1 and the policy. B2w ([consumer-privacy-truth.md](consumer-privacy-truth.md) P7): the quoted sentence replaced; « No » stays, since Apple counts only data kept beyond serving the request (INFERRED from Apple's definition; B3 re-reads it).* |
 | Photos | Yes | Yes | No | salon gallery, review photos, deposit screenshot |
 | Purchase history | **No** | — | — | MyWeli holds no funds (PRD OQ-1) |
 | Usage / diagnostics — **crash data** | **Yes** | **No** | No | `sentry_flutter` (`main.dart`), only when a mobile DSN is defined |

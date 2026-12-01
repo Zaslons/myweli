@@ -163,9 +163,22 @@ export function legalRoute(slug: string): LegalRoute {
 /// the manifest's `legalUpdatedAtWhenPending` are set again, together, in its
 /// last commit. B2 (the consumer-app audit) also changes the policy: whichever
 /// merges second rebases and sets the date again.
+///
+/// **Bumped 2026-12-01** (BACKLOG B0.10, B2w, decisions 291–295,
+/// docs/design/consumer-privacy-truth.md §4): the policy says what MyWeli does
+/// with a client's data — the search text in the request logs, a client's own
+/// profile photo and the old one erased, sign-in codes erased within two days,
+/// Apple's token, what a review shows, the notification history, no message
+/// logged while sending is off and 90 days once on, CARTO seeing the map's
+/// area; `/suppression-compte` names the profile photos, Apple, what goes with
+/// a deleted salon, the message log, the salon's notes and our team's
+/// decisions. True since B2-api's deploy (2026-11-30, that spec §14.3).
+/// **This date is the merge day**: if the PR merges later, `iso`, `label` and
+/// the manifest's `legalUpdatedAtWhenPending` are set again, together, in its
+/// last commit.
 export const LEGAL_UPDATED_AT = {
-  iso: '2026-11-30',
-  label: '30 novembre 2026',
+  iso: '2026-12-01',
+  label: '1er décembre 2026',
 } as const;
 
 export const COMPANY = {
