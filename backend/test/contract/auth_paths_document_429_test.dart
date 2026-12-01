@@ -34,11 +34,11 @@ void main() {
       final item = paths[path] as YamlMap?;
       expect(item, isNotNull, reason: path);
       final responses = (item!['post'] as YamlMap)['responses'] as YamlMap;
-      expect(
-        responses.keys.map((k) => k.toString()).toSet(),
-        {'204', '400', '405'},
-        reason: path,
-      );
+      expect(responses.keys.map((k) => k.toString()).toSet(), {
+        '204',
+        '400',
+        '405',
+      }, reason: path);
       expect(limited, isNot(contains(path)));
     }
   });
