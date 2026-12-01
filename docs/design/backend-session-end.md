@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Module** | Backend auth (`backend/lib/src/db/refresh_exchange.dart`, the three auth repositories, new logout routes, the maintenance tick, the front door's IP limit); the four clients' sign-out (MyWeli, MyWeli Pro, the website's two BFFs, the admin console) |
-| **Status** | **Draft 2026-12-01, for the owner's approval.** Written on the owner's « Start F3 first » (decision 305: F3 first, security). Read once by an independent security reviewer told to refute it: 2 blockers, 13 should-fix and about 15 nits, all taken in or answered (§13). Nothing built; §11's eight questions are open |
+| **Status** | **Approved 2026-12-01: the owner answered §11's eight questions « Approve as recommended », decisions 306–313.** Written the same day on the owner's « Start F3 first » (decision 305). Read once by an independent security reviewer told to refute it: 2 blockers, 13 should-fix and about 15 nits, all taken in or answered (§13). Nothing built. Next, each on the owner's word: the read-only count (§7 step 2), then the backend PR |
 | **Owner** | the project owner: the answers, each merge, the production deploy |
 | **Last updated** | 2026-12-01 |
 | **PRD ref / phase** | Security model (BACKEND.md §3.1, threats T4, T17, T71) · V1 |
@@ -356,6 +356,10 @@ The full backend suite runs with Postgres, and both twins get the same tests.
 
 ## 11. Questions for the owner (each with a recommendation)
 
+**Answered 2026-12-01: « Approve as recommended »**, decisions 306 (Q1: 90 days), 307 (Q2: 1 year), 308 (Q3:
+Pro 30 days and 1 year), 309 (Q4: admin 30 minutes and 12 hours), 310 (Q5: yes to all three), 311 (Q6:
+yes), 312 (Q7: from the first night) and 313 (Q8: the backend first).
+
 1. **MyWeli (client) — the idle limit** (no refresh at all for that long, so sign in again)?
    *Recommended: 90 days.* The website's cookie already caps it at 30 days there.
 2. **MyWeli (client) — the absolute limit?** *Recommended: 1 year.*
@@ -374,7 +378,7 @@ The full backend suite runs with Postgres, and both twins get the same tests.
 
 ## 12. Definition of done
 
-- [ ] Answers recorded as decisions; this spec → Approved.
+- [x] Answers recorded as decisions 306–313; this spec → Approved (2026-12-01).
 - [ ] The pre-merge count read; no phone-only account with a live session, or the owner's decision.
 - [ ] Backend PR: §6's tests green and each watched red; analyze 0; format; the full suite with
       Postgres; contract; BACKEND.md §3.1 and §7; reviewed; merged; deployed; read back after the

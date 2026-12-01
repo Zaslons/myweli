@@ -9,10 +9,12 @@
     - un bannissement qui déconnecte ;
     - une purge chaque nuit, avec les autres.
   - **Relu par un regard indépendant** chargé de la réfuter : 2 bloquants et 13 points à corriger, tous pris en compte (§13). Le plus important : l’expiration ne coupe que les jetons non utilisés, pour qu’un jeton volé et réutilisé révoque toujours la session du voleur.
-  - **Huit questions** attendent le propriétaire (§11) :
-    - les durées : 90 jours d’inactivité et 1 an au plus pour l’app client ; 30 jours et 1 an pour MyWeli Pro ; 30 minutes et 12 heures pour la console d’administration ;
-    - le bannissement qui déconnecte et efface les appareils ;
+  - **Les huit questions sont tranchées** le même jour, « Approve as recommended » (décisions 306 à 313) :
+    - l’app client : 90 jours d’inactivité, 1 an au plus ;
+    - MyWeli Pro : 30 jours, 1 an au plus ;
+    - la console d’administration : 30 minutes, 12 heures au plus ;
+    - un bannissement met fin aux sessions et aux appareils, et le serveur refuse un client banni ou un administrateur désactivé ;
     - la déconnexion hors de la limite par adresse IP ;
     - la purge dès la première nuit ;
-    - l’ordre des PR.
-  - Rien n’est construit. Ensuite, chacun sur le mot du propriétaire : la PR du serveur (avec un comptage en lecture seule avant la fusion, qui s’arrête si un compte ne peut se reconnecter que par téléphone), son déploiement, puis le site, les apps et la console.
+    - le serveur d’abord.
+  - Rien n’est construit. Ensuite, chacun sur le mot du propriétaire : la fusion de cette spec, le comptage en lecture seule (qui s’arrête si un compte ne peut se reconnecter que par téléphone), la PR du serveur et son déploiement, puis le site, les apps et la console.
