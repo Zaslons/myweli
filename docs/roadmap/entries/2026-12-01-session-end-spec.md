@@ -1,0 +1,18 @@
+- 🟡 **Serveur, F3 : une session se termine — la spec, avant tout code (sécurité · 2026-12-01 — BACKLOG B0.10, décision 305).** Branche `docs/f3-session-end-spec`, depuis `main` `38269fe9`. Spec : [backend-session-end.md](../../design/backend-session-end.md).
+  - **Pourquoi :** aujourd’hui, une session MyWeli ne se termine jamais, sauf à la suppression du compte :
+    - les jetons de session n’expirent pas, et les anciens ne sont jamais effacés ;
+    - « Déconnexion » vide le téléphone ou les cookies, mais ne prévient pas le serveur : un jeton copié avant reste valable ;
+    - un client banni garde la session qu’il avait.
+  - **Ce que la spec prévoit,** pour les clients, MyWeli Pro et la console d’administration :
+    - une durée d’inactivité et une durée maximale par session ;
+    - une route de déconnexion qui révoque toute la session, appelée par chaque app et par le site avant de vider leur état ;
+    - un bannissement qui déconnecte ;
+    - une purge chaque nuit, avec les autres.
+  - **Relu par un regard indépendant** chargé de la réfuter : 2 bloquants et 13 points à corriger, tous pris en compte (§13). Le plus important : l’expiration ne coupe que les jetons non utilisés, pour qu’un jeton volé et réutilisé révoque toujours la session du voleur.
+  - **Huit questions** attendent le propriétaire (§11) :
+    - les durées : 90 jours d’inactivité et 1 an au plus pour l’app client ; 30 jours et 1 an pour MyWeli Pro ; 30 minutes et 12 heures pour la console d’administration ;
+    - le bannissement qui déconnecte et efface les appareils ;
+    - la déconnexion hors de la limite par adresse IP ;
+    - la purge dès la première nuit ;
+    - l’ordre des PR.
+  - Rien n’est construit. Ensuite, chacun sur le mot du propriétaire : la PR du serveur (avec un comptage en lecture seule avant la fusion, qui s’arrête si un compte ne peut se reconnecter que par téléphone), son déploiement, puis le site, les apps et la console.
