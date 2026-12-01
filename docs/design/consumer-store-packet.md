@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Module** | Store release, MyWeli (client) `com.myweli.app`. Docs: a new `app-store-forms-client.md`, [play-store-forms.md](play-store-forms.md) §8 rewritten. Code: the client iOS target drops iPad (decision 162). Tests: guards like Pro's |
-| **Status** | **Draft 2026-12-01, for the owner's approval.** Written on the owner's « Start B3 », with « Spec, then two PRs », « iPhone only » (decision 162) and « 0.0.x, rename the record » (decision 163). Read once by an independent reviewer told to refute it: 2 blockers, 13 should-fix and about 20 nits, all taken in or answered (§14). Nothing built; §12's nine questions are open, and **Q1 blocks the review notes** |
+| **Status** | **Approved 2026-12-01: the owner answered §12's nine questions « Approve as recommended », decisions 297–305.** Written the same day on the owner's « Start B3 », with « Spec, then two PRs », « iPhone only » (decision 162) and « 0.0.x, rename the record » (decision 163). Read once by an independent reviewer told to refute it: 2 blockers, 13 should-fix and about 20 nits, all taken in or answered (§14). Nothing built. **Decision 297 (the phone step) and 301 (a client review account) each need their own spec first;** the App Store notes are paste-ready only after 297 |
 | **Owner** | the project owner: the answers (§12), each merge, and every console entry (later, Track C) |
 | **Last updated** | 2026-12-01 |
 | **PRD ref / phase** | Store release of the V1 client app · V1 |
@@ -311,7 +311,7 @@ is accepted.
 
 | Apple type | Collected | Purpose | What |
 |---|---|---|---|
-| Location → Coarse Location | §12 Q4 | App Functionality | the commune chosen from the position stays 30 days in the request logs, without the account; CARTO receives the map's area |
+| Location → Coarse Location | yes (decision 300) | App Functionality | the commune chosen from the position stays 30 days in the request logs, without the account; CARTO receives the map's area |
 | Search History | yes | App Functionality | the search text, 30 days in the request logs, sent without the account (§3.1) |
 | Diagnostics → Crash Data | yes | App Functionality | Sentry. « Not linked » rests on Pro's reasoning: `beforeSend` and no `setUser`. It holds for events from Dart; native events are UNVERIFIED (§3.1, §11). The same holds for Pro's published label |
 | Diagnostics → Performance Data | yes | App Functionality | Sentry's app-hang events, same reasoning |
@@ -337,8 +337,8 @@ is accepted.
 
 | Field | Answer | Why |
 |---|---|---|
-| Sign-in required | §12 Q5: **checked**, with the client review account, if there is one; unchecked otherwise | Pro checked it, with its demo account (app-store-forms §8) |
-| User name, password | the review account's address and fixed code (§12 Q5) | — |
+| Sign-in required | **checked**, with the client review account (decision 301) | Pro checked it, with its demo account (app-store-forms §8) |
+| User name, password | the review account's address and fixed code (decision 301) | — |
 | Contact (name, phone, e-mail) | the owner's, as Pro | — |
 | Notes | below | — |
 
@@ -458,7 +458,7 @@ The principles are Pro's §4:
 | Personal info → Phone number | required | App functionality · Account management | the phone step (§3.5) |
 | Financial info → Purchase history | required | App functionality | the bookings |
 | Financial info → Other financial info | optional | App functionality | the deposit proof's content (§4.5) |
-| Location → Approximate location | optional | App functionality | §12 Q4, as §4.5 |
+| Location → Approximate location | optional | App functionality | decision 300, as §4.5 |
 | Photos and videos → Photos | optional | App functionality | avatar, review photos, deposit proof |
 | App activity → In-app search history | optional | App functionality | §4.5 |
 | App activity → Other user-generated content | optional | App functionality | reviews, notes, report reasons |
@@ -515,8 +515,13 @@ Each has its own roadmap entry, a records follow-up, and the owner's merge. Neit
 ## 7. Rollout
 
 1. This spec: independent review (done, §14), the owner's answers (§12), merge.
-2. Q1's own spec and PR, if the owner chooses a code change. Q5 and Q6's own spec, if the owner
-   chooses a review account or salon.
+2. **Two specs of their own, each on the owner's word:**
+   - decision 297: the salon sees the phone the client gave, on that client's bookings, marked not
+     verified (backend, MyWeli Pro, the policy's sentence);
+   - decision 301: a client review account with a fixed code, through Pro's demo seam (backend, a
+     deploy).
+
+   And the policy's coarse-location sentence (decision 300), in a web text PR with the legal date.
 3. PR 1, then PR 2, each reviewed and merged on the owner's word.
 4. **Later, Track C, on the owner's « yes » at each step:**
    - after decision 164's salons, the client IPA and AAB built from `main`;
@@ -649,6 +654,9 @@ these do. The phone step, the largest, is §3.5 and §12 Q1.
 
 ## 12. Questions for the owner (each with a recommendation)
 
+**Answered 2026-12-01: « Approve as recommended »** — decisions 297 (Q1, (a)), 298 (Q2), 299 (Q3), 300
+(Q4, (a)), 301 (Q5, (a)), 302 (Q6, (a)), 303 (Q7), 304 (Q8), 305 (Q9).
+
 1. **The phone step (§3.5) — blocking.** The app requires a number « so the salon can contact you »,
    but no salon receives it.
    - **(a)** The salon sees the number the client gave, on that client's bookings only, marked as not
@@ -702,8 +710,9 @@ these do. The phone step, the largest, is §3.5 and §12 Q1.
 
 ## 13. Definition of done
 
-- [ ] The owner's answers (§12), recorded as decisions; this spec → Approved.
-- [ ] Q1 settled, and its PR merged if it needs one, before PR 1's notes are marked paste-ready.
+- [x] The owner's answers (§12), recorded as decisions 297–305; this spec → Approved (2026-12-01).
+- [ ] Decision 297's spec and PR merged, and 301's review account deployed, before PR 1's notes are
+      marked paste-ready; decision 300's policy sentence live before the label is entered.
 - [ ] PR 1: the packet, iPhone only, §9.1's guards each watched red; analyze 0; reviewed; merged.
 - [ ] PR 2: §8 rewritten, §9.2's guards watched red; reviewed; merged.
 - [ ] mobile-store-submission §4 and the audit's B3 row, gap 4's packet half and gap 5's label half

@@ -18,4 +18,11 @@
     - le bouton du profil n’a ni libellé ni info-bulle ;
     - deux permissions biométriques arrivent par une bibliothèque.
   - **Relu par un regard indépendant** chargé de la réfuter : 2 bloquants et 13 points à corriger, tous pris en compte (§14).
-  - **Rien n’est saisi dans une console,** et rien n’est construit. Neuf questions attendent le propriétaire (§12).
+  - **Les neuf questions sont tranchées** le même jour, « Approve as recommended » (décisions 297 à 305) :
+    - le salon verra le numéro donné par le client, sur ses rendez-vous, marqué non vérifié (décision 297) ;
+    - un compte de revue client à code fixe (décision 301) ;
+    - un vrai salon public pour la revue ;
+    - la position approximative déclarée, sans lien au compte, avec une phrase de la politique ;
+    - les textes de la fiche tels qu’écrits, la catégorie « Style de vie », tous les pays, 18 ans et plus ;
+    - quatre des neuf défauts deviennent de petites PR après B3.
+  - **Rien n’est saisi dans une console,** et rien n’est construit. Ensuite, chacun sur le mot du propriétaire : la fusion de cette spec, la spec du numéro (297), celle du compte de revue (301), puis les deux dossiers.
