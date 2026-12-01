@@ -107,6 +107,11 @@ export default function Page() {
       <H2>Ce qui est supprimé</H2>
       <Ul>
         <Li>votre profil et vos identifiants de connexion&nbsp;;</Li>
+        <Li>
+          votre autorisation «&nbsp;Continuer avec Apple&nbsp;», si vous
+          l’utilisiez&nbsp;: si nous en avons gardé le jeton, nous demandons à
+          Apple de la révoquer&nbsp;;
+        </Li>
         <Li>vos favoris&nbsp;;</Li>
         <Li>
           vos préférences et votre historique de notifications&nbsp;;
@@ -118,11 +123,15 @@ export default function Page() {
         <Li>les signalements d’avis que vous avez déposés&nbsp;;</Li>
         <Li>vos codes de connexion et toutes vos sessions&nbsp;;</Li>
         <Li>
+          votre photo de profil, et celles que vous aviez ajoutées avant
+          elle&nbsp;;
+        </Li>
+        <Li>
           les photos que vous aviez jointes à vos avis — leur adresse contenait
           votre identifiant&nbsp;;
         </Li>
         <Li>
-          les captures d’écran d’acompte que vous aviez transmises. Ces deux
+          les captures d’écran d’acompte que vous aviez transmises. Ces trois
           effacements de fichiers sont effectués <strong>au mieux</strong>&nbsp;:
           si notre stockage est indisponible à cet instant précis, la suppression
           de votre compte aboutit quand même, et un fichier peut subsister.
@@ -151,13 +160,21 @@ export default function Page() {
           votre compte, et son nom et son téléphone sont effacés.
         </Li>
       </Ul>
+      <P>
+        Ces traces restent tant que le salon existe&nbsp;: si un salon est
+        supprimé, vos rendez-vous, vos avis et votre fiche chez lui le sont avec
+        lui.
+      </P>
 
       <H2>Ce qui est conservé, et pourquoi</H2>
       <Ul>
         <Li>
           <strong>Le journal d’envoi</strong> de nos SMS et messages WhatsApp
-          transactionnels. Il est indexé par numéro de téléphone et non par
-          compte&nbsp;; les numéros étant réattribués, l’effacer par compte
+          transactionnels. Tant que l’envoi est désactivé, comme aujourd’hui,
+          rien n’y est inscrit. Une fois activé, chaque message que nous tentons
+          d’envoyer y restera 90&nbsp;jours, même après la suppression de votre
+          compte&nbsp;: le journal est indexé par numéro de téléphone et non par
+          compte, et les numéros étant réattribués, l’effacer par compte
           reviendrait à effacer l’historique de quelqu’un d’autre.
         </Li>
         <Li>
@@ -169,7 +186,17 @@ export default function Page() {
           <strong>Les étiquettes et notes qu’un salon a écrites</strong> sur sa
           fiche client. Elles lui appartiennent — c’est son carnet — et restent
           attachées à une fiche désormais anonyme, sans votre nom ni votre
-          téléphone.
+          téléphone, jusqu’à ce que le salon les efface ou que le salon lui-même
+          soit supprimé.
+        </Li>
+        <Li>
+          <strong>
+            Si notre équipe a suspendu ou supprimé votre compte, ou masqué l’un
+            de vos avis
+          </strong>
+          , la trace de cette décision et le motif écrit qu’elle a pu y joindre,
+          dans notre journal interne. Aucune durée de conservation n’est fixée à
+          ce jour.
         </Li>
       </Ul>
 

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Module** | web: the text of `web/app/politique-confidentialite/page.tsx` and `web/app/suppression-compte/page.tsx`, the shared date (`web/lib/legal.ts`, `infra/legal/registration-manifest.json`). Backend: three small changes so the text can be short and true (§3): the message log, a replaced profile photo, expired sign-in codes |
-| **Status** | **Approved 2026-11-30: the owner answered Q1–Q5 « Approve as recommended », decisions 291–295 (§11)**, and merged the same day (#934, `605962a5`). Written on the owner's « Yes, start B2 » (audit §7, Track B). Read once by an independent reviewer told to refute it: 1 blocker, 12 should-fix and 5 nits, all taken in (§13). **B2-api built 2026-11-30** on the owner's « Yes, build B2-api » (§14). **§8 step 3's read-only count read 2026-11-30 15:08 UTC** on the owner's « Yes, run the count » (§14.2): 40 unsent message rows, none ever sent; 61 expired e-mail codes. **B2-api merged** (#939, `27d37ecf`) **and deployed 2026-11-30** (`myweli-api-00068-h28`), **read back after the deploy and after the first night** (§14.3): 0 message rows, 0 sign-in codes left. Next, on the owner's word: B2w (§8 step 5) |
+| **Status** | **Approved 2026-11-30: the owner answered Q1–Q5 « Approve as recommended », decisions 291–295 (§11)**, and merged the same day (#934, `605962a5`). Written on the owner's « Yes, start B2 » (audit §7, Track B). Read once by an independent reviewer told to refute it: 1 blocker, 12 should-fix and 5 nits, all taken in (§13). **B2-api built 2026-11-30** on the owner's « Yes, build B2-api » (§14). **§8 step 3's read-only count read 2026-11-30 15:08 UTC** on the owner's « Yes, run the count » (§14.2): 40 unsent message rows, none ever sent; 61 expired e-mail codes. **B2-api merged** (#939, `27d37ecf`) **and deployed 2026-11-30** (`myweli-api-00068-h28`), **read back after the deploy and after the first night** (§14.3): 0 message rows, 0 sign-in codes left. **B2w built 2026-12-01** on the owner's « Yes, build B2w » (§15): reviewed, three wordings changed on the owner's answer (decision 296); not merged. Next, on the owner's word: its merge, outside any Apple or Google review, then the live read (§8 steps 5–6) |
 | **Owner** | the project owner: the answers, each merge (the web one deploys `myweli.com`), the backend deploy, and the read-only production reads |
 | **Last updated** | 2026-12-01 |
 | **PRD ref / phase** | FR-AUTH-005 [V1] (account deletion), FR-NOTIF-001 (the message log) · V1 |
@@ -188,6 +188,8 @@ different answer changes the sentence named with it.
 **P1. « Journaux de requêtes »** — a sentence after « … est celle de Cloudflare, pas la vôtre. » (`:93`) (F6)
 > Après : « Quand vous faites une recherche, ou qu’un salon cherche dans sa liste de clients, l’adresse demandée contient le texte saisi, qui peut être un nom ou un numéro de téléphone. »
 
+*Changed by decision 296 (2026-12-01, B2w's review):* « Quand vous faites une recherche, qu’un salon cherche dans sa liste de clients ou que notre équipe cherche un compte, l’adresse demandée contient le texte saisi, qui peut être un nom, un numéro de téléphone ou une adresse e-mail. » Our admin console's `GET /admin/users?q=` matches a name, a phone or an e-mail (`postgres_auth_repository.dart:695-696`).
+
 **P2. « Votre identité »** (`:118-121`, replaced whole) (F1, F2; Q2)
 > Avant : « Votre identité — nom, téléphone, adresse e-mail, et la photo de profil transmise par Google si vous vous connectez ainsi. Elles servent à créer et sécuriser votre compte. »
 >
@@ -201,6 +203,7 @@ A Pro has no profile photo (F1), hence « Un compte client »; « aucun salon ni
 > Avant : « … conservés sous forme d’empreinte irréversible, jamais en clair, et valables cinq minutes. »
 >
 > Après : « … conservés sous forme d’empreinte irréversible, jamais en clair, et valables cinq minutes. Chaque code est ensuite effacé au plus tard deux jours après, avec l’adresse e-mail ou le numéro auquel il a été envoyé. Si vous vous connectez avec Apple, nous gardons aussi le jeton qu’Apple nous remet, pour lui demander de révoquer votre autorisation quand vous supprimez votre compte. »
+*Changed by decision 296:* « … nous pouvons aussi garder le jeton qu’Apple nous remet, … » — a token is kept only when Apple's exchange gives one (`apple_tokens.dart`), and only since B0.12; D1 already says « si nous en avons gardé le jeton ».
 
 **P4. « Vos avis »** (`:141-142`) (F8) — « publiés » rather than « sur la page du salon »: the page does not show the service, the public data does
 > Après : « **Vos avis** — votre nom d’affichage, votre note, votre texte et vos photos, publiés avec leur date, la prestation, la personne qui s’est occupée de vous et la mention «&nbsp;Réservation vérifiée&nbsp;». Si vous signalez un avis, nous gardons votre signalement, avec le motif que vous indiquez, pour l’examiner. »
@@ -253,6 +256,7 @@ The sentence states the behaviour, not a moment: during the switch the old revis
 
 **D5. « Ce qui est conservé », a fourth item** (F10; Q5)
 > « **Si notre équipe a suspendu votre compte, ou l’a supprimé à votre demande**, la trace de cette décision et le motif écrit qu’elle a pu y joindre, dans notre journal interne. Aucune durée de conservation n’est fixée à ce jour. »
+*Changed by decision 296:* « **Si notre équipe a suspendu ou supprimé votre compte, ou masqué l’un de vos avis**, la trace de cette décision … » — an admin erase needs no request (`admin_user_service.dart` `erase`), and `review.hide` keeps its reason in the same log (`moderation_service.dart`).
 
 The FAQ, the callouts and the professional paragraph do not change. The FAQ's « sans vous identifier »
 (`:50`) stays: the booking keeps an account id whose account no longer exists (INFERRED harmless; B3
@@ -401,7 +405,7 @@ not taken.
       tick: no `outbound_messages` row created after the new revision took the traffic (§14.2, §14.3).
 - [ ] B2w: §7's tests green and each watched red; the five pages' bans; typecheck, lint, `next build`;
       e2e `legal` and `store-linked-pages`; axe; the date in the last commit; reviewed; merged on the
-      owner's word, outside the review windows.
+      owner's word, outside the review windows. **All but the merge done 2026-12-01 (§15).**
 - [ ] The live read (§8 step 6); a records PR; the audit's B2 row and gap 5's policy half closed.
 - [ ] Feature branches and PRs; CI green; no attribution line.
 
@@ -571,3 +575,81 @@ On the owner's « Yes, run the count », with B2-api at `69580a2a` (unmerged).
     deletes an expired code.
 - **What is not changed:** a nightly prune failure is still seen by nobody (§9's residual row, §10).
   B2w is next, on the owner's word, outside any Apple or Google review (§8 step 5).
+
+## 15. As built — B2w (2026-12-01)
+
+Branch `feat/b2w-privacy-text`, from `main` `60048331`, on the owner's « Yes, build B2w ». Not merged.
+
+**What ships:**
+- the policy's P1–P7 and `/suppression-compte`'s D1–D5 as §4 says, with decision 296's three changes
+  (P1, P3, D5);
+- `LEGAL_UPDATED_AT` and the manifest's `legalUpdatedAtWhenPending` at 2026-12-01, « 1er décembre
+  2026 », in the last commit (§6), with its « Bumped » note;
+- notes in [mobile-store-submission.md](mobile-store-submission.md) (the quoted location sentence) and
+  [consumer-location.md](consumer-location.md) (« never leaves the phone » holds for MyWeli only).
+
+**The tests** (`web/tests/legal.test.tsx`, describe « B2 »):
+- each sentence is pinned **whole**, as approved. The review showed that a fragment stays green with a
+  dropped or negated middle, so a wording change now turns the test red on purpose.
+- « 90 jours » is read from `kOutboundMessageRetention`.
+- « au plus tard deux jours » is tied to three things:
+  - `kExpiredCodeGrace` (1 day);
+  - the daily `30 3 * * *` job in `infra/gcp/99-scheduler-jobs.sh`;
+  - every code table the migrations leave standing being in `kSignInCodeTables`.
+- « aucun salon ni aucun autre client ne la voit » is pinned two ways:
+  - to the eight backend files that touch the photo;
+  - to the contract's readers of `User` (`/me`, `/me/email/otp/verify`, `/admin/users`, `AuthSession`).
+
+  **Blind spot:** a salon-facing route that returns one of those files' whole user DTO adds no file.
+- the date's label must be its iso in French, and the date has a floor at 2026-12-01.
+
+**Watched red:** 41 mutations, each turning its own test red, on committed code with a clean tree
+after each:
+- each of P1–P7 and D1–D5 dropped, restored or negated (among them P1 negated, « au mieux » dropped,
+  « la personne qui s’est occupée de vous » dropped, « avec votre adresse IP » dropped, a space
+  before D5's comma, D4's end dropped, the profile-photo item dropped);
+- « aujourd’hui » moved above « Nos messages »;
+- a ninth backend file reading `avatar_url`;
+- `User` returned under a Pro path;
+- the grace at 2 days;
+- a code table left out of the prune;
+- a weekly tick;
+- a new code table;
+- the retention at 30;
+- `iso` moved without its label;
+- the date reverted;
+- decision 296's three sentences put back as first approved, and P1's e-mail dropped. Each ran
+  beside an unmutated control that stayed green: a first run had used an unbalanced `-t` pattern,
+  so vitest exited with an error and printed no test line, and those « reds » were discarded.
+
+**Checks** (on the final text):
+- typecheck 0 and lint clean;
+- the full web unit suite, 3717 passed and 1 skipped;
+- `next build`, inside the e2e run;
+- e2e `legal` and `store-linked-pages`, 45 of 45;
+- axe on every public route.
+
+**Independent review** (told to refute it): no blocker, 5 should-fix, and nits.
+- **Taken:**
+  - the whole-sentence pins;
+  - the label test;
+  - the photo-reader and contract pins;
+  - the prune's schedule and tables;
+  - the mutation record (here);
+  - the two doc notes;
+  - three wordings, on the owner's answer (decision 296).
+- **Not taken, each recorded:**
+  - **P4 and the public review ids:** the public review list returns `userId` and `appointmentId`. That
+    is §10's « Public review ids » follow-up, its own small spec; P4 lists what a review shows.
+  - **The 30-day request logs on `/suppression-compte`:** decision 296; the policy says it.
+  - **Photos replaced before B2-api's deploy:** they were never erased, and stay until the account's
+    deletion. Q2 said few or none, and the count is UNVERIFIED.
+  - **« Près de moi »:** it sends the nearest commune's name in `?commune=`, so into the 30-day logs.
+    For B3's labels (consumer-location.md now says so).
+  - **A message row can live about 91 days:** the prune runs nightly, so « 90 jours » is the rule, not
+    the hour.
+  - **Resend's retention of an e-mail code:** UNVERIFIED. The policy names Resend among the recipients.
+
+**Not done:** the merge, on the owner's word, outside any Apple review and any Google review of an app
+whose listing links these pages (§8 step 5; UNVERIFIED now, read at that moment). Merging deploys
+`myweli.com`. Then the live read (§8 step 6) and a records PR.

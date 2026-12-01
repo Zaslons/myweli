@@ -90,8 +90,12 @@ export default function Page() {
           serveur. Notre hébergeur, Google Cloud, enregistre ensuite pour chaque
           appel la date, l’adresse de la page demandée, le code de réponse et le
           navigateur ou l’application utilisée&nbsp;; l’adresse IP qu’il voit
-          est celle de Cloudflare, pas la vôtre. Ces journaux servent au
-          diagnostic et à la sécurité, et sont supprimés automatiquement au bout
+          est celle de Cloudflare, pas la vôtre. Quand vous faites une
+          recherche, qu’un salon cherche dans sa liste de clients ou que notre
+          équipe cherche un compte, l’adresse demandée contient le texte saisi,
+          qui peut être un nom, un numéro de téléphone ou une adresse e-mail.
+          Ces journaux servent au diagnostic et à la sécurité, et
+          sont supprimés automatiquement au bout
           de <strong>30 jours</strong>. Pour limiter les tentatives de connexion
           répétées, notre serveur lit aussi l’adresse IP que Cloudflare lui
           transmet&nbsp;: il n’en conserve qu’une empreinte, jamais l’adresse en
@@ -116,14 +120,26 @@ export default function Page() {
 
       <H2>Les données que nous traitons</H2>
       <P>
-        <strong>Votre identité</strong> — nom, téléphone, adresse e-mail, et la
-        photo de profil transmise par Google si vous vous connectez ainsi. Elles
-        servent à créer et sécuriser votre compte.
+        <strong>Votre identité</strong> — nom, téléphone et adresse e-mail. Un
+        compte client peut aussi avoir une photo de profil&nbsp;: celle que vous
+        ajoutez dans l’application ou, si vous vous connectez avec Google, celle
+        de votre compte Google, dont nous gardons seulement le lien. Une photo
+        que vous ajoutez est enregistrée à une adresse web publique mais
+        difficile à deviner&nbsp;; aucun salon ni aucun autre client ne la voit.
+        Si vous la changez, nous effaçons l’ancienne, au mieux&nbsp;: si notre
+        stockage est indisponible à cet instant, elle peut subsister jusqu’à la
+        suppression de votre compte. Ces informations servent à créer et
+        sécuriser votre compte.
       </P>
       <P>
         <strong>Votre connexion</strong> — l’identifiant technique fourni par
         Google ou Apple, et les codes à usage unique — conservés sous forme
         d’empreinte irréversible, jamais en clair, et valables cinq minutes.
+        Chaque code est ensuite effacé au plus tard deux jours après, avec
+        l’adresse e-mail ou le numéro auquel il a été envoyé. Si vous vous
+        connectez avec Apple, nous pouvons aussi garder le jeton qu’Apple nous
+        remet, pour lui demander de révoquer votre autorisation quand vous
+        supprimez votre compte.
       </P>
       <P>
         <strong>Vos rendez-vous</strong> — date, salon, prestations, montants, et
@@ -139,7 +155,10 @@ export default function Page() {
       </P>
       <P>
         <strong>Vos avis</strong> — votre nom d’affichage, votre note, votre texte
-        et vos photos, publiés sur la page du salon.
+        et vos photos, publiés avec leur date, la prestation, la personne qui
+        s’est occupée de vous et la mention «&nbsp;Réservation vérifiée&nbsp;».
+        Si vous signalez un avis, nous gardons votre signalement, avec le motif
+        que vous indiquez, pour l’examiner.
       </P>
       <P>
         <strong>Votre fiche chez le salon</strong> — nom, téléphone, historique de
@@ -148,15 +167,19 @@ export default function Page() {
       </P>
       <P>
         <strong>Vos notifications</strong> — l’identifiant technique de votre
-        appareil et vos préférences, pour vous prévenir d’un rendez-vous. Si vous
-        autorisez les notifications dans votre navigateur, il reçoit un
+        appareil, vos préférences, et l’historique des notifications sur vos
+        rendez-vous, que vous retrouvez dans MyWeli. Si vous êtes professionnel
+        et autorisez les notifications dans votre navigateur, il reçoit un
         identifiant de notification (Firebase Cloud Messaging), supprimé quand
         vous les coupez ou vous déconnectez.
       </P>
       <P>
-        <strong>Nos messages</strong> — le numéro destinataire et le contenu des
-        SMS et messages WhatsApp transactionnels que nous envoyons, comme preuve
-        d’envoi et pour le support.
+        <strong>Nos messages</strong> — aucun SMS ni message WhatsApp n’est
+        envoyé aujourd’hui (voir plus bas), et nous n’enregistrons rien tant que
+        l’envoi est désactivé. Quand il sera activé, nous garderons, pour chaque
+        message transactionnel que nous tentons d’envoyer, le numéro
+        destinataire et son contenu, pendant 90&nbsp;jours, comme preuve d’envoi
+        et pour le support.
       </P>
       <P>
         <strong>Si vous êtes professionnel</strong>, vous nous transmettez en
@@ -180,9 +203,10 @@ export default function Page() {
       <P>
         <strong>Votre position</strong> — si vous l’autorisez, l’application et le
         site l’utilisent pour centrer la carte et vous proposer les salons
-        proches. <strong>Elle ne quitte jamais votre appareil</strong>&nbsp;:
-        aucune coordonnée de client ne nous est transmise ni conservée. Vous
-        pouvez refuser, ou la retirer à tout moment dans les réglages de votre
+        proches. Les coordonnées d’un client ne nous sont jamais transmises, et
+        nous n’en conservons aucune. Pour dessiner la carte autour de vous,
+        votre appareil demande à CARTO les images de ce quartier&nbsp;: CARTO
+        voit donc la zone affichée, avec votre adresse IP. Vous pouvez refuser, ou la retirer à tout moment dans les réglages de votre
         téléphone — la recherche par commune continue de fonctionner. Un
         professionnel qui place le point de son salon nous transmet, lui, cette
         position&nbsp;: elle est publique, puisqu’elle sert à vous y conduire.

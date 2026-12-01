@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { cleanup, render, screen } from '@testing-library/react';
 import ts from 'typescript';
@@ -831,5 +831,224 @@ describe('llms.txt does not deny what we ship either', () => {
   it('still denies analytics and advertising, as the policy does', () => {
     expect(llms).toMatch(/no analytics/i);
     expect(llms).toMatch(/no advertising SDK/i);
+  });
+});
+
+/// B2 (docs/design/consumer-privacy-truth.md §4 and §7, decisions 291–295): the
+/// policy and /suppression-compte say what MyWeli does with a client's data.
+/// B2-api made the short sentences true first (spec §14.3, deployed
+/// 2026-11-30): no message row while sending is off, the replaced profile
+/// photo erased, expired sign-in codes pruned nightly.
+///
+/// Each sentence is pinned WHOLE, as approved: a fragment would stay green with
+/// a dropped or negated middle (« ne contient pas le texte saisi »). A wording
+/// change therefore turns these red on purpose, and the new words are approved
+/// first. The durations are read from the backend constants that make them true.
+describe('B2 — the policy and /suppression-compte tell a client the truth', () => {
+  const REPO = join(__dirname, '..', '..');
+  /// Whitespace collapsed; the no-break spaces read as spaces.
+  const norm = (t: string | null | undefined) => (t ?? '').replace(/\s+/g, ' ').trim();
+  const read = (file: string) => readFileSync(join(REPO, file), 'utf8');
+  const dartCode = (file: string) => read(file).replace(/^\s*\/\/.*$/gm, '');
+
+  /// The policy's paragraph or list item whose bold lead is `lead`. `Li` puts
+  /// its copy in a second `<span>`, after the dash.
+  const policyItem = (lead: string) => {
+    const { container } = render(<ConfidentialitePage />);
+    const found = [...container.querySelectorAll('p, li > span:last-child')].find(
+      (e) => e.firstElementChild?.tagName === 'STRONG' && norm(e.firstElementChild.textContent) === lead,
+    );
+    expect(found, `the policy's « ${lead} » item`).toBeTruthy();
+    return norm(found!.textContent);
+  };
+
+  /// /suppression-compte: each paragraph and list item from an h2 to the next one.
+  const deletionBlocks = (title: RegExp) => {
+    const { container } = render(<SuppressionPage />);
+    const h = [...container.querySelectorAll('h2')].find((e) => title.test(e.textContent ?? ''));
+    expect(h, `the « ${title.source} » heading`).toBeTruthy();
+    const out: string[] = [];
+    for (let n = h!.nextElementSibling; n && n.tagName !== 'H2'; n = n.nextElementSibling) {
+      const items = n.querySelectorAll('li > span:last-child');
+      if (items.length) items.forEach((i) => out.push(norm(i.textContent)));
+      else out.push(norm(n.textContent));
+    }
+    return out;
+  };
+
+  /// A `const … = Duration(days: N);` from the backend, comments stripped.
+  const backendDays = (file: string, name: string) => {
+    const days = dartCode(file).match(
+      new RegExp(`const (?:Duration )?${name} = Duration\\(days: (\\d+)\\);`),
+    )?.[1];
+    expect(days, `${name} in ${file}`).toBeTruthy();
+    return days!;
+  };
+  const MESSAGE_DAYS = () =>
+    backendDays('backend/lib/src/messaging/messaging_outbox_repository.dart', 'kOutboundMessageRetention');
+
+  it('the request logs: a search puts its text in the address Google Cloud logs, ours included (P1, decision 296)', () => {
+    expect(policyItem('Journaux de requêtes.')).toContain(
+      'Quand vous faites une recherche, qu’un salon cherche dans sa liste de clients ou que notre équipe cherche un compte, l’adresse demandée contient le texte saisi, qui peut être un nom, un numéro de téléphone ou une adresse e-mail.',
+    );
+  });
+
+  it('« Votre identité »: the client’s own photo, unseen by salons, the old one erased (P2)', () => {
+    expect(policyItem('Votre identité')).toBe(
+      'Votre identité — nom, téléphone et adresse e-mail. Un compte client peut aussi avoir une photo de profil : celle que vous ajoutez dans l’application ou, si vous vous connectez avec Google, celle de votre compte Google, dont nous gardons seulement le lien. Une photo que vous ajoutez est enregistrée à une adresse web publique mais difficile à deviner ; aucun salon ni aucun autre client ne la voit. Si vous la changez, nous effaçons l’ancienne, au mieux : si notre stockage est indisponible à cet instant, elle peut subsister jusqu’à la suppression de votre compte. Ces informations servent à créer et sécuriser votre compte.',
+    );
+  });
+
+  it('« aucun salon ni aucun autre client ne la voit »: only these backend files touch the photo (P2)', () => {
+    // The denial is the claim to pin (this file's rule above). A salon or a
+    // client sees the photo only if a DTO they receive carries it, and every
+    // such DTO is built from one of these files. A ninth file is a new reader:
+    // check who receives it before adding it here. Blind spot: a salon-facing
+    // route that returns one of these files' whole user DTO adds no file —
+    // spec §9; the contract check below covers what the API declares.
+    const roots = ['backend/lib', 'backend/routes'];
+    const files: string[] = [];
+    const walk = (dir: string) => {
+      for (const e of readdirSync(join(REPO, dir), { withFileTypes: true })) {
+        const rel = `${dir}/${e.name}`;
+        if (e.isDirectory()) walk(rel);
+        else if (rel.endsWith('.dart') && /avatar_url|avatarUrl|'avatar\//.test(dartCode(rel))) files.push(rel);
+      }
+    };
+    roots.forEach(walk);
+    expect(files.sort()).toEqual([
+      'backend/lib/src/auth/auth_repository.dart',
+      'backend/lib/src/auth/id_token_verifier.dart',
+      'backend/lib/src/db/migrations.dart',
+      'backend/lib/src/db/postgres_auth_repository.dart',
+      'backend/lib/src/privacy/user_erasure_service.dart',
+      'backend/routes/auth/apple.dart',
+      'backend/routes/auth/google.dart',
+      'backend/routes/me/index.dart',
+    ]);
+    // The contract: `avatarUrl` is a field of `User` (and of PATCH /me's body),
+    // and `User` is returned to the person themself and to our admin console.
+    const yaml = read('docs/api/openapi.yaml').replace(/^\s*#.*$/gm, '');
+    expect(yaml.match(/avatarUrl/g)).toHaveLength(2);
+    // Who returns a `User`: under `paths:` the enclosing path (2-space key),
+    // under `components:` the enclosing schema (4-space key).
+    let section = '';
+    let where = '';
+    const users = new Set<string>();
+    for (const line of yaml.split('\n')) {
+      const top = line.match(/^([a-z]+):/)?.[1];
+      if (top) section = top;
+      const key =
+        section === 'paths' ? line.match(/^ {2}(\/[^:]*):\s*$/)?.[1] : line.match(/^ {4}([A-Za-z0-9_]+):\s*$/)?.[1];
+      if (key) where = key;
+      if (/schemas\/User'/.test(line)) users.add(where);
+    }
+    expect([...users].sort()).toEqual(['/admin/users', '/me', '/me/email/otp/verify', 'AuthSession']);
+  });
+
+  it('« Votre connexion »: codes gone within two days, Apple’s token kept when given, to revoke (P3, decision 296)', () => {
+    expect(policyItem('Votre connexion')).toBe(
+      'Votre connexion — l’identifiant technique fourni par Google ou Apple, et les codes à usage unique — conservés sous forme d’empreinte irréversible, jamais en clair, et valables cinq minutes. Chaque code est ensuite effacé au plus tard deux jours après, avec l’adresse e-mail ou le numéro auquel il a été envoyé. Si vous vous connectez avec Apple, nous pouvons aussi garder le jeton qu’Apple nous remet, pour lui demander de révoquer votre autorisation quand vous supprimez votre compte.',
+    );
+  });
+
+  it('« au plus tard deux jours »: a day’s grace, a daily tick, every code table (P3)', () => {
+    // Two days = kExpiredCodeGrace (a day past the expiry) + the 03:30 UTC tick
+    // that runs within the next day. Each of the three can make it false.
+    expect(
+      backendDays('backend/lib/src/maintenance/expired_code_prune.dart', 'kExpiredCodeGrace'),
+      'kExpiredCodeGrace changed: « au plus tard deux jours » must change with it',
+    ).toBe('1');
+    const jobs = read('infra/gcp/99-scheduler-jobs.sh').replace(/^\s*#.*$/gm, '');
+    expect(jobs).toMatch(/make_job myweli-maintenance\s+'30 3 \* \* \*'\s+\/internal\/cron\/maintenance/);
+    // Every sign-in code table the migrations leave standing is pruned.
+    const migrations = dartCode('backend/lib/src/db/migrations.dart');
+    const created = [...migrations.matchAll(/CREATE TABLE IF NOT EXISTS ([a-z_]*otp_codes)\b/g)].map((m) => m[1]);
+    const dropped = [...migrations.matchAll(/DROP TABLE IF EXISTS ([a-z_]*otp_codes)\b/g)].map((m) => m[1]);
+    const standing = created.filter((t) => !dropped.includes(t)).sort();
+    expect(standing.length).toBeGreaterThan(0);
+    const pruned = dartCode('backend/lib/src/maintenance/expired_code_prune.dart')
+      .match(/const kSignInCodeTables = \[([^\]]*)\]/)?.[1]
+      ?.match(/'([a-z_]+)'/g)
+      ?.map((t) => t.slice(1, -1))
+      .sort();
+    expect(pruned).toEqual(standing);
+  });
+
+  it('« Vos avis »: what a review shows, and a report kept with its reason (P4)', () => {
+    expect(policyItem('Vos avis')).toBe(
+      'Vos avis — votre nom d’affichage, votre note, votre texte et vos photos, publiés avec leur date, la prestation, la personne qui s’est occupée de vous et la mention « Réservation vérifiée ». Si vous signalez un avis, nous gardons votre signalement, avec le motif que vous indiquez, pour l’examiner.',
+    );
+  });
+
+  it('« Vos notifications »: the history, and the browser push is the professional’s (P5)', () => {
+    expect(policyItem('Vos notifications')).toBe(
+      'Vos notifications — l’identifiant technique de votre appareil, vos préférences, et l’historique des notifications sur vos rendez-vous, que vous retrouvez dans MyWeli. Si vous êtes professionnel et autorisez les notifications dans votre navigateur, il reçoit un identifiant de notification (Firebase Cloud Messaging), supprimé quand vous les coupez ou vous déconnectez.',
+    );
+  });
+
+  it('« Nos messages »: nothing logged while sending is off, kOutboundMessageRetention once on (P6)', () => {
+    expect(policyItem('Nos messages')).toBe(
+      `Nos messages — aucun SMS ni message WhatsApp n’est envoyé aujourd’hui (voir plus bas), et nous n’enregistrons rien tant que l’envoi est désactivé. Quand il sera activé, nous garderons, pour chaque message transactionnel que nous tentons d’envoyer, le numéro destinataire et son contenu, pendant ${MESSAGE_DAYS()} jours, comme preuve d’envoi et pour le support.`,
+    );
+    // « (voir plus bas) »: the sentence saying nothing is sent today comes after it.
+    const { container } = render(<ConfidentialitePage />);
+    const page = norm(container.textContent);
+    expect(page.indexOf('Nos messages —')).toBeGreaterThan(-1);
+    expect(page.indexOf('Aucun SMS ni message WhatsApp n’est envoyé aujourd’hui.')).toBeGreaterThan(
+      page.indexOf('Nos messages —'),
+    );
+  });
+
+  it('« Votre position »: never sent to us, but CARTO sees the area shown (P7)', () => {
+    const text = policyItem('Votre position');
+    expect(text).toContain(
+      'Les coordonnées d’un client ne nous sont jamais transmises, et nous n’en conservons aucune. Pour dessiner la carte autour de vous, votre appareil demande à CARTO les images de ce quartier : CARTO voit donc la zone affichée, avec votre adresse IP.',
+    );
+    expect(text).not.toMatch(/ne quitte jamais votre appareil/);
+  });
+
+  it('/suppression-compte « Ce qui est supprimé »: Apple, the profile photos, three file erasures (D1)', () => {
+    const items = deletionBlocks(/ce qui est supprimé/i);
+    expect(items).toContain(
+      'votre autorisation « Continuer avec Apple », si vous l’utilisiez : si nous en avons gardé le jeton, nous demandons à Apple de la révoquer ;',
+    );
+    expect(items).toContain('votre photo de profil, et celles que vous aviez ajoutées avant elle ;');
+    // « trois »: the profile photos, the review photos, the deposit proofs.
+    expect(items.filter((i) => /photo|capture/.test(i))).toHaveLength(3);
+    expect(items.at(-1)).toContain('Ces trois effacements de fichiers sont effectués au mieux');
+  });
+
+  it('« Ce qui est anonymisé »: the traces go with the salon (D2)', () => {
+    expect(deletionBlocks(/ce qui est anonymisé/i).at(-1)).toBe(
+      'Ces traces restent tant que le salon existe : si un salon est supprimé, vos rendez-vous, vos avis et votre fiche chez lui le sont avec lui.',
+    );
+  });
+
+  it('« Ce qui est conservé »: the message log, the salon’s notes, our team’s decisions (D3–D5, decision 296)', () => {
+    const items = deletionBlocks(/ce qui est conservé/i);
+    expect(items).toContain(
+      `Le journal d’envoi de nos SMS et messages WhatsApp transactionnels. Tant que l’envoi est désactivé, comme aujourd’hui, rien n’y est inscrit. Une fois activé, chaque message que nous tentons d’envoyer y restera ${MESSAGE_DAYS()} jours, même après la suppression de votre compte : le journal est indexé par numéro de téléphone et non par compte, et les numéros étant réattribués, l’effacer par compte reviendrait à effacer l’historique de quelqu’un d’autre.`,
+    );
+    expect(items).toContain(
+      'Les étiquettes et notes qu’un salon a écrites sur sa fiche client. Elles lui appartiennent — c’est son carnet — et restent attachées à une fiche désormais anonyme, sans votre nom ni votre téléphone, jusqu’à ce que le salon les efface ou que le salon lui-même soit supprimé.',
+    );
+    // The bold lead ends a line and the comma starts the next: the whole item
+    // pins it glued to the bold text, not « avis , la trace ».
+    expect(items).toContain(
+      'Si notre équipe a suspendu ou supprimé votre compte, ou masqué l’un de vos avis, la trace de cette décision et le motif écrit qu’elle a pu y joindre, dans notre journal interne. Aucune durée de conservation n’est fixée à ce jour.',
+    );
+  });
+
+  it('the shared date moved with the text (a floor, so the merge day can only be later)', () => {
+    expect(LEGAL_UPDATED_AT.iso >= '2026-12-01').toBe(true);
+  });
+
+  it('the shared date’s label is its iso, in French (« 1er » on the first)', () => {
+    // A rebase that moves `iso` and forgets `label` would pass every other test:
+    // the shared-date test reads the label from the same constant.
+    const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+    const [y, m, d] = LEGAL_UPDATED_AT.iso.split('-').map(Number);
+    expect(LEGAL_UPDATED_AT.label).toBe(`${d === 1 ? '1er' : d} ${MONTHS[m - 1]} ${y}`);
   });
 });
