@@ -1,0 +1,14 @@
+- 🟡 **Registre : B2-api fusionné, déployé et relu après la première nuit ; la spec de B2 et le registre d’A5w consignés (documentation · 2026-12-01 — BACKLOG B0.10).** Branche `docs/records-b2-api`, depuis `main` `17b2c1ce`. Documentation seule : aucun code ne change, rien n’est construit ni déployé.
+  - **Trois entrées passent au vert**, chacune avec sa fusion relue (l’arbre fusionné est celui de la tête testée, aucune ligne d’attribution) :
+    - le registre d’A5w (#929, `4fabf073`) ;
+    - la spec de B2 (#934, `605962a5`) ;
+    - B2-api (#939, `27d37ecf`), déployé le 2026-11-30 (`myweli-api-00068-h28`).
+  - **Relu en production**, en lecture seule (spec §14.3) :
+    - après le déploiement, la migration `0053` est appliquée et plus aucun message n’est enregistré ;
+    - après la tâche de nuit du 2026-12-01, aucun échec n’est journalisé et il ne reste plus aucun code de connexion (les 61 expirés sont partis).
+  - **Les lignes qui disaient encore « non fusionné »,** corrigées :
+    - dans la spec : son statut, et ses §8, §9, §12 et §14 ;
+    - la ligne B2 de l’audit ;
+    - l’index des specs ;
+    - le journal de B0.10 dans le BACKLOG.
+  - **Reste :** la fusion de cette PR, sur le mot du propriétaire ; son entrée passe au vert dans le registre suivant. Ensuite B2w.
