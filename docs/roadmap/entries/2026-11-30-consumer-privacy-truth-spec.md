@@ -1,4 +1,4 @@
-- 🟡 **MyWeli (client) et site, B2 : la politique de confidentialité et la page « Supprimer votre compte » disent ce que MyWeli fait des données d’un client — la spec, avant tout code (documentation · site · serveur · 2026-11-30 — BACKLOG B0.10, décision 160, piste B ; écart 5 de l’audit ; FR-AUTH-005, FR-NOTIF-001).** Branche `docs/b2-privacy-spec`, depuis `main` `7bc784af`. Spec : [consumer-privacy-truth.md](../../design/consumer-privacy-truth.md).
+- 🟢 **MyWeli (client) et site, B2 : la politique de confidentialité et la page « Supprimer votre compte » disent ce que MyWeli fait des données d’un client — la spec, avant tout code (documentation · site · serveur · 2026-11-30 — BACKLOG B0.10, décision 160, piste B ; écart 5 de l’audit ; FR-AUTH-005, FR-NOTIF-001).** Branche `docs/b2-privacy-spec`, depuis `main` `7bc784af`. Spec : [consumer-privacy-truth.md](../../design/consumer-privacy-truth.md).
   - **Pourquoi :** l’audit avait relevé quatre phrases à corriger sur ces deux pages. En relisant chaque phrase sur les données d’un client dans le code, on en trouve d’autres, et deux défauts côté serveur :
     - pour chaque événement d’une réservation, le serveur enregistre un message avec le numéro du client et le texte complet, alors que rien n’est envoyé, et le garde sans limite ;
     - une photo de profil remplacée n’est jamais effacée, même à la suppression du compte ;
@@ -10,4 +10,6 @@
   - **Partagé avec B0.24 :** la section « Conservation » de la politique reste à la PR de texte de B0.24, comme convenu avec sa session.
   - **Relu par un regard indépendant** chargé de la réfuter : 1 bloquant (compter les lignes avant la fusion, puisque tout déploiement emporterait la migration), 12 points à corriger et 5 détails, tous pris en compte (§13).
   - **Les cinq questions sont tranchées** le même jour, « Approve as recommended » (décisions 291 à 295) : plus aucun message enregistré tant que l’envoi est coupé, 90 jours une fois activé, ceux déjà écrits effacés après un comptage ; l’ancienne photo effacée ; les codes expirés effacés chaque nuit ; d’abord B2-api, puis B2w ; la trace d’une suspension dite sur « Supprimer votre compte ».
-  - Rien n’est construit ; la fusion de cette spec ne déploie rien. Ensuite, chacun sur le mot du propriétaire : B2-api, son comptage avant la fusion, son déploiement, puis B2w.
+  - **Fusionnée** (#934, `605962a5`, 2026-11-30 11:47 UTC) sur le « Yes, merge #934 » du propriétaire : l’arbre fusionné est celui de la tête testée, aucune ligne d’attribution. La fusion n’a rien déployé.
+  - **B2-api a suivi :** fusionné, déployé et relu après la première nuit (spec §14.3).
+  - **Reste :** B2w, le texte, sur le mot du propriétaire.

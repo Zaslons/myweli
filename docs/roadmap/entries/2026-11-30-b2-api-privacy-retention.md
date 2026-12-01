@@ -1,4 +1,4 @@
-- 🟡 **Serveur, B2-api : plus aucun message enregistré tant que l’envoi est coupé, 90 jours une fois activé ; l’ancienne photo de profil effacée ; les codes de connexion expirés effacés chaque nuit (serveur · 2026-11-30 — BACKLOG B0.10, piste B de l’audit ; décisions 291 à 294 ; FR-NOTIF-001, FR-AUTH-005).** Branche `feat/b2-api-privacy-retention`, depuis `main` `605962a5`. Spec : [consumer-privacy-truth.md](../../design/consumer-privacy-truth.md) §3 et §14.
+- 🟢 **Serveur, B2-api : plus aucun message enregistré tant que l’envoi est coupé, 90 jours une fois activé ; l’ancienne photo de profil effacée ; les codes de connexion expirés effacés chaque nuit (serveur · 2026-11-30 — BACKLOG B0.10, piste B de l’audit ; décisions 291 à 294 ; FR-NOTIF-001, FR-AUTH-005).** Branche `feat/b2-api-privacy-retention`, depuis `main` `605962a5`. Spec : [consumer-privacy-truth.md](../../design/consumer-privacy-truth.md) §3 et §14.
   - **Pourquoi :** la politique de confidentialité et la page « Supprimer votre compte » vont dire ce que MyWeli fait des données d’un client (B2w). Trois choses côté serveur auraient rendu ces phrases fausses, ou longues :
     - pour chaque événement d’une réservation, le serveur enregistrait le numéro du client et le texte complet d’un message jamais envoyé, et ne l’effaçait jamais ;
     - une photo de profil remplacée n’était jamais effacée, même à la suppression du compte ;
@@ -13,4 +13,12 @@
     - **40 messages, tous « failed »** (jamais envoyés), du 2026-09-04 au 2026-11-25, et aucun envoyé : aucun fournisseur réel n’a jamais envoyé depuis la production. La migration `0053` efface les 40.
     - **Les codes de connexion :** aucun par SMS ; 45 par e-mail pour les clients et 16 pour les professionnels, tous expirés depuis plus d’un jour. La première nuit après le déploiement les efface.
     - **La dernière migration appliquée** est la `0052` : la `0053` est la suivante.
-  - **Rien n’est déployé, rien n’est fusionné.** Ensuite, chacun sur le mot du propriétaire : la fusion, le déploiement, puis les mêmes comptes après le déploiement et après la nuit suivante.
+  - **Fusionné** (#939, `27d37ecf`, 2026-11-30 15:33 UTC) sur le « Yes, merge #939 » du propriétaire : l’arbre fusionné est celui de la tête testée, aucune ligne d’attribution ; la CI de `main` est passée.
+  - **Déployé** le 2026-11-30 sur « Deploy it now », puis « Yes, approve it » (run 46474894862, image `27d37ec`) : révision `myweli-api-00068-h28` depuis 17:36 UTC ; retour possible vers `00067-ffv`. `/health` répond 200 et le démarrage n’a laissé aucune ligne d’erreur. Sentry n’a pas été lu d’ici.
+  - **Relu après le déploiement** (17:39 UTC, en lecture seule, l’écriture d’essai refusée) : la migration `0053` est appliquée et plus aucun message n’est enregistré. Les codes étaient encore là, comme prévu avant la nuit.
+  - **Relu après la première nuit** (tâche du 2026-12-01 à 03:30 UTC, lue à 11:11 UTC sur « Yes, after 03:30 ») :
+    - la tâche a répondu 200, et aucun échec d’effacement n’est journalisé ;
+    - il ne reste plus aucun code de connexion : les 61 expirés sont partis.
+
+    Que la tâche les ait effacés est déduit (61 → 0), car elle ne garde pas sa réponse. Spec §14.3.
+  - **Reste :** B2w, le texte de la politique et de « Supprimer votre compte », sur le mot du propriétaire, hors de toute revue Apple ou Google.

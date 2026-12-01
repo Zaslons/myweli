@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Module** | web: the text of `web/app/politique-confidentialite/page.tsx` and `web/app/suppression-compte/page.tsx`, the shared date (`web/lib/legal.ts`, `infra/legal/registration-manifest.json`). Backend: three small changes so the text can be short and true (§3): the message log, a replaced profile photo, expired sign-in codes |
-| **Status** | **Approved 2026-11-30: the owner answered Q1–Q5 « Approve as recommended », decisions 291–295 (§11)**, and merged the same day (#934, `605962a5`). Written on the owner's « Yes, start B2 » (audit §7, Track B). Read once by an independent reviewer told to refute it: 1 blocker, 12 should-fix and 5 nits, all taken in (§13). **B2-api built 2026-11-30** on the owner's « Yes, build B2-api » (§14): reviewed, not merged. **§8 step 3's read-only count read 2026-11-30 15:08 UTC** on the owner's « Yes, run the count » (§14.2): 40 unsent message rows, none ever sent; 61 expired e-mail codes. Next, each on the owner's word: B2-api's merge and deploy, then B2w (§8) |
+| **Status** | **Approved 2026-11-30: the owner answered Q1–Q5 « Approve as recommended », decisions 291–295 (§11)**, and merged the same day (#934, `605962a5`). Written on the owner's « Yes, start B2 » (audit §7, Track B). Read once by an independent reviewer told to refute it: 1 blocker, 12 should-fix and 5 nits, all taken in (§13). **B2-api built 2026-11-30** on the owner's « Yes, build B2-api » (§14). **§8 step 3's read-only count read 2026-11-30 15:08 UTC** on the owner's « Yes, run the count » (§14.2): 40 unsent message rows, none ever sent; 61 expired e-mail codes. **B2-api merged** (#939, `27d37ecf`) **and deployed 2026-11-30** (`myweli-api-00068-h28`), **read back after the deploy and after the first night** (§14.3): 0 message rows, 0 sign-in codes left. Next, on the owner's word: B2w (§8 step 5) |
 | **Owner** | the project owner: the answers, each merge (the web one deploys `myweli.com`), the backend deploy, and the read-only production reads |
-| **Last updated** | 2026-11-30 |
+| **Last updated** | 2026-12-01 |
 | **PRD ref / phase** | FR-AUTH-005 [V1] (account deletion), FR-NOTIF-001 (the message log) · V1 |
 | **BACKLOG item** | B0.10 (MyWeli, client), audit [consumer-app-release-audit.md](consumer-app-release-audit.md) §7 row B2, gap 5 |
 | **ROADMAP entry** | [2026-11-30-consumer-privacy-truth-spec.md](../roadmap/entries/2026-11-30-consumer-privacy-truth-spec.md) |
@@ -317,7 +317,8 @@ store-linked bans, the registration scan, `registration-claim.test.ts:492-499`, 
 ## 8. Rollout — each step on the owner's word
 
 1. This spec merged (docs only).
-2. **B2-api** built and reviewed by an independent reader told to refute it. **Not merged yet.**
+2. **B2-api** built and reviewed by an independent reader told to refute it. **Merged 2026-11-30 (#939,
+   `27d37ecf`), after step 3.**
 3. **A read-only production count, before the merge** (§3.1 step 4): `outbound_messages` by status and
    the oldest `created_at` of each; the code tables' rows expired more than a day (counts only, never a
    value). Once B2-api is on `main`, any session's deploy runs its migration, so this read cannot wait.
@@ -331,6 +332,7 @@ store-linked bans, the registration scan, `registration-claim.test.ts:492-499`, 
    §6.9), and only a failed prune logs a line.
    **Rollback:** going back to the previous revision brings back its `failed` rows, and the migration
    does not run again. After any rollback, one more count, and the owner decides what to do with the rows.
+   **Done: merged and deployed 2026-11-30, read after the deploy and after the 2026-12-01 tick (§14.3).**
 5. **B2w** built, reviewed, merged **outside any Apple review** (the five store-linked pages are frozen
    during one, [web-privacy-pro-deletion.md](web-privacy-pro-deletion.md) §7 item 5) **and any Google
    review** of an app whose listing links them (decision 140's rule for B0.24's pages); UNVERIFIED today,
@@ -346,7 +348,7 @@ store-linked bans, the registration scan, `registration-claim.test.ts:492-499`, 
 | Item | How |
 |---|---|
 | ~~No real provider ever sent from production (§3.1 step 3)~~ **OBSERVED 2026-11-30 (§14.2):** 40 rows, all `failed`, none `sent` | §8 step 3's count by status |
-| Whether the old revision writes a row during the switch (§8 step 4) | the count after the deploy, by `created_at` against the revision's start |
+| ~~Whether the old revision writes a row during the switch (§8 step 4)~~ **OBSERVED 2026-11-30 (§14.3):** 0 rows, none since the new revision started | the count after the deploy, by `created_at` against the revision's start |
 | **Residual: a prune that fails every night is seen by nobody** (B2-api's review). A failure is `null` in the tick's answer, which is not kept, and one `*_prune_failed` log line no alert watches, so « 90 jours » or « deux jours » could break silently. The three existing prunes share this posture | a log-based alert on `*_prune_failed` (as `84-demo-reset-alert.sh`), filed as a follow-up (§10) |
 | Uploads under `pending/avatar/{id}/` are not swept at the account's deletion | public until the `pending/` lifecycle rule deletes them, about a day (T61); accepted |
 | Google Cloud's request logs are kept 30 days | already in the policy; B0.28's manifest pattern |
@@ -392,11 +394,11 @@ not taken.
 ## 12. Definition of done
 
 - [x] Questions answered and recorded (BACKLOG §2, decisions 291–295); this spec → Approved (2026-11-30).
-- [ ] B2-api: §3.5's tests green and each watched red; analyze 0; format clean; the full suite with
+- [x] B2-api: §3.5's tests green and each watched red; analyze 0; format clean; the full suite with
       Postgres; §3.4's contract and docs; messaging-termii.md §2 and the comments of §3.1 step 5; reviewed;
-      merged on the owner's word **after** §8 step 3's count.
-- [ ] §8 steps 3–4: the count before the merge, the deploy, the counts after it and after the next
-      tick: no `outbound_messages` row created after the new revision took the traffic.
+      merged on the owner's word **after** §8 step 3's count (#939, `27d37ecf`, 2026-11-30).
+- [x] §8 steps 3–4: the count before the merge, the deploy, the counts after it and after the next
+      tick: no `outbound_messages` row created after the new revision took the traffic (§14.2, §14.3).
 - [ ] B2w: §7's tests green and each watched red; the five pages' bans; typecheck, lint, `next build`;
       e2e `legal` and `store-linked-pages`; axe; the date in the last commit; reviewed; merged on the
       owner's word, outside the review windows.
@@ -428,8 +430,8 @@ should-fix, 5 nits**, all taken in.
 
 ## 14. As built — B2-api (2026-11-30)
 
-Branch `feat/b2-api-privacy-retention`, from `main` `605962a5`, on the owner's « Yes, build B2-api ». Not
-merged: §8 step 3's count comes first.
+Branch `feat/b2-api-privacy-retention`, from `main` `605962a5`, on the owner's « Yes, build B2-api ». Merged
+after §8 step 3's count, then deployed and read back (§14.3).
 
 **What differs from §3, each on purpose:**
 - `expiredCodesPruned` is one count summed over the three tables, not three keys: one failure makes it
@@ -524,3 +526,48 @@ On the owner's « Yes, run the count », with B2-api at `69580a2a` (unmerged).
   - `outbound_messages` holds 0 rows, unless the old revision wrote one during the switch (counted
     and named);
   - after the next 03:30 UTC tick, no code row expired more than a day.
+
+### 14.3 Merged, deployed and read back (§8 step 4, 2026-11-30 → 2026-12-01)
+
+- **The merge:** #939, squashed as `27d37ecf` at 2026-11-30 15:33:57 UTC, on the owner's « Yes, merge
+  #939 ».
+  - Its tree is the tested head's (`305ef9be`, tree `b392ef53`), with no attribution line.
+  - `main`'s CI passed on it. The push run built image `27d37ec` and deployed nothing (staging is
+    absent).
+- **The deploy:** run 46474894862, on the owner's « Deploy it now », with `image_tag=27d37ec`. It was
+  dispatched from `main` `3a1d67ab`; only docs (#941) differ from `27d37ecf`.
+  - It waited on `backend-production`'s review, approved through the API about 17:38 UTC on the owner's
+    « Yes, approve it ». The run succeeded, and its log reads `IMAGE_TAG: 27d37ec`.
+  - The digests agree: the run checked the image index (`d9878fd…`), and the revision shows its amd64
+    manifest (`141bb4e…`). The run's log maps the one to the other.
+  - The revision went from `myweli-api-00067-ffv` to **`myweli-api-00068-h28`**, created 17:36:58 UTC,
+    with 100 % of the traffic. **Rollback:** `00067-ffv` (image `3f71719`); see §8 step 4 for what a
+    rollback brings back.
+  - `/health` answered 200 with `env=prod`. The boot was clean, with no ERROR line in its first minutes
+    (the later ones are below).
+  - Sentry was not read from here: UNVERIFIED.
+- **After the deploy** (17:39:56 UTC), read-only as in §14.2, with the control write refused:
+  - `0053_outbound_messages_unsent` applied at 17:37:09 UTC;
+  - `outbound_messages`: **0 rows**, none since the new revision started (§9's second row, now
+    OBSERVED);
+  - the codes unchanged, as expected before a tick: `otp_codes` 0, `email_otp_codes` 45 and
+    `provider_email_otp_codes` 16, each of them expired more than a day.
+- **After the first tick** (2026-12-01 03:30 UTC), read 11:10–11:12 UTC on the owner's « Yes, after
+  03:30 »:
+  - **The tick:** Cloud Scheduler's `myweli-maintenance` last attempted at 03:30:01 UTC, status OK. The
+    request answered 200 in 2.3 s on `myweli-api-00068-h28`.
+  - **The logs:** no `prune_failed` line, and no 5xx answer on the revision since the deploy.
+    - Four ERROR lines at 07:01 UTC are the Cloud SQL connector's « connection reset by peer ». No
+      request failed (13 × 200 from 07:00 to 07:05).
+    - The same line appears on earlier revisions (00052 to 00063, 2026-11-20 → 11-27), so B2-api did
+      not bring it.
+  - **The count** (11:11:46 UTC, read-only, the control write refused):
+    - last migration still `0053`;
+    - `outbound_messages` 0 rows;
+    - `otp_codes`, `email_otp_codes` and `provider_email_otp_codes` **0 rows each**. The 61 rows that
+      had expired more than a day are gone.
+  - **What is INFERRED:** that the tick deleted the 61. Its answer (`expiredCodesPruned`) is neither
+    kept nor logged (§8 step 4), so the read shows 61 → 0, not the tick's own count. Nothing else
+    deletes an expired code.
+- **What is not changed:** a nightly prune failure is still seen by nobody (§9's residual row, §10).
+  B2w is next, on the owner's word, outside any Apple or Google review (§8 step 5).
