@@ -7,4 +7,8 @@
     - une purge chaque nuit, avant la remise à zéro de la démo ;
     - la migration `0054`, une colonne qui ne bloque rien ;
     - le contrat, BACKEND.md (§3.1 et le modèle de menaces : T4, T17, T71, et T88 pour la déconnexion), le libellé « Déconnexion admin » du journal de la console, et le script de la règle Cloudflare (à relancer par le propriétaire).
+  - **Relue par un regard indépendant** chargé de la réfuter : aucun bloquant, la détection d’un jeton volé intacte. Trois corrections prises, chacune avec un test :
+    - un bannissement toujours inscrit au journal, même si l’effacement des appareils échoue ;
+    - « réactiver » un client qui n’était pas banni ne le déconnecte plus partout ;
+    - le changement de mot de passe administrateur efface désormais toutes les sessions, même celle d’un rafraîchissement simultané.
   - Rien n’est fusionné ni déployé. Ensuite, chacun sur le mot du propriétaire : la fusion, le déploiement, les lectures après le déploiement et après la première nuit ; puis le site, les apps et la console.

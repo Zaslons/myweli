@@ -482,6 +482,7 @@ Read 2026-12-01 21:52 UTC on the owner's « Yes, run the count », by B2's metho
     - the audit row carries `{sessionsEnded, devicesRemoved}` on a ban and `{sessionsEnded}` on a lift.
 - **A disabled admin:**
   - no route disables an admin; it is an operator's SQL. So the admin predicate is the guard, and « disabling deletes their rows » (§3.3) has no code path to live in.
+  - **the runbook therefore:** whoever disables an admin by SQL deletes that admin's `admin_refresh_tokens` rows in the same act. Otherwise re-enabling the admin revives a surviving row still inside the 30-minute idle limit (BACKEND.md T17).
   - the in-memory twin has a test seam, `setStatusForTest`.
 - **The prune** (`refresh_token_prune.dart`):
   - each batch deletes by primary key from a `LIMIT`ed sub-select and re-checks its rule on the rows it locks;
@@ -495,7 +496,7 @@ Read 2026-12-01 21:52 UTC on the owner's « Yes, run the count », by B2's metho
 - `test/auth/session_end_test.dart`, 37 tests: the three in-memory twins, the logout routes, the ban service, the refresh route's two new lines, the per-IP exception.
 - `test/db/postgres_session_end_test.dart`, 43 tests, on a database of its own: the three Postgres twins, the boundaries exact on one transaction's `now()`, the two racing revokes held by an advisory lock, the prune, the migration.
 - Updated: the tick's order and answer, the prune's wiring, the 429 contract (selected by `isIpLimitedPath`; the logout paths document 204, 400 and 405), the edge script's exceptions.
-- 53 mutations, each applied to the committed code and each turning its test RED for a test failure (not a compile error), the file restored after each:
+- 53 mutations, each applied to the committed code and each turning its test RED for a test failure (not a compile error), the file restored after each (six more after the review, §14.4: five RED, and `FOR UPDATE` green, explained there):
   - **expiry:** the idle condition dropped (SQL and memory); the absolute condition dropped (SQL and memory); the `COALESCE` dropped; a child minted with `now()` (each of the six stores); step 2 filtered on expiry; memory refusing expiry before the rotation; an expired token refused before the grace; `<=` for `<` (SQL and memory); the wall clock (`clock_timestamp()`) for the transaction's; an unrotated row always answered unknown; `refresh_expired` for `refresh_invalid`; the client's idle at 91 days;
   - **logout:** by token hash (SQL and memory); by owner; one DELETE instead of the loop; 404 for an unknown token (client and admin routes); the admin's audit row skipped; `revoked` and `unknown` swapped in the line;
   - **the per-IP limit:** the exception dropped; widened to a prefix; a 429 documented on a logout; one path dropped from the edge script;
@@ -506,3 +507,16 @@ Read 2026-12-01 21:52 UTC on the owner's « Yes, run the count », by B2's metho
 - **A first pass** reported three without a result: two did not apply (the code had been reformatted), and one failed to compile (it lost a null promotion). Corrected to the real text, all three are RED.
 - **Not mutated, and why:** the prune's re-check of its rule on the rows it locks — a defence against a concurrent change that no test drives.
 - **The suites:** `dart analyze --fatal-infos --fatal-warnings` 0 issues; `dart format` clean; the full backend suite with Postgres 3,529 passed, 3 skipped; web `tsc --noEmit` 0; the console's label test green.
+
+### 14.4 An independent review of the build (2026-12-01)
+
+One reviewer, told to refute the branch, read it against §3, §6 and §8 and ran nothing against a database.
+- **No blocker.** It confirmed that reuse detection is intact (step 2 never filters on expiry), that the NULL handling and `now()` are sound, that every `Sql.named` call passes exactly its parameters, that the prune pairs each table with its own limits, that the logout routes leak nothing, and that the twins agree.
+- **Taken, each with a test watched red** (`39c017f8`):
+  - **a ban was not always audited.** A device store failing after the ban committed answered 500 with no `user.ban` row. The failure is now caught: the row is written with `devicesRemoved: null`, and one line names the failure by its type;
+  - **an unban could sign a person out of every device.** « active » set on an active client deleted every session, audited as `user.unban`. Only a change to or from `banned` deletes now. The previous status is read `FOR NO KEY UPDATE`: `FOR UPDATE` would conflict with the foreign-key `KEY SHARE` a racing refresh's child insert takes. Under that mutation the server log showed the deadlock (2026-12-01 23:15:07 UTC), and the ban's retry absorbed it, so the test stays green. The log showed no such deadlock without the mutation. It is the one mutation the tests cannot see;
+  - **the admin password change used one DELETE** (it predates F3), so a refresh racing it kept its child. It now uses the ban's loop.
+- **Stated, not changed:**
+  - **a refresh aborted by a deadlock answers 500** (PLAUSIBLE): a reuse revoke racing a logout, ban or prune batch on the same family. The logout and the ban are retried; the refresh is not. Wrapping the three refreshes in `retriedTransaction` is a follow-up, kept out of an untested change to the hot path;
+  - **an admin logout's audit row is written after the revoke commits**, as the password change's is. A failed append answers 500 after a real logout;
+  - **§6's « a refresh after a ban → `outcome=suspended` »:** the ban deletes the rows, so that refresh is `invalid`. `suspended` answers only a row minted in a race with the ban, and the tests assert exactly that.
