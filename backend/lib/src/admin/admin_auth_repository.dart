@@ -2,12 +2,18 @@ import 'package:bcrypt/bcrypt.dart';
 
 import '../auth/auth_repository.dart'
     show
+        LogoutResult,
         RefreshResult,
         TokenPair,
+        kAdminSessionLimits,
+        logoutUnknown,
+        refreshExpired,
         refreshGrace,
         refreshInvalid,
         refreshReused,
         refreshRotated,
+        refreshSuspended,
+        sessionExpired,
         withinRefreshGrace;
 import '../auth/login_throttle.dart';
 import '../auth/tokens.dart';
@@ -43,8 +49,14 @@ abstract interface class AdminAuthRepository {
   /// Exactly one exchange rotates the token; another within
   /// `kRefreshReuseGrace` (30 s) gets a sibling in the same family; after the
   /// grace it is reuse and revokes the family. One transaction in Postgres.
-  /// Design: docs/design/backend-refresh-rotation-atomic.md.
+  /// Design: docs/design/backend-refresh-rotation-atomic.md. Since F3
+  /// (docs/design/backend-session-end.md §3.1, §3.3) an unrotated token past
+  /// `kAdminSessionLimits` is `expired`, and a disabled admin's is `suspended`.
   Future<RefreshResult> refresh(String refreshToken);
+
+  /// Deletes the whole family of [refreshToken], repeated until nothing is
+  /// left (F3 §3.2). The result names the admin, for the audit row only.
+  Future<LogoutResult> logout(String refreshToken);
   Future<AdminAccount?> adminById(String id);
 
   /// Change [adminId]'s own password, proving possession of the current one.
@@ -93,9 +105,18 @@ abstract interface class AdminAuthRepository {
 }
 
 class _Refresh {
-  _Refresh({required this.adminId, required this.familyId});
+  _Refresh({
+    required this.adminId,
+    required this.familyId,
+    required this.createdAt,
+    required this.familyStartedAt,
+  });
   final String adminId;
   final String familyId;
+
+  /// The idle clock and the absolute clock (F3 §3.1).
+  final DateTime createdAt;
+  final DateTime familyStartedAt;
 
   /// When this token was rotated; null while it is still unused.
   DateTime? rotatedAt;
@@ -113,8 +134,9 @@ class InMemoryAdminAuthRepository implements AdminAuthRepository {
   final TokenService _tokens;
   final LoginThrottle _throttle;
 
-  /// Drives the refresh reuse grace — the Postgres twin reads the database's
-  /// `now()` there, and a test must step past 30 s without sleeping.
+  /// Drives the refresh reuse grace and the session limits (F3) — the
+  /// Postgres twin reads the database's `now()` there, and a test must step
+  /// past 30 s or 30 minutes without sleeping.
   final DateTime Function() _clock;
   final Map<String, AdminAccount> _byId = {};
   final Map<String, String> _idByEmail = {};
@@ -138,6 +160,15 @@ class InMemoryAdminAuthRepository implements AdminAuthRepository {
 
   @override
   Future<AdminAccount?> adminById(String id) async => _byId[id];
+
+  /// **A test seam, not a writer:** sets [adminId]'s status the way an
+  /// operator's SQL does — no route disables an admin — so the refresh
+  /// predicate (F3 §3.3) holds on this twin as it does on Postgres. No route
+  /// reaches it.
+  void setStatusForTest(String adminId, String status) {
+    final a = _byId[adminId]!;
+    _byId[adminId] = AdminAccount(id: a.id, email: a.email, status: status);
+  }
 
   @override
   Future<AdminLoginResult> login(String email, String password) async {
@@ -219,24 +250,57 @@ class InMemoryAdminAuthRepository implements AdminAuthRepository {
   Future<RefreshResult> refresh(String refreshToken) async {
     final rec = _refreshByHash[_tokens.hashToken(refreshToken)];
     if (rec == null) return refreshInvalid;
+    if (_byId[rec.adminId]?.status != 'active') return refreshSuspended;
+    final now = _clock();
     final rotatedAt = rec.rotatedAt;
     if (rotatedAt == null) {
-      rec.rotatedAt = _clock();
-      return refreshRotated(_issueInFamily(rec.adminId, rec.familyId));
+      if (sessionExpired(
+        rec.createdAt,
+        rec.familyStartedAt,
+        now,
+        kAdminSessionLimits,
+      )) {
+        return refreshExpired;
+      }
+      rec.rotatedAt = now;
+      return refreshRotated(_issueChild(rec));
     }
-    if (withinRefreshGrace(rotatedAt, _clock())) {
-      return refreshGrace(_issueInFamily(rec.adminId, rec.familyId));
+    if (withinRefreshGrace(rotatedAt, now)) {
+      return refreshGrace(_issueChild(rec));
     }
     _refreshByHash.removeWhere((_, r) => r.familyId == rec.familyId);
     return refreshReused;
   }
 
-  TokenPair _issueInFamily(String adminId, String familyId) {
+  @override
+  Future<LogoutResult> logout(String refreshToken) async {
+    final rec = _refreshByHash[_tokens.hashToken(refreshToken)];
+    if (rec == null) return logoutUnknown;
+    _refreshByHash.removeWhere((_, r) => r.familyId == rec.familyId);
+    return (revoked: true, ownerId: rec.adminId);
+  }
+
+  /// A child or a grace sibling: the session's start carried over (F3 §3.1).
+  TokenPair _issueChild(_Refresh parent) => _issueInFamily(
+    parent.adminId,
+    parent.familyId,
+    familyStartedAt: parent.familyStartedAt,
+  );
+
+  /// [familyStartedAt] null = a new session, starting now.
+  TokenPair _issueInFamily(
+    String adminId,
+    String familyId, {
+    DateTime? familyStartedAt,
+  }) {
     final access = _tokens.issueAccessToken(subject: adminId, role: 'admin');
     final refresh = _tokens.generateRefreshToken();
+    final now = _clock();
     _refreshByHash[_tokens.hashToken(refresh)] = _Refresh(
       adminId: adminId,
       familyId: familyId,
+      createdAt: now,
+      familyStartedAt: familyStartedAt ?? now,
     );
     return (
       accessToken: access.token,

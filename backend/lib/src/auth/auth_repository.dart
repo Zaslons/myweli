@@ -50,6 +50,11 @@ typedef EmailChangeResult = ({
 EmailChangeResult emailChangeRefused(String error) =>
     (ok: false, error: error, user: null, previousEmail: null);
 
+/// What [AuthRepository.setStatus] did: the user as now stored, and how many
+/// of their refresh-token rows it deleted (F3 §3.3; the ban's audit row
+/// carries the count).
+typedef StatusChange = ({AuthUser user, int sessionsEnded});
+
 /// What one refresh-token exchange did — the same four answers on every
 /// principal (consumer, provider, admin) and in every store. Design:
 /// docs/design/backend-refresh-rotation-atomic.md §5.
@@ -74,7 +79,66 @@ enum RefreshOutcome {
   /// No such token: never issued, or its family is already gone →
   /// `refresh_invalid`.
   invalid,
+
+  /// F3 (docs/design/backend-session-end.md §3.1): an UNROTATED token past
+  /// its principal's idle or absolute limit → `refresh_invalid`. Nothing is
+  /// rotated and nothing is revoked. A ROTATED token is never answered this:
+  /// past the grace it is reuse, whatever its age, so expiry never switches
+  /// off the detection of a thief's branch.
+  expired,
+
+  /// F3 §3.3: the token's owner is a banned client or a disabled admin →
+  /// `refresh_invalid`. Checked before everything else, so such a row is
+  /// neither rotated, nor graced, nor mistaken for reuse.
+  suspended,
 }
+
+/// How long a session lives (F3, docs/design/backend-session-end.md §3.1):
+/// [idle] is the age of the CURRENT token — each refresh mints a new one, so a
+/// person active within it stays signed in — and [absolute] the age of the
+/// session itself, from its first token. Both compared on the database clock
+/// in Postgres, inclusively (`>=` survives), as the grace is.
+typedef SessionLimits = ({Duration idle, Duration absolute});
+
+/// The client app and the website's client side: decisions 306 (90 days) and
+/// 307 (1 year).
+const SessionLimits kClientSessionLimits = (
+  idle: Duration(days: 90),
+  absolute: Duration(days: 365),
+);
+
+/// MyWeli Pro and the website's Pro side: decision 308. A salon's phone or
+/// tablet may be shared, and it opens client records.
+const SessionLimits kProSessionLimits = (
+  idle: Duration(days: 30),
+  absolute: Duration(days: 365),
+);
+
+/// The admin console: decision 309 (OWASP ASVS 4.0.3 V3.3.2, level 2).
+const SessionLimits kAdminSessionLimits = (
+  idle: Duration(minutes: 30),
+  absolute: Duration(hours: 12),
+);
+
+/// Whether a token minted at [createdAt], in a session started at
+/// [familyStartedAt], is past [limits] at [now] — the in-memory twins' copy of
+/// the SQL `created_at < now() - idle OR family_started_at < now() - absolute`,
+/// kept in one place. Inclusive at each boundary: exactly the limit survives.
+bool sessionExpired(
+  DateTime createdAt,
+  DateTime familyStartedAt,
+  DateTime now,
+  SessionLimits limits,
+) =>
+    createdAt.isBefore(now.subtract(limits.idle)) ||
+    familyStartedAt.isBefore(now.subtract(limits.absolute));
+
+/// What a logout did (F3 §3.2). The route answers 204 either way — no oracle —
+/// and logs [revoked]; [ownerId] is the family's owner when one was found, for
+/// the admin audit row only, never logged.
+typedef LogoutResult = ({bool revoked, String? ownerId});
+
+const LogoutResult logoutUnknown = (revoked: false, ownerId: null);
 
 /// How long after its rotation a refresh token is still answered with a
 /// sibling instead of revoking its family.
@@ -124,6 +188,22 @@ const RefreshResult refreshReused = (
   error: 'refresh_reused',
   tokens: null,
   outcome: RefreshOutcome.reused,
+);
+
+/// F3: the client sees `refresh_invalid`, as for an unknown token; only the
+/// log line tells them apart.
+const RefreshResult refreshExpired = (
+  ok: false,
+  error: 'refresh_invalid',
+  tokens: null,
+  outcome: RefreshOutcome.expired,
+);
+
+const RefreshResult refreshSuspended = (
+  ok: false,
+  error: 'refresh_invalid',
+  tokens: null,
+  outcome: RefreshOutcome.suspended,
 );
 
 /// Public-facing user fields. Mirrors the app's `User` DTO and the OpenAPI
@@ -185,11 +265,22 @@ class _Otp {
 }
 
 class _Refresh {
-  _Refresh({required this.userId, required this.role, required this.familyId});
+  _Refresh({
+    required this.userId,
+    required this.role,
+    required this.familyId,
+    required this.createdAt,
+    required this.familyStartedAt,
+  });
 
   final String userId;
   final String role;
   final String familyId;
+
+  /// When this token was minted (the idle clock) and when its session's first
+  /// token was (the absolute clock) — F3 §3.1.
+  final DateTime createdAt;
+  final DateTime familyStartedAt;
 
   /// When this token was rotated; null while it is still unused.
   DateTime? rotatedAt;
@@ -239,7 +330,15 @@ abstract interface class AuthRepository {
     String? avatarUrl,
   });
 
+  /// Refreshes past [kClientSessionLimits] are `expired`; a banned client's
+  /// are `suspended` (F3, docs/design/backend-session-end.md §3.1, §3.3).
   Future<RefreshResult> refresh(String refreshToken);
+
+  /// Deletes the whole family of [refreshToken] — any row of it serves, an
+  /// expired or a rotated one included — repeated until nothing is left, so a
+  /// child a racing refresh commits goes too. Other families of the same
+  /// person are untouched (F3 §3.2).
+  Future<LogoutResult> logout(String refreshToken);
   Future<AuthUser?> userById(String id);
 
   /// Update mutable profile fields. Empty string clears [phone]; setting a
@@ -275,9 +374,13 @@ abstract interface class AuthRepository {
   });
 
   // --- Admin user management — design: docs/design/admin-console.md §12 ------
-  /// Set a user's `status` (`active`/`banned`). Banned → login blocked. Returns
-  /// the updated user, or null if absent.
-  Future<AuthUser?> setStatus(String id, String status);
+  /// Set a user's `status` (`active`/`banned`). Banned → login blocked, and
+  /// since F3 (docs/design/backend-session-end.md §3.3) every session of the
+  /// user is deleted in the same transaction, repeated until nothing is left.
+  /// **Both directions delete**: lifting a ban removes anything a sign-in
+  /// racing the ban committed, and the person signs in again. Returns the
+  /// updated user and how many refresh rows went, or null if absent.
+  Future<StatusChange?> setStatus(String id, String status);
 
   /// Admin list, filterable by status + free-text, paginated. One rule on
   /// both twins (docs/design/auth-store-twins.md §5.3, decision 286): newest
@@ -318,9 +421,10 @@ class InMemoryAuthRepository implements AuthRepository {
   final int _maxResends;
   final Random _random = Random.secure();
 
-  /// Drives the refresh reuse grace only — the Postgres twin reads the
-  /// database's `now()` there, and a test must step past 30 s without
-  /// sleeping. OTP expiry still reads the wall clock.
+  /// Drives the refresh reuse grace and the session limits (F3) — the
+  /// Postgres twin reads the database's `now()` there, and a test must step
+  /// past 30 s or 90 days without sleeping. OTP expiry still reads the wall
+  /// clock.
   final DateTime Function() _clock;
 
   final Map<String, AuthUser> _usersByPhone = {};
@@ -647,31 +751,56 @@ class InMemoryAuthRepository implements AuthRepository {
   /// sibling in the same family; after the grace it is reuse and the whole
   /// family is revoked. No `await` between the read and the write, so the
   /// claim is atomic by construction on the one isolate.
+  ///
+  /// F3 (docs/design/backend-session-end.md §3.1, §3.3): a banned owner's
+  /// token is `suspended` before anything else; an unrotated token past
+  /// [kClientSessionLimits] is `expired`, nothing rotated or revoked; a
+  /// rotated one keeps the grace and the reuse revoke, whatever its age.
   @override
   Future<RefreshResult> refresh(String refreshToken) async {
     final rec = _refreshByHash[_tokens.hashToken(refreshToken)];
     if (rec == null) return refreshInvalid;
+    if (_usersById[rec.userId]?.status != 'active') return refreshSuspended;
+    final now = _clock();
     final rotatedAt = rec.rotatedAt;
     if (rotatedAt == null) {
-      rec.rotatedAt = _clock();
-      return refreshRotated(_issueInFamily(rec.userId, rec.role, rec.familyId));
+      if (sessionExpired(
+        rec.createdAt,
+        rec.familyStartedAt,
+        now,
+        kClientSessionLimits,
+      )) {
+        return refreshExpired;
+      }
+      rec.rotatedAt = now;
+      return refreshRotated(_issueChild(rec));
     }
-    if (withinRefreshGrace(rotatedAt, _clock())) {
-      return refreshGrace(_issueInFamily(rec.userId, rec.role, rec.familyId));
+    if (withinRefreshGrace(rotatedAt, now)) {
+      return refreshGrace(_issueChild(rec));
     }
     _revokeFamily(rec.familyId);
     return refreshReused;
   }
 
   @override
+  Future<LogoutResult> logout(String refreshToken) async {
+    final rec = _refreshByHash[_tokens.hashToken(refreshToken)];
+    if (rec == null) return logoutUnknown;
+    _revokeFamily(rec.familyId);
+    return (revoked: true, ownerId: rec.userId);
+  }
+
+  @override
   Future<AuthUser?> userById(String id) async => _usersById[id];
 
   @override
-  Future<AuthUser?> setStatus(String id, String status) async {
+  Future<StatusChange?> setStatus(String id, String status) async {
     final user = _usersById[id];
     if (user == null) return null;
     user.status = status;
-    return user;
+    final before = _refreshByHash.length;
+    _refreshByHash.removeWhere((_, r) => r.userId == id);
+    return (user: user, sessionsEnded: before - _refreshByHash.length);
   }
 
   @override
@@ -750,13 +879,31 @@ class InMemoryAuthRepository implements AuthRepository {
     return true;
   }
 
-  TokenPair _issueInFamily(String userId, String role, String familyId) {
+  /// A child or a grace sibling: the same family, and the session's start
+  /// carried over, so a refresh never resets the absolute clock (F3 §3.1).
+  TokenPair _issueChild(_Refresh parent) => _issueInFamily(
+    parent.userId,
+    parent.role,
+    parent.familyId,
+    familyStartedAt: parent.familyStartedAt,
+  );
+
+  /// [familyStartedAt] null = a new session, starting now.
+  TokenPair _issueInFamily(
+    String userId,
+    String role,
+    String familyId, {
+    DateTime? familyStartedAt,
+  }) {
     final access = _tokens.issueAccessToken(subject: userId, role: role);
     final refresh = _tokens.generateRefreshToken();
+    final now = _clock();
     _refreshByHash[_tokens.hashToken(refresh)] = _Refresh(
       userId: userId,
       role: role,
       familyId: familyId,
+      createdAt: now,
+      familyStartedAt: familyStartedAt ?? now,
     );
     return (
       accessToken: access.token,

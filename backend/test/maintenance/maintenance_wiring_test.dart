@@ -39,6 +39,8 @@ void main() {
       // B2 (docs/design/consumer-privacy-truth.md §3.1, §3.3).
       'pruneOutboundMessages: () => pruneOutboundMessages(kOutboundMessageRetention)',
       'pruneExpiredCodes: () => pruneExpiredCodes(kExpiredCodeGrace)',
+      // F3 (docs/design/backend-session-end.md §3.4, decision 312).
+      'pruneRefreshTokens: pruneRefreshTokens,',
       'demoReset: (now) async => (await demoResetService.tickIfDue(now)).outcome',
     ]) {
       expect(deps, contains(wiring));

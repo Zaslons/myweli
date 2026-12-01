@@ -87,6 +87,7 @@ import 'localities/localities_repository.dart';
 import 'localities/localities_service.dart';
 import 'maintenance/expired_code_prune.dart';
 import 'maintenance/maintenance_tick.dart';
+import 'maintenance/refresh_token_prune.dart';
 import 'maintenance/salon_purge_repository.dart';
 import 'maintenance/salon_purge_service.dart';
 import 'messaging/booking_notifier.dart';
@@ -423,6 +424,21 @@ Future<int?> pruneExpiredCodes(Duration grace) async {
   final prune = _expiredCodePrune;
   if (prune == null) return 0;
   return pruneOrReport(() => prune.prune(grace), what: 'expired_codes');
+}
+
+/// The refresh-token prune (F3, decision 312), hoisted like the code prune:
+/// Postgres only, so `null` without a database.
+final PostgresRefreshTokenPrune? _refreshTokenPrune = _pool == null
+    ? null
+    : PostgresRefreshTokenPrune(_pool!);
+
+/// Prunes the dead refresh-token rows of the three tables, each by its own
+/// principal's limits; 0 when there is no database, `null` = the prune failed
+/// and said so on one line (`refresh_tokens_prune_failed`).
+Future<int?> pruneRefreshTokens() async {
+  final prune = _refreshTokenPrune;
+  if (prune == null) return 0;
+  return pruneOrReport(prune.prune, what: 'refresh_tokens');
 }
 
 /// The ceilings, per hour, per identity. Configurable for the same reason the
@@ -854,6 +870,8 @@ final MaintenanceTick maintenanceTick = MaintenanceTick(
   pruneIdempotency: () => pruneIdempotencyKeys(kIdempotencyWindow),
   pruneOutboundMessages: () => pruneOutboundMessages(kOutboundMessageRetention),
   pruneExpiredCodes: () => pruneExpiredCodes(kExpiredCodeGrace),
+  // F3 — docs/design/backend-session-end.md §3.4 (decision 312).
+  pruneRefreshTokens: pruneRefreshTokens,
   demoReset: (now) async => (await demoResetService.tickIfDue(now)).outcome,
   // B0.24 — last; its tripwire's throw is the cron's 500.
   salonPurge: salonPurgeService.run,
@@ -1105,6 +1123,8 @@ final AdminUserService adminUserService = AdminUserService(
   appointmentRepository,
   auditLogRepository,
   userErasureService,
+  // F3 §3.3: a ban removes the person's devices.
+  deviceTokenRepository,
 );
 
 /// B0.25's server half — a support erase of a Pro account, and its lookup

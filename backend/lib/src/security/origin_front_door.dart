@@ -55,16 +55,33 @@ const String kOriginAuthExemptPath = '/health';
 const int kIpAuthLimit = 10;
 const Duration kIpAuthWindow = Duration(minutes: 1);
 
+/// The three logout routes (F3, docs/design/backend-session-end.md §3.6,
+/// decision 311), outside the per-IP limit. Matched EXACTLY: a prefix would
+/// exempt `/auth/logoutx` and anything a later route hangs beneath it.
+///
+/// **Why they are out.** The website's visitors reach the API from Vercel's
+/// egress and share one bucket, so a logout that spent from it would make a
+/// neighbour's refresh more likely to be refused — and a logout refused 429
+/// silently revokes nothing. The limit protects nothing there: a guess has to
+/// be a 256-bit token, and the answer is 204 either way.
+const Set<String> kIpUnlimitedLogoutPaths = {
+  '/auth/logout',
+  '/auth/provider/logout',
+  '/admin/auth/logout',
+};
+
 /// Cloud Armor's two expressions, verbatim (`87-rate-limit-policy.sh` rule
 /// 1000 and `89-admin-auth-rate-limit.sh` rule 1100), and `/me/email/` since
 /// B16.3 (docs/design/account-email-change.md §2.7): its request route mails a
 /// code to an address the caller types, as `/auth/email/otp/request` does.
-/// The Cloudflare edge rule carries the same three prefixes
-/// (`96-api-front-door.sh`).
+/// Less the three logout paths since F3 ([kIpUnlimitedLogoutPaths]). The
+/// Cloudflare edge rule carries the same three prefixes and the same three
+/// exceptions (`96-api-front-door.sh`).
 bool isIpLimitedPath(String path) =>
-    path.startsWith('/auth/') ||
-    path.startsWith('/admin/auth/') ||
-    path.startsWith('/me/email/');
+    !kIpUnlimitedLogoutPaths.contains(path) &&
+    (path.startsWith('/auth/') ||
+        path.startsWith('/admin/auth/') ||
+        path.startsWith('/me/email/'));
 
 /// What of an address is actually keyed on, before hashing.
 ///

@@ -55,7 +55,7 @@ class _HookedDevices extends InMemoryDeviceTokenRepository {
   final Future<void> Function() onDelete;
 
   @override
-  Future<void> deleteForUser(String userId) async {
+  Future<int> deleteForUser(String userId) async {
     await onDelete();
     return super.deleteForUser(userId);
   }

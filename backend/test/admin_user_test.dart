@@ -35,6 +35,7 @@ void main() {
   late InMemoryAuditLogRepository audit;
   late AdminUserService svc;
   late UserErasureService erasure;
+  late InMemoryDeviceTokenRepository devices;
   final adminToken = TokenService(
     secret: 'test-secret',
   ).issueAccessToken(subject: 'admin_1', role: 'admin').token;
@@ -54,9 +55,10 @@ void main() {
       echoDevCode: true,
     );
     final clients = InMemoryClientsRepository();
+    devices = InMemoryDeviceTokenRepository();
     erasure = UserErasureService(
       auth,
-      InMemoryDeviceTokenRepository(),
+      devices,
       InMemoryNotificationsRepository(),
       InMemoryNotificationPrefsRepository(),
       InMemoryFavoritesRepository(),
@@ -72,7 +74,7 @@ void main() {
       ),
       FakeStorageService(),
     );
-    svc = AdminUserService(auth, appts, audit, erasure);
+    svc = AdminUserService(auth, appts, audit, erasure, devices);
   });
 
   group('DELETE /admin/users/{id}/erase — the route', () {

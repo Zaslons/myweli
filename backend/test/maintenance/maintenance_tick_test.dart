@@ -25,6 +25,7 @@ void main() {
     int? keys = 7,
     int? messages = 12,
     int? codes = 5,
+    int? sessions = 9,
     String demo = 'not_due',
     bool demoThrows = false,
     bool purgeThrows = false,
@@ -49,6 +50,10 @@ void main() {
       calls.add('codes');
       return codes;
     },
+    pruneRefreshTokens: () async {
+      calls.add('sessions');
+      return sessions;
+    },
     demoReset: (now) async {
       calls.add('demo');
       resetAt = now;
@@ -63,7 +68,7 @@ void main() {
   );
 
   test(
-    'the seven tasks, in order, each once — and their seven answers',
+    'the eight tasks, in order, each once — and their eight answers',
     () async {
       final now = DateTime.utc(2026, 10, 22, 3, 30);
       final body = await tick(demo: 'ran').run(now);
@@ -73,6 +78,7 @@ void main() {
         'keys',
         'messages',
         'codes',
+        'sessions',
         'demo',
         'purge',
       ]);
@@ -82,6 +88,7 @@ void main() {
         'idempotencyKeysPruned': 7,
         'outboundMessagesPruned': 12,
         'expiredCodesPruned': 5,
+        'refreshTokensPruned': 9,
         'demoReset': 'ran',
         'salonPurge': {'mode': 'rehearse', 'rehearsed': <Object>[]},
       });
@@ -95,6 +102,7 @@ void main() {
       keys: null,
       messages: null,
       codes: null,
+      sessions: null,
     ).run(DateTime.utc(2026));
     expect(calls, [
       'throttle',
@@ -102,6 +110,7 @@ void main() {
       'keys',
       'messages',
       'codes',
+      'sessions',
       'demo',
       'purge',
     ]);
@@ -109,6 +118,8 @@ void main() {
     expect(body['idempotencyKeysPruned'], isNull);
     expect(body['outboundMessagesPruned'], isNull);
     expect(body['expiredCodesPruned'], isNull);
+    expect(body['refreshTokensPruned'], isNull);
+    expect(body.containsKey('refreshTokensPruned'), isTrue);
     expect(body.containsKey('rateLimitWindowsPruned'), isTrue);
     expect(body.containsKey('outboundMessagesPruned'), isTrue);
     expect(body.containsKey('expiredCodesPruned'), isTrue);
@@ -129,14 +140,26 @@ void main() {
   });
 
   // B2: the policy promises « 90 jours » and « au plus tard deux jours »; a
-  // night whose demo reset throws must still have kept both.
-  test('a demo reset that throws: B2’s two prunes have already run', () async {
-    await expectLater(
-      tick(demoThrows: true).run(DateTime.utc(2026)),
-      throwsStateError,
-    );
-    expect(calls, ['throttle', 'windows', 'keys', 'messages', 'codes', 'demo']);
-  });
+  // night whose demo reset throws must still have kept both. F3: and the dead
+  // sessions are gone too (docs/design/backend-session-end.md §3.4).
+  test(
+    'a demo reset that throws: B2’s two prunes and F3’s have already run',
+    () async {
+      await expectLater(
+        tick(demoThrows: true).run(DateTime.utc(2026)),
+        throwsStateError,
+      );
+      expect(calls, [
+        'throttle',
+        'windows',
+        'keys',
+        'messages',
+        'codes',
+        'sessions',
+        'demo',
+      ]);
+    },
+  );
 
   // B0.24 §6.5: the tripwire's throw is the cron's 500 — and, run last, it
   // lands after the four others have done their work.
@@ -153,6 +176,7 @@ void main() {
         'keys',
         'messages',
         'codes',
+        'sessions',
         'demo',
         'purge',
       ]);

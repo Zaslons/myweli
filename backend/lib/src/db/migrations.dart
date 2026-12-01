@@ -1389,6 +1389,29 @@ CREATE TABLE IF NOT EXISTS salon_purge_queue (
       "DELETE FROM outbound_messages WHERE status = 'failed'",
     ],
   ),
+  (
+    id: '0054_refresh_family_started_at',
+    statements: [
+      // F3 (docs/design/backend-session-end.md §3.1): a session's absolute
+      // limit is measured from its FIRST token, so every row carries when its
+      // family started; a child copies its parent's value in the exchange.
+      //
+      // **Nullable, no default, no backfill — on purpose.** A nullable column
+      // with no default is a catalogue change: the table is not rewritten and
+      // no long lock is held while the previous revision serves. Reads use
+      // `COALESCE(family_started_at, created_at)`, so a session that exists
+      // at the deploy starts its absolute clock at its current token
+      // (generous, and stated). Purely additive: an older image never selects
+      // the column, and the rows it writes carry NULL, which reads as
+      // `created_at` — a rollback is safe.
+      'ALTER TABLE refresh_tokens '
+          'ADD COLUMN IF NOT EXISTS family_started_at timestamptz',
+      'ALTER TABLE provider_refresh_tokens '
+          'ADD COLUMN IF NOT EXISTS family_started_at timestamptz',
+      'ALTER TABLE admin_refresh_tokens '
+          'ADD COLUMN IF NOT EXISTS family_started_at timestamptz',
+    ],
+  ),
 ];
 
 /// Gives every booking with no stored currency its salon's currency, else

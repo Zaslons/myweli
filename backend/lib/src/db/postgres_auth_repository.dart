@@ -503,22 +503,38 @@ class PostgresAuthRepository implements AuthRepository {
   }
 
   /// One transaction: atomic claim, 30 s grace on the database clock, family
-  /// revoke past it. Design: docs/design/backend-refresh-rotation-atomic.md.
+  /// revoke past it; since F3 the session limits and the ban
+  /// ([kClientRefreshTable]). Design:
+  /// docs/design/backend-refresh-rotation-atomic.md,
+  /// docs/design/backend-session-end.md.
   @override
   Future<RefreshResult> refresh(String refreshToken) {
     final hash = _tokens.hashToken(refreshToken);
     return _pool.runTx(
       (tx) => exchangeRefreshToken(
         tx,
-        table: 'refresh_tokens',
-        ownerColumns: 'user_id, role',
+        on: kClientRefreshTable,
         tokenHash: hash,
         issueChild: (row) => _issueInFamily(
           tx,
           row['user_id'] as String,
           row['role'] as String,
           row['family_id'] as String,
+          familyStartedAt: row['family_started_at'] as DateTime,
         ),
+      ),
+    );
+  }
+
+  /// F3 §3.2. One transaction, retried on a deadlock with a concurrent revoke
+  /// or prune rather than answered 500.
+  @override
+  Future<LogoutResult> logout(String refreshToken) {
+    final hash = _tokens.hashToken(refreshToken);
+    return retriedTransaction(
+      () => _pool.runTx(
+        (tx) =>
+            revokeFamilyByToken(tx, on: kClientRefreshTable, tokenHash: hash),
       ),
     );
   }
@@ -624,24 +640,30 @@ class PostgresAuthRepository implements AuthRepository {
     return _userFrom(created.first.toColumnMap());
   }
 
+  /// [familyStartedAt] null = a new session, started now on the database
+  /// clock; a child or a grace sibling carries its parent's (F3 §3.1), so a
+  /// refresh never resets the absolute limit.
   Future<TokenPair> _issueInFamily(
     Session session,
     String userId,
     String role,
-    String familyId,
-  ) async {
+    String familyId, {
+    DateTime? familyStartedAt,
+  }) async {
     final access = _tokens.issueAccessToken(subject: userId, role: role);
     final refresh = _tokens.generateRefreshToken();
     await session.execute(
       Sql.named(
-        'INSERT INTO refresh_tokens (token_hash, user_id, role, family_id) '
-        'VALUES (@h, @u, @r, @f)',
+        'INSERT INTO refresh_tokens '
+        '(token_hash, user_id, role, family_id, family_started_at) '
+        'VALUES (@h, @u, @r, @f, COALESCE(@fs:timestamptz, now()))',
       ),
       parameters: {
         'h': _tokens.hashToken(refresh),
         'u': userId,
         'r': role,
         'f': familyId,
+        'fs': familyStartedAt,
       },
     );
     return (
@@ -664,15 +686,30 @@ class PostgresAuthRepository implements AuthRepository {
     status: (m['status'] as String?) ?? 'active',
   );
 
+  /// F3 §3.3: the status and the end of every session in ONE transaction —
+  /// a crash between them cannot leave a banned person signed in — and the
+  /// sessions deleted until none is left, so a sign-in racing the ban loses.
+  /// A row committed after this transaction is refused at refresh
+  /// (`suspended`), and lifting the ban deletes once more.
   @override
-  Future<AuthUser?> setStatus(String id, String status) async {
-    final rows = await _pool.execute(
-      Sql.named('UPDATE users SET status = @s WHERE id = @id RETURNING *'),
-      parameters: {'id': id, 's': status},
-    );
-    if (rows.isEmpty) return null;
-    return _userFrom(rows.first.toColumnMap());
-  }
+  Future<StatusChange?> setStatus(
+    String id,
+    String status,
+  ) => retriedTransaction(
+    () => _pool.runTx((tx) async {
+      final rows = await tx.execute(
+        Sql.named('UPDATE users SET status = @s WHERE id = @id RETURNING *'),
+        parameters: {'id': id, 's': status},
+      );
+      if (rows.isEmpty) return null;
+      final ended = await deleteOwnerSessionsUntilEmpty(
+        tx,
+        on: kClientRefreshTable,
+        ownerId: id,
+      );
+      return (user: _userFrom(rows.first.toColumnMap()), sessionsEnded: ended);
+    }),
+  );
 
   @override
   Future<({List<AuthUser> items, int total})> listUsers({

@@ -1,0 +1,10 @@
+- 🟡 **Serveur, F3 : une session se termine — la PR du serveur (sécurité · 2026-12-01 — BACKLOG B0.10, décisions 306 à 313).** Branche `feat/f3-session-end-backend`, depuis `main` `27d57033`. Spec : [backend-session-end.md](../../design/backend-session-end.md) §14.
+  - **Le comptage en lecture seule** fait avant (§7 étape 2, 2026-12-01 21:52 UTC) : aucun compte qui ne pourrait se reconnecter que par téléphone. Au déploiement, 6 sessions client (4 comptes), 16 sessions Pro (1 compte) et les 12 sessions d’administration prennent fin à leur prochain rafraîchissement ; chacun se reconnecte par Google, Apple ou son adresse e-mail.
+  - **Ce que la PR fait,** pour les clients, MyWeli Pro et la console d’administration :
+    - une durée d’inactivité et une durée maximale par session (90 jours et 1 an ; 30 jours et 1 an ; 30 minutes et 12 heures). Seul un jeton jamais utilisé expire : un jeton déjà utilisé et présenté à nouveau révoque toujours toute la session, quel que soit son âge ;
+    - trois routes de déconnexion, qui effacent toute la session du jeton et répondent 204 dans tous les cas, hors de la limite par adresse IP ;
+    - un bannissement qui efface les sessions et les appareils du client, et un serveur qui refuse le rafraîchissement d’un client banni ou d’un administrateur désactivé ;
+    - une purge chaque nuit, avant la remise à zéro de la démo ;
+    - la migration `0054`, une colonne qui ne bloque rien ;
+    - le contrat, BACKEND.md (§3.1 et le modèle de menaces : T4, T17, T71, et T88 pour la déconnexion), le libellé « Déconnexion admin » du journal de la console, et le script de la règle Cloudflare (à relancer par le propriétaire).
+  - Rien n’est fusionné ni déployé. Ensuite, chacun sur le mot du propriétaire : la fusion, le déploiement, les lectures après le déploiement et après la première nuit ; puis le site, les apps et la console.

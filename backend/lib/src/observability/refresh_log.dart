@@ -31,6 +31,29 @@ void logRefreshOutcome(
   );
 }
 
+/// The one structured line each logout route prints (F3,
+/// docs/design/backend-session-end.md §3.2):
+///
+///     INFO: auth_logout principal=consumer outcome=revoked request_id=…
+///
+/// `revoked` = a family was found and deleted; `unknown` = no row of that
+/// token exists (never issued, or already gone). The route answers 204 either
+/// way, so this line is the only place the two differ. Like
+/// [logRefreshOutcome] it takes no token, hash or id — nothing here could
+/// leak one.
+void logLogoutOutcome(
+  RequestContext context,
+  RefreshPrincipal principal, {
+  required bool revoked,
+}) {
+  // ignore: avoid_print — structured, as logRefreshOutcome.
+  print(
+    'INFO: auth_logout principal=${principal.name} '
+    'outcome=${revoked ? 'revoked' : 'unknown'} '
+    'request_id=${logSafeRequestId(requestIdOf(context))}',
+  );
+}
+
 /// The request id as it may appear in a log line. The id can come from the
 /// CLIENT (`X-Request-Id`, reused verbatim by the middleware), so without this
 /// a caller could append `outcome=reused principal=admin` and forge — or, for

@@ -2,13 +2,18 @@ import 'dart:math';
 
 import 'auth_repository.dart'
     show
+        LogoutResult,
         OtpRequestResult,
         RefreshResult,
         TokenPair,
+        kProSessionLimits,
+        logoutUnknown,
+        refreshExpired,
         refreshGrace,
         refreshInvalid,
         refreshReused,
         refreshRotated,
+        sessionExpired,
         withinRefreshGrace;
 import 'tokens.dart';
 
@@ -217,8 +222,14 @@ abstract interface class ProviderAuthRepository {
   /// Exactly one exchange rotates the presented token; another presentation
   /// within `kRefreshReuseGrace` (30 s) of that rotation gets a sibling in the
   /// same family; after the grace it is reuse and revokes the whole family.
-  /// Design: docs/design/backend-refresh-rotation-atomic.md.
+  /// Design: docs/design/backend-refresh-rotation-atomic.md. Since F3 an
+  /// unrotated token past `kProSessionLimits` is `expired`
+  /// (docs/design/backend-session-end.md §3.1).
   Future<RefreshResult> refresh(String refreshToken);
+
+  /// Deletes the whole family of [refreshToken], repeated until nothing is
+  /// left; other families of the account are untouched (F3 §3.2).
+  Future<LogoutResult> logout(String refreshToken);
 
   /// The provider account for an id (the access-token `sub`), or null — used to
   /// authorize pro actions (resolve the account → the Provider it manages).
@@ -309,9 +320,18 @@ class _Otp {
 }
 
 class _Refresh {
-  _Refresh({required this.accountId, required this.familyId});
+  _Refresh({
+    required this.accountId,
+    required this.familyId,
+    required this.createdAt,
+    required this.familyStartedAt,
+  });
   final String accountId;
   final String familyId;
+
+  /// The idle clock and the absolute clock (F3 §3.1).
+  final DateTime createdAt;
+  final DateTime familyStartedAt;
 
   /// When this token was rotated; null while it is still unused.
   DateTime? rotatedAt;
@@ -344,9 +364,10 @@ class InMemoryProviderAuthRepository implements ProviderAuthRepository {
   final int _maxResends;
   final Random _random = Random.secure();
 
-  /// Drives the refresh reuse grace only — the Postgres twin reads the
-  /// database's `now()` there, and a test must step past 30 s without
-  /// sleeping. OTP expiry still reads the wall clock.
+  /// Drives the refresh reuse grace and the session limits (F3) — the
+  /// Postgres twin reads the database's `now()` there, and a test must step
+  /// past 30 s or 30 days without sleeping. OTP expiry still reads the wall
+  /// clock.
   final DateTime Function() _clock;
 
   final Map<String, _Refresh> _refreshByHash = {};
@@ -725,29 +746,61 @@ class InMemoryProviderAuthRepository implements ProviderAuthRepository {
   Future<RefreshResult> refresh(String refreshToken) async {
     final rec = _refreshByHash[_tokens.hashToken(refreshToken)];
     if (rec == null) return refreshInvalid;
+    final now = _clock();
     final rotatedAt = rec.rotatedAt;
     if (rotatedAt == null) {
-      rec.rotatedAt = _clock();
-      return refreshRotated(_issueInFamily(rec.accountId, rec.familyId));
+      if (sessionExpired(
+        rec.createdAt,
+        rec.familyStartedAt,
+        now,
+        kProSessionLimits,
+      )) {
+        return refreshExpired;
+      }
+      rec.rotatedAt = now;
+      return refreshRotated(_issueChild(rec));
     }
-    if (withinRefreshGrace(rotatedAt, _clock())) {
-      return refreshGrace(_issueInFamily(rec.accountId, rec.familyId));
+    if (withinRefreshGrace(rotatedAt, now)) {
+      return refreshGrace(_issueChild(rec));
     }
     _revokeFamily(rec.familyId);
     return refreshReused;
   }
 
+  @override
+  Future<LogoutResult> logout(String refreshToken) async {
+    final rec = _refreshByHash[_tokens.hashToken(refreshToken)];
+    if (rec == null) return logoutUnknown;
+    _revokeFamily(rec.familyId);
+    return (revoked: true, ownerId: rec.accountId);
+  }
+
+  /// A child or a grace sibling: the session's start carried over (F3 §3.1).
+  TokenPair _issueChild(_Refresh parent) => _issueInFamily(
+    parent.accountId,
+    parent.familyId,
+    familyStartedAt: parent.familyStartedAt,
+  );
+
   /// Issues an access JWT (role `provider`) + a rotating opaque refresh token,
-  /// storing only the refresh hash, tied to [familyId].
-  TokenPair _issueInFamily(String accountId, String familyId) {
+  /// storing only the refresh hash, tied to [familyId]. [familyStartedAt]
+  /// null = a new session, starting now.
+  TokenPair _issueInFamily(
+    String accountId,
+    String familyId, {
+    DateTime? familyStartedAt,
+  }) {
     final access = _tokens.issueAccessToken(
       subject: accountId,
       role: 'provider',
     );
     final refresh = _tokens.generateRefreshToken();
+    final now = _clock();
     _refreshByHash[_tokens.hashToken(refresh)] = _Refresh(
       accountId: accountId,
       familyId: familyId,
+      createdAt: now,
+      familyStartedAt: familyStartedAt ?? now,
     );
     return (
       accessToken: access.token,
