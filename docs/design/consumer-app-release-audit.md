@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Audit, read-only. §7's order approved by the owner on 2026-11-23, as written** (BACKLOG decision 160). §8 Q1, Q2, Q3 and Q5 are open (decisions 161–164). |
+| **Status** | **Audit, read-only. §7's order approved by the owner on 2026-11-23, as written** (BACKLOG decision 160). §8 Q1 and Q5 are open (decisions 161, 164); Q2 and Q3 answered on 2026-12-01 (decisions 162, 163: iPhone only; 0.0.x, the record renamed). |
 | **Owner** | Sadreddine |
 | **Last updated** | 2026-11-23 |
 | **Read at** | `main` `d0a31d63` (2026-11-22). Read-only: no code changed, no test or build run, no device, no console, no production call. |
@@ -598,7 +598,7 @@ when A1, A2, A3 and A6 are merged.
    salons, in which communes, before the client app is submitted?
 6. **This order (§7).** Approve it as written, or change it?
 
-**Answers (2026-11-23).** Q6: « Approve the plan », as written (BACKLOG decision 160). Q4 followed from it (A1 removed the stories); **decision 170 changed that the same day: the stories stay, behind a flag, until someone manages real ones.** Q1, Q2, Q3 and Q5 are open, as decisions 161–164, each needed before the step it names.
+**Answers (2026-11-23).** Q6: « Approve the plan », as written (BACKLOG decision 160). Q4 followed from it (A1 removed the stories); **decision 170 changed that the same day: the stories stay, behind a flag, until someone manages real ones.** Q1, Q2, Q3 and Q5 are open, as decisions 161–164, each needed before the step it names. **2026-12-01:** Q2 and Q3 answered as recommended at B3's start (decision 162: iPhone only; decision 163: 0.0.x, the App Store record renamed from « 1.0 »).
 
 ---
 
