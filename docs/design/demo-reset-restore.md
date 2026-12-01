@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Module** | backend: the store-review demo (`DemoResetService`, the demo snapshot store) and `providers` (one new writer, `replaceServices`) |
-| **Status** | **Approved 2026-11-25.** The owner answered the five questions of §11 at once, « Approve as recommended »: decisions 250–254 in BACKLOG, batch 16 (#865). **B16.2 built 2026-11-25** (§8.8), on the owner's « Yes, build B16.2 », in its own backend PR, **merged** as `59409ef0` (#869). **Read before the deploy** on 2026-11-25 (§9.1): the live demo equals the snapshot except its hours; the owner chose « Let the reset restore ». **Deployed** on 2026-11-26 (`myweli-api-00060-bwq`, image `59409ef`) and read back. The first fixed reset did not run on 2026-11-30: the tick came 0.39 s short of 7 days, and the cadence has been 8 days on every night the logs still hold (§9.1, step 4). It runs on 2026-12-01 at 03:30 UTC; the read after it, on the owner's word. The cadence is weekly since 2026-11-30 ([demo-reset-cadence.md](demo-reset-cadence.md), #938, deployed as `myweli-api-00067-ffv`). |
+| **Status** | **Approved 2026-11-25.** The owner answered the five questions of §11 at once, « Approve as recommended »: decisions 250–254 in BACKLOG, batch 16 (#865). **B16.2 built 2026-11-25** (§8.8), on the owner's « Yes, build B16.2 », in its own backend PR, **merged** as `59409ef0` (#869). **Read before the deploy** on 2026-11-25 (§9.1): the live demo equals the snapshot except its hours; the owner chose « Let the reset restore ». **Deployed** on 2026-11-26 (`myweli-api-00060-bwq`, image `59409ef`) and read back. The first fixed reset did not run on 2026-11-30: the tick came 0.39 s short of 7 days, and the cadence has been 8 days on every night the logs still hold (§9.1, step 4). It ran on 2026-12-01 at 03:30 UTC. The read after it, the same day on the owner's word, finds the live demo equal to its snapshot: the buffer is the snapshot's again and the two breaks are gone (§9.1, step 4 again). **B16.2 done.** The cadence is weekly since 2026-11-30 ([demo-reset-cadence.md](demo-reset-cadence.md), #938, deployed as `myweli-api-00067-ffv`). |
 | **Owner** | the project owner: the answers, the build's go, the merge, the read before the deploy, the deploy and the read after it, each on the owner's word |
-| **Last updated** | 2026-11-26 |
+| **Last updated** | 2026-12-01 |
 | **PRD ref / phase** | the store-review account (threat T69) · V1 |
 | **ROADMAP entry** | [2026-11-25-demo-reset-restore-spec.md](../roadmap/entries/2026-11-25-demo-reset-restore-spec.md) |
 | **Skills checked** | myweli-dev-guardrails · myweli-backend-guardrails · myweli-verification-guardrails · [BACKEND.md](../BACKEND.md) §5 (decision 223), §7 (T69) |
@@ -393,7 +393,35 @@ Branch `fix/b16-2-demo-reset` from `main` (`afd2de97`). Two commits: the tests r
 - So a reset falls on the 7th night only when that night's call comes later in the second than the last reset's. Otherwise it falls on the 8th.
 - The cadence documented as weekly is 7 or 8 days (§12).
 
-**Next:** the reset runs on 2026-12-01 at 03:30 UTC, 8 days on. The read after it, on the owner's word.
+**Next, then:** the reset of 2026-12-01 at 03:30 UTC, 8 days on, and the read after it, on the owner's word. Both below.
+
+**Step 4 again, the read after the 2026-12-01 reset:** read on 2026-12-01 at 14:55 UTC, on the owner's « read now the demo reset ». **The reset ran, and the live demo equals the snapshot.**
+- **Method:** read-only.
+  - The logs through `gcloud logging read`.
+  - The database through the Auth Proxy, with the backend's own readers (`PostgresProvidersRepository.byId`, `PostgresDemoSnapshotRepository.read`) on one connection set read-only as it opens (`SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY`, then `default_transaction_read_only = on`). The probe write was refused (SQLSTATE 25006); the same statement passes on a writable local session.
+  - It compares as the restore contract does (§8): the services in their order, each field; the hours as sets; the pairs; the artists; every other key of the profile; numbers by value. It prints counts, booleans, timestamps and key names only.
+- **Its control:**
+  - a dry run first, on a throwaway local database: a salon equal to its snapshot read « no difference », then a changed buffer and an added break read as exactly those two. That database was dropped;
+  - on production, six differences planted on a copy of the live salon were all seen, and the salon compared with itself showed none.
+- **The logs:** `demo_reset ran` at 03:30:03.97 UTC from `myweli-api-00068-h28` (wiped 8, regenerated 16). The maintenance call answered 200 in 2.3 s. No line at WARNING or above between 03:25 and 03:40, and no `demo_reset REFUSED` line.
+- **What it read:**
+
+| What | Result |
+|---|---|
+| The snapshot | the salon the log names; captured 2026-10-14 18:57 UTC; last reset **2026-12-01 03:30:01.768 UTC** |
+| Services | 5 and 5, the same in the same order, every field equal |
+| Working hours | 6 windows on each side, equal |
+| **`bufferMinutes`** | **equal** (it differed on 2026-11-25 and 2026-11-30) |
+| **Breaks** | **0 and 0** (the live salon had 2) |
+| Blocked days | none on either side |
+| Before/after pairs | 1 and 1, equal |
+| Artists | 3 and 3, equal |
+| Every other profile key | equal |
+| Ratings | 0 in the column, the document and the snapshot; no reviews |
+| `verified`, `featured` | `false`, `false` |
+
+- **Step 4's three checks pass:** the tick answered `ran`; the live demo equals the snapshot (services, hours, pairs); the `rating` column equals the document. The owner's « Let the reset restore » took effect. **B16.2 is done.**
+- **Next:** the reset of 2026-12-08 at 03:30 UTC is the first the weekly rule decides. Its logs are read on the owner's word ([demo-reset-cadence.md](demo-reset-cadence.md) §9.1).
 
 ---
 
@@ -478,3 +506,4 @@ Numbered from **250**, after the revenue analytics spec's 237–249.
     - two more mutations (m12, m14) and the shape check's (m13).
 - **2026-11-25, answered:** « Approve as recommended », all five (decisions 250–254, batch 16 in the BACKLOG). Recorded at the same time: decision 249 (revenue analytics) changes the regenerated agenda in the same file (§1).
 - **2026-11-25, built** (§8.8), on the owner's « Yes, build B16.2 »: red first on both twins for §8.1's reasons, then green; the full suite 3089 passed; m1–m14 red with their texts, C1 and C2 held.
+- **2026-12-01, read after the first fixed reset** (§9.1, step 4 again), on the owner's « read now the demo reset »: the reset ran, and the live demo equals the snapshot. B16.2 done.
