@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Audit, read-only. §7's order approved by the owner on 2026-11-23, as written** (BACKLOG decision 160). §8 Q1, Q2, Q3 and Q5 are open (decisions 161–164). |
+| **Status** | **Audit, read-only. §7's order approved by the owner on 2026-11-23, as written** (BACKLOG decision 160). §8 Q1 and Q5 are open (decisions 161, 164); Q2 and Q3 answered on 2026-12-01 (decisions 162, 163: iPhone only; 0.0.x, the record renamed). |
 | **Owner** | Sadreddine |
 | **Last updated** | 2026-11-23 |
 | **Read at** | `main` `d0a31d63` (2026-11-22). Read-only: no code changed, no test or build run, no device, no console, no production call. |
@@ -544,7 +544,7 @@ state and the French copy, and the owner approves it.
 |---|---|---|
 | B1 | **Docs made true:** PRD FR-AUTH-001/002 (phone OTP → decision), FR-APPT-006 (directions), FR-APPT-008 (cannot fire today); ROADMAP §1.8's « ✅ verified » for DISC-003/004/006 and APPT-002/006/008; mobile-external-testing §5.3; play-store-forms §8's stale note; mobile-store-submission §4 | S |
 | B2 | **Privacy policy and deletion page** (web): the client's own photo; what is kept and for how long; the SMS/WhatsApp tense. Each merge is a production web deploy, on the owner's word. *2026-11-30: spec [consumer-privacy-truth.md](consumer-privacy-truth.md) written on the owner's « Yes, start B2 »; approved the same day, decisions 291–295 as recommended. Re-reading the code found two server defects behind the text (the message log written while nothing is sent, kept forever; a replaced profile photo never erased), so B2 is two PRs, B2-api then B2w; and Google's deletion-URL rule asks for retention practices « for example, within your privacy policy », not on the page (§4's INFERRED corrected). 2026-11-30 → 12-01: B2-api merged (#939, `27d37ecf`) and deployed (`myweli-api-00068-h28`); read back after the deploy and after the first night: 0 message rows, the 61 expired codes gone (spec §14.3). B2w, the text, is next; the row and gap 5's policy half close with it. 2026-12-01: **done.** B2w merged (#943, `82c5cc74`), with three wordings changed on the owner's answer (decision 296), and live on `myweli.com` since 13:10 UTC, read back (spec §15.1). Gap 5's policy half is closed; its label half is B3's* | S → M |
-| B3 | **The consumer store packet:** a new `app-store-forms-client.md` (record, version, listing, keywords, category, age rating, privacy label derived from the binary, review notes in English, iPad answer, the IPA reads of §11.3 adapted); play-store-forms §8 rewritten (listing per decision 113's rule, Data safety, sign-in details, IARC, location declaration if FINE stays); guards like Pro's (`play_store_forms_test`, `app_review_notes_test`, a consumer `site_links` pin) | L |
+| B3 | **The consumer store packet:** a new `app-store-forms-client.md` (record, version, listing, keywords, category, age rating, privacy label derived from the binary, review notes in English, iPad answer, the IPA reads of §11.3 adapted); play-store-forms §8 rewritten (listing per decision 113's rule, Data safety, sign-in details, IARC, location declaration if FINE stays); guards like Pro's (`play_store_forms_test`, `app_review_notes_test`, a consumer `site_links` pin). *2026-12-01: spec [consumer-store-packet.md](consumer-store-packet.md) written on the owner's « Start B3 » and approved the same day (decisions 162, 163, 297–305). Reading the binary found that the phone number required at sign-in reaches no salon (decision 297: its own spec) and that a session survives « Déconnexion » (§10 F3)* | L |
 | B4 | **Screenshots:** a spec like pro-app-store-screenshots.md. They need real salons, or a decision on what to photograph | M |
 
 **Track C — builds and consoles, each step on the owner's « yes ».** It starts
@@ -598,7 +598,7 @@ when A1, A2, A3 and A6 are merged.
    salons, in which communes, before the client app is submitted?
 6. **This order (§7).** Approve it as written, or change it?
 
-**Answers (2026-11-23).** Q6: « Approve the plan », as written (BACKLOG decision 160). Q4 followed from it (A1 removed the stories); **decision 170 changed that the same day: the stories stay, behind a flag, until someone manages real ones.** Q1, Q2, Q3 and Q5 are open, as decisions 161–164, each needed before the step it names.
+**Answers (2026-11-23).** Q6: « Approve the plan », as written (BACKLOG decision 160). Q4 followed from it (A1 removed the stories); **decision 170 changed that the same day: the stories stay, behind a flag, until someone manages real ones.** Q1, Q2, Q3 and Q5 are open, as decisions 161–164, each needed before the step it names. **2026-12-01:** Q2 and Q3 answered as recommended at B3's start (decision 162: iPhone only; decision 163: 0.0.x, the App Store record renamed from « 1.0 »).
 
 ---
 

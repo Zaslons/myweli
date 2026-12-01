@@ -1,0 +1,28 @@
+- 🟡 **MyWeli (client), B3 : le dossier des stores — la spec, avant tout dossier (documentation · 2026-12-01 — BACKLOG B0.10, décisions 162 et 163 ; écarts 4 et 5 de l’audit).** Branche `docs/b3-store-packet-spec`, depuis `main` `df72a975`. Spec : [consumer-store-packet.md](../../design/consumer-store-packet.md).
+  - **Pourquoi :** l’app client n’a pas de dossier pour les stores. App Store Connect garde une fiche « MyWeli » vide, en « 1.0 », et la section de Play date du 2026-08-28, fausse en quatre endroits connus.
+  - **Ce que la spec propose,** chaque réponse avec sa preuve dans le code :
+    - la fiche (nom, sous-titre, texte promotionnel, mots-clés, description) et la catégorie ;
+    - la classification par âge ;
+    - l’étiquette de confidentialité d’Apple et la Sécurité des données de Play, tirées de ce que le binaire envoie vraiment ;
+    - les notes de revue en anglais, et les informations de connexion de Play ;
+    - les autres déclarations de Play ;
+    - les gardes, sur le modèle de celles de MyWeli Pro.
+  - **Déjà tranché au démarrage** (2026-12-01) :
+    - l’app client en iPhone seulement (décision 162) ;
+    - sa première version en 0.0.x, la fiche renommée depuis « 1.0 » (décision 163) ;
+    - une spec, puis deux PR : le dossier App Store, puis celui de Play.
+  - **Un bloquant pour les réponses aux stores :** l’app exige un numéro de téléphone à chaque connexion, « Le salon l’utilise pour vous contacter », mais aucun salon ne le reçoit aujourd’hui. Le propriétaire choisit la correction (§12, question 1) avant que les notes de revue soient prêtes.
+  - **Trouvé hors B3 en lisant le binaire, pour le propriétaire :** neuf défauts, dont :
+    - une session survit à « Déconnexion » : les jetons de session n’expirent jamais, et le serveur n’a pas de route de déconnexion ;
+    - la politique dit que notre équipe voit une preuve d’acompte « en cas de litige », alors que tout administrateur peut la lire ;
+    - le bouton du profil n’a ni libellé ni info-bulle ;
+    - deux permissions biométriques arrivent par une bibliothèque.
+  - **Relu par un regard indépendant** chargé de la réfuter : 2 bloquants et 13 points à corriger, tous pris en compte (§14).
+  - **Les neuf questions sont tranchées** le même jour, « Approve as recommended » (décisions 297 à 305) :
+    - le salon verra le numéro donné par le client, sur ses rendez-vous, marqué non vérifié (décision 297) ;
+    - un compte de revue client à code fixe (décision 301) ;
+    - un vrai salon public pour la revue ;
+    - la position approximative déclarée, sans lien au compte, avec une phrase de la politique ;
+    - les textes de la fiche tels qu’écrits, la catégorie « Style de vie », tous les pays, 18 ans et plus ;
+    - quatre des neuf défauts deviennent de petites PR après B3.
+  - **Rien n’est saisi dans une console,** et rien n’est construit. Ensuite, chacun sur le mot du propriétaire : la fusion de cette spec, la spec du numéro (297), celle du compte de revue (301), puis les deux dossiers.
