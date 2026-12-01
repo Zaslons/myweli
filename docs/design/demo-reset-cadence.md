@@ -5,7 +5,7 @@
 | **Module** | backend: the store-review demo (`DemoResetService.tickIfDue`, its due-gate only) |
 | **Status** | **Approved 2026-11-30.** The owner answered the two questions of §11 at once, « Approve as recommended »: decisions 289–290 in BACKLOG, batch 16. Read once by an independent reviewer told to refute it against the code: no blocker, its points folded in (§13). **Merged** on the owner's « Merge and build » (#933, `8eda0b92`). **Built 2026-11-30** (§8.4), on the same word, in its own backend PR, branch `fix/b16-2-demo-reset-cadence`. **Merged** on the owner's « Merge it » (#938, `3f717193`). **Deployed 2026-11-30** on the owner's « Deploy it » and « Yes, approve it » (`myweli-api-00067-ffv`, image `3f71719`) and read back (§9.1). The read after the first reset this rule decides (2026-12-08 03:30 UTC), on the owner's word. |
 | **Owner** | the project owner: the answers, the build's go, the merge, the deploy and the read after it, each on the owner's word |
-| **Last updated** | 2026-11-30 |
+| **Last updated** | 2026-12-01 |
 | **PRD ref / phase** | the store-review account (threat T69) · V1 |
 | **ROADMAP entry** | [2026-11-30-demo-reset-cadence-spec.md](../roadmap/entries/2026-11-30-demo-reset-cadence-spec.md) (the spec) · [2026-11-30-demo-reset-cadence-b16-2.md](../roadmap/entries/2026-11-30-demo-reset-cadence-b16-2.md) (the build) · [2026-11-30-records-demo-reset-cadence-deploy.md](../roadmap/entries/2026-11-30-records-demo-reset-cadence-deploy.md) (the merge and deploy) |
 | **Skills checked** | myweli-backend-guardrails · [BACKEND.md](../BACKEND.md) §5 (decision 223: contracts on both twins), §7 (T69) |
@@ -269,6 +269,8 @@ The same stale « subscriptions cron » is in two more places:
 **Rollback:** `myweli-api-00066-x84` (image `7144f4d`). Safe: no migration. The cadence goes back to 7 or 8 nights.
 
 **Next, step 3, on the owner's word.** The reset of 2026-12-01 03:30 UTC answers `ran` under either rule, 8 days after the last one. The first this rule decides is 2026-12-08 03:30 UTC: a `demo_reset ran` line that night, and none on 2026-12-02 to 2026-12-07.
+
+*2026-12-01:* that reset ran (`demo_reset ran` at 03:30:03 UTC; `last_reset_at` 03:30:01.768 UTC), and the read after it finds the demo equal to its snapshot ([demo-reset-restore.md](demo-reset-restore.md) §9.1). Under this rule the next is due from 2026-12-07 15:30:01 UTC, so on the tick of 2026-12-08 03:30 UTC.
 
 ---
 

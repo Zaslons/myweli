@@ -1,4 +1,4 @@
-- 🟡 **Registre : la cadence de B16.2 fusionnée et déployée, la réinitialisation du salon de démonstration est hebdomadaire en production (documentation · 2026-11-30 — BACKLOG B16.2, décisions 289–290).** Branche `docs/b16-2-cadence-records`, créée depuis `main` (`98a08956`), sur le « Yes, write it » du propriétaire. Documentation seule : aucun code ne change, rien n’est construit ni déployé. Spec : [demo-reset-cadence.md](../../design/demo-reset-cadence.md) §9.1.
+- 🟢 **Registre : la cadence de B16.2 fusionnée et déployée, la réinitialisation du salon de démonstration est hebdomadaire en production (documentation · 2026-11-30 — BACKLOG B16.2, décisions 289–290).** Fusionné le 2026-11-30 à 18:00 UTC (`17b2c1ce`, #940) ; le contenu de `main` est identique à celui de la PR qu’a testé la CI (12 contrôles sur 12), sans ligne d’attribution. Branche `docs/b16-2-cadence-records`, créée depuis `main` (`98a08956`), sur le « Yes, write it » du propriétaire. Documentation seule : aucun code ne change, rien n’est construit ni déployé. Spec : [demo-reset-cadence.md](../../design/demo-reset-cadence.md) §9.1.
   - **La fusion,** sur le « Merge it » du propriétaire : #938, le 2026-11-30 à 12:53 UTC, `3f717193`. L’arbre de `main` est celui de la tête testée (`24872f4f`), un parent, aucune ligne d’attribution, 12 contrôles sur 12.
   - **Le déploiement,** sur son « Deploy it » puis son « Yes, approve it » :
     - `deploy-backend.yml`, production, `image_tag=3f71719`, lancé depuis `main` à `3f717193` : run 46426575217. L’approbation de `backend-production` a été donnée par l’API, relue, et le run a réussi à 13:21 UTC ;
@@ -15,6 +15,6 @@
   - **Deux entrées passent au vert,** chacune avec sa fusion relue (l’arbre de `main` égal à la tête testée, un parent, aucune ligne d’attribution, 12 contrôles sur 12) : la construction (#938) et le registre de B16.4 (#932, `bc54eb0f`).
   - **Mis à jour :** la spec (le statut, une §9.1 « As run », la définition de fini, le journal), la ligne d’index, BACKLOG (la ligne 16, B16.2 et une ligne au journal de l’ordre proposé), la ligne T69 de BACKEND.md, la §6.2 de backend-demo-review-account.md et la §12 de demo-reset-restore.md.
   - **Reste, sur le mot du propriétaire :**
-    - la fusion de cette PR ; son entrée passe au vert dans le registre suivant ;
-    - la lecture après la réinitialisation du 2026-12-01 à 03:30 UTC (B16.2 : ce qu’elle remet) ;
+    - la fusion de cette PR : faite (#940), son entrée passe au vert dans le registre suivant ;
+    - la lecture après la réinitialisation du 2026-12-01 à 03:30 UTC (B16.2 : ce qu’elle remet) : faite le 2026-12-01, le salon égale son cliché ;
     - la lecture des journaux après celle du 2026-12-08 à 03:30 UTC, la première que décide la règle : une ligne `demo_reset ran` ce soir-là, aucune du 2026-12-02 au 2026-12-07.
