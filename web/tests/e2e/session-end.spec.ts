@@ -16,6 +16,8 @@ type Surface = {
   api: '/auth/logout' | '/auth/provider/logout';
   at: string;
   rt: string;
+  /// On the page only once its own reads answered.
+  loaded: string;
 };
 
 const CLIENT: Surface = {
@@ -27,6 +29,7 @@ const CLIENT: Surface = {
   api: '/auth/logout',
   at: 'myweli_web_at',
   rt: 'myweli_web_rt',
+  loaded: 'Beauté Divine',
 };
 const PRO: Surface = {
   name: 'Pro',
@@ -37,6 +40,7 @@ const PRO: Surface = {
   api: '/auth/provider/logout',
   at: 'myweli_pro_at',
   rt: 'myweli_pro_rt',
+  loaded: 'Demandes en attente',
 };
 
 async function jar(context: BrowserContext): Promise<Record<string, string>> {
@@ -75,30 +79,37 @@ for (const s of [CLIENT, PRO]) {
     await expect(page).toHaveURL(s.login);
   });
 
-  test(`${s.name}: a page of the same site but another origin cannot sign anyone out`, async ({
-    page,
-    context,
-    request,
-  }) => {
-    await s.signIn(page);
-    const token = await nameTheToken(context, s);
-    // Another PORT of the same host is another origin of the same SITE: what a
-    // page on another myweli.com host is to us. `SameSite=Lax` lets its POST
-    // carry the cookies — read here, or the 403 could be for the wrong reason.
-    const site = new URL(page.url()).origin;
-    await page.goto(`${STUB}/__stub/piege?action=${encodeURIComponent(site + s.bff)}`);
-    const asked = page.waitForRequest(`${site}${s.bff}`);
-    const answered = page.waitForResponse(`${site}${s.bff}`);
-    await page.getByRole('button', { name: 'Go' }).click();
-    const headers = await (await asked).allHeaders();
-    expect(headers['sec-fetch-site']).toBe('same-site');
-    expect(headers.cookie).toContain(`${s.rt}=${token}`);
-    expect((await answered).status()).toBe(403);
+  // Another PORT of the same host is another origin of the same SITE: what a
+  // page on another myweli.com host is to us. `SameSite=Lax` lets its POST carry
+  // the cookies. `localhost` is another site: no cookie goes, but the form is a
+  // top-level navigation, and its answer may clear them all the same.
+  for (const trap of [
+    { from: 'same-site', origin: STUB },
+    { from: 'cross-site', origin: STUB.replace('127.0.0.1', 'localhost') },
+  ]) {
+    test(`${s.name}: a ${trap.from} page cannot sign anyone out`, async ({
+      page,
+      context,
+      request,
+    }) => {
+      await s.signIn(page);
+      const token = await nameTheToken(context, s);
+      const target = new URL(page.url()).origin + s.bff;
+      await page.goto(`${trap.origin}/__stub/piege?action=${encodeURIComponent(target)}`);
+      const asked = page.waitForRequest(target);
+      const answered = page.waitForResponse(target);
+      await page.getByRole('button', { name: 'Go' }).click();
+      const headers = await (await asked).allHeaders();
+      expect(headers['sec-fetch-site']).toBe(trap.from);
+      expect((headers.cookie ?? '').includes(`${s.rt}=${token}`)).toBe(trap.from === 'same-site');
+      await answered;
 
-    expect((await jar(context))[s.rt]).toBe(token);
-    const told = await (await request.get(`${STUB}/__stub/logouts`)).json();
-    expect(told[s.api]).not.toContain(token);
-  });
+      expect((await jar(context))[s.rt]).toBe(token);
+      expect((await answered).status()).toBe(403);
+      const told = await (await request.get(`${STUB}/__stub/logouts`)).json();
+      expect(told[s.api]).not.toContain(token);
+    });
+  }
 
   test(`${s.name}: a session the server refuses leaves no cookie behind`, async ({
     page,
@@ -134,7 +145,9 @@ for (const s of [CLIENT, PRO]) {
 
     await request.post(`${STUB}/__stub/refresh`, { data: { token, status: 200 } });
     await retry.click();
-    await expect(retry).toBeHidden();
+    // Not « the button went »: the skeleton takes its place at once, before the
+    // renewal answered.
+    await expect(page.getByText(s.loaded).first()).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`${s.home}$`));
     expect((await jar(context))[s.at]).toBeTruthy();
   });

@@ -187,9 +187,20 @@ web/
   backend change.
 - **Silent refresh (M6):** the shared `callApi` (`lib/bff.ts`) attaches the access
   cookie; on 401 it uses the refresh cookie → `POST /auth/refresh` → rotates →
-  re-cookies → retries once (refresh fail → 401 → the page routes to `/connexion`).
-  Long-lived web sessions. Logout (`/api/auth/logout`) clears the cookies. CSRF:
-  `SameSite=Lax` + same-origin. Account reads/writes are **self-scoped** server-side
+  re-cookies → retries once. **Only the server's 401 to a refresh ends the session**:
+  `session_expired`, the cookies cleared, the page routes to `/connexion`. A 429, a
+  5xx or an unusable answer is a `502` the page can retry, and the cookies stay (F3,
+  docs/design/backend-session-end.md §15). A route that builds its own answer (a
+  redirect) goes through `carrySession`, or it loses the renewed tokens.
+  Sessions end after 30 days unused: the refresh cookie's own age, under the API's
+  90 days for a client (docs/BACKEND.md §3.1).
+- **Logout (F3):** `/api/auth/logout` and `/api/pro/auth/logout` first send their
+  refresh token to the API, which ends the session there (5 s, best effort), then
+  clear the cookies. They check that one of our own pages asked (`isSameOrigin`:
+  `Sec-Fetch-Site`, else `Origin`), because `SameSite=Lax` lets a page on another
+  `myweli.com` host, or any form, trigger them.
+- **CSRF** for the rest: `SameSite=Lax` + same-origin. Account reads/writes are
+  **self-scoped** server-side
   (the principal), never a client-supplied id.
 - **The BFF does NOT enrich (PR1c).** `lib/bff.ts` used to fetch the public
   `GET /providers/{id}` once per distinct salon to put a name on a booking
