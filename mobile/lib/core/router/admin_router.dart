@@ -22,74 +22,100 @@ import '../utils/salon_id.dart';
 /// the login when signed out, carrying where the admin was going; back there
 /// — or to the dashboard — once signed in). Each authed screen wraps itself
 /// in `AdminScaffold`. Design: docs/design/admin-console-ui.md.
-GoRouter createAdminRouter(AdminAuthProvider auth) => GoRouter(
-  initialLocation: '/admin/dashboard',
-  refreshListenable: auth,
-  redirect: (context, state) => adminRedirect(
-    restoring: auth.restoring,
-    authenticated: auth.isAuthenticated,
-    location: state.uri,
-  ),
-  routes: [
-    GoRoute(path: '/admin', builder: (_, _) => const AdminLoginScreen()),
-    GoRoute(
-      path: '/admin/dashboard',
-      builder: (_, _) => const AdminDashboardScreen(),
-    ),
-    // « Salons à valider » (B0.18 — salon-go-live-approval.md §4.1). The
-    // request's path is the one the admin e-mail links to
-    // (`adminValidationLink`: `#/admin/salon-validations/{id}`).
-    GoRoute(
-      path: '/admin/salon-validations',
-      builder: (_, _) => const AdminSalonValidationsScreen(),
-    ),
-    GoRoute(
-      path: '/admin/salon-validations/:id',
-      builder: (_, state) => AdminSalonValidationDetailScreen(
-        id: SalonId(state.pathParameters['id']!),
+GoRouter createAdminRouter(AdminAuthProvider auth) {
+  late final GoRouter router;
+  return router = GoRouter(
+    initialLocation: '/admin/dashboard',
+    refreshListenable: auth,
+    redirect: (context, state) => adminRedirect(
+      restoring: auth.restoring,
+      authenticated: auth.isAuthenticated,
+      location: shownPlace(
+        state.uri,
+        router.routerDelegate.currentConfiguration,
       ),
     ),
-    GoRoute(path: '/admin/kyc', builder: (_, _) => const AdminKycQueueScreen()),
-    GoRoute(
-      path: '/admin/reviews',
-      builder: (_, _) => const AdminModerationScreen(),
-    ),
-    GoRoute(
-      path: '/admin/providers',
-      builder: (_, _) => const AdminProvidersScreen(),
-    ),
-    GoRoute(
-      path: '/admin/providers/:id',
-      builder: (_, state) =>
-          AdminProviderDetailScreen(id: SalonId(state.pathParameters['id']!)),
-    ),
-    GoRoute(path: '/admin/users', builder: (_, _) => const AdminUsersScreen()),
-    GoRoute(
-      path: '/admin/users/:id',
-      builder: (_, state) =>
-          AdminUserDetailScreen(id: state.pathParameters['id']!),
-    ),
-    GoRoute(
-      path: '/admin/disputes',
-      builder: (_, _) => const AdminDisputesScreen(),
-    ),
-    GoRoute(
-      path: '/admin/disputes/:id',
-      builder: (_, state) =>
-          AdminDisputeDetailScreen(id: state.pathParameters['id']!),
-    ),
-    GoRoute(path: '/admin/audit', builder: (_, _) => const AdminAuditScreen()),
-    GoRoute(
-      path: '/admin/client-version',
-      builder: (_, _) => const AdminClientVersionScreen(),
-    ),
-    GoRoute(
-      path: '/admin/kyc/:id',
-      builder: (_, state) =>
-          AdminKycDetailScreen(accountId: state.pathParameters['id']!),
-    ),
-  ],
-);
+    routes: [
+      GoRoute(path: '/admin', builder: (_, _) => const AdminLoginScreen()),
+      GoRoute(
+        path: '/admin/dashboard',
+        builder: (_, _) => const AdminDashboardScreen(),
+      ),
+      // « Salons à valider » (B0.18 — salon-go-live-approval.md §4.1). The
+      // request's path is the one the admin e-mail links to
+      // (`adminValidationLink`: `#/admin/salon-validations/{id}`).
+      GoRoute(
+        path: '/admin/salon-validations',
+        builder: (_, _) => const AdminSalonValidationsScreen(),
+      ),
+      GoRoute(
+        path: '/admin/salon-validations/:id',
+        builder: (_, state) => AdminSalonValidationDetailScreen(
+          id: SalonId(state.pathParameters['id']!),
+        ),
+      ),
+      GoRoute(
+        path: '/admin/kyc',
+        builder: (_, _) => const AdminKycQueueScreen(),
+      ),
+      GoRoute(
+        path: '/admin/reviews',
+        builder: (_, _) => const AdminModerationScreen(),
+      ),
+      GoRoute(
+        path: '/admin/providers',
+        builder: (_, _) => const AdminProvidersScreen(),
+      ),
+      GoRoute(
+        path: '/admin/providers/:id',
+        builder: (_, state) =>
+            AdminProviderDetailScreen(id: SalonId(state.pathParameters['id']!)),
+      ),
+      GoRoute(
+        path: '/admin/users',
+        builder: (_, _) => const AdminUsersScreen(),
+      ),
+      GoRoute(
+        path: '/admin/users/:id',
+        builder: (_, state) =>
+            AdminUserDetailScreen(id: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/admin/disputes',
+        builder: (_, _) => const AdminDisputesScreen(),
+      ),
+      GoRoute(
+        path: '/admin/disputes/:id',
+        builder: (_, state) =>
+            AdminDisputeDetailScreen(id: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/admin/audit',
+        builder: (_, _) => const AdminAuditScreen(),
+      ),
+      GoRoute(
+        path: '/admin/client-version',
+        builder: (_, _) => const AdminClientVersionScreen(),
+      ),
+      GoRoute(
+        path: '/admin/kyc/:id',
+        builder: (_, state) =>
+            AdminKycDetailScreen(accountId: state.pathParameters['id']!),
+      ),
+    ],
+  );
+}
+
+/// The page the admin has in front of them. Every row of every list opens its
+/// page OVER the list (`context.push`), and go_router keeps the list's address
+/// for both: a session that ended there led back to the list, not to the
+/// request being read (docs/design/backend-session-end.md §17).
+Uri shownPlace(Uri location, RouteMatchList shown) {
+  final last = shown.lastOrNull;
+  return last is ImperativeRouteMatch && shown.uri == location
+      ? last.matches.uri
+      : location;
+}
 
 /// Where the console sends [location] (a GoRouter redirect: null stays).
 ///

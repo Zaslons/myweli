@@ -70,7 +70,7 @@ UI-1 stays functionally correct but is **reworked to this system**:
 - **UI-4 — Litiges + Audit.**
 
 ## 6. Security / a11y (carried)
-Admin session isolated (`myweli_admin_session`), tokens in secure storage, all calls bearer-authed (backend enforces `role=admin` + audits). a11y: focus order, dialog focus trap, ≥4.5:1 contrast (the monochrome palette passes), tooltips on icon-only controls.
+Admin session isolated (`myweli_admin_session`), tokens in secure storage (on the web: `localStorage`, encrypted with a key beside it), all calls bearer-authed (backend enforces `role=admin` + audits). Since F3 (2026-12-02) « Déconnexion » ends the session on the server, and a session that ended, refused by the server or signed out in another tab, goes to the login and back ([backend-session-end.md](backend-session-end.md) §17). a11y: focus order, dialog focus trap, ≥4.5:1 contrast (the monochrome palette passes), tooltips on icon-only controls.
 
 ## 7. Decisions
 1. **Flutter Web**, `main_admin.dart`, reuse app tokens (§6.1 updated). ✓

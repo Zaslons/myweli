@@ -5,14 +5,9 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/auth/open_sign_in.dart';
+import '../../core/constants/failure_messages.dart';
 import '../../providers/auth_provider.dart';
 import 'app_snack_bar.dart';
-
-/// What the person reads when the server ended the session — what happened,
-/// then what to do (SYSTEM.md §17). « Expiré » is the usual case; a session
-/// revoked, or an account deleted elsewhere, gets it too: the person has one
-/// thing to do either way. docs/design/consumer-account-scope.md §7.
-const String kSessionEndedMessage = 'Votre session a expiré. Reconnectez-vous.';
 
 /// The screens that only exist for a signed-in account: on one of them, a
 /// session that ended opens the sign-in OVER the screen, and success comes

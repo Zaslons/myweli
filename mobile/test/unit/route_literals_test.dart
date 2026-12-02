@@ -349,11 +349,6 @@ const _exempt = <String, Map<String, Map<String, String>>>{
           'and a guest\'s « Signaler » (`report_review_flow.dart`), whose '
           '`onReport` is null in the preview (salon-team-and-reviews.md §2.6)',
     },
-    // pro_login_screen.dart reads one constant, `kSessionEndedMessage`; the
-    // notice itself is the client's root widget, never built in the pro app.
-    'lib/widgets/common/session_ended_notice.dart': {
-      '/home': 'constant-only import (kSessionEndedMessage)',
-    },
     // ProSplashScreen reads one constant, `SplashScreen.animationWidth`; the
     // consumer splash itself is never built in the pro app.
     'lib/screens/splash/splash_screen.dart': {

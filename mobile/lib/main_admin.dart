@@ -27,6 +27,7 @@ import 'providers/admin/admin_salon_validation_detail_provider.dart';
 import 'providers/admin/admin_salon_validations_provider.dart';
 import 'providers/admin/admin_user_detail_provider.dart';
 import 'providers/admin/admin_users_provider.dart';
+import 'screens/admin/widgets/admin_session_watch.dart';
 
 /// Myweli admin/ops console — a 3rd Flutter (Web) entrypoint, behind admin
 /// login. Design: docs/design/admin-console-ui.md.
@@ -126,27 +127,29 @@ class MyweliAdminApp extends StatelessWidget {
             // Motion is toggled mid-session — nothing in the framework reads
             // that flag (§9, A8).
             return ReduceMotionObserver(
-              child: MaterialApp.router(
-                // A9/§17 — French everywhere, including the strings we did not write.
-                // **`delegates` (plural), not `delegate`.** `MaterialApp` always
-                // appends `DefaultCupertinoLocalizations.delegate`
-                // (`material/app.dart:931`), which supports only `en`; the singular
-                // Material+Widgets pairing leaves Cupertino unsupported for `fr`, and
-                // `_debugCheckLocalizations` turns that into a hard failure in every
-                // widget test. The plural declares all three — and iOS genuinely needs
-                // the Cupertino one: it is where the text-selection toolbar's
-                // Couper/Copier/Coller come from.
-                //
-                // `Locale('fr','FR')` with the COUNTRY code, because
-                // `basicLocaleListResolution` matches at the language rung and would
-                // otherwise resolve to a country-less `Locale('fr')`.
-                localizationsDelegates: GlobalMaterialLocalizations.delegates,
-                supportedLocales: const [Locale('fr', 'FR')],
-                title: 'MyWeli Admin',
-                debugShowCheckedModeBanner: false,
-                // 48dp targets on a desktop browser too (SYSTEM.md §13.2).
-                theme: AppTheme.consoleTheme(),
-                routerConfig: createAdminRouter(auth),
+              child: AdminSessionWatch(
+                child: MaterialApp.router(
+                  // A9/§17 — French everywhere, including the strings we did not write.
+                  // **`delegates` (plural), not `delegate`.** `MaterialApp` always
+                  // appends `DefaultCupertinoLocalizations.delegate`
+                  // (`material/app.dart:931`), which supports only `en`; the singular
+                  // Material+Widgets pairing leaves Cupertino unsupported for `fr`, and
+                  // `_debugCheckLocalizations` turns that into a hard failure in every
+                  // widget test. The plural declares all three — and iOS genuinely needs
+                  // the Cupertino one: it is where the text-selection toolbar's
+                  // Couper/Copier/Coller come from.
+                  //
+                  // `Locale('fr','FR')` with the COUNTRY code, because
+                  // `basicLocaleListResolution` matches at the language rung and would
+                  // otherwise resolve to a country-less `Locale('fr')`.
+                  localizationsDelegates: GlobalMaterialLocalizations.delegates,
+                  supportedLocales: const [Locale('fr', 'FR')],
+                  title: 'MyWeli Admin',
+                  debugShowCheckedModeBanner: false,
+                  // 48dp targets on a desktop browser too (SYSTEM.md §13.2).
+                  theme: AppTheme.consoleTheme(),
+                  routerConfig: createAdminRouter(auth),
+                ),
               ),
             );
           },

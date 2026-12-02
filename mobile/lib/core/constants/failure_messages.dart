@@ -13,6 +13,12 @@ const kNoConnectionMessage = 'Pas de connexion. Réessayez.';
 /// exception's text, never the server's own `message`.
 const kGenericErrorMessage = 'Une erreur est survenue. Réessayez.';
 
+/// What the person reads when the server ended the session — what happened,
+/// then what to do (SYSTEM.md §17). « Expiré » is the usual case; a session
+/// revoked, or an account deleted elsewhere, gets it too: the person has one
+/// thing to do either way. docs/design/consumer-account-scope.md §7.
+const String kSessionEndedMessage = 'Votre session a expiré. Reconnectez-vous.';
+
 /// A sign-in with no Pro account (`provider_not_found`) — the API mapping,
 /// the mock and [ProAuthProvider] after the last invitation is declined say
 /// the same sentence. It never points to a sign-up, and nothing else on the

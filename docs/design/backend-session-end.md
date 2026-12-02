@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Module** | Backend auth (`backend/lib/src/db/refresh_exchange.dart`, the three auth repositories, new logout routes, the maintenance tick, the front door's IP limit); the four clients' sign-out (MyWeli, MyWeli Pro, the website's two BFFs, the admin console) |
-| **Status** | **Approved 2026-12-01** (§11, decisions 306–313). **The backend is live** (§14): #948 merged 2026-12-02 (`54e860f5`) and deployed the same day (revision `myweli-api-00069-klf`), after the read-only count (§14.1). The Cloudflare rule exempts the three logouts since 2026-12-02 09:34 UTC. **The website is live** (§15): #949 merged 2026-12-02 11:24 UTC (`c958f162`) and read back on myweli.com. **The two apps are built** on `feat/f3-apps-logout` (§16); not merged, and they reach people with the next builds. Written 2026-12-01 on the owner's « Start F3 first » (decision 305); read once by an independent security reviewer told to refute it (§13). Next, each on the owner's word: the apps' merge, the read of the first night's prune, the console |
+| **Status** | **Approved 2026-12-01** (§11, decisions 306–313). **The backend is live** (§14): #948 merged 2026-12-02 (`54e860f5`) and deployed the same day (revision `myweli-api-00069-klf`), after the read-only count (§14.1). The Cloudflare rule exempts the three logouts since 2026-12-02 09:34 UTC. **The website is live** (§15): #949 merged 2026-12-02 11:24 UTC (`c958f162`) and read back on myweli.com. **The two apps are merged** (§16): #950, 2026-12-02 (`c86ee454`); they reach people with the next builds. **The admin console is built** on `feat/f3-console-logout` (§17); not merged, and live only at its next deploy. Written 2026-12-01 on the owner's « Start F3 first » (decision 305); read once by an independent security reviewer told to refute it (§13). Next, each on the owner's word: the console's merge and its deploy, the read of the first night's prune |
 | **Owner** | the project owner: the answers, each merge, the production deploy |
-| **Last updated** | 2026-12-02 (§16, the apps as built) |
+| **Last updated** | 2026-12-02 (§17, the admin console as built) |
 | **PRD ref / phase** | Security model (BACKEND.md §3.1, threats T4, T17, T71) · V1 |
 | **BACKLOG item** | B0.10, decision 305 (F3 of [consumer-store-packet.md](consumer-store-packet.md) §10) |
 | **ROADMAP entry** | [2026-12-01-session-end-spec.md](../roadmap/entries/2026-12-01-session-end-spec.md) |
@@ -350,7 +350,7 @@ The full backend suite runs with Postgres, and both twins get the same tests.
 | Item | How |
 |---|---|
 | ~~How many sessions each limit ends at the deploy, and whether any phone-only account has one~~ | Read 2026-12-01 (§14.1): none phone-only |
-| That `flutter_secure_storage` on the web keeps the admin session in script-readable storage | its package source, at the console's PR |
+| ~~That `flutter_secure_storage` on the web keeps the admin session in script-readable storage~~ | Read in `flutter_secure_storage_web` 2.1.1 (2026-12-02): yes. `localStorage`, encrypted with a key stored raw beside it (§17.4) |
 | That every released app build treats `refresh_invalid` as signed out (old builds in the stores) | each released build's client code, by tag |
 | ~~The Cloudflare edge rule's exact path list~~ | Read at the backend PR from `infra/cloudflare/96-api-front-door.sh`: the three prefixes. The script carries the logout exceptions, and the live rule has them since 2026-12-02 (§14.2) |
 
@@ -709,3 +709,90 @@ nothing.
 - **Not taken:** the app killed mid sign-out, stated in §16.4, and Pro's shared read of the salon, fixed
   since in its own PR ([pro-account-scope.md](pro-account-scope.md) §12). The web storage's own order (its
   writes wait for an encryption, its erasures do not) is for the console's PR.
+
+## 17. As built — the admin console (2026-12-02)
+
+Branch `feat/f3-console-logout`, from `main` `c86ee454`, on the owner's « Yes, build the console ». Nothing
+here is live before `deploy-admin.yml` runs on the owner's word. The last deploy was on 2026-11-13.
+
+### 17.1 What ships
+
+- **« Déconnexion »** sends the refresh token to `POST /admin/auth/logout` first (5 s at most, whatever the
+  answer), then forgets the session. Its icon shows it is working, and a second press is the same sign-out.
+- **A session that ended without it goes to the login,** which says « Votre session a expiré.
+  Reconnectez-vous. » and leads back to the same page, a page opened from its list included (go_router
+  keeps the list's address for both: `shownPlace`). Before, every action of every page answered « Session
+  expirée ou hors ligne », and nothing led to the login.
+  - **The server refused to renew it:** 30 minutes without a renewal, 12 hours, or the admin disabled. A
+    renewal happens at the first action once the access token's 15 minutes are over, so it takes 15 to 30
+    minutes without an action.
+  - **Another tab signed out.** The tabs of one browser share the stored session but not their memory. The
+    next action finds it gone, and so does coming back to the tab (`AdminSessionWatch`), with nothing asked:
+    a page showing identity documents does not wait for a click.
+  - Nothing is said to somebody who never signed in, nor after « Déconnexion ».
+- **One sentence, one fact.** « Session expirée ou hors ligne » is gone: no answer is « Pas de connexion.
+  Réessayez. », and no session is the login.
+- **« Paiement reçu » with no answer** never says « Réessayez ». The server adds the months to the date it
+  has, so a payment recorded twice credits the salon twice, and the salon's page does not show that date.
+  It says: « Pas de connexion. Le paiement a peut-être été enregistré : vérifiez dans le Journal avant de
+  recommencer. »
+- **The browser's storage runs one operation at a time** (`SecureSessionStore`, on the web only). The web
+  plugin encrypts before it writes and erases at once, so a sign-out during a renewal was undone by the
+  write that landed after it. The phones' plugins already keep the order.
+
+### 17.2 Where it adds to §3.7
+
+§3.7 asks for the logout call and the ended-session listener. Added: the tabs, the storage's order (left to
+this PR by §16.5), the sentence. `kSessionEndedMessage` moved to `core/constants/failure_messages.dart`, so
+that a login screen no longer imports the client app's notice and its routes.
+
+### 17.3 Tests, each watched red
+
+- `test/unit/admin_session_end_test.dart`: the sign-out, every way a session ends, and what is no ending.
+- `test/unit/secure_session_store_test.dart`: the storage's order, with the control that shows the undone
+  sign-out.
+- `test/widget/admin_session_end_test.dart`, on the console's real router and screens: the way to the login
+  and back, from a page opened by its row too, a dialog left open, coming back to a tab, the busy icon.
+- **41 mutations, all RED.** One was green first: nothing tested a request refused while the session still
+  stood. It has its test.
+- **The suites:** `flutter analyze` 0 issues, `dart format` clean, 4,895 tests passed and 115 skipped (the
+  goldens, which CI runs on Linux).
+- **In Chromium, on the release build,** against a fake API: the sign-out reaches the API and empties
+  `localStorage`; a refusal goes to the login and back to `/admin/kyc`; a second tab leaves its page on
+  coming back to it, with nothing asked; a sign-out during a renewal is not undone. The same build without
+  the storage's order brings the session back. « Coming back to the tab » was the browser's blur and focus
+  events sent by the test, a headless browser having no tabs to switch.
+- **The live API** answers the preflight of `POST /admin/auth/logout` from `https://admin.myweli.com`.
+
+### 17.4 Residuals
+
+- **A script running on `admin.myweli.com` can read the session.** It is in `localStorage`, encrypted with a
+  key that sits beside it. The limits bound it (30 minutes unused, 12 hours), and the page is behind
+  Cloudflare Access. A cookie the page cannot read would need a server of its own for the console, as the
+  website has.
+- **The console does not watch the clock.** A page left open keeps showing what it showed until the next
+  action, even after 30 minutes. Only the action finds the session over.
+- **Two tabs renewing at the same moment:** the slower one answers « Une erreur est survenue. » once, and the
+  next try works (§16.1). Between tabs nothing orders the storage: a renewal in one tab can write back a
+  session another has just signed out of. Its refresh token is dead on the server, and its access token
+  works for 15 minutes at most.
+- **What was being typed is lost** when the session ends: a refusal's note, a version floor. The dialog goes
+  with its page.
+- **« Paiement reçu » has no idempotency key.** The sentence above is the only guard against recording the
+  same payment twice. It predates F3; a key on the route would close it.
+- **What the console read stays in its memory** until the page is reloaded, behind the login screen.
+
+### 17.5 An independent review (2026-12-02)
+
+One reviewer, told to refute the branch, read it with the plugin, go_router and the Flutter web engine, and
+ran nothing.
+- **No blocker.** The storage's order holds and cannot stop for ever; the phones are untouched; every call
+  goes through the check; the engine does report « resumed » when the person comes back to the tab.
+- **Taken, each with a test watched red:**
+  - **« back to the same page » was false** for a page opened by its row, which is how a request is
+    reviewed: the sign-in led to the list. The test had opened the page by its address;
+  - **« Paiement reçu »:** the new « Réessayez » invited the double credit (§17.1);
+  - a refused POST and a refused PUT were tested by nothing;
+  - the refused action's snackbar followed to the login and said the same thing twice; a stored session with
+    no token, or one that cannot be read, counted as one.
+- **Stated, not changed:** the typing lost (§17.4).

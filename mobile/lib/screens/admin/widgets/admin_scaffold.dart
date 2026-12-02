@@ -8,6 +8,7 @@ import '../../../core/theme/text_styles.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../providers/admin/admin_auth_provider.dart';
 import '../../../providers/admin/admin_salon_validation_count_provider.dart';
+import '../../../widgets/common/brand_loader.dart';
 
 class _NavItem {
   const _NavItem(
@@ -169,6 +170,9 @@ class _Sidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // `?`: a screen pumped alone has no session to sign out of.
+    final signingOut =
+        context.watch<AdminAuthProvider?>()?.isSigningOut ?? false;
     return Container(
       width: 240,
       color: AppColors.secondary,
@@ -249,8 +253,14 @@ class _Sidebar extends StatelessWidget {
                 ),
                 IconButton(
                   tooltip: 'Déconnexion',
-                  icon: const Icon(Icons.logout, size: AppTheme.iconS),
-                  onPressed: () => context.read<AdminAuthProvider>().logout(),
+                  // A few seconds on a bad network: the server ends the
+                  // session first (backend-session-end.md §17).
+                  icon: signingOut
+                      ? const BrandLoader(size: AppTheme.iconS, fast: true)
+                      : const Icon(Icons.logout, size: AppTheme.iconS),
+                  onPressed: signingOut
+                      ? null
+                      : () => context.read<AdminAuthProvider>().logout(),
                 ),
               ],
             ),
