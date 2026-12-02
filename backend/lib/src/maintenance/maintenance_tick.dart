@@ -5,7 +5,8 @@
 /// and moved here together
 /// (docs/design/infra-cron-maintenance.md). Since B2 two more prunes run
 /// with the first three: the message log and the expired sign-in codes
-/// (docs/design/consumer-privacy-truth.md §3.1, §3.3).
+/// (docs/design/consumer-privacy-truth.md §3.1, §3.3). Since F3 the dead
+/// refresh-token rows go with them (docs/design/backend-session-end.md §3.4).
 ///
 /// **The tasks are handed in, not looked up**, so the order, the counts and the
 /// failures are testable without a database or a clock. The composition root
@@ -17,6 +18,7 @@ class MaintenanceTick {
     required this.pruneIdempotency,
     required this.pruneOutboundMessages,
     required this.pruneExpiredCodes,
+    required this.pruneRefreshTokens,
     required this.demoReset,
     required this.salonPurge,
   });
@@ -47,6 +49,13 @@ class MaintenanceTick {
   /// failed and said so on one line.
   final Future<int?> Function() pruneExpiredCodes;
 
+  /// The three refresh-token tables (F3, decision 312): unrotated tokens past
+  /// their idle limit, rotated rows an idle limit after their rotation, and
+  /// every row of a session past its absolute limit, in bounded batches.
+  /// `null` = the prune failed and said so on one line
+  /// (`refresh_tokens_prune_failed`).
+  final Future<int?> Function() pruneRefreshTokens;
+
   /// The demo-salon reset (T69), due-gated to every 7th night inside its
   /// service (docs/design/demo-reset-cadence.md): a no-op six nights out of
   /// seven. Answers WHY it did not run — `not_due`,
@@ -63,8 +72,7 @@ class MaintenanceTick {
   /// and the throw is left to escape — a 500 the cron alert sees.
   final Future<Map<String, Object?>> Function(DateTime now) salonPurge;
 
-  /// Runs the five, the four in the order they ran before the move and the
-  /// purge last, and answers each count as it came: **a prune nobody can see
+  /// Runs them all, the prunes first and the purge last, and answers each count as it came: **a prune nobody can see
   /// is the shape this repo keeps finding**, so every outcome is in the
   /// response, not only in a log.
   Future<Map<String, Object?>> run(DateTime now) async {
@@ -76,6 +84,8 @@ class MaintenanceTick {
     // policy's « 90 jours » and « deux jours ».
     final messages = await pruneOutboundMessages();
     final codes = await pruneExpiredCodes();
+    // F3: before the two that throw, for the same reason.
+    final sessions = await pruneRefreshTokens();
     final demo = await demoReset(now);
     final purge = await salonPurge(now);
     return {
@@ -84,6 +94,7 @@ class MaintenanceTick {
       'idempotencyKeysPruned': keys,
       'outboundMessagesPruned': messages,
       'expiredCodesPruned': codes,
+      'refreshTokensPruned': sessions,
       'demoReset': demo,
       'salonPurge': purge,
     };

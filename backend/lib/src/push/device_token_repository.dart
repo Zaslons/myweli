@@ -26,8 +26,10 @@ abstract interface class DeviceTokenRepository {
   // ---- Privacy (L1 erasure) ------------------------------------------------
 
   /// Every token this subject owns. Called on account erasure — until L1 the
-  /// rows survived deletion, so a deleted user's phone kept receiving push.
-  Future<void> deleteForUser(String userId);
+  /// rows survived deletion, so a deleted user's phone kept receiving push —
+  /// and on a ban since F3 (docs/design/backend-session-end.md §3.3). Answers
+  /// how many went: the ban's audit row carries it.
+  Future<int> deleteForUser(String userId);
 }
 
 class InMemoryDeviceTokenRepository implements DeviceTokenRepository {
@@ -67,6 +69,9 @@ class InMemoryDeviceTokenRepository implements DeviceTokenRepository {
   Future<void> remove(String token) async => _byToken.remove(token);
 
   @override
-  Future<void> deleteForUser(String userId) async =>
-      _byToken.removeWhere((_, v) => v['userId'] == userId);
+  Future<int> deleteForUser(String userId) async {
+    final before = _byToken.length;
+    _byToken.removeWhere((_, v) => v['userId'] == userId);
+    return before - _byToken.length;
+  }
 }

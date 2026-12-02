@@ -5,10 +5,12 @@ import 'package:bcrypt/bcrypt.dart';
 import 'package:postgres/postgres.dart';
 
 import '../admin/admin_auth_repository.dart';
-import '../auth/auth_repository.dart' show RefreshResult, TokenPair;
+import '../auth/auth_repository.dart'
+    show LogoutResult, RefreshResult, TokenPair;
 import '../auth/login_throttle.dart';
 import '../auth/tokens.dart';
 import 'refresh_exchange.dart';
+import 'transaction_retry.dart';
 
 /// Postgres-backed admin auth. Mirrors the provider refresh design: opaque
 /// refresh tokens hashed at rest, rotated atomically on use, family revoked on
@@ -171,9 +173,13 @@ class PostgresAdminAuthRepository implements AdminAuthRepository {
         Sql.named('UPDATE admins SET password_hash = @h WHERE id = @i'),
         parameters: {'h': next, 'i': adminId},
       );
-      await tx.execute(
-        Sql.named('DELETE FROM admin_refresh_tokens WHERE admin_id = @i'),
-        parameters: {'i': adminId},
+      // Repeated until nothing is left (F3's review): one DELETE misses the
+      // child of a refresh that held a row of this admin's when it began —
+      // a stolen token racing the password change would survive it.
+      await deleteOwnerSessionsUntilEmpty(
+        tx,
+        on: kAdminRefreshTable,
+        ownerId: adminId,
       );
     });
     // Fails open, like login's: the caller just proved they hold the password,
@@ -188,42 +194,62 @@ class PostgresAdminAuthRepository implements AdminAuthRepository {
   /// client's retry then revoked as theft. Atomic claim, 30 s grace on the
   /// database clock, family revoke past it — the consumer/provider exchange.
   /// Design: docs/design/backend-refresh-rotation-atomic.md.
+  ///
+  /// Since F3 ([kAdminRefreshTable], docs/design/backend-session-end.md): the
+  /// admin limits, 30 minutes idle and 12 hours in all, and a disabled admin
+  /// refused (threat T17) — `admins.status` was read at login only.
   @override
   Future<RefreshResult> refresh(String refreshToken) {
     final hash = _tokens.hashToken(refreshToken);
     return _pool.runTx(
       (tx) => exchangeRefreshToken(
         tx,
-        table: 'admin_refresh_tokens',
-        ownerColumns: 'admin_id',
+        on: kAdminRefreshTable,
         tokenHash: hash,
         issueChild: (row) => _issueInFamily(
           tx,
           row['admin_id'] as String,
           row['family_id'] as String,
+          familyStartedAt: row['family_started_at'] as DateTime,
         ),
       ),
     );
   }
 
+  /// F3 §3.2, retried on a deadlock rather than answered 500.
+  @override
+  Future<LogoutResult> logout(String refreshToken) {
+    final hash = _tokens.hashToken(refreshToken);
+    return retriedTransaction(
+      () => _pool.runTx(
+        (tx) =>
+            revokeFamilyByToken(tx, on: kAdminRefreshTable, tokenHash: hash),
+      ),
+    );
+  }
+
   /// Writes through [session]: the pool for a login, the exchange's own
-  /// transaction for a refresh.
+  /// transaction for a refresh. [familyStartedAt] null = a new session,
+  /// started now on the database clock; a child carries its parent's.
   Future<TokenPair> _issueInFamily(
     Session session,
     String adminId,
-    String familyId,
-  ) async {
+    String familyId, {
+    DateTime? familyStartedAt,
+  }) async {
     final access = _tokens.issueAccessToken(subject: adminId, role: 'admin');
     final refresh = _tokens.generateRefreshToken();
     await session.execute(
       Sql.named(
-        'INSERT INTO admin_refresh_tokens (token_hash, admin_id, family_id) '
-        'VALUES (@h, @a, @f)',
+        'INSERT INTO admin_refresh_tokens '
+        '(token_hash, admin_id, family_id, family_started_at) '
+        'VALUES (@h, @a, @f, COALESCE(@fs:timestamptz, now()))',
       ),
       parameters: {
         'h': _tokens.hashToken(refresh),
         'a': adminId,
         'f': familyId,
+        'fs': familyStartedAt,
       },
     );
     return (

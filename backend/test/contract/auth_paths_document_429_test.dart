@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:myweli_backend/src/security/origin_front_door.dart';
 import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 
@@ -13,17 +14,34 @@ import 'package:yaml/yaml.dart';
 /// added tomorrow under either prefix inherits the limit by construction
 /// (`isIpLimitedPath` is a prefix test), so it must inherit the documentation
 /// too; this is what makes that a test failure rather than a contract drift.
+///
+/// **Selected by the limiter's own rule** (`isIpLimitedPath`) since F3: the
+/// three logout paths sit under these prefixes but OUTSIDE the limit
+/// (docs/design/backend-session-end.md §3.6, decision 311), and a copy of the
+/// prefixes here would demand a 429 they can no longer answer.
 void main() {
   final doc = loadYaml(File('../docs/api/openapi.yaml').readAsStringSync());
   final paths = (doc as YamlMap)['paths'] as YamlMap;
 
   final limited = [
     for (final k in paths.keys)
-      if ((k as String).startsWith('/auth/') ||
-          k.startsWith('/admin/auth/') ||
-          k.startsWith('/me/email/'))
-        k,
+      if (isIpLimitedPath(k as String)) k,
   ];
+
+  test('the three logout paths are in the contract, outside the limit, and '
+      'document no 429', () {
+    for (final path in kIpUnlimitedLogoutPaths) {
+      final item = paths[path] as YamlMap?;
+      expect(item, isNotNull, reason: path);
+      final responses = (item!['post'] as YamlMap)['responses'] as YamlMap;
+      expect(responses.keys.map((k) => k.toString()).toSet(), {
+        '204',
+        '400',
+        '405',
+      }, reason: path);
+      expect(limited, isNot(contains(path)));
+    }
+  });
 
   test('the scope is the twenty paths the specs count', () {
     // 15 under /auth/, 3 under /admin/auth/ — spec §3, less the two Pro phone

@@ -255,7 +255,7 @@ export interface paths {
         put?: never;
         /**
          * The daily housekeeping — security prunes, kept answers, demo reset, salon purge (internal)
-         * @description Hit by Cloud Scheduler (`myweli-maintenance`, daily 03:30 UTC). The same door as the other crons: the Google-signed OIDC token only; 404 when the OIDC pair is unconfigured, 403 otherwise. Idempotent per tick: every prune is, and the demo reset is due-gated (every 7 days). A prune that failed is `null` in the answer (and one `*_prune_failed` log line), never a guess; a demo reset that fails is a 500. Since B0.24 a fifth task runs last: the purge of a deleted owner's salon (decisions 153–158); its tripwire's throw — a salon live, linked, owned or the demo reaching a purge — is a 500 too. Since B2 two more prunes run with the first three, before the demo reset and the purge: the message log past 90 days and the sign-in codes expired more than a day (decisions 291, 293). Design: docs/design/infra-cron-maintenance.md, docs/design/deleted-owner-salon-purge.md, docs/design/consumer-privacy-truth.md.
+         * @description Hit by Cloud Scheduler (`myweli-maintenance`, daily 03:30 UTC). The same door as the other crons: the Google-signed OIDC token only; 404 when the OIDC pair is unconfigured, 403 otherwise. Idempotent per tick: every prune is, and the demo reset is due-gated (every 7 days). A prune that failed is `null` in the answer (and one `*_prune_failed` log line), never a guess; a demo reset that fails is a 500. Since B0.24 a fifth task runs last: the purge of a deleted owner's salon (decisions 153–158); its tripwire's throw — a salon live, linked, owned or the demo reaching a purge — is a 500 too. Since B2 two more prunes run with the first three, before the demo reset and the purge: the message log past 90 days and the sign-in codes expired more than a day (decisions 291, 293). Since F3 the dead refresh-token rows go with them, also before the demo reset (decision 312). Design: docs/design/infra-cron-maintenance.md, docs/design/deleted-owner-salon-purge.md, docs/design/consumer-privacy-truth.md.
          */
         post: {
             parameters: {
@@ -285,6 +285,8 @@ export interface paths {
                             outboundMessagesPruned: number | null;
                             /** @description Sign-in code rows expired more than a day, summed over otp_codes, email_otp_codes and provider_email_otp_codes (B2, decision 293); 0 without a database */
                             expiredCodesPruned: number | null;
+                            /** @description Dead refresh-token rows, summed over refresh_tokens, provider_refresh_tokens and admin_refresh_tokens (F3, decision 312): unrotated tokens past their idle limit, rotated rows an idle limit after their rotation, and every row of a session past its absolute limit, in batches of 5,000 (at most 20 per rule per table a night); 0 without a database. docs/design/backend-session-end.md §3.4 */
+                            refreshTokensPruned: number | null;
                             /**
                              * @description What the demo-salon reset did this tick, and why when it did not run. `refused:not_demo_owned` is the demo identity LOST — the salon's owner row is no longer it; an alert watches the matching log line (`infra/gcp/84-demo-reset-alert.sh`). It was a boolean that said `false` for both « not the day » and « refused » (docs/design/backend-integrity-batch6.md §2.9, B6.9).
                              * @enum {string}
@@ -587,7 +589,7 @@ export interface paths {
         put?: never;
         /**
          * Exchange a refresh token for a new token pair (B2)
-         * @description Rotates the presented refresh token, atomically: however many exchanges of one token arrive at once, exactly one rotates it. A second presentation **within 30 seconds** of that rotation is treated as a concurrent or retried legitimate use (two calls that 401 together, a response lost on the way back) and answered 200 with a sibling pair in the same family. After 30 seconds it is reuse: the whole token family is revoked and the call answers 401 `refresh_reused`. An unknown or already-revoked token answers 401 `refresh_invalid`. The window is measured on the server's database clock. Design: docs/design/backend-refresh-rotation-atomic.md.
+         * @description Rotates the presented refresh token, atomically: however many exchanges of one token arrive at once, exactly one rotates it. A second presentation **within 30 seconds** of that rotation is treated as a concurrent or retried legitimate use (two calls that 401 together, a response lost on the way back) and answered 200 with a sibling pair in the same family. After 30 seconds it is reuse: the whole token family is revoked and the call answers 401 `refresh_reused`. An unknown or already-revoked token answers 401 `refresh_invalid`. The window is measured on the server's database clock. **Since F3 a session ends**: an unrotated token unused for 90 days, or in a session older than a year, answers 401 `refresh_invalid` (nothing rotated, nothing revoked), and so does a banned client's (decisions 306, 307, 310). A rotated token presented past the grace is still reuse, whatever its age. Design: docs/design/backend-refresh-rotation-atomic.md, docs/design/backend-session-end.md.
          */
         post: {
             parameters: {
@@ -615,6 +617,57 @@ export interface paths {
                 };
                 401: components["responses"]["Unauthorized"];
                 429: components["responses"]["RateLimited"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End a client session (F3)
+         * @description Ends the session of the presented refresh token: its whole family is deleted — the live token and its ancestors, repeated until nothing is left, so a child a racing refresh commits goes too. The person's other devices keep their own sessions. **Any token of the family serves**, an expired or a rotated one included (holding an ancestor already lets its holder revoke the family through reuse). No access token is asked for. **No oracle:** 204 whether a family was found or not. **Outside the per-IP limit** of the front door (decision 311): a guess has to be a 256-bit token, and a logout refused 429 would revoke nothing. Design: docs/design/backend-session-end.md §3.2.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        refreshToken: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Signed out (or the token was unknown) */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["BadRequest"];
+                /** @description Method not allowed */
+                405: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
             };
         };
         delete?: never;
@@ -2521,7 +2574,7 @@ export interface paths {
         put?: never;
         /**
          * Exchange a provider refresh token for a new token pair (B-prov)
-         * @description Same exchange as `/auth/refresh`: exactly one presentation of a token rotates it; another **within 30 seconds** of that rotation gets a 200 with a sibling pair in the same family; after 30 seconds it is reuse — the family is revoked, 401 `refresh_reused`. Unknown or revoked → 401 `refresh_invalid`. Design: docs/design/backend-refresh-rotation-atomic.md.
+         * @description Same exchange as `/auth/refresh`: exactly one presentation of a token rotates it; another **within 30 seconds** of that rotation gets a 200 with a sibling pair in the same family; after 30 seconds it is reuse — the family is revoked, 401 `refresh_reused`. Unknown or revoked → 401 `refresh_invalid`. Since F3 a token unused for 30 days, or in a session older than a year, → 401 `refresh_invalid` (decision 308). Design: docs/design/backend-refresh-rotation-atomic.md, docs/design/backend-session-end.md.
          */
         post: {
             parameters: {
@@ -2550,6 +2603,57 @@ export interface paths {
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 429: components["responses"]["RateLimited"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/provider/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End a MyWeli Pro session (F3)
+         * @description Ends the session of the presented refresh token: its whole family is deleted — the live token and its ancestors, repeated until nothing is left, so a child a racing refresh commits goes too. The account's other devices keep their own sessions. **Any token of the family serves**, an expired or a rotated one included (holding an ancestor already lets its holder revoke the family through reuse). No access token is asked for. **No oracle:** 204 whether a family was found or not. **Outside the per-IP limit** of the front door (decision 311): a guess has to be a 256-bit token, and a logout refused 429 would revoke nothing. Design: docs/design/backend-session-end.md §3.2.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        refreshToken: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Signed out (or the token was unknown) */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["BadRequest"];
+                /** @description Method not allowed */
+                405: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
             };
         };
         delete?: never;
@@ -5305,7 +5409,7 @@ export interface paths {
         put?: never;
         /**
          * Rotate an admin refresh token (B-admin)
-         * @description Same exchange as `/auth/refresh`, in one transaction: exactly one presentation of a token rotates it; another **within 30 seconds** of that rotation gets a 200 with a sibling pair in the same family; after 30 seconds it is reuse — the family is revoked, 401 `refresh_reused`. Unknown or revoked → 401 `refresh_invalid`. Design: docs/design/backend-refresh-rotation-atomic.md.
+         * @description Same exchange as `/auth/refresh`, in one transaction: exactly one presentation of a token rotates it; another **within 30 seconds** of that rotation gets a 200 with a sibling pair in the same family; after 30 seconds it is reuse — the family is revoked, 401 `refresh_reused`. Unknown or revoked → 401 `refresh_invalid`. Since F3 a token unused for 30 minutes, in a session older than 12 hours, or of a disabled admin → 401 `refresh_invalid` (decisions 309, 310). Design: docs/design/backend-refresh-rotation-atomic.md, docs/design/backend-session-end.md.
          */
         post: {
             parameters: {
@@ -5334,6 +5438,57 @@ export interface paths {
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 429: components["responses"]["RateLimited"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End an admin console session (F3)
+         * @description Ends the session of the presented refresh token: its whole family is deleted — the live token and its ancestors, repeated until nothing is left, so a child a racing refresh commits goes too. The admin's other devices keep their own sessions. **Any token of the family serves**, an expired or a rotated one included (holding an ancestor already lets its holder revoke the family through reuse). No access token is asked for. **No oracle:** 204 whether a family was found or not. **Outside the per-IP limit** of the front door (decision 311): a guess has to be a 256-bit token, and a logout refused 429 would revoke nothing. A family that was found is written to the admin audit log (`admin.logout`, the admin's id only); an unknown token writes nothing. Design: docs/design/backend-session-end.md §3.2.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        refreshToken: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Signed out (or the token was unknown) */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["BadRequest"];
+                /** @description Method not allowed */
+                405: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
             };
         };
         delete?: never;

@@ -35,6 +35,8 @@ const Map<String, String> kAuditActions = {
   'client_floor.set': 'Version minimale modifiée',
   'demo.snapshot': 'Instantané de la démo',
   'admin.password_changed': 'Mot de passe admin modifié',
+  // F3 — backend-session-end.md §3.2: an admin's sign-out ends their session.
+  'admin.logout': 'Déconnexion admin',
 };
 
 /// French label for an audit action code (falls back to the raw code).

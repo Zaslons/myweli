@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Module** | Backend auth (`backend/lib/src/db/refresh_exchange.dart`, the three auth repositories, new logout routes, the maintenance tick, the front door's IP limit); the four clients' sign-out (MyWeli, MyWeli Pro, the website's two BFFs, the admin console) |
-| **Status** | **Approved 2026-12-01: the owner answered §11's eight questions « Approve as recommended », decisions 306–313.** Written the same day on the owner's « Start F3 first » (decision 305). Read once by an independent security reviewer told to refute it: 2 blockers, 13 should-fix and about 15 nits, all taken in or answered (§13). Nothing built. Next, each on the owner's word: the read-only count (§7 step 2), then the backend PR |
+| **Status** | **Approved 2026-12-01** (§11, decisions 306–313). **The backend is built** on `feat/f3-session-end-backend` (§14), after the read-only count (§14.1); not merged, not deployed. Written the same day on the owner's « Start F3 first » (decision 305); read once by an independent security reviewer told to refute it (§13). Next, each on the owner's word: the merge, the deploy and its reads, the Cloudflare script, then the website, the apps and the console |
 | **Owner** | the project owner: the answers, each merge, the production deploy |
-| **Last updated** | 2026-12-01 |
+| **Last updated** | 2026-12-01 (§14, as built) |
 | **PRD ref / phase** | Security model (BACKEND.md §3.1, threats T4, T17, T71) · V1 |
 | **BACKLOG item** | B0.10, decision 305 (F3 of [consumer-store-packet.md](consumer-store-packet.md) §10) |
 | **ROADMAP entry** | [2026-12-01-session-end-spec.md](../roadmap/entries/2026-12-01-session-end-spec.md) |
@@ -349,10 +349,10 @@ The full backend suite runs with Postgres, and both twins get the same tests.
 
 | Item | How |
 |---|---|
-| How many sessions each limit ends at the deploy, and whether any phone-only account has one | §7 step 2's count |
+| ~~How many sessions each limit ends at the deploy, and whether any phone-only account has one~~ | Read 2026-12-01 (§14.1): none phone-only |
 | That `flutter_secure_storage` on the web keeps the admin session in script-readable storage | its package source, at the console's PR |
 | That every released app build treats `refresh_invalid` as signed out (old builds in the stores) | each released build's client code, by tag |
-| The Cloudflare edge rule's exact path list | the zone's rules, the owner (or `infra/cloudflare/`) at the backend PR |
+| ~~The Cloudflare edge rule's exact path list~~ | Read at the backend PR from `infra/cloudflare/96-api-front-door.sh`: the three prefixes. The script now carries the logout exceptions; the LIVE rule changes when the owner re-runs it (§14.2) |
 
 ## 11. Questions for the owner (each with a recommendation)
 
@@ -379,10 +379,10 @@ yes), 312 (Q7: from the first night) and 313 (Q8: the backend first).
 ## 12. Definition of done
 
 - [x] Answers recorded as decisions 306–313; this spec → Approved (2026-12-01).
-- [ ] The pre-merge count read; no phone-only account with a live session, or the owner's decision.
+- [x] The pre-merge count read; no phone-only account with a live session (§14.1).
 - [ ] Backend PR: §6's tests green and each watched red; analyze 0; format; the full suite with
-      Postgres; contract; BACKEND.md §3.1 and §7; reviewed; merged; deployed; read back after the
-      deploy and the first tick.
+      Postgres; contract; BACKEND.md §3.1 and §7 — **done on the branch (§14.3)**; reviewed; merged;
+      deployed; read back after the deploy and the first tick.
 - [ ] Web, apps and admin console PRs merged; their reads.
 - [ ] Feature branches and PRs; CI green; no attribution line.
 
@@ -426,3 +426,97 @@ One security reviewer, told to refute this spec, read it against the code.
   - account deletion skipping the call;
   - a refresh in flight at logout;
   - the origin check on the website's logouts.
+
+## 14. As built — the backend PR (2026-12-01)
+
+Branch `feat/f3-session-end-backend`, from `main` `27d57033`.
+
+### 14.1 The count before the merge (§7 step 2)
+
+Read 2026-12-01 21:52 UTC on the owner's « Yes, run the count », by B2's method:
+- **How:**
+  - the Cloud SQL Auth Proxy on the owner's gcloud login, stopped afterwards;
+  - `DATABASE_URL` read into memory and never printed;
+  - `default_transaction_read_only=on`, the reads inside `BEGIN READ ONLY … ROLLBACK`;
+  - counts and dates only.
+- **The control:**
+  - a `CREATE TEMP TABLE` was refused on production;
+  - on a throwaway database (all 53 migrations, one seeded row per case) the same statement passed without the setting and was refused with it;
+  - every count on the throwaway matched its hand-worked value.
+- **The stop is not met:** no client account and no Pro account has no way in but the phone code (no Google, no Apple, no proven address).
+- **What the deploy ends**, at each session's next refresh (live = unrotated):
+
+| | Live rows | Ended | Kept | Accounts |
+|---|---|---|---|---|
+| Clients (90 days) | 21 in 13 families | 6 | 15 | 4 of 8 sign in again |
+| MyWeli Pro (30 days) | 62 in 35 families | 16 | 46 | 1 of 6 |
+| Admin (30 minutes) | 12 | 12 | 0 | the owner, on the console |
+
+  More live rows than families are the grace siblings that today never die.
+- **The first prune night:**
+  - clients 6 rows, 11 counting the rotated rows with no `rotated_at`;
+  - Pro 75 rows (80);
+  - admin all 34 rows.
+  - The tables are 48 to 128 kB, so no index is needed.
+- **Bans:** no client is banned and no admin is disabled today.
+
+### 14.2 What shipped, and where it departs from §3
+
+- **The exchange** (`refresh_exchange.dart`):
+  - each table is one `RefreshTable` constant: the table, its owner column, its `SessionLimits`, and its owner predicate (`kClientRefreshTable`, `kProRefreshTable`, `kAdminRefreshTable`);
+  - step 1 claims only a row within the limits whose owner is active;
+  - step 2 reads `rotated`, `in_grace`, `expired` and `active`, and answers in that order: `suspended`, then `expired` for an unrotated row, then `grace`, then `reused`;
+  - a child copies `COALESCE(family_started_at, created_at)` from its parent. A session from before 0054 therefore starts its absolute clock at its current token, as §3.1 says.
+- **Two outcomes** join `RefreshOutcome`: `expired` and `suspended`. Both answer `401 refresh_invalid`.
+- **Logout:**
+  - `revokeFamilyByToken` reuses the reuse revoke's loop (`deleteFamilyUntilEmpty`);
+  - each store wraps it in `retriedTransaction`;
+  - the routes read the body as the refresh routes do: a non-text value is the middleware's `400 invalid_body`.
+- **The ban:**
+  - `AuthRepository.setStatus` now answers `StatusChange` (the user, and `sessionsEnded`);
+  - the status and the delete loop share one transaction, in both directions.
+  - **Departure:** the devices are removed by `AdminUserService` through `DeviceTokenRepository.deleteForUser`, after the status commits, not inside its transaction:
+    - the device registry is the push module's store, and both twins go through it, as the erasure does;
+    - a crash between the two leaves the devices, and banning again removes them;
+    - `deleteForUser` now answers the count;
+    - the audit row carries `{sessionsEnded, devicesRemoved}` on a ban and `{sessionsEnded}` on a lift.
+- **A disabled admin:**
+  - no route disables an admin; it is an operator's SQL. So the admin predicate is the guard, and « disabling deletes their rows » (§3.3) has no code path to live in.
+  - **the runbook therefore:** whoever disables an admin by SQL deletes that admin's `admin_refresh_tokens` rows in the same act. Otherwise re-enabling the admin revives a surviving row still inside the 30-minute idle limit (BACKEND.md T17).
+  - the in-memory twin has a test seam, `setStatusForTest`.
+- **The prune** (`refresh_token_prune.dart`):
+  - each batch deletes by primary key from a `LIMIT`ed sub-select and re-checks its rule on the rows it locks;
+  - a rotated row with no `rotated_at` (rotated before 0037) is pruned, as the exchange already treats it as rotated long ago;
+  - the batch and the bound are 5,000 and 20, per rule per table.
+- **The per-IP exception:** `kIpUnlimitedLogoutPaths`, matched exactly. The Cloudflare rule's script (`96-api-front-door.sh`) carries the same three paths with `ne`, and a test pins the two sets equal. **The edge rule changes only when the owner re-runs that script.** Until then the edge still counts logouts, at 10 per 10 seconds, looser than the origin's 10 per minute.
+- **The admin console's label** « Déconnexion admin » for `admin.logout` (`audit_actions.dart`), because a test requires one for every code the backend writes.
+
+### 14.3 Tests, each watched red
+
+- `test/auth/session_end_test.dart`, 37 tests: the three in-memory twins, the logout routes, the ban service, the refresh route's two new lines, the per-IP exception.
+- `test/db/postgres_session_end_test.dart`, 43 tests, on a database of its own: the three Postgres twins, the boundaries exact on one transaction's `now()`, the two racing revokes held by an advisory lock, the prune, the migration.
+- Updated: the tick's order and answer, the prune's wiring, the 429 contract (selected by `isIpLimitedPath`; the logout paths document 204, 400 and 405), the edge script's exceptions.
+- 53 mutations, each applied to the committed code and each turning its test RED for a test failure (not a compile error), the file restored after each (six more after the review, §14.4: five RED, and `FOR UPDATE` green, explained there):
+  - **expiry:** the idle condition dropped (SQL and memory); the absolute condition dropped (SQL and memory); the `COALESCE` dropped; a child minted with `now()` (each of the six stores); step 2 filtered on expiry; memory refusing expiry before the rotation; an expired token refused before the grace; `<=` for `<` (SQL and memory); the wall clock (`clock_timestamp()`) for the transaction's; an unrotated row always answered unknown; `refresh_expired` for `refresh_invalid`; the client's idle at 91 days;
+  - **logout:** by token hash (SQL and memory); by owner; one DELETE instead of the loop; 404 for an unknown token (client and admin routes); the admin's audit row skipped; `revoked` and `unknown` swapped in the line;
+  - **the per-IP limit:** the exception dropped; widened to a prefix; a 429 documented on a logout; one path dropped from the edge script;
+  - **the ban:** no delete (SQL and memory); a lift that deletes nothing (SQL and memory); one DELETE instead of the loop; the devices kept; the client predicate off in step 1, in step 2, and in memory; the admin predicate off (SQL and memory);
+  - **the prune:** stopping after one batch; no bound; rule A on rotated rows; a NULL `rotated_at` kept; rule C off; run after the demo reset; wired to a fake;
+  - **the migration:** a `DEFAULT now()`; a backfill;
+  - **the console:** the « Déconnexion admin » label removed.
+- **A first pass** reported three without a result: two did not apply (the code had been reformatted), and one failed to compile (it lost a null promotion). Corrected to the real text, all three are RED.
+- **Not mutated, and why:** the prune's re-check of its rule on the rows it locks — a defence against a concurrent change that no test drives.
+- **The suites:** `dart analyze --fatal-infos --fatal-warnings` 0 issues; `dart format` clean; the full backend suite with Postgres 3,529 passed, 3 skipped; web `tsc --noEmit` 0; the console's label test green.
+
+### 14.4 An independent review of the build (2026-12-01)
+
+One reviewer, told to refute the branch, read it against §3, §6 and §8 and ran nothing against a database.
+- **No blocker.** It confirmed that reuse detection is intact (step 2 never filters on expiry), that the NULL handling and `now()` are sound, that every `Sql.named` call passes exactly its parameters, that the prune pairs each table with its own limits, that the logout routes leak nothing, and that the twins agree.
+- **Taken, each with a test watched red** (`39c017f8`):
+  - **a ban was not always audited.** A device store failing after the ban committed answered 500 with no `user.ban` row. The failure is now caught: the row is written with `devicesRemoved: null`, and one line names the failure by its type;
+  - **an unban could sign a person out of every device.** « active » set on an active client deleted every session, audited as `user.unban`. Only a change to or from `banned` deletes now. The previous status is read `FOR NO KEY UPDATE`: `FOR UPDATE` would conflict with the foreign-key `KEY SHARE` a racing refresh's child insert takes. Under that mutation the server log showed the deadlock (2026-12-01 23:15:07 UTC), and the ban's retry absorbed it, so the test stays green. The log showed no such deadlock without the mutation. It is the one mutation the tests cannot see;
+  - **the admin password change used one DELETE** (it predates F3), so a refresh racing it kept its child. It now uses the ban's loop.
+- **Stated, not changed:**
+  - **a refresh aborted by a deadlock answers 500** (PLAUSIBLE): a reuse revoke racing a logout, ban or prune batch on the same family. The logout and the ban are retried; the refresh is not. Wrapping the three refreshes in `retriedTransaction` is a follow-up, kept out of an untested change to the hot path;
+  - **an admin logout's audit row is written after the revoke commits**, as the password change's is. A failed append answers 500 after a real logout;
+  - **§6's « a refresh after a ban → `outcome=suspended` »:** the ban deletes the rows, so that refresh is `invalid`. `suspended` answers only a row minted in a race with the ban, and the tests assert exactly that.

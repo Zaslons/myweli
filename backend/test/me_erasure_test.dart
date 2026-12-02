@@ -35,7 +35,7 @@ class _MockAuth extends Mock implements AuthRepository {}
 /// observable: the identity must still be there afterwards.
 class _ThrowingDevices extends InMemoryDeviceTokenRepository {
   @override
-  Future<void> deleteForUser(String userId) async =>
+  Future<int> deleteForUser(String userId) async =>
       throw StateError('storage down');
 }
 

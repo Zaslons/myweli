@@ -4,7 +4,7 @@ import 'dart:math';
 import 'package:postgres/postgres.dart';
 
 import '../auth/auth_repository.dart'
-    show OtpRequestResult, RefreshResult, TokenPair;
+    show LogoutResult, OtpRequestResult, RefreshResult, TokenPair;
 import '../auth/provider_auth_repository.dart'
     show
         KycWrite,
@@ -425,30 +425,46 @@ class PostgresProviderAuthRepository implements ProviderAuthRepository {
   );
 
   /// One transaction: atomic claim, 30 s grace on the database clock, family
-  /// revoke past it. Design: docs/design/backend-refresh-rotation-atomic.md.
+  /// revoke past it; since F3 the session limits ([kProRefreshTable]).
+  /// Design: docs/design/backend-refresh-rotation-atomic.md,
+  /// docs/design/backend-session-end.md.
   @override
   Future<RefreshResult> refresh(String refreshToken) {
     final hash = _tokens.hashToken(refreshToken);
     return _pool.runTx(
       (tx) => exchangeRefreshToken(
         tx,
-        table: 'provider_refresh_tokens',
-        ownerColumns: 'account_id',
+        on: kProRefreshTable,
         tokenHash: hash,
         issueChild: (row) => _issueInFamily(
           tx,
           row['account_id'] as String,
           row['family_id'] as String,
+          familyStartedAt: row['family_started_at'] as DateTime,
         ),
       ),
     );
   }
 
+  /// F3 §3.2, retried on a deadlock rather than answered 500.
+  @override
+  Future<LogoutResult> logout(String refreshToken) {
+    final hash = _tokens.hashToken(refreshToken);
+    return retriedTransaction(
+      () => _pool.runTx(
+        (tx) => revokeFamilyByToken(tx, on: kProRefreshTable, tokenHash: hash),
+      ),
+    );
+  }
+
+  /// [familyStartedAt] null = a new session, started now on the database
+  /// clock; a child or a grace sibling carries its parent's (F3 §3.1).
   Future<TokenPair> _issueInFamily(
     Session session,
     String accountId,
-    String familyId,
-  ) async {
+    String familyId, {
+    DateTime? familyStartedAt,
+  }) async {
     final access = _tokens.issueAccessToken(
       subject: accountId,
       role: 'provider',
@@ -457,12 +473,14 @@ class PostgresProviderAuthRepository implements ProviderAuthRepository {
     await session.execute(
       Sql.named(
         'INSERT INTO provider_refresh_tokens '
-        '(token_hash, account_id, family_id) VALUES (@h, @a, @f)',
+        '(token_hash, account_id, family_id, family_started_at) '
+        'VALUES (@h, @a, @f, COALESCE(@fs:timestamptz, now()))',
       ),
       parameters: {
         'h': _tokens.hashToken(refresh),
         'a': accountId,
         'f': familyId,
+        'fs': familyStartedAt,
       },
     );
     return (

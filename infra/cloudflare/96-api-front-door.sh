@@ -333,10 +333,19 @@ echo "==> 5/5  Edge rate-limit rule (http_ratelimit phase)"
 # as `/auth/email/otp/request` does, so it shares that route's limits. The
 # server's `isIpLimitedPath` carries the same three prefixes; until this script
 # is re-run, the edge does not, and the origin's limiter holds alone.
+#
+# The three logout paths are OUT since F3 (docs/design/backend-session-end.md
+# §3.6, decision 311), matched exactly, as `kIpUnlimitedLogoutPaths` is: the
+# website's visitors share Vercel's egress address, a logout spending from
+# that bucket makes a neighbour's refresh likelier to be refused, and a logout
+# refused 429 silently revokes nothing. `ne` rather than a set, the plainest
+# operator — UNVERIFIED on the Free plan until this PUT runs, like the rest.
+# Until the script is re-run the edge still counts them; the edge's 10 per
+# 10 s is looser than the origin's 10 per minute, which already exempts them.
 RULE_BODY=$(jq -n --arg d "$RULE_DESCRIPTION" '{
   rules: [{
     description: $d,
-    expression: "starts_with(http.request.uri.path, \"/auth/\") or starts_with(http.request.uri.path, \"/admin/auth/\") or starts_with(http.request.uri.path, \"/me/email/\")",
+    expression: "(starts_with(http.request.uri.path, \"/auth/\") or starts_with(http.request.uri.path, \"/admin/auth/\") or starts_with(http.request.uri.path, \"/me/email/\")) and http.request.uri.path ne \"/auth/logout\" and http.request.uri.path ne \"/auth/provider/logout\" and http.request.uri.path ne \"/admin/auth/logout\"",
     action: "block",
     ratelimit: {
       characteristics: ["cf.colo.id", "ip.src"],
@@ -393,6 +402,7 @@ for check in \
   '.action == "block"' \
   '.enabled == true' \
   '(.expression | contains("/auth/")) and (.expression | contains("/admin/auth/")) and (.expression | contains("/me/email/"))' \
+  '(.expression | contains("ne \"/auth/logout\"")) and (.expression | contains("ne \"/auth/provider/logout\"")) and (.expression | contains("ne \"/admin/auth/logout\""))' \
   '(.ratelimit.characteristics | sort) == ["cf.colo.id", "ip.src"]' \
   '.ratelimit.period == 10' \
   '.ratelimit.requests_per_period == 10' \
@@ -404,7 +414,7 @@ for check in \
   fi
 done
 RULE_ID=$(jq -r '.id' <<<"$LIVE_RULE")
-echo "    ✓ rule $RULE_ID: block · 10 per 10 s per IP · /auth/*, /admin/auth/* and /me/email/* — verified by reading it back"
+echo "    ✓ rule $RULE_ID: block · 10 per 10 s per IP · /auth/*, /admin/auth/* and /me/email/*, less the three logouts — verified by reading it back"
 
 cat <<EOF
 

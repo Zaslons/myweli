@@ -69,10 +69,11 @@ class PostgresDeviceTokenRepository implements DeviceTokenRepository {
   }
 
   @override
-  Future<void> deleteForUser(String userId) async {
-    await _pool.execute(
+  Future<int> deleteForUser(String userId) async {
+    final r = await _pool.execute(
       Sql.named('DELETE FROM device_tokens WHERE user_id = @u'),
       parameters: {'u': userId},
     );
+    return r.affectedRows;
   }
 }
