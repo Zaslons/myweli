@@ -865,6 +865,33 @@ void main() {
       );
       expect(session.provider?.email, _owner);
     });
+
+    testWidgets('a request that breaks after she left says it to nobody', (
+      tester,
+    ) async {
+      await ask(tester);
+      await theNextPersonSignsIn(tester);
+      _held.gate!.completeError(StateError('broken'));
+      _held.gate = null;
+      await settleMocks(tester, rounds: 2);
+      expectUntouched(tester);
+    });
+
+    testWidgets('two asked at once are one; signed out, there is nothing to '
+        'ask', (tester) async {
+      await open(tester, const ProProfileScreen());
+      _held.gate = Completer();
+      final first = session.deleteAccount();
+      expect(await session.deleteAccount(), isNull);
+      await tester.pump();
+      expect(_held.asked, 1);
+
+      await answerNow(tester);
+      expect((await first)?.success, isTrue);
+      expect(session.isAuthenticated, isFalse);
+      expect(await session.deleteAccount(), isNull);
+      expect(_held.asked, 1);
+    });
   });
 
   // ---- The same person, in another of her salons ---------------------------
