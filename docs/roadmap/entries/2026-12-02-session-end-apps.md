@@ -3,7 +3,8 @@
   - **Ce que fait la PR :**
     - la déconnexion envoie d’abord le jeton au serveur (5 secondes au plus, sans jamais bloquer la sortie), puis oublie la session ; la suppression d’un compte l’oublie seulement ;
     - seul un refus du serveur (401) met fin à une session. Sinon l’écran dit « Une erreur est survenue. Réessayez. » ou « Pas de connexion. Réessayez. », plus jamais « Veuillez vous reconnecter. » à quelqu’un dont la session vit ;
-    - une réponse arrivée après la déconnexion ne remet rien, ne termine rien, et n’est jamais renvoyée au nom de la personne suivante ;
-    - le retrait des notifications, qui précède la déconnexion, n’attend plus que 5 secondes au lieu de n’avoir aucune limite, et les trois boutons de sortie montrent qu’ils travaillent.
-  - **Vérifié :** 42 mutations sur 42 rouges. Pas encore lu sur un vrai téléphone : c’est la vérification des prochaines versions.
+    - une réponse arrivée après la déconnexion ne remet rien, ne termine rien, n’écrit rien chez la personne suivante, et n’est jamais renvoyée en son nom ;
+    - le retrait des notifications, qui précède la déconnexion, n’attend plus que 5 secondes au lieu de n’avoir aucune limite, et les quatre commandes de sortie montrent qu’elles travaillent.
+  - **Relue par un regard indépendant** chargé de la réfuter : aucun bloquant. Deux défauts de la PR corrigés : le retrait des notifications abandonné au bout de 5 secondes pouvait retirer celles de la personne suivante, et deux onglets de la console d’administration pouvaient se dire déconnectés à tort.
+  - **Vérifié :** 56 mutations sur 56 rouges. Pas encore lu sur un vrai téléphone : c’est la vérification des prochaines versions.
   - Rien n’est fusionné. Ensuite, sur le mot du propriétaire : la console d’administration.
