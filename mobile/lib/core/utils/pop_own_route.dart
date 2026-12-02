@@ -9,9 +9,9 @@ import 'package:flutter/widgets.dart';
 /// a sheet stay mounted while they slide out, so the pop closed the page
 /// UNDER — the last one included (docs/design/pro-account-scope.md §13.3).
 ///
-/// Gone, or no longer on top: nothing is closed, and false.
-bool popOwnRoute<T extends Object?>(BuildContext context, [T? result]) {
-  if (!(ModalRoute.isCurrentOf(context) ?? true)) return false;
-  Navigator.of(context).pop(result);
-  return true;
+/// Gone, or no longer on top: nothing to close.
+void popOwnRoute<T extends Object?>(BuildContext context, [T? result]) {
+  if (ModalRoute.isCurrentOf(context) ?? true) {
+    Navigator.of(context).pop(result);
+  }
 }

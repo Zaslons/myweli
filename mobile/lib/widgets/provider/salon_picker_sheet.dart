@@ -274,11 +274,12 @@ class _SalonTile extends StatelessWidget {
           );
           return;
         }
-        if (context.mounted && popOwnRoute(context, salon.salonId)) return;
-        // Closed by hand while the switch was out: the app is in that salon
-        // all the same. The page under the sheet stays — unless her role there
-        // has another shell, which whoever opened the sheet is no longer told
-        // to open (docs/design/pro-account-scope.md §13.3).
+        // Closed by hand while the switch was out: the app is in that salon all
+        // the same, and the page under the sheet stays.
+        if (context.mounted) popOwnRoute(context, salon.salonId);
+        // Unless her role there has another shell: whoever opened the sheet
+        // goes to it, but hears of nothing once it is closed
+        // (docs/design/pro-account-scope.md §13.3).
         if (auth.isStaff != wasStaff) router?.go(proLandingRoute(auth, null));
       },
     );

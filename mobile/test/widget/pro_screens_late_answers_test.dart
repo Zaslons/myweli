@@ -1200,6 +1200,19 @@ void main() {
         );
       });
 
+      testWidgets('$name: tapped by the next person on that very list, '
+          'nothing', (tester) async {
+        await deleteIt(tester);
+        await theNextPersonSignsIn(tester);
+        unawaited(router.push('/pro/screen'));
+        await settleMocks(tester, rounds: 2);
+        await undo(tester);
+        expect(pro.saved, hasLength(1));
+        router.go('/pro/dashboard');
+        await settleMocks(tester, rounds: 2);
+        expectUntouched(tester);
+      });
+
       testWidgets('$name: tapped by the next person, nothing', (tester) async {
         await deleteIt(tester);
         await theNextPersonSignsIn(tester);
