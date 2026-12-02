@@ -3,6 +3,7 @@ import {
   badGateway,
   exchangeRefreshToken,
   lostBodyIsBadGateway,
+  renewalUnavailable,
   sessionEnded,
 } from './bff';
 import { apiBase } from './server-api';
@@ -72,7 +73,7 @@ export async function callApiPro(
       const refreshed = await exchangeRefreshToken('/auth/provider/refresh', rt);
       // A refusal ends the session; a 429 or a 5xx does not (`callApi`'s rule).
       if (refreshed === 'refused') return sessionEnded();
-      if (refreshed === 'unavailable') return badGateway();
+      if (refreshed === 'unavailable') return renewalUnavailable();
       tokens = refreshed;
       res = await call(path, init, refreshed.at);
     }

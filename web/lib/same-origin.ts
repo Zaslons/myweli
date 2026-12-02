@@ -10,11 +10,11 @@ import type { NextRequest } from 'next/server';
 ///
 /// - `Sec-Fetch-Site` first: the browser writes it, no page can. Anything but
 ///   `same-origin` is refused.
-/// - A browser too old to send it: `Origin`, which every browser sends with a
-///   POST, against the host that was asked. `null` (a sandboxed frame, a
-///   `no-referrer` form) matches no host.
-/// - Neither: not a browser a page could be driving, so there is no session of
-///   anyone else's to end.
+/// - A browser too old to send it: the `Origin` of its POST, against the host
+///   that was asked. `null` (a sandboxed frame, a `no-referrer` form) matches
+///   no host.
+/// - Neither: served. A browser this site runs on sends at least one with a
+///   POST, so no page is behind this request.
 export function isSameOrigin(req: NextRequest): boolean {
   const site = req.headers.get('sec-fetch-site');
   if (site !== null) return site === 'same-origin';

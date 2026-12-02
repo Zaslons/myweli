@@ -1,12 +1,16 @@
 // @vitest-environment node
 import { NextRequest, type NextResponse } from 'next/server';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { GET as getDepositShot } from '../app/api/appointments/[id]/deposit-screenshot/route';
 import { POST as logoutClient } from '../app/api/auth/logout/route';
+import { POST as postBooking } from '../app/api/bookings/route';
 import { GET as getMe } from '../app/api/me/route';
 import { POST as logoutPro } from '../app/api/pro/auth/logout/route';
 import { GET as getProMe } from '../app/api/pro/me/route';
 import { POST as selectSalon } from '../app/api/pro/salons/select/route';
+import { sendIdempotent } from '../lib/api/network';
 import { LOGOUT_TIMEOUT_MS } from '../lib/logout-bff';
 
 /// docs/design/backend-session-end.md §3.7 / §6 / §15 — the website's half of
@@ -74,8 +78,15 @@ const status = (s: number): Answer => () => new Response(null, { status: s });
 const json = (s: number, body: unknown): Answer => () =>
   new Response(JSON.stringify(body), { status: s });
 
+/// The routes' own trace of a sign-out the API did not confirm.
+let warned: ReturnType<typeof vi.spyOn>;
+beforeEach(() => {
+  warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+});
+
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -121,6 +132,7 @@ describe.each([CLIENT, PRO])('« Se déconnecter » — $name', (s) => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true });
     expect(cookiesOf(res)).toEqual({ cleared: s.cookies, set: {} });
+    expect(warned).not.toHaveBeenCalled();
   });
 
   it('waits for the API before answering', async () => {
@@ -157,6 +169,10 @@ describe.each([CLIENT, PRO])('« Se déconnecter » — $name', (s) => {
     expect(calls).toHaveLength(1);
     expect(res.status).toBe(200);
     expect(cookiesOf(res).cleared).toEqual(s.cookies);
+    // One line says which route did not confirm it, never the token.
+    expect(warned).toHaveBeenCalledTimes(1);
+    expect(String(warned.mock.calls[0])).toContain(`${s.api} not confirmed`);
+    expect(String(warned.mock.calls[0])).not.toContain(s.refreshToken);
   });
 
   it('an API that never answers holds the sign-out five seconds, no more', async () => {
@@ -250,20 +266,25 @@ describe.each([CLIENT, PRO])('a session that cannot be renewed — $name', (s) =
     ['a 503', status(503)],
     ['a 200 cut off', () => new Response('{"accessToken":"n', { status: 200 })],
     ['a 200 without its tokens', json(200, { accessToken: 'na' })],
-    [
-      'no answer',
-      () => {
-        throw new TypeError('fetch failed');
-      },
-    ],
-  ])('%s is not a refusal: a 502 to retry, and the cookies stay', async (_label, answer) => {
+  ])('%s is not a refusal: a 500 to retry, and the cookies stay', async (_label, answer) => {
     const calls = server(status(401), answer);
 
     const res = await ask();
 
     expect(calls).toHaveLength(2); // the call itself is not sent again
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: 'session_unavailable' });
+    expect(res.headers.getSetCookie()).toEqual([]);
+  });
+
+  it('no answer at all stays the 502 of a lost connection, and the cookies stay', async () => {
+    server(status(401), () => {
+      throw new TypeError('fetch failed');
+    });
+
+    const res = await ask();
+
     expect(res.status).toBe(502);
-    expect(await res.json()).toEqual({ error: 'bad_gateway' });
     expect(res.headers.getSetCookie()).toEqual([]);
   });
 
@@ -276,6 +297,53 @@ describe.each([CLIENT, PRO])('a session that cannot be renewed — $name', (s) =
 
     expect(res.status).toBe(401);
     expect(res.headers.getSetCookie()).toEqual([]);
+  });
+});
+
+it('a booking whose session cannot be renewed is asked once, and not told « Pas de connexion »', async () => {
+  // The browser's own creating write (`sendIdempotent`) on top of the route: a
+  // 502 was « a lost answer », so it asked again at once, into the same limit,
+  // and ended in status 0.
+  const api = server(status(401), json(429, { error: 'rate_limited' }));
+  const apiFetch = globalThis.fetch;
+  let asked = 0;
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (url !== '/api/bookings') return apiFetch(url, init);
+    asked += 1;
+    return postBooking(request(url, { method: 'POST', body: { providerId: 'p1' } }));
+  });
+
+  const answer = await sendIdempotent('/api/bookings', { method: 'POST' }, 'key-1', {
+    complete: () => true,
+  });
+
+  expect(asked).toBe(1);
+  expect(api).toHaveLength(2);
+  expect(answer).toEqual({ status: 500, error: 'session_unavailable' });
+});
+
+describe('every route that calls the API hands the session on', () => {
+  const root = join(process.cwd(), 'app/api');
+  const files = (readdirSync(root, { recursive: true }) as string[])
+    .filter((f) => f.endsWith('route.ts'))
+    .map((f) => ({ f, src: readFileSync(join(root, f), 'utf8').replace(/^\s*\/\/.*$/gm, '') }))
+    .filter(({ src }) => /\bcallApi(Pro)?\(/.test(src));
+
+  it('there are such routes to read', () => {
+    expect(files.length).toBeGreaterThan(50);
+  });
+
+  // An answer built by hand from the API's drops the renewed tokens, or keeps
+  // a dead session's cookies: the salon switch and the deposit photo did. What
+  // a route may build itself is a literal (`{ error: 'invalid_input' }`).
+  it.each(files)('$f', ({ src }) => {
+    expect(src).toMatch(/\brespond(Pro)?\(/);
+    expect(src).not.toMatch(/NextResponse\.json\(\s*[^\s{]/);
+    expect(src).not.toMatch(/new NextResponse\(/);
+    expect(src).not.toMatch(/\bset(Pro)?SessionCookies\b/);
+    expect(src.replace(/carrySession\(NextResponse\.redirect\(/g, '')).not.toMatch(
+      /NextResponse\.redirect\(/,
+    );
   });
 });
 

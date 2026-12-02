@@ -32,6 +32,17 @@ function call(path: string, init: RequestInit, accessToken: string) {
   });
 }
 
+/// The answer when the session could not be renewed and the server refused
+/// nothing: an error the page can retry, the cookies untouched.
+///
+/// **A 500, not a 502.** Nothing was done. To `sendIdempotent` a 502 is a lost
+/// answer: it asked again at once, into the limit that had just refused it, and
+/// then told an online person « Pas de connexion »
+/// (docs/design/backend-session-end.md §15.2).
+export function renewalUnavailable(): ApiResult {
+  return { status: 500, body: { error: 'session_unavailable' } };
+}
+
 /// What asking for a new pair of tokens came to, for both BFFs.
 ///
 /// **Only the server's 401 is a refusal.** A 429, a 5xx or an OK that cannot be
@@ -120,9 +131,7 @@ export async function callApi(
     if (res.status === 401 && rt) {
       const refreshed = await exchangeRefreshToken('/auth/refresh', rt);
       if (refreshed === 'refused') return sessionEnded();
-      // Nothing was asked of the API yet, and the session may well be alive:
-      // an error the page can retry, not « signed out ».
-      if (refreshed === 'unavailable') return badGateway();
+      if (refreshed === 'unavailable') return renewalUnavailable();
       tokens = refreshed;
       res = await call(path, init, refreshed.at);
     }

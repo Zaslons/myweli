@@ -18,6 +18,8 @@ type Surface = {
   rt: string;
   /// On the page only once its own reads answered.
   loaded: string;
+  /// What the page reads second, once its first read is in.
+  second: string;
 };
 
 const CLIENT: Surface = {
@@ -30,6 +32,7 @@ const CLIENT: Surface = {
   at: 'myweli_web_at',
   rt: 'myweli_web_rt',
   loaded: 'Beauté Divine',
+  second: '/api/appointments',
 };
 const PRO: Surface = {
   name: 'Pro',
@@ -41,6 +44,7 @@ const PRO: Surface = {
   at: 'myweli_pro_at',
   rt: 'myweli_pro_rt',
   loaded: 'Demandes en attente',
+  second: '/api/pro/appointments',
 };
 
 async function jar(context: BrowserContext): Promise<Record<string, string>> {
@@ -106,10 +110,23 @@ for (const s of [CLIENT, PRO]) {
 
       expect((await jar(context))[s.rt]).toBe(token);
       expect((await answered).status()).toBe(403);
-      const told = await (await request.get(`${STUB}/__stub/logouts`)).json();
-      expect(told[s.api]).not.toContain(token);
+      // Only the same-site request carried a token to send on.
+      if (trap.from === 'same-site') {
+        const told = await (await request.get(`${STUB}/__stub/logouts`)).json();
+        expect(told[s.api]).not.toContain(token);
+      }
     });
   }
+
+  // A browser too old for `Sec-Fetch-Site`: Playwright's own client sends none,
+  // and the server reads the real `Host` it was asked on.
+  test(`${s.name}: without Sec-Fetch-Site, Origin decides`, async ({ request, baseURL }) => {
+    const ask = async (origin: string) =>
+      (await request.post(s.bff, { headers: { origin } })).status();
+    expect(await ask(baseURL!)).toBe(200);
+    expect(await ask('https://evil.example')).toBe(403);
+    expect(await ask(STUB)).toBe(403); // our host, another port
+  });
 
   test(`${s.name}: a session the server refuses leaves no cookie behind`, async ({
     page,
@@ -136,12 +153,16 @@ for (const s of [CLIENT, PRO]) {
     const token = await nameTheToken(context, s);
     await request.post(`${STUB}/__stub/refresh`, { data: { token, status: 429 } });
     await context.clearCookies({ name: s.at });
+    const asked: string[] = [];
+    page.on('request', (r) => asked.push(new URL(r.url()).pathname));
 
     await page.goto(s.home);
     const retry = page.getByRole('button', { name: 'Réessayer' }).first();
     await expect(retry).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`${s.home}$`));
     expect((await jar(context))[s.rt]).toBe(token);
+    // Each further read would ask the busy API for the session again.
+    expect(asked).not.toContain(s.second);
 
     await request.post(`${STUB}/__stub/refresh`, { data: { token, status: 200 } });
     await retry.click();
@@ -150,5 +171,6 @@ for (const s of [CLIENT, PRO]) {
     await expect(page.getByText(s.loaded).first()).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`${s.home}$`));
     expect((await jar(context))[s.at]).toBeTruthy();
+    expect(asked).toContain(s.second);
   });
 }

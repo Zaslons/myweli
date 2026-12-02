@@ -108,10 +108,12 @@ export function AujourdhuiClient({ salon }: { salon?: string } = {}) {
         // — the app goes to « Accueil » too.
         setSwitchError(outcome as LoadFailure);
       }
-      const appts = await listProAppointments();
+      // One failed read is the error state: a second call would only ask again
+      // for a session the API could not renew.
+      const appts = me.status === 200 ? await listProAppointments() : undefined;
       if (!active) return;
-      if (me.status !== 200 || appts.status !== 200) {
-        setError(loadFailure(me.status, appts.status));
+      if (appts?.status !== 200) {
+        setError(loadFailure(me.status, appts?.status ?? me.status));
         setLoading(false);
         return;
       }
