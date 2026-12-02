@@ -13,6 +13,7 @@ import '../core/di/dependency_injection.dart';
 import '../core/router/pro_router.dart';
 import '../core/utils/salon_go_live.dart';
 import '../core/utils/salon_id.dart';
+import '../models/api_response.dart';
 import '../models/pro_membership.dart';
 import '../models/pro_sign_up_fields.dart';
 import '../models/provider.dart';
@@ -53,6 +54,7 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
   /// navigation, no question under the next person's name. Salons share
   /// phones, so one person signing in right after another is the normal case
   /// (docs/design/pro-account-scope.md §12).
+  int get account => _account;
   int _account = 0;
 
   // ---- Membership (team access R4b) ----------------------------------------
@@ -880,6 +882,7 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
     _probing = false;
     _revokedCheck = null;
     _accepting = false;
+    _deletingAccount = false;
     _sessionEndedNotice = false;
     ProSalonScope.resetAll();
     AccountScope.resetAll();
@@ -1331,6 +1334,40 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
   Future<void> logout() =>
       _logout ??= _signOut().whenComplete(() => _logout = null);
   Future<void>? _logout;
+
+  /// « Supprimer mon compte » is under way: its button says so and is not
+  /// tapped twice — here rather than on « Profil », which may be closed and
+  /// opened again meanwhile. « Déconnexion » stays open all along: a slow
+  /// request holds nobody in.
+  bool get isDeletingAccount => _deletingAccount;
+  bool _deletingAccount = false;
+
+  /// Deletes the signed-in account, then signs it out. The server's answer —
+  /// a refusal leaves the person signed in, for the screen to say why — or
+  /// null when the account has left meanwhile: whoever is signed in now asked
+  /// for nothing, and is neither signed out nor spoken to
+  /// (docs/design/pro-account-scope.md §13.1).
+  Future<ApiResponse<void>?> deleteAccount() async {
+    if (_provider == null || _deletingAccount) return null;
+    final account = _account;
+    _deletingAccount = true;
+    notifyListeners();
+    try {
+      final answer = await serviceLocator.proService.deleteProviderAccount();
+      if (account != _account) return null;
+      if (answer.success) await logout();
+      return answer;
+    } catch (_) {
+      return account == _account
+          ? ApiResponse.error(kGenericErrorMessage)
+          : null;
+    } finally {
+      if (account == _account) {
+        _deletingAccount = false;
+        notifyListeners();
+      }
+    }
+  }
 
   Future<void> _signOut() async {
     _isLoading = true;

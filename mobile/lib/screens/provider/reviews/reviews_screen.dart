@@ -64,10 +64,15 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
     );
     if (reason == null || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
+    final auth = context.read<ProAuthProvider>();
+    final asked = auth.account;
     final ok = await context.read<ProReviewsProvider>().reportReview(
       reviewId,
       reason: reason,
     );
+    // Said wherever she is by then, and to nobody else
+    // (docs/design/pro-account-scope.md §13.2).
+    if (auth.account != asked) return;
     AppSnackBar.outcomeOn(
       messenger,
       ok: ok,

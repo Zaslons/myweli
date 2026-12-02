@@ -9,6 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/text_styles.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/pop_own_route.dart';
 import '../../../core/utils/salon_id.dart';
 import '../../../core/utils/validators.dart';
 import '../../../models/salon_client.dart';
@@ -392,7 +393,7 @@ class _AddClientSheetState extends State<_AddClientSheet> {
       });
       return;
     }
-    Navigator.of(context).pop(id);
+    popOwnRoute(context, id);
   }
 
   @override

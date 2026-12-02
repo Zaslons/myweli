@@ -28,8 +28,14 @@ class ProGalleryProvider extends ChangeNotifier implements SalonScoped {
   /// What these fields hold is the server's, not the defaults they start
   /// with: a read has answered since the last reset (B9.8). The screen
   /// waits for it — on the first frame it showed the defaults.
-  bool get loaded => _loaded;
-  bool _loaded = false;
+  bool get loaded => _loadedFor != null;
+
+  /// The salon whose list this is, once read. **A save sends the WHOLE list**,
+  /// so one made from another salon's — or from the empty one a switch leaves
+  /// — would replace the gallery it names by a single photo. « Annuler » stays
+  /// 10 s on screen and a picker as long as it takes: the salon can change
+  /// meanwhile (docs/design/pro-account-scope.md §13.4).
+  SalonId? _loadedFor;
 
   /// True from the first photo of a pick to the last — between two photos of a
   /// batch too, so the add tile never comes back mid-way.
@@ -57,7 +63,7 @@ class ProGalleryProvider extends ChangeNotifier implements SalonScoped {
       if (scope != _scope) return;
       if (res.success && res.data != null) {
         _photos = res.data!;
-        _loaded = true;
+        _loadedFor = providerId;
       } else {
         _loadFailed = true;
         _error = res.error ?? kGenericErrorMessage;
@@ -75,6 +81,7 @@ class ProGalleryProvider extends ChangeNotifier implements SalonScoped {
   }
 
   Future<bool> addPhoto(SalonId providerId, String source) async {
+    if (_loadedFor != providerId) return false;
     final scope = _scope;
     _isUploading = true;
     _uploadProgress = 0;
@@ -226,7 +233,10 @@ class ProGalleryProvider extends ChangeNotifier implements SalonScoped {
   /// restoring a snapshot silently reverts anything done during the 10s undo
   /// window — a reorder, or worse, a photo uploaded in the meantime, destroyed
   /// with no warning. Undo must undo one action, not rewind the gallery.
+  ///
+  /// Refused when the list on hand is not [providerId]'s ([_loadedFor]).
   Future<bool> restorePhotoAt(SalonId providerId, int index, String url) async {
+    if (_loadedFor != providerId) return false;
     final scope = _scope;
     final next = [..._photos];
     next.insert(index.clamp(0, next.length), url);
@@ -270,7 +280,7 @@ class ProGalleryProvider extends ChangeNotifier implements SalonScoped {
   @override
   void resetForSalonSwitch() {
     _scope++;
-    _loaded = false;
+    _loadedFor = null;
     _isLoading = false;
     _loadFailed = false;
     _isUploading = false;

@@ -46,8 +46,13 @@ class _ProBeforeAfterScreenState extends State<ProBeforeAfterScreen> {
       ? showImagePicker(context)
       : showMockImagePicker(context);
 
+  // What a write came to is said wherever the person who asked is by then, and
+  // to nobody else (docs/design/pro-account-scope.md §13.2).
+
   Future<void> _addPair(SalonId providerId, ProBeforeAfterProvider p) async {
     final messenger = ScaffoldMessenger.of(context);
+    final auth = context.read<ProAuthProvider>();
+    final asked = auth.account;
     final before = await _pick();
     if (before == null || !mounted) return;
     final after = await _pick();
@@ -60,7 +65,7 @@ class _ProBeforeAfterScreenState extends State<ProBeforeAfterScreen> {
       afterSource: after,
       caption: caption,
     );
-    if (!ok) {
+    if (!ok && auth.account == asked) {
       AppSnackBar.showOn(
         messenger,
         p.error ?? 'Échec de l’envoi',
@@ -99,8 +104,11 @@ class _ProBeforeAfterScreenState extends State<ProBeforeAfterScreen> {
     );
     if (!confirmed || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
+    final auth = context.read<ProAuthProvider>();
+    final asked = auth.account;
     final removed = p.pairs[index];
     final ok = await p.removePair(providerId, index);
+    if (auth.account != asked) return;
     if (!ok) {
       AppSnackBar.showOn(
         messenger,
@@ -115,9 +123,11 @@ class _ProBeforeAfterScreenState extends State<ProBeforeAfterScreen> {
       kind: SnackKind.success,
       action: SnackAction(
         label: 'Annuler',
+        // The bar outlives this page — see `pro_photos_screen.dart`.
         onPressed: () async {
+          if (auth.account != asked) return;
           final restored = await p.restorePairAt(providerId, index, removed);
-          if (!restored) {
+          if (!restored && auth.account == asked) {
             AppSnackBar.showOn(
               messenger,
               p.error ?? 'Restauration impossible.',

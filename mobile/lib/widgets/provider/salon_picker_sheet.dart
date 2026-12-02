@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/failure_messages.dart';
 import '../../core/constants/salon_validation_copy.dart';
 import '../../core/constants/unnamed_salon.dart';
+import '../../core/router/pro_landing.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/colors.dart';
 import '../../core/theme/text_styles.dart';
+import '../../core/utils/pop_own_route.dart';
 import '../../core/utils/salon_go_live.dart';
 import '../../core/utils/team_error_messages.dart';
 import '../../models/salon_membership_info.dart';
@@ -254,11 +257,12 @@ class _SalonTile extends StatelessWidget {
       selected: isActive,
       onTap: () async {
         final auth = context.read<ProAuthProvider>();
-        final navigator = Navigator.of(context);
         if (isActive) {
-          navigator.pop();
+          Navigator.of(context).pop();
           return;
         }
+        final router = GoRouter.maybeOf(context);
+        final wasStaff = auth.isStaff;
         final outcome = await auth.switchSalonOutcome(salon.salonId);
         if (outcome != SalonSwitchOutcome.switched) {
           // No answer names the network, as every other screen does; a
@@ -270,7 +274,12 @@ class _SalonTile extends StatelessWidget {
           );
           return;
         }
-        navigator.pop(salon.salonId);
+        if (context.mounted && popOwnRoute(context, salon.salonId)) return;
+        // Closed by hand while the switch was out: the app is in that salon
+        // all the same. The page under the sheet stays — unless her role there
+        // has another shell, which whoever opened the sheet is no longer told
+        // to open (docs/design/pro-account-scope.md §13.3).
+        if (auth.isStaff != wasStaff) router?.go(proLandingRoute(auth, null));
       },
     );
   }

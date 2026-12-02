@@ -15,6 +15,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/text_styles.dart';
 import '../../../core/utils/phone_numbering.dart';
+import '../../../core/utils/pop_own_route.dart';
 import '../../../core/utils/salon_id.dart';
 import '../../../core/utils/validators.dart';
 import '../../../models/provider.dart' as models;
@@ -265,7 +266,7 @@ class _ProSalonProfileScreenState extends State<ProSalonProfileScreen> {
       unawaited(auth.refreshMembership());
       unawaited(auth.loadMySalons());
       AppSnackBar.show(context, 'Profil enregistré', kind: SnackKind.success);
-      Navigator.of(context).pop();
+      popOwnRoute(context);
       return;
     }
     // The server is still the authority on both numbers (BACKEND.md §3.4).

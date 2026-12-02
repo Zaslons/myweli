@@ -158,6 +158,8 @@ class _ProKycScreenState extends State<ProKycScreen> {
     KycDocumentType type,
   ) async {
     final messenger = ScaffoldMessenger.of(context);
+    final auth = context.read<ProAuthProvider>();
+    final asked = auth.account;
     final String source;
     final String contentType;
     if (AppConfig.useApiBackend) {
@@ -195,7 +197,9 @@ class _ProKycScreenState extends State<ProKycScreen> {
       contentType = 'image/jpeg';
     }
     final ok = await kyc.addDocument(type, source, contentType);
-    if (!ok) {
+    // Said wherever she is by then, and to nobody else: the next person read
+    // that HER document had not gone (docs/design/pro-account-scope.md §13.2).
+    if (!ok && auth.account == asked) {
       AppSnackBar.showOn(
         messenger,
         kyc.error ?? 'Échec de l’envoi du document',

@@ -5,6 +5,7 @@ import '../../../core/forms/field_errors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/text_styles.dart';
+import '../../../core/utils/pop_own_route.dart';
 import '../../../core/utils/salon_id.dart';
 import '../../../core/utils/team_error_messages.dart';
 import '../../../core/utils/validators.dart';
@@ -114,7 +115,7 @@ class _InviteMemberSheetState extends State<InviteMemberSheet> {
     );
     if (!mounted) return;
     if (member != null) {
-      Navigator.of(context).pop(member.email);
+      popOwnRoute(context, member.email);
       // The roster, reloaded under the sheet, names who
       // (docs/design/app-team-email-seams.md §4 — the website's words).
       AppSnackBar.showOn(

@@ -7,7 +7,6 @@ import 'package:provider/provider.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/constants/salon_categories.dart';
 import '../../../core/constants/unnamed_salon.dart';
-import '../../../core/di/dependency_injection.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/text_styles.dart';
@@ -343,6 +342,7 @@ class _ProProfileScreenState extends State<ProProfileScreen> {
                 AppButton(
                   text: 'Supprimer mon compte',
                   type: AppButtonType.text,
+                  isLoading: authProvider.isDeletingAccount,
                   onPressed: () => _deleteAccount(context, authProvider),
                 ),
               ],
@@ -362,6 +362,10 @@ class _ProProfileScreenState extends State<ProProfileScreen> {
   /// server refuses that one account after the confirmation, and the user
   /// stays signed in — nothing local is cleared on a refusal.
   /// Design: docs/design/demo-account-deletion-lock.md §7.1.
+  ///
+  /// The answer may come once the person has left this page (hers all the
+  /// same) or signed out: then it is nobody's here
+  /// ([ProAuthProvider.deleteAccount] answers null).
   Future<void> _deleteAccount(
     BuildContext context,
     ProAuthProvider authProvider,
@@ -388,7 +392,8 @@ class _ProProfileScreenState extends State<ProProfileScreen> {
     );
     if (!confirmed || !context.mounted) return;
 
-    final res = await serviceLocator.proService.deleteProviderAccount();
+    final res = await authProvider.deleteAccount();
+    if (res == null) return;
     if (!res.success) {
       AppSnackBar.showOn(
         messenger,
@@ -405,7 +410,6 @@ class _ProProfileScreenState extends State<ProProfileScreen> {
       );
       return;
     }
-    await authProvider.logout();
     router.go('/pro/login');
   }
 

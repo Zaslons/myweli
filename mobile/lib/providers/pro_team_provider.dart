@@ -241,7 +241,10 @@ class ProTeamProvider extends ChangeNotifier implements SalonScoped {
     _actionErrorCode = null;
     try {
       final res = await _service.acceptInvitation(invitationId);
-      if (scope != _scope) return null;
+      // She did join, whichever salon she is in by now: « impossible à
+      // accepter » was false. What the answer is worth to the session is the
+      // session's to say (`ProAuthProvider.acceptInvitation`).
+      if (scope != _scope) return res.data;
       if (res.success && res.data != null) {
         _myInvitations = _myInvitations
             .where((i) => i.id != invitationId)

@@ -11,6 +11,7 @@ import '../../../core/theme/text_styles.dart';
 import '../../../core/utils/app_clock.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/phone_numbering.dart';
+import '../../../core/utils/pop_own_route.dart';
 import '../../../core/utils/salon_id.dart';
 import '../../../core/utils/salon_time.dart';
 import '../../../core/utils/text_fit.dart';
@@ -254,7 +255,7 @@ class _ProManualBookingScreenState extends State<ProManualBookingScreen> {
 
     if (ok) {
       AppSnackBar.show(context, 'Rendez-vous créé', kind: SnackKind.success);
-      Navigator.pop(context);
+      popOwnRoute(context);
     } else {
       // The server's refusal here is a slot conflict — it names the date/time
       // row, so it stays with the form rather than floating over it.

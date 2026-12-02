@@ -103,6 +103,19 @@ const _photos = [
   'asset:assets/images/providers/spa_relax_photo.png',
 ];
 
+const _pairs = [
+  BeforeAfterPair(
+    before: 'asset:assets/images/providers/salon_excellence_photo.png',
+    after: 'asset:assets/images/providers/beaute_divine_photo.png',
+    caption: 'Tresses',
+  ),
+  BeforeAfterPair(
+    before: 'asset:assets/images/providers/beaute_divine_photo.png',
+    after: 'asset:assets/images/providers/spa_relax_photo.png',
+    caption: 'Coloration',
+  ),
+];
+
 class _Pro extends MockProService {
   // The writes a page closes itself after: held, then the mock's own answer.
 
@@ -159,8 +172,8 @@ class _Pro extends MockProService {
     Availability availability,
   ) => _held.answer(availability);
 
-  /// What each gallery save sent, and for which salon.
-  final saved = <(SalonId, List<String>)>[];
+  /// What each « Photos » or « Avant / Après » save sent, and for which salon.
+  final saved = <(SalonId, List<Object>)>[];
 
   int salonReads = 0;
 
@@ -198,15 +211,16 @@ class _Pro extends MockProService {
   @override
   Future<ApiResponse<List<BeforeAfterPair>>> getBeforeAfters(
     SalonId providerId,
-  ) async => ApiResponse.success([
-    BeforeAfterPair(before: _photos[0], after: _photos[1], caption: 'Tresses'),
-  ]);
+  ) async => ApiResponse.success(_pairs);
 
   @override
   Future<ApiResponse<List<BeforeAfterPair>>> updateBeforeAfters(
     SalonId providerId,
     List<BeforeAfterPair> pairs,
-  ) => _held.answer(pairs);
+  ) {
+    saved.add((providerId, pairs));
+    return _held.answer(pairs);
+  }
 
   @override
   Future<ApiResponse<MyReviews>> getMyReviews({
@@ -424,6 +438,7 @@ void main() {
   late ProAuthProvider session;
   late GoRouter router;
 
+  /// Where the last `go` led — a pushed page does not move it.
   String at() => router.routerDelegate.currentConfiguration.uri.toString();
 
   Future<void> signIn(WidgetTester tester, String email) async {
@@ -456,6 +471,10 @@ void main() {
         GoRoute(
           path: '/pro/dashboard',
           builder: (_, _) => const Scaffold(body: Text('ACCUEIL')),
+        ),
+        GoRoute(
+          path: '/pro/staff',
+          builder: (_, _) => const Scaffold(body: Text('JOURNÉE')),
         ),
         GoRoute(path: '/pro/screen', builder: (_, _) => screen),
       ],
@@ -978,68 +997,207 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(session.activeSalonId, 'provider2', reason: 'it did switch');
         expect(find.byType(ProProfileScreen), findsOneWidget);
-        expect(at(), '/pro/screen');
+      });
+    }
+  });
+
+  // Built again as it leaves with its page, whose context answers no more.
+  for (final (name, openIt) in [
+    ('the member’s actions', openMember),
+    (
+      'the invitation',
+      (WidgetTester t) async {
+        await t.tap(find.text('Inviter un membre'));
+        await settleMocks(t);
+      },
+    ),
+  ]) {
+    testWidgets('Équipe, $name open as its page goes: nothing breaks', (
+      tester,
+    ) async {
+      await open(tester, const TeamScreen());
+      await openIt(tester);
+      expect(find.byType(BottomSheet), findsOneWidget, reason: 'the scenario');
+      router.go('/pro/dashboard');
+      await settleMocks(tester, rounds: 2);
+      expect(tester.takeException(), isNull);
+      expect(find.byType(BottomSheet), findsNothing);
+    });
+  }
+
+  // Her role there has another shell, and whoever opened the sheet is told
+  // nothing any more: « Accueil » would ask the server what a Collaborateur
+  // may not see, and « Journée » would hide her own salon from its owner.
+  group('Mes salons closed by hand, the other salon under another role: its '
+      'shell', () {
+    const staffSalon = SalonId('provider3');
+
+    Future<void> openWith(WidgetTester tester, {required bool asStaff}) async {
+      MockData.teamMembers.add(
+        TeamMember(
+          id: 'tm_jean_provider3',
+          providerId: staffSalon,
+          email: _owner,
+          role: TeamRole.staff,
+          status: TeamMemberStatus.active,
+          invitedAt: DateTime.utc(2026, 7),
+          accountId: 'provider_user1',
+          acceptedAt: DateTime.utc(2026, 7, 2),
+        ),
+      );
+      await open(tester, const ProProfileScreen());
+      if (asStaff) {
+        await tester.runAsync(() => session.switchSalon(staffSalon));
+        await settleMocks(tester, rounds: 2);
+      }
+      expect(session.isStaff, asStaff, reason: 'the scenario');
+      await tester.tap(find.text('Mes salons'));
+      await settleMocks(tester, rounds: 2);
+      pro.holdSwitch = true;
+      _held.gate = Completer();
+    }
+
+    for (final (asStaff, salon, shell) in const [
+      (false, 'Spa Relax', '/pro/staff'),
+      (true, 'Salon Excellence', '/pro/dashboard'),
+    ]) {
+      testWidgets(asStaff ? 'Collaborateur → owner' : 'owner → Collaborateur', (
+        tester,
+      ) async {
+        await openWith(tester, asStaff: asStaff);
+        await tester.tap(
+          find.descendant(
+            of: find.byType(BottomSheet),
+            matching: find.text(salon),
+          ),
+        );
+        await settleMocks(tester);
+        await tester.tap(find.byTooltip('Fermer'));
+        await settleMocks(tester, rounds: 2);
+        expect(
+          find.byType(ProProfileScreen),
+          findsOneWidget,
+          reason: 'the scenario: not answered',
+        );
+        await answerNow(tester);
+
+        expect(tester.takeException(), isNull);
+        expect(session.isStaff, !asStaff);
+        expect(find.byType(ProProfileScreen), findsNothing);
+        expect(at(), shell);
       });
     }
   });
 
   // ---- « Annuler », which outlives the page -------------------------------
 
-  group('« Annuler » on « Photo supprimée » puts the photo back in the '
-      'gallery it left, or nowhere', () {
-    Future<void> deleteAPhoto(WidgetTester tester) async {
-      await open(tester, const ProPhotosScreen());
-      await tester.tap(find.bySemanticsLabel('Supprimer la photo').first);
-      await confirm(tester, 'Supprimer la photo');
-      await settleMocks(tester);
-      expect(pro.saved, hasLength(1), reason: 'the scenario');
-      expect(find.text('Annuler'), findsOneWidget);
+  group('« Annuler » puts it back in the list it left, or nowhere', () {
+    for (final (name, screen, delete, label, said, whole) in [
+      (
+        'Photo supprimée',
+        const ProPhotosScreen() as Widget,
+        (WidgetTester t) =>
+            t.tap(find.bySemanticsLabel('Supprimer la photo').first),
+        'Supprimer la photo',
+        'Photo supprimée',
+        _photos as List<Object>,
+      ),
+      (
+        'Avant/après supprimé',
+        const ProBeforeAfterScreen() as Widget,
+        (WidgetTester t) => t.tap(find.text('Supprimer').first),
+        'Supprimer la paire',
+        'Avant/après supprimé',
+        _pairs as List<Object>,
+      ),
+    ]) {
+      Future<void> deleteIt(WidgetTester tester) async {
+        await open(tester, screen);
+        await delete(tester);
+        await confirm(tester, label);
+        await settleMocks(tester);
+        expect(pro.saved, hasLength(1), reason: 'the scenario');
+        expect(find.widgetWithText(SnackBar, said), findsOneWidget);
+      }
+
+      Future<void> undo(WidgetTester tester) async {
+        expect(find.text('Annuler').hitTestable(), findsOneWidget);
+        await tester.tap(find.text('Annuler'));
+        await settleMocks(tester, rounds: 2);
+      }
+
+      testWidgets('$name: at once, the whole list, in its place', (
+        tester,
+      ) async {
+        await deleteIt(tester);
+        await undo(tester);
+        expect(pro.saved, hasLength(2));
+        expect(pro.saved.last.$2, whole);
+      });
+
+      // The save sends the WHOLE list, and the switch emptied the one on hand.
+      testWidgets('$name: once she is in another of her salons, the first one '
+          'keeps its list, and she is told', (tester) async {
+        await deleteIt(tester);
+        await tester.runAsync(
+          () => session.switchSalon(const SalonId('provider2')),
+        );
+        router.go('/pro/dashboard');
+        await settleMocks(tester, rounds: 2);
+        expect(session.activeSalonId, 'provider2', reason: 'the scenario');
+        await undo(tester);
+
+        expect(
+          pro.saved,
+          hasLength(1),
+          reason: 'the list was replaced by ${pro.saved.last.$2}',
+        );
+        expect(
+          find.widgetWithText(SnackBar, 'Restauration impossible.'),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('$name: tapped by the next person, nothing', (tester) async {
+        await deleteIt(tester);
+        await theNextPersonSignsIn(tester);
+        await undo(tester);
+
+        expect(pro.saved, hasLength(1));
+        expectUntouched(tester);
+      });
+
+      testWidgets('$name: refused, she is told — and nobody else is', (
+        tester,
+      ) async {
+        await deleteIt(tester);
+        _held
+          ..gate = Completer()
+          ..refuse = true;
+        await undo(tester);
+        expect(pro.saved, hasLength(2), reason: 'the scenario: asked');
+        await answerNow(tester);
+        expect(
+          find.widgetWithText(SnackBar, 'Refusé par le serveur'),
+          findsOneWidget,
+        );
+        await tester.pump(const Duration(seconds: 7));
+        await settleMocks(tester);
+        expect(find.byType(SnackBar), findsNothing);
+
+        _held.refuse = false;
+        await delete(tester);
+        await confirm(tester, label);
+        await settleMocks(tester);
+        _held
+          ..gate = Completer()
+          ..refuse = true;
+        await undo(tester);
+        await theNextPersonSignsIn(tester);
+        await answerNow(tester);
+        expectUntouched(tester);
+      });
     }
-
-    testWidgets('at once: the whole gallery, the photo in its place', (
-      tester,
-    ) async {
-      await deleteAPhoto(tester);
-      await tester.tap(find.text('Annuler'));
-      await settleMocks(tester, rounds: 2);
-      expect(pro.saved.last.$2, _photos);
-    });
-
-    testWidgets('once she is in another of her salons: the first one keeps '
-        'its photos, and she is told', (tester) async {
-      await deleteAPhoto(tester);
-      await tester.runAsync(
-        () => session.switchSalon(const SalonId('provider2')),
-      );
-      router.go('/pro/dashboard');
-      await settleMocks(tester, rounds: 2);
-      expect(session.activeSalonId, 'provider2', reason: 'the scenario');
-      expect(find.text('Annuler').hitTestable(), findsOneWidget);
-
-      await tester.tap(find.text('Annuler'));
-      await settleMocks(tester, rounds: 2);
-
-      expect(
-        pro.saved,
-        hasLength(1),
-        reason: 'the gallery was replaced by ${pro.saved.last.$2}',
-      );
-      expect(
-        find.widgetWithText(SnackBar, 'Restauration impossible.'),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('tapped by the next person: nothing', (tester) async {
-      await deleteAPhoto(tester);
-      await theNextPersonSignsIn(tester);
-
-      await tester.tap(find.text('Annuler'));
-      await settleMocks(tester, rounds: 2);
-
-      expect(pro.saved, hasLength(1));
-      expectUntouched(tester);
-    });
   });
 
   // ---- The page it was asked from -----------------------------------------

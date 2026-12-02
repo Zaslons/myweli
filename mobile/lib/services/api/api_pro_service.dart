@@ -165,6 +165,7 @@ class ApiProService implements ProServiceInterface {
 
   @override
   Future<ApiResponse<void>> deleteProviderAccount() async {
+    final since = _authed.serial;
     if (await _authed.accessToken() == null) {
       return ApiResponse.error('Non connecté');
     }
@@ -175,7 +176,7 @@ class ApiProService implements ProServiceInterface {
     if (res.statusCode != 204) return _refused(res);
     // Its sessions went with the account: the sign-out that follows has
     // nothing left to tell the server.
-    await _authed.forget();
+    await _authed.forget(since: since);
     return ApiResponse.success(null, message: 'Compte supprimé');
   }
 

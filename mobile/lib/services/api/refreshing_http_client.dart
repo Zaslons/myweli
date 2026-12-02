@@ -130,7 +130,12 @@ class RefreshingHttpClient {
   /// account). Announced to nobody ([sessionsEnded] is for a session the
   /// person did NOT leave). A refresh still in flight then saves nothing back
   /// and ends nothing.
-  Future<void> forget() async {
+  ///
+  /// [since], read before a deletion was asked: the session it was asked under
+  /// may have ended by the time the server answers, and the one stored now is
+  /// then the next person's. Nothing is forgotten.
+  Future<void> forget({int? since}) async {
+    if (since != null && serial != since) return;
     _countEnd();
     await _store.clear();
   }

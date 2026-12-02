@@ -10,6 +10,7 @@ import '../../../core/theme/text_styles.dart';
 import '../../../core/utils/external_link.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/phone_numbering.dart';
+import '../../../core/utils/pop_own_route.dart';
 import '../../../core/utils/salon_id.dart';
 import '../../../core/utils/salon_time.dart';
 import '../../../core/utils/status_labels.dart';
@@ -1230,7 +1231,7 @@ class _TagSheetState extends State<_TagSheet> {
       _busy = false;
       if (!ok) _failure = 'Enregistrement impossible. Réessayez.';
     });
-    if (ok) Navigator.of(context).pop();
+    if (ok) popOwnRoute(context);
   }
 
   @override
