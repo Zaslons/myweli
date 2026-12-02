@@ -33,11 +33,12 @@ import 'refreshing_http_client.dart';
 ///
 /// Both consumer and provider auth go to the backend. Each session is persisted
 /// via its own [SessionStore] (distinct secure keys) exactly like the mock, so
-/// cold-start restore and logout are unchanged and the two sessions never
-/// overwrite each other. Wired in by DI only when `AppConfig.useApiBackend` is
-/// true. The consumer session silently refreshes on a 401 via
-/// [RefreshingHttpClient]; the provider session does not yet (a fast-follow
-/// reuses the same client with `/auth/provider/refresh`).
+/// cold-start restore is unchanged and the two sessions never overwrite each
+/// other. Wired in by DI only when `AppConfig.useApiBackend` is true. The
+/// consumer session silently refreshes on a 401 via [RefreshingHttpClient];
+/// the provider's calls live in the `ApiPro*` services, each with its own.
+/// A sign-out of either ends the session on the server first
+/// ([RefreshingHttpClient.signOut]).
 /// Mints a Google ID token, or null if Google signed the user in without one.
 ///
 /// A `typedef` rather than a direct SDK call so the three Google entry points
@@ -174,6 +175,14 @@ class ApiAuthService implements AuthServiceInterface {
     client: _client,
     baseUrl: _baseUrl,
     store: _sessionStore,
+  );
+
+  /// The provider session's: only its sign-out goes through this service.
+  late final RefreshingHttpClient _providerAuthed = RefreshingHttpClient(
+    client: _client,
+    baseUrl: _baseUrl,
+    store: _providerSessionStore,
+    refreshPath: '/auth/provider/refresh',
   );
 
   User? _currentUser;
@@ -373,8 +382,9 @@ class ApiAuthService implements AuthServiceInterface {
 
   @override
   Future<void> logout() async {
+    await _authed.signOut('/auth/logout');
+    // Last: `getCurrentUser` reads it back from what is still stored.
     _currentUser = null;
-    await _sessionStore.clear();
   }
 
   final _sessionEnded = StreamController<void>.broadcast();
@@ -502,7 +512,9 @@ class ApiAuthService implements AuthServiceInterface {
     );
     if (res == null) return networkError();
     if (res.statusCode != 204) return _refused(res);
-    await logout();
+    // Its sessions went with the account: nothing left to end there.
+    await _authed.forget();
+    _currentUser = null;
     return ApiResponse.success(null, message: 'Compte supprimé');
   }
 
@@ -867,9 +879,9 @@ class ApiAuthService implements AuthServiceInterface {
 
   @override
   Future<void> logoutProvider() async {
+    await _providerAuthed.signOut('/auth/provider/logout');
     _currentProvider = null;
     _providerToken = null;
-    await _providerSessionStore.clear();
   }
 
   @override

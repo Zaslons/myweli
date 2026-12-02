@@ -48,31 +48,44 @@ void main() {
       return ended;
     }
 
-    for (final (why, refresh) in <(String, Future<http.Response> Function())>[
-      ('refused (401)', () async => http.Response('', 401)),
-      ('refused (403, reuse detected)', () async => http.Response('', 403)),
-      (
-        'answered with a body that is not JSON',
-        () async => http.Response('<html>', 200),
-      ),
+    test('a refresh refused (401)', () async {
+      final store = await _signedInStore();
+      final c = _server(() async => http.Response('', 401));
+      final client = RefreshingHttpClient(
+        client: c,
+        baseUrl: 'http://x',
+        store: store,
+      );
+
+      final ended = await endedWhile(() => _read(client, c));
+
+      expect(await store.read(), isNull, reason: 'the scenario: cleared');
+      expect(ended, [store.identity]);
+    });
+
+    // Only a 401 is a refusal (F3, backend-session-end.md §3.7): these ended
+    // the session until then.
+    for (final (why, answer) in <(String, http.Response)>[
+      ('limited (429)', http.Response('', 429)),
+      ('answered by a gateway (403)', http.Response('', 403)),
+      ('failed (503)', http.Response('', 503)),
+      ('answered with a body that is not JSON', http.Response('<html>', 200)),
       (
         'answered without the new pair',
-        () async => http.Response(jsonEncode({'accessToken': 'a'}), 200),
+        http.Response(jsonEncode({'accessToken': 'a'}), 200),
       ),
     ]) {
-      test('a refresh $why', () async {
+      test('a refresh $why announces nothing, and ends nothing', () async {
         final store = await _signedInStore();
-        final c = _server(refresh);
+        final c = _server(() async => answer);
         final client = RefreshingHttpClient(
           client: c,
           baseUrl: 'http://x',
           store: store,
         );
 
-        final ended = await endedWhile(() => _read(client, c));
-
-        expect(await store.read(), isNull, reason: 'the scenario: cleared');
-        expect(ended, [store.identity]);
+        expect(await endedWhile(() => _read(client, c)), isEmpty);
+        expect(await store.read(), isNotNull);
       });
     }
 

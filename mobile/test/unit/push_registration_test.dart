@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myweli/core/push/push_registration.dart';
+import 'package:myweli/models/api_response.dart';
 import 'package:myweli/services/interfaces/push_notification_service_interface.dart';
 import 'package:myweli/services/mock/mock_device_registration_service.dart';
 import 'package:myweli/services/mock/mock_push_notification_service.dart';
@@ -114,6 +117,27 @@ void main() {
     expect(devices.registeredTokens, isEmpty);
   });
 
+  // A sign-out runs this first: before it had a bound, a network that
+  // answered nothing kept « Déconnexion » waiting (backend-session-end.md
+  // §16). `testWidgets` for its clock: nothing is drawn.
+  testWidgets('unregister gives up after five seconds, without a word', (
+    tester,
+  ) async {
+    final coord = PushRegistration(
+      push: MockPushNotificationService(initial: PushPermissionStatus.granted),
+      devices: _NoAnswerDevices(),
+    );
+    var done = false;
+    unawaited(coord.unregister().then((_) => done = true));
+
+    await tester.pump(kUnregisterTimeout - const Duration(milliseconds: 1));
+    expect(done, isFalse);
+    await tester.pump(const Duration(milliseconds: 1));
+
+    expect(kUnregisterTimeout, const Duration(seconds: 5));
+    expect(done, isTrue);
+  });
+
   test('token refresh re-registers when granted', () async {
     final devices = MockDeviceRegistrationService();
     final push = MockPushNotificationService(
@@ -124,4 +148,10 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 200));
     expect(devices.registeredTokens, contains('rotated-token'));
   });
+}
+
+class _NoAnswerDevices extends MockDeviceRegistrationService {
+  @override
+  Future<ApiResponse<bool>> unregister(String token) =>
+      Completer<ApiResponse<bool>>().future;
 }

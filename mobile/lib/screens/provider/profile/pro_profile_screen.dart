@@ -329,6 +329,7 @@ class _ProProfileScreenState extends State<ProProfileScreen> {
                 AppButton(
                   text: 'Déconnexion',
                   type: AppButtonType.secondary,
+                  isLoading: authProvider.isSigningOut,
                   onPressed: () async {
                     await authProvider.logout();
                     if (context.mounted) {

@@ -189,8 +189,8 @@ class _ProInvitationsScreenState extends State<ProInvitationsScreen> {
     if (team.actionErrorCode != 'unauthorized') return false;
     setState(() => _leaving = true);
     if (!await auth.endExpiredRejoin()) {
-      // The refresh got no answer and the session still stands: offline,
-      // not signed out (S4) — the card stays and answers again.
+      // The session still stands: not signed out (S4) — the card stays and
+      // answers again.
       if (!mounted) return true;
       setState(() {
         _leaving = false;

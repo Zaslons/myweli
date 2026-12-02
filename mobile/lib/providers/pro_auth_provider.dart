@@ -671,12 +671,11 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
   /// sign-in, WITHOUT the « accès retiré » banner: no access was withdrawn
   /// this time, and signing in again brings the gate back if it still holds.
   ///
-  /// Only when the STORED session is really gone. RefreshingHttpClient
-  /// answers the original 401 too when the refresh POST got no answer, and
-  /// then it keeps the session on purpose: that is a bad network, not a dead
-  /// session, and signing out would throw a valid session away. True = signed
-  /// out; false = the session still stands (the screen says « Pas de
-  /// connexion. Réessayez. »).
+  /// Only when the STORED session is really gone: a 401 alone is not that —
+  /// RefreshingHttpClient ends a session on the server's refusal only, and
+  /// signing out on less would throw a valid one away. True = signed out;
+  /// false = the session still stands (the screen says « Pas de connexion.
+  /// Réessayez. »).
   Future<bool> endExpiredRejoin() async {
     if (_provider == null || !_rejoinPending) return true;
     if (await _authService.getCurrentProvider() != null) return false;
@@ -1240,9 +1239,16 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
     }
   }
 
+  /// « Déconnexion » is under way. It can take a few seconds on a bad network
+  /// (the server ends the session first): its button says so, and is not
+  /// tapped twice.
+  bool get isSigningOut => _signingOut;
+  bool _signingOut = false;
+
   Future<void> logout() async {
     _isLoading = true;
     _leaving = true;
+    _signingOut = true;
     notifyListeners();
 
     try {
@@ -1260,6 +1266,7 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
       _error = kGenericErrorMessage;
     } finally {
       _doneLeaving();
+      _signingOut = false;
       _isLoading = false;
       notifyListeners();
     }

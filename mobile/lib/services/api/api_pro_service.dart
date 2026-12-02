@@ -173,6 +173,9 @@ class ApiProService implements ProServiceInterface {
     );
     if (res == null) return networkError();
     if (res.statusCode != 204) return _refused(res);
+    // Its sessions went with the account: the sign-out that follows has
+    // nothing left to tell the server.
+    await _authed.forget();
     return ApiResponse.success(null, message: 'Compte supprimé');
   }
 

@@ -277,9 +277,16 @@ class AuthProvider extends ChangeNotifier {
   Future<bool> verifyEmailOtp(String email, String code) =>
       _login(() => _authService.verifyEmailOtp(email, code));
 
+  /// « Déconnexion » is under way. It can take a few seconds on a bad network
+  /// (the server ends the session first): its button says so, and is not
+  /// tapped twice.
+  bool get isSigningOut => _signingOut;
+  bool _signingOut = false;
+
   Future<void> logout() async {
     _isLoading = true;
     _leaving = true;
+    _signingOut = true;
     notifyListeners();
 
     try {
@@ -297,6 +304,7 @@ class AuthProvider extends ChangeNotifier {
       _error = kGenericErrorMessage;
     } finally {
       _doneLeaving();
+      _signingOut = false;
       _isLoading = false;
       notifyListeners();
     }

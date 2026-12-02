@@ -148,6 +148,7 @@ class ProfileScreen extends StatelessWidget {
                   AppButton(
                     text: 'Déconnexion',
                     type: AppButtonType.secondary,
+                    isLoading: authProvider.isSigningOut,
                     onPressed: () async {
                       final confirmed = await showConfirmDialog(
                         context,
