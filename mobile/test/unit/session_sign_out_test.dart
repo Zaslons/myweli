@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 import 'package:myweli/models/provider_session.dart';
 import 'package:myweli/services/api/api_auth_service.dart';
 import 'package:myweli/services/api/api_pro_service.dart';
+import 'package:myweli/services/api/idempotent_write.dart';
 import 'package:myweli/services/api/refreshing_http_client.dart';
 import 'package:myweli/services/interfaces/session_store.dart';
 import 'package:myweli/services/mock/mock_data.dart';
@@ -196,18 +197,39 @@ void main() {
         },
       );
 
-      test('nobody signed in: nothing is asked', () async {
-        final (signOut, _) = build(
-          MockClient((req) async => fail('unexpected request: $req')),
-          InMemorySessionStore(),
-        );
-        await signOut();
-      });
+      // Recorded, not `fail`ed: a sign-out swallows whatever its call throws.
+      for (final (what, stored) in <(String, String?)>[
+        ('nobody signed in', null),
+        ('a session with no refresh token', '{"token":"t"}'),
+        ('an empty one', '{"token":"t","refreshToken":""}'),
+      ]) {
+        test('$what: nothing is asked', () async {
+          final store = InMemorySessionStore();
+          if (stored != null) await store.save(stored);
+          final asked = <http.Request>[];
+          final (signOut, _) = build(
+            MockClient((req) async {
+              asked.add(req);
+              return http.Response('', 204);
+            }),
+            store,
+          );
+
+          await signOut();
+
+          expect(asked, isEmpty);
+          expect(await store.read(), isNull);
+        });
+      }
 
       test('a storage that cannot be read is still cleared', () async {
         final store = _SlowStore(session)..readFails = true;
+        final asked = <http.Request>[];
         final (signOut, _) = build(
-          MockClient((req) async => fail('unexpected request: $req')),
+          MockClient((req) async {
+            asked.add(req);
+            return http.Response('', 204);
+          }),
           store,
         );
 
@@ -215,6 +237,7 @@ void main() {
 
         store.readFails = false;
         expect(await store.read(), isNull);
+        expect(asked, isEmpty);
       });
 
       test('is announced to nobody: it is no expired session', () async {
@@ -385,8 +408,10 @@ void main() {
       });
     }
 
-    // No sign-out to count: the storage itself says it is another session.
-    test('a session replaced meanwhile is not rotated over', () async {
+    // No ending to count: another tab of the admin console renewed the same
+    // session first (they share their storage, not their memory). Neither
+    // rotated over, nor « sign in again »: asked again, it uses that pair.
+    test('a session renewed elsewhere meanwhile is left as it is', () async {
       final store = await _storeOf(_clientSession);
       final c = server();
       final client = RefreshingHttpClient(
@@ -399,8 +424,8 @@ void main() {
 
       await store.save(nextPerson);
       refresh.complete(renewed);
-      await late;
 
+      expect((await late)!.statusCode, 500);
       expect(await store.read(), nextPerson);
     });
 
@@ -427,6 +452,143 @@ void main() {
       await pumpEventQueue();
 
       expect(await store.read(), isNull);
+    });
+
+    // A session the SERVER ended counts like one that was left.
+    test('nor after a refusal: two requests out, one refused, and the next '
+        'person signs in', () async {
+      final store = await _storeOf(_clientSession);
+      final second = Completer<http.Response>();
+      final seen = <String?>[];
+      final c = MockClient((req) {
+        if (req.url.path == '/auth/refresh') return Future.value(refused);
+        seen.add(req.headers['Authorization']);
+        return seen.length == 1
+            ? Future.value(http.Response('', 401))
+            : second.future;
+      });
+      final client = RefreshingHttpClient(
+        client: c,
+        baseUrl: 'http://x',
+        store: store,
+      );
+      final first = read(client, c);
+      final late = read(client, c);
+      await first;
+      expect(await store.read(), isNull, reason: 'the scenario: refused');
+
+      await store.save(nextPerson);
+      second.complete(http.Response('', 401));
+
+      expect((await late)!.statusCode, 401);
+      expect(seen, ['Bearer access-1', 'Bearer access-1']);
+      expect(await store.read(), nextPerson);
+    });
+
+    test('a booking whose answer was lost is not asked again as the next '
+        'person', () async {
+      final store = await _storeOf(_clientSession);
+      final lost = Completer<http.Response>();
+      final seen = <String?>[];
+      final c = MockClient((req) {
+        if (req.url.path == '/auth/logout') {
+          return Future.value(http.Response('', 204));
+        }
+        seen.add(req.headers['Authorization']);
+        return lost.future;
+      });
+      final client = RefreshingHttpClient(
+        client: c,
+        baseUrl: 'http://x',
+        store: store,
+      );
+      final booking = sendIdempotent(
+        client,
+        (t, key) => c.post(
+          Uri.parse('http://x/appointments'),
+          headers: {...key, 'Authorization': 'Bearer $t'},
+        ),
+        key: 'k1',
+      );
+      await pumpEventQueue();
+
+      await client.signOut('/auth/logout');
+      await store.save(nextPerson);
+      lost.completeError(http.ClientException('lost'));
+
+      expect(await booking, isNull);
+      expect(seen, ['Bearer access-1']);
+    });
+
+    test('a profile edit is not written over the next person', () async {
+      final store = await _storeOf(_clientSession);
+      final answer = Completer<http.Response>();
+      final auth = ApiAuthService(
+        client: MockClient(
+          (req) => req.method == 'PATCH'
+              ? answer.future
+              : Future.value(http.Response('', 204)),
+        ),
+        baseUrl: 'http://x',
+        sessionStore: store,
+      );
+      final edit = auth.updateUser(name: 'Awa');
+      await pumpEventQueue();
+
+      await auth.logout();
+      final next = jsonEncode({
+        'token': 'access-B',
+        'refreshToken': 'refresh-B',
+        'user': {'id': 'uB', 'createdAt': DateTime(2026).toIso8601String()},
+      });
+      await store.save(next);
+      answer.complete(
+        http.Response(
+          jsonEncode({
+            'id': 'u1',
+            'name': 'Awa',
+            'createdAt': DateTime(2026).toIso8601String(),
+          }),
+          200,
+        ),
+      );
+      await edit;
+
+      expect(await store.read(), next);
+      expect((await auth.getCurrentUser())!.id, 'uB');
+    });
+
+    test('the next person’s own renewal does not wait for it', () async {
+      final store = await _storeOf(_clientSession);
+      final renewals = <String>[];
+      final c = MockClient((req) async {
+        if (req.url.path == '/auth/refresh') {
+          final token = (jsonDecode(req.body) as Map)['refreshToken'] as String;
+          renewals.add(token);
+          if (token == 'refresh-1') return refresh.future; // never answers
+          return http.Response(
+            jsonEncode({'accessToken': 'new-B', 'refreshToken': 'r-B2'}),
+            200,
+          );
+        }
+        final ok = req.headers['Authorization'] == 'Bearer new-B';
+        return http.Response('', ok ? 200 : 401);
+      });
+      final client = RefreshingHttpClient(
+        client: c,
+        baseUrl: 'http://x',
+        store: store,
+      );
+      unawaited(read(client, c));
+      await pumpEventQueue();
+      await client.forget();
+      await store.save(nextPerson);
+
+      final theirs = read(client, c);
+      await pumpEventQueue();
+
+      expect(renewals, ['refresh-1', 'refresh-B']);
+      expect((await theirs)!.statusCode, 200);
     });
 
     // The 401 is the previous person's; the token stored by then is not.
@@ -459,5 +621,61 @@ void main() {
         expect(seen, ['Bearer access-1']);
       },
     );
+  });
+
+  // Each of these reads the stored session, changes it and writes it back. A
+  // sign-out issued between the two was undone by the write: the whole session
+  // came back, tokens included.
+  group('a rewrite of the stored session never undoes a sign-out', () {
+    for (final (what, write)
+        in <(String, Future<void> Function(ApiAuthService))>[
+          ('the membership', (a) => a.cacheProviderMembership(null)),
+          ('the salon chosen', (a) => a.setSelectedProviderSalon(null)),
+          ('the salon’s market', (a) => a.cacheProviderSalonMarket(null)),
+          ('the salon’s facts', (a) => a.cacheProviderSalonFacts(null)),
+        ]) {
+      test(what, () async {
+        final store = _SlowStore(_proSession);
+        final auth = ApiAuthService(
+          client: MockClient((_) async => http.Response('', 204)),
+          baseUrl: 'http://x',
+          providerSessionStore: store,
+        );
+        final client = RefreshingHttpClient(
+          client: MockClient((_) async => http.Response('', 204)),
+          baseUrl: 'http://x',
+          store: store,
+        );
+        Future<void>? left;
+        store.onRead = () => left ??= client.forget();
+
+        await write(auth);
+        store.onRead = null;
+        await left;
+
+        expect(left, isNotNull, reason: 'the scenario');
+        expect(await store.read(), isNull);
+      });
+    }
+
+    test('CONTROL: nobody leaves, and it is written', () async {
+      final store = _SlowStore(
+        jsonEncode({
+          ...jsonDecode(_proSession) as Map<String, dynamic>,
+          'selectedSalonId': 'salon_1',
+        }),
+      );
+      final auth = ApiAuthService(
+        client: MockClient((_) async => http.Response('', 204)),
+        baseUrl: 'http://x',
+        providerSessionStore: store,
+      );
+      expect(await auth.getSelectedProviderSalon(), 'salon_1');
+
+      await auth.setSelectedProviderSalon(null);
+
+      expect(await auth.getSelectedProviderSalon(), isNull);
+      expect(await store.read(), isNotNull);
+    });
   });
 }

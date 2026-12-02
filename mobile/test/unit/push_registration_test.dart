@@ -138,6 +138,37 @@ void main() {
     expect(done, isTrue);
   });
 
+  // Given up but not stopped, it went on once its token came: `unregister`
+  // reads who is signed in THEN, and withdrew the next person's phone.
+  testWidgets('given up while its token was awaited, it withdraws nobody', (
+    tester,
+  ) async {
+    final devices = _CountingDevices();
+    final push = _SlowTokenPush();
+    final coord = PushRegistration(push: push, devices: devices);
+    final out = coord.unregister();
+    await tester.pump(kUnregisterTimeout);
+    await out;
+
+    push.token.complete('late-token');
+    await tester.pump();
+
+    expect(devices.unregistered, isEmpty);
+  });
+
+  testWidgets('CONTROL: a token that comes in time is withdrawn', (
+    tester,
+  ) async {
+    final devices = _CountingDevices();
+    final push = _SlowTokenPush();
+    final out = PushRegistration(push: push, devices: devices).unregister();
+    push.token.complete('token');
+    await tester.pump(const Duration(seconds: 1));
+    await out;
+
+    expect(devices.unregistered, ['token']);
+  });
+
   test('token refresh re-registers when granted', () async {
     final devices = MockDeviceRegistrationService();
     final push = MockPushNotificationService(
@@ -154,4 +185,22 @@ class _NoAnswerDevices extends MockDeviceRegistrationService {
   @override
   Future<ApiResponse<bool>> unregister(String token) =>
       Completer<ApiResponse<bool>>().future;
+}
+
+class _SlowTokenPush extends MockPushNotificationService {
+  _SlowTokenPush() : super(initial: PushPermissionStatus.granted);
+  final token = Completer<String?>();
+
+  @override
+  Future<String?> getToken() => token.future;
+}
+
+class _CountingDevices extends MockDeviceRegistrationService {
+  final List<String> unregistered = [];
+
+  @override
+  Future<ApiResponse<bool>> unregister(String token) async {
+    unregistered.add(token);
+    return ApiResponse.success(true);
+  }
 }

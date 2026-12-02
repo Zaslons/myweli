@@ -167,20 +167,21 @@ class PushRegistration {
 
   /// On logout — remove this device's token before the session is cleared.
   /// [kUnregisterTimeout] at most: a sign-out never waits on a network that
-  /// answers nothing (docs/design/backend-session-end.md §3.7).
+  /// answers nothing (docs/design/backend-session-end.md §3.7). Given up, it
+  /// sends nothing any more: `unregister` reads whoever is signed in THEN, and
+  /// the next person's phone would lose its own notifications.
   Future<void> unregister() async {
     _unregisterSerial++;
+    var givenUp = false;
     try {
-      await _unregisterCurrentToken().timeout(kUnregisterTimeout);
+      await () async {
+        final token = await _push.getToken();
+        if (token == null || givenUp) return;
+        await _devices.unregister(token);
+      }().timeout(kUnregisterTimeout);
     } catch (_) {
-      /* best-effort */
+      givenUp = true; // best-effort
     }
-  }
-
-  Future<void> _unregisterCurrentToken() async {
-    final token = await _push.getToken();
-    if (token == null) return;
-    await _devices.unregister(token);
   }
 
   void dispose() {

@@ -78,6 +78,8 @@ void main() {
     auth.signOuts = 0;
   });
 
+  late GoRouter router;
+
   Future<void> pump(
     WidgetTester tester,
     Widget screen,
@@ -87,10 +89,14 @@ void main() {
     await tester.pumpWidget(
       wrapApp(
         providers: providers,
-        routerConfig: GoRouter(
+        routerConfig: router = GoRouter(
           initialLocation: '/here',
           routes: [
             GoRoute(path: '/here', builder: (_, _) => screen),
+            GoRoute(
+              path: '/elsewhere',
+              builder: (_, _) => const Scaffold(body: Text('AILLEURS')),
+            ),
             GoRoute(
               path: '/home',
               builder: (_, _) => const Scaffold(body: Text('ACCUEIL')),
@@ -165,6 +171,69 @@ void main() {
     await settleMocks(tester, rounds: 3);
     expect(provider.isSigningOut, isFalse);
     expect(find.text('CONNEXION'), findsOneWidget);
+  });
+
+  // Both profiles are pushed over a tab. Left while the sign-out runs, they
+  // took its end with them: no sign-in page (Pro), no word of it (client).
+  testWidgets('« Profil » left meanwhile: the sign-out still lands, and says '
+      'it', (tester) async {
+    final provider = await signInConsumer(tester);
+    await pump(tester, const ProfileScreen(), [
+      ChangeNotifierProvider<AuthProvider>.value(value: provider),
+      ChangeNotifierProvider<FavoritesProvider>(
+        create: (_) => FavoritesProvider(),
+      ),
+    ]);
+    await tester.ensureVisible(find.text('Déconnexion'));
+    await tester.tap(find.text('Déconnexion'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Se déconnecter'));
+    await settleMocks(tester, rounds: 2);
+    router.go('/elsewhere');
+    await settleMocks(tester, rounds: 2);
+    expect(find.byType(ProfileScreen), findsNothing, reason: 'the scenario');
+
+    auth.hold.complete();
+    await settleMocks(tester, rounds: 3);
+
+    expect(find.text('ACCUEIL'), findsOneWidget);
+    expect(find.text('Vous êtes déconnecté·e.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+  });
+
+  testWidgets('« Profil » (Pro) left meanwhile: the sign-in page all the '
+      'same', (tester) async {
+    final provider = await signInPro(tester);
+    await pump(tester, const ProProfileScreen(), [
+      ChangeNotifierProvider<ProAuthProvider>.value(value: provider),
+      ChangeNotifierProvider<ProTeamProvider>(create: (_) => ProTeamProvider()),
+    ]);
+    final target = find.byWidgetPredicate(
+      (w) => w is AppButton && w.text == 'Déconnexion',
+    );
+    await tester.scrollUntilVisible(target, 200);
+    await tester.tap(target);
+    await settleMocks(tester, rounds: 2);
+    router.go('/elsewhere');
+    await settleMocks(tester, rounds: 2);
+
+    auth.hold.complete();
+    await settleMocks(tester, rounds: 3);
+
+    expect(find.text('CONNEXION'), findsOneWidget);
+  });
+
+  testWidgets('two sign-outs asked at once are one (Pro)', (tester) async {
+    final provider = await signInPro(tester);
+    auth.hold = Completer();
+    final both = [provider.logout(), provider.logout()];
+    await tester.pump(const Duration(seconds: 1));
+    expect(auth.signOuts, 1);
+    auth.hold.complete();
+    await settleMocks(tester, rounds: 3);
+    await Future.wait(both);
+    expect(provider.isAuthenticated, isFalse);
+    expect(provider.isSigningOut, isFalse);
   });
 
   // Offline is what this screen is for: the sign-out that takes longest.

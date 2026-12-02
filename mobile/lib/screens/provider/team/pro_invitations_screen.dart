@@ -198,7 +198,7 @@ class _ProInvitationsScreenState extends State<ProInvitationsScreen> {
       });
       AppSnackBar.showOn(
         messenger,
-        kNoConnectionMessage,
+        kGenericErrorMessage,
         kind: SnackKind.error,
       );
       return true;

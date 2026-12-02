@@ -68,7 +68,11 @@ Future<http.Response?> sendIdempotent(
   final header = {kIdempotencyKeyHeader: key};
   var askedAgain = false;
   var waits = 0;
+  final since = authed.serial;
   while (true) {
+    // Signed out while the answer was awaited: asked again, it would be the
+    // next person's booking.
+    if (authed.serial != since) return null;
     final res = await authed.send((t) => run(t, header));
     if (_lost(res)) {
       if (askedAgain) return null;

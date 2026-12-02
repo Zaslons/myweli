@@ -483,10 +483,10 @@ void main() {
       ),
     ),
   ]) {
-    testWidgets('$label: a 401 whose refresh failed in transport keeps the '
-        'session — « Pas de connexion. Réessayez. », the card stays', (
-      tester,
-    ) async {
+    // Not « Pas de connexion »: a refresh nothing answered is no 401 any more
+    // (RefreshingHttpClient answers null, and the card says that one itself).
+    testWidgets('$label: a 401 while the session stands keeps it — « Une '
+        'erreur est survenue. Réessayez. », the card stays', (tester) async {
       await reachGate(tester);
       script(team); // the stored session is NOT cleared
 
@@ -495,7 +495,7 @@ void main() {
       await settle(tester, steps: 4);
 
       expect(find.text('Vous êtes invité(e)'), findsOneWidget);
-      expect(find.text('Pas de connexion. Réessayez.'), findsOneWidget);
+      expect(find.text('Une erreur est survenue. Réessayez.'), findsOneWidget);
       expect(find.text('Veuillez vous reconnecter.'), findsNothing);
       expect(
         find.text(action),

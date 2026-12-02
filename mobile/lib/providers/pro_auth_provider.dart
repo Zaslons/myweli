@@ -674,8 +674,8 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
   /// Only when the STORED session is really gone: a 401 alone is not that —
   /// RefreshingHttpClient ends a session on the server's refusal only, and
   /// signing out on less would throw a valid one away. True = signed out;
-  /// false = the session still stands (the screen says « Pas de connexion.
-  /// Réessayez. »).
+  /// false = the session still stands (the screen says « Une erreur est
+  /// survenue. Réessayez. »).
   Future<bool> endExpiredRejoin() async {
     if (_provider == null || !_rejoinPending) return true;
     if (await _authService.getCurrentProvider() != null) return false;
@@ -1245,7 +1245,14 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
   bool get isSigningOut => _signingOut;
   bool _signingOut = false;
 
-  Future<void> logout() async {
+  /// One at a time: a refused session, the rejoin gate and the button can each
+  /// ask for it, and a second one would act on whoever signed in after the
+  /// first.
+  Future<void> logout() =>
+      _logout ??= _signOut().whenComplete(() => _logout = null);
+  Future<void>? _logout;
+
+  Future<void> _signOut() async {
     _isLoading = true;
     _leaving = true;
     _signingOut = true;

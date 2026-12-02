@@ -424,6 +424,7 @@ class ApiAuthService implements AuthServiceInterface {
     if (await _authed.accessToken() == null) {
       return ApiResponse.error('Utilisateur non connecté');
     }
+    final since = _authed.serial;
     final res = await _authed.send(
       (token) => _client.patch(
         _uri('/me'),
@@ -435,13 +436,15 @@ class ApiAuthService implements AuthServiceInterface {
         }),
       ),
     );
-    return _adoptUser(res);
+    return _adoptUser(res, since);
   }
 
   /// A `User` answered by a `/me` write becomes the current one, and the
   /// stored session's — without disturbing a token the silent refresh may
-  /// have just rotated during the call.
-  Future<ApiResponse<User>> _adoptUser(http.Response? res) async {
+  /// have just rotated during the call. Unless the session it was asked under
+  /// ([since]) has ended: the change was made, on an account no longer signed
+  /// in here, and is written over nobody's.
+  Future<ApiResponse<User>> _adoptUser(http.Response? res, int since) async {
     if (res == null) return networkError();
     if (res.statusCode != 200) return _refused(res);
     final read = readOrUnreadable(
@@ -450,8 +453,9 @@ class ApiAuthService implements AuthServiceInterface {
     );
     final user = read.data;
     if (!read.success || user == null) return read;
+    if (_authed.serial != since) return ApiResponse.success(user);
     _currentUser = user;
-    await _authed.mergeIntoSession({'user': user.toJson()});
+    await _authed.mergeIntoSession({'user': user.toJson()}, since: since);
     return ApiResponse.success(user);
   }
 
@@ -488,6 +492,7 @@ class ApiAuthService implements AuthServiceInterface {
     if (await _authed.accessToken() == null) {
       return ApiResponse.error('Utilisateur non connecté');
     }
+    final since = _authed.serial;
     final res = await _authed.send(
       (token) => _client.post(
         _uri('/me/email/otp/verify'),
@@ -499,7 +504,7 @@ class ApiAuthService implements AuthServiceInterface {
         }),
       ),
     );
-    return _adoptUser(res);
+    return _adoptUser(res, since);
   }
 
   @override
@@ -884,55 +889,41 @@ class ApiAuthService implements AuthServiceInterface {
     _providerToken = null;
   }
 
-  @override
-  Future<void> cacheProviderMembership(ProMembership? membership) async {
-    final raw = await _providerSessionStore.read();
-    if (raw == null) return; // signed out — nothing to cache into
+  /// Changes what the stored provider session keeps beside its tokens —
+  /// nothing when signed out, or signed out meanwhile.
+  Future<void> _rewriteProviderSession(
+    ProviderSession Function(ProviderSession session) change,
+  ) async {
     try {
-      final session = ProviderSession.fromJson(
-        jsonDecode(raw) as Map<String, dynamic>,
-      );
-      // copyWith keeps the R6 salon selection alongside the membership.
-      // `null` CLEARS it — the rejoin gate dropping a lost salon's shape
-      // (docs/design/pro-rejoin-gate.md §2.2); read as « keep », the next
-      // cold start opened as a member of that salon. The mock always did.
-      await _providerSessionStore.save(
-        jsonEncode(
-          session
-              .copyWith(
-                membership: membership,
-                clearMembership: membership == null,
-              )
-              .toJson(),
-        ),
+      await _providerAuthed.rewriteSession(
+        (json) => change(ProviderSession.fromJson(json)).toJson(),
       );
     } catch (_) {
       /* a broken blob is repaired on the next login */
     }
   }
 
+  // copyWith keeps the R6 salon selection alongside the membership. `null`
+  // CLEARS it — the rejoin gate dropping a lost salon's shape
+  // (docs/design/pro-rejoin-gate.md §2.2); read as « keep », the next cold
+  // start opened as a member of that salon. The mock always did.
   @override
-  Future<void> setSelectedProviderSalon(SalonId? salonId) async {
-    final raw = await _providerSessionStore.read();
-    if (raw == null) return;
-    try {
-      final session = ProviderSession.fromJson(
-        jsonDecode(raw) as Map<String, dynamic>,
-      );
-      await _providerSessionStore.save(
-        jsonEncode(
-          session
-              .copyWith(
-                selectedSalonId: salonId,
-                clearSelectedSalon: salonId == null,
-              )
-              .toJson(),
+  Future<void> cacheProviderMembership(ProMembership? membership) =>
+      _rewriteProviderSession(
+        (session) => session.copyWith(
+          membership: membership,
+          clearMembership: membership == null,
         ),
       );
-    } catch (_) {
-      /* a broken blob is repaired on the next login */
-    }
-  }
+
+  @override
+  Future<void> setSelectedProviderSalon(SalonId? salonId) =>
+      _rewriteProviderSession(
+        (session) => session.copyWith(
+          selectedSalonId: salonId,
+          clearSelectedSalon: salonId == null,
+        ),
+      );
 
   @override
   Future<SalonId?> getSelectedProviderSalon() async {
@@ -961,44 +952,20 @@ class ApiAuthService implements AuthServiceInterface {
   }
 
   @override
-  Future<void> cacheProviderSalonMarket(SalonMarket? market) async {
-    final raw = await _providerSessionStore.read();
-    if (raw == null) return; // signed out — nothing to cache into
-    try {
-      final session = ProviderSession.fromJson(
-        jsonDecode(raw) as Map<String, dynamic>,
-      );
-      await _providerSessionStore.save(
-        jsonEncode(
-          session
-              .copyWith(salonMarket: market, clearSalonMarket: market == null)
-              .toJson(),
+  Future<void> cacheProviderSalonMarket(SalonMarket? market) =>
+      _rewriteProviderSession(
+        (session) => session.copyWith(
+          salonMarket: market,
+          clearSalonMarket: market == null,
         ),
       );
-    } catch (_) {
-      /* a broken blob is repaired on the next login */
-    }
-  }
 
   @override
-  Future<void> cacheProviderSalonFacts(SalonFacts? facts) async {
-    final raw = await _providerSessionStore.read();
-    if (raw == null) return; // signed out — nothing to cache into
-    try {
-      final session = ProviderSession.fromJson(
-        jsonDecode(raw) as Map<String, dynamic>,
+  Future<void> cacheProviderSalonFacts(SalonFacts? facts) =>
+      _rewriteProviderSession(
+        (session) =>
+            session.copyWith(salonFacts: facts, clearSalonFacts: facts == null),
       );
-      await _providerSessionStore.save(
-        jsonEncode(
-          session
-              .copyWith(salonFacts: facts, clearSalonFacts: facts == null)
-              .toJson(),
-        ),
-      );
-    } catch (_) {
-      /* a broken blob is repaired on the next login */
-    }
-  }
 
   @override
   Future<SalonFacts?> getCachedProviderSalonFacts() async {

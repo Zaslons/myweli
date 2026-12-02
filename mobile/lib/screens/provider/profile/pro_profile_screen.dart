@@ -331,10 +331,11 @@ class _ProProfileScreenState extends State<ProProfileScreen> {
                   type: AppButtonType.secondary,
                   isLoading: authProvider.isSigningOut,
                   onPressed: () async {
+                    // Taken now: the person may leave this page while the
+                    // sign-out runs.
+                    final router = GoRouter.of(context);
                     await authProvider.logout();
-                    if (context.mounted) {
-                      context.go('/pro/login');
-                    }
+                    router.go('/pro/login');
                   },
                 ),
                 const SizedBox(height: AppTheme.spacingSM),
