@@ -297,6 +297,25 @@ void main() {
     });
   }
 
+  // The answer can outlive the sheet — closed meanwhile, or gone with a
+  // session that ended (pro-account-scope.md §12: the switch is then
+  // « refused »).
+  testWidgets('a switch that fails once the sheet is closed says nothing and '
+      'breaks nothing', (tester) async {
+    final auth = await signInOwner(tester);
+    await pumpPicker(tester, auth);
+    pro.fault = _Fault.refused;
+
+    await tester.tap(find.text('Beauté Divine'));
+    await tester.tap(find.byTooltip('Fermer'));
+    await tester.pumpAndSettle();
+    await drain(tester);
+
+    expect(find.text('Mes salons'), findsNothing);
+    expect(auth.isLoading, isFalse, reason: 'the switch has answered');
+    expect(tester.takeException(), isNull);
+  });
+
   // The other callers (the push's `ensureSalon`, the appointment detail,
   // « Ajouter un salon ») keep the bool: only a switch that happened is true.
   testWidgets('switchSalon stays false when there is no answer', (

@@ -132,7 +132,11 @@ class _SalonPickerSheetState extends State<_SalonPickerSheet> {
                         (s) => _SalonTile(
                           salon: s,
                           isActive: s.salonId == activeId,
-                          onFailed: (msg) => setState(() => _error = msg),
+                          // The answer can outlive the sheet: closed, or gone
+                          // with the session that asked.
+                          onFailed: (msg) {
+                            if (mounted) setState(() => _error = msg);
+                          },
                         ),
                       ),
                     ],
