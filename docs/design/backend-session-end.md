@@ -546,11 +546,15 @@ Branch `feat/f3-web-logout`, from `main` `54e860f5`, on the owner's « Yes, buil
 ### 15.2 Where it departs from §3.7
 
 - **Only a 401 is a refusal.** §3.7 says « when refresh is refused », and the code read every non-200
-  as one. A 429, a 5xx, an OK without its tokens is now `502 bad_gateway`: the cookies stay and the
-  page offers « Réessayer ». It is the rule §3.7 gives the apps, and the website needs it more: its
-  visitors share one address in the per-IP limit (T71), so one person's 429 can be caused by others.
-  Before, that person was sent to the sign-in page over a live session; with the cookies cleared, they
-  would really have been signed out.
+  as one. A 429, a 5xx or an unusable OK is now `500 session_unavailable` with the cookies kept: a page
+  shows its error and « Réessayer », a write says its own failure sentence. It is the rule §3.7
+  gives the apps, and the website needs it more: its visitors share one address in the per-IP limit
+  (T71), so one person's 429 can be caused by others. Before, that person was sent to the sign-in page
+  over a live session; with the cookies cleared, they would really have been signed out.
+  - **An OK without its tokens** is the one case where the server may have spent the token: a retry
+    within the 30 s grace recovers, a later one ends the session as reuse.
+  - **The account and the Pro home** stop at a first read that failed. Each further read would have asked
+    the busy API for the session again.
 - **The deposit photo's redirect carries the renewed tokens** (`carrySession`). Not in the spec, found
   while mapping who sets cookies: `?redirect=1` answered a bare 307, so a refresh made on that click
   was lost, the browser kept a spent token, and its next use past the 30 s grace ended the session as
@@ -558,27 +562,53 @@ Branch `feat/f3-web-logout`, from `main` `54e860f5`, on the owner's « Yes, buil
 
 ### 15.3 Tests, each watched red
 
-- `web/tests/session-end-bff.test.ts`, 54 tests on the routes themselves, client and Pro.
-- `web/tests/e2e/session-end.spec.ts`, 10 tests in a real browser: the sign-out reaches the API and
-  empties the jar; a page on another port of the same host (the same **site**, so its POST carries the
-  cookies, which the test reads) gets a 403 and the session lives, and so does a page of another site
-  (no cookie goes); a refused refresh empties the jar; a 429 keeps it, and « Réessayer » brings the page
-  back.
-- **The control:** on `main`'s code, all 10 browser tests fail. There, the form posted from another site
+- `web/tests/session-end-bff.test.ts`, 118 tests: 55 on the routes themselves, client and Pro, and 63
+  on the source of the 62 routes that call the API. Such a route may not build its answer from the
+  API's by hand, which is how the salon switch and the deposit photo lost the session.
+- `web/tests/e2e/session-end.spec.ts`, 12 tests in a real browser and against a real server:
+  - the sign-out reaches the API and empties the jar;
+  - a page on another port of the same host (the same **site**, so its POST carries the cookies, which
+    the test reads) gets a 403 and the session lives; so does a page of another site, which sends none;
+  - without `Sec-Fetch-Site`, `Origin` decides, against the `Host` the server was really asked on;
+  - a refused refresh empties the jar;
+  - a 429 keeps it, the page does not read on, and « Réessayer » brings it back.
+- **The control:** on `main`'s code, all 12 browser tests fail. There, the form posted from another site
   emptied the jar: OBSERVED, not only reasoned.
-- **Mutations:** 39 on the unit tests, all RED; 3 on the browser tests (no origin check, a 429 read as
-  a refusal, the `ended` mark never set), each failing its own tests and no other.
+- **Mutations:** 43 on the route tests and 7 on the browser tests, all RED. In the browser, each fails
+  only the tests of the thing it breaks.
 - **One test was wrong first:** it read the cookies once « Réessayer » had gone, which is before the
   renewal answered, and failed in the full suite. It waits for the page's own content now; 80 of 80 over
   eight rounds in parallel.
 
 ### 15.4 Residuals
 
-- **A sign-out with the API unreachable** clears this browser, and the token lives until it expires.
-- **A request already renewing when someone signs out** can set cookies again after they were cleared.
-  The refresh token in them is dead, because the revoke takes the whole family; the access token works
-  for 15 minutes at most.
-- **A slow answer to a dead session, arriving after a new sign-in,** clears the new cookies: the person
-  signs in again. It needs a request still open through a whole sign-in (INFERRED rare).
+- **The API unreachable, or slower than 5 s, at a sign-out:** this browser is cleared, and the token
+  lives until it expires. One line says so (`[logout] … not confirmed`), never the token.
+- **A request already renewing when someone signs out** can set cookies again after they were cleared,
+  so the browser is signed in again. `main` has the same race, with a worse end.
+  - If the API confirmed the logout, the refresh token in them is dead (the whole family went) and the
+    access token works for 15 minutes at most.
+  - If it did not confirm within 5 s, that refresh token is **live**.
+  - Closing it needs a « signed out » mark only a sign-in removes. Not built: a mistake in it would lock
+    people out after signing in, for a race that needs a renewal slower than the sign-out.
+- **A slow answer arriving after a new sign-in** can clear the new cookies (a dead session's) or put the
+  previous person's back (a live one's). It needs a request still open through a whole sign-in (INFERRED
+  rare); the second predates this PR.
 - **The other BFF routes check no origin.** `SameSite=Lax` keeps other sites out; a page on another
   `myweli.com` host is not kept out, as before.
+- **To read on myweli.com after the merge:** that Vercel passes `Sec-Fetch-Site` and the asked `Host`.
+  Vercel's previews are behind its own sign-in, so it could not be read before.
+
+### 15.5 An independent review (2026-12-02)
+
+One reviewer, told to refute the branch, read it with the API's refresh path and ran nothing.
+- **No blocker.** No bypass of the origin check, and no status other than 401 by which the API ends a
+  session. Every other route that calls the API already handed the session on.
+- **Taken:**
+  - **the 502 was the wrong answer** for a session that could not be renewed. To the four creating
+    writes (`sendIdempotent`) it means a lost answer: the booking form asked again at once, into the same
+    limit, then told an online person « Pas de connexion ». It is a 500 now, asked once;
+  - the sign-out race was understated (§15.4, corrected);
+  - the two pages that read on, the line for an unconfirmed sign-out, the source test, the `Origin`
+    fallback against a real server, and two comments that claimed too much.
+- **Not taken:** the « signed out » mark (§15.4), left for the owner to ask for.

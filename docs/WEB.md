@@ -189,8 +189,9 @@ web/
   cookie; on 401 it uses the refresh cookie → `POST /auth/refresh` → rotates →
   re-cookies → retries once. **Only the server's 401 to a refresh ends the session**:
   `session_expired`, the cookies cleared, the page routes to `/connexion`. A 429, a
-  5xx or an unusable answer is a `502` the page can retry, and the cookies stay (F3,
-  docs/design/backend-session-end.md §15). A route that builds its own answer (a
+  5xx or an unusable answer is a `500 session_unavailable` the page can retry, and the
+  cookies stay (F3, docs/design/backend-session-end.md §15) — never a 502, which a
+  creating write reads as a lost answer and asks again. A route that builds its own answer (a
   redirect) goes through `carrySession`, or it loses the renewed tokens.
   Sessions end after 30 days unused: the refresh cookie's own age, under the API's
   90 days for a client (docs/BACKEND.md §3.1).
