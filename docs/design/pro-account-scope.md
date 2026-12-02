@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Statut** | **Construit le 2026-10-25** sur `feat/pro-signout-reset` (empilée sur #701). Validé le même jour — Q1 = **(a)** les gardes dans cette PR ; Q2 = **(a)** la connexion, avec « Votre session a expiré. Reconnectez-vous. » (§8). Ce qui a été vu : §11 |
+| **Statut** | **Construit le 2026-10-25** sur `feat/pro-signout-reset` (empilée sur #701). Validé le même jour — Q1 = **(a)** les gardes dans cette PR ; Q2 = **(a)** la connexion, avec « Votre session a expiré. Reconnectez-vous. » (§8). Ce qui a été vu : §11. **Complété le 2026-12-02** par la session elle-même (§12), sur `fix/pro-auth-late-answers` |
 | **Owner** | Sadreddine |
-| **Last updated** | 2026-10-25 |
+| **Last updated** | 2026-12-02 (§12) |
 | **PRD ref / phase** | FR-AUTH-003 (session, déconnexion) · FR-AUTH-005 (suppression) · accès d'équipe R3/R4 (rôles) · V1 |
 | **Module** | app Pro — `ProAuthProvider`, les magasins montés dans `main_pro.dart` |
 | **Origine** | [consumer-account-scope.md](consumer-account-scope.md) §8, Q2 = (a) : « le jumeau Pro dans une PR à lui » · BACKLOG **B9.14** |
@@ -93,7 +93,8 @@ vérification d'adhésion qui ouvre la porte.
 de salon, avancé par `resetForSalonSwitch` ; chaque lecture et écriture le
 relève avant d'attendre et **n'écrit rien** s'il a bougé — l'idiome de #701.
 Les trois magasins déjà gardés sont relus pour vérifier que leur garde
-avance bien à la remise à zéro. Cela ferme aussi le trou du changement de
+avance bien à la remise à zéro. (`ProAuthProvider`, qui n'est pas un magasin,
+n'avait pas reçu la garde : §12.) Cela ferme aussi le trou du changement de
 salon, qui n'est pas né de cette PR mais vit au même endroit.
 `ProKycProvider` reçoit la même garde, au niveau du compte.
 
@@ -321,3 +322,122 @@ production.
 >     d'entrée n'existe plus ;
 >   - analyse à 0, et les 257 tests des fichiers touchés par #701 et #704
 >     passent.
+
+## 12. La session elle-même (2026-12-02) — la réponse demandée par une personne n'arrive pas chez la suivante
+
+**Origine** : la relecture indépendante de #950
+([backend-session-end.md](backend-session-end.md) §16.5). #950 a rendu
+inoffensives les réponses en retard sur les **jetons** et la session
+**stockée** ; celles que `ProAuthProvider` garde **en mémoire** restaient.
+
+### 12.1 Le constat — prouvé avant toute correction
+
+`refreshMembership()` partage la lecture en route (`_membershipRefresh`), et la
+déconnexion ne la lâchait pas. Awa se déconnecte, sa lecture `GET /me/provider`
+encore en route ; Binta se connecte sur le même téléphone :
+
+- **sa connexion rejoint la lecture d'Awa**, et prend son salon, son rôle et
+  son horloge, puis les garde dans SA session stockée. Prouvé avec les services
+  de production (`ApiAuthService`, `ApiProService`,
+  `pro_auth_next_session_test.dart`) : `salon-a` à l'écran et dans la session ;
+- **un refus en retard déconnecte Binta**. La vérification d'un 403 lancée par
+  Awa, répondue « plus membre », sortait le compte connecté à ce moment-là ;
+- « Mes salons » : la liste d'Awa s'affichait, et celle de Binta n'était pas
+  demandée (`_loadingSalons` restait levé) ;
+- le « Rejoindre » d'Awa encore en route **suspendait** les vérifications
+  d'adhésion de Binta : son accès retiré n'était pas décidé ;
+- un changement de salon répondu en retard mettait Binta dans le salon d'Awa.
+
+Le serveur refuse ce qui n'est pas à Binta : le mal est un mauvais salon à
+l'écran et dans la session gardée, et une déconnexion. **Quand cela peut
+arriver** (lu dans le code, pas observé chez quelqu'un) : quand l'app reste
+utilisable pendant une lecture (démarrage avec le salon gardé, 403, changement
+de salon, profil enregistré), sur un réseau assez lent pour que la réponse
+arrive après la connexion suivante. L'écran « Impossible de charger votre
+salon », lui, retient « Déconnexion » tant que sa lecture est en route.
+
+### 12.2 Ce qui change
+
+- **Un numéro de compte** dans `ProAuthProvider` (`_account`), avancé par
+  `_setProvider` à chaque changement de compte : l'idiome du §2.2. Tout ce qui
+  attend — le serveur ou le stockage du téléphone — le relève avant et le
+  compare après. S'il a bougé : aucun champ, aucune copie gardée, aucune
+  déconnexion, aucune navigation, aucune question posée sous le nom du suivant.
+- **Ce que le compte précédent a encore en route est lâché** dans le même bloc :
+  la lecture partagée, la vérification d'un 403, la décision « plus membre », le
+  chargement de « Mes salons », le « Rejoindre ». Les lectures du suivant partent
+  tout de suite, et la fin en retard d'une lecture d'Awa ne libère pas la place
+  de celle de Binta.
+- **Ce que la session tenait du compte précédent est oublié là aussi**, et plus
+  à la déconnexion : une déconnexion peut échouer (le stockage du téléphone
+  refuse) et laisser la page de connexion à l'écran. Le suivant entrait alors
+  avec le salon choisi par Awa, ou sur sa page « Invitations ».
+- **Les trois entrées** (la connexion, l'invitation acceptée depuis la
+  connexion, l'inscription Android) passent par `_enter`, et répondent
+  « entrée » seulement si le compte qui est entré est encore là.
+- **Ce que l'écran entend** : un changement de salon dont le compte est parti
+  répond « refusé », jamais « changé » ; « Mes salons » n'écrit plus dans une
+  feuille fermée ; une **notification touchée** dont le changement de salon
+  répond après le départ n'ouvre plus rien, ni le rendez-vous, ni « Accueil »
+  (`PushMessageHandler.account`).
+
+| Attente | Après la réponse, si le compte a changé |
+|---|---|
+| `_refreshMembership`, `checkMembershipAlive` (la lecture, la sélection abandonnée, la relecture, « Mes salons ») | rien |
+| `_decideOnRevoked`, `_membershipCameBack`, `_enterRejoin` (les invitations, la revérification, les quatre écritures de la porte) | ni porte, ni déconnexion, ni navigation |
+| `acceptRejoin`, `completeRejoin`, `leaveEmptiedRejoin`, `endExpiredRejoin`, `acceptInvitation` | la porte du suivant reste la sienne |
+| `loadMySalons`, `rereadMySalons`, `rereadMembership` | rien, et rien de redemandé |
+| `switchSalonOutcome` (la lecture, la sélection, les trois copies) | « refusé » |
+| `_loadCurrentProvider` (le compte, les quatre copies, la lecture) | rien |
+| `_cacheShape` | les copies suivantes ne s'écrivent pas |
+
+### 12.3 Ce qui ne change pas
+
+Dans un même compte, rien : `completeRejoin` attend la lecture partie avant
+l'acceptation puis redemande, `rereadMembership` et `rereadMySalons` relisent
+après celle qui est en route, `salonLoading` dit toujours l'attente du compte
+connecté, et les règles de [pro-rejoin-gate.md](pro-rejoin-gate.md) tiennent
+(ses essais passent sans une retouche). Aucun changement serveur, aucun texte.
+
+### 12.4 Les essais
+
+- `pro_auth_late_answers_test.dart` — **chaque point d'attente**, retenu
+  pendant qu'Awa se déconnecte, et quatre suites : personne ; Binta connectée,
+  dans un autre de ses salons ; Binta en train de se connecter ; Binta retenue
+  sur « Invitations » elle aussi. L'essai compare **tout** ce que la session
+  montre, garde, demande et remet à zéro, avant et après la réponse. Puis les
+  lectures de Binta elle-même : parties tout de suite, et une seule à la fois.
+- `pro_auth_next_session_test.dart` — le scénario du §12.1 sur les services de
+  production.
+- `pro_auth_load_test.dart`, `salon_picker_sheet_test.dart` — les deux points
+  voisins.
+- **Vus rouges contre le code de `main`** (`c86ee454`) : 272. Les autres cas
+  décrivent ce que `main` faisait déjà bien, presque tous « personne ne se
+  connecte après elle ».
+- **Les mutations, sur le travail commis** : chaque garde, chaque condition,
+  chaque place lâchée, le relais des notifications — **66 rouges sur 70**.
+  Les quatre autres, dites plutôt que cachées, ne se voient nulle part : effacer
+  `_market`, `_keptFacts` et la validation à côté de ce qui les cache déjà (ils
+  ne répondent que pour le salon où la session agit), et la garde entre la
+  lecture de `_keptFacts` et la suivante. De l'hygiène, gardée.
+- **Une relecture indépendante**, chargée de la réfuter : aucun trou atteignable
+  dans le fournisseur par une sortie et une entrée normales. Elle a trouvé une
+  régression de cette PR (les copies du téléphone relues toutes ensemble : un
+  stockage qui échoue à la dernière perdait aussi le rôle et l'horloge),
+  corrigée, son essai vu rouge ; la déconnexion qui échoue et la notification
+  touchée (§12.2), corrigées ; et des essais qui ne pouvaient pas échouer,
+  refaits.
+
+### 12.5 Restes — antérieurs, dans d'autres écrans, non traités ici
+
+- **« Supprimer mon compte »** (`pro_profile_screen.dart`) : la suppression
+  confirmée puis répondue après une déconnexion **déconnecte la personne
+  suivante**. Reproduit par la relecture.
+- **Une carte d'invitation** de l'accueil (`pro_invitations_card.dart`) : son
+  « Rejoindre » répondu après le départ dit « Invitation impossible à
+  accepter. » à la personne suivante.
+- **« Mes salons »** fermé à la main pendant un changement qui réussit :
+  `navigator.pop` ferme alors la page qui était dessous. Une seule personne
+  suffit.
+- **Non vérifié** : sur un vrai téléphone. Rien n'arrive chez les gens avant la
+  prochaine version de MyWeli Pro.
