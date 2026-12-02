@@ -537,11 +537,11 @@ class _PhoneSheetState extends State<_PhoneSheet> {
     super.dispose();
   }
 
-  /// Whether the sheet is still on the navigator. Closed under a save by a way
-  /// its [PopScope] does not see (a pop from code, the router), it stays
-  /// mounted while it animates out — and a pop then would close the next
-  /// route: the client card.
-  bool get _open => ModalRoute.of(context)?.isActive ?? false;
+  /// Whether the sheet is the one on top. Closed under a save by a way its
+  /// [PopScope] does not see (a pop from code, the router), it stays mounted
+  /// while it animates out; a notification can open over it. A pop then would
+  /// close the other route: the client card, or the page on top.
+  bool get _open => ModalRoute.isCurrentOf(context) ?? false;
 
   Future<void> _save() async {
     setState(() {
@@ -564,7 +564,11 @@ class _PhoneSheetState extends State<_PhoneSheet> {
     final refusal = await widget.onSave(sent);
     if (!mounted) return;
     setState(() => _busy = false);
-    if (!_open) return;
+    if (!_open) {
+      // Found again later, under what covered it: the card holds [sent] now.
+      if (refusal == null) _onCard = sent;
+      return;
+    }
     if (refusal?.code == 'client_linked') {
       // Linked since it was opened: nothing in the field can be saved now,
       // whichever number it holds.

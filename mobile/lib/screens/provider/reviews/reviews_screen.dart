@@ -72,7 +72,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
     );
     // Said wherever she is by then, and to nobody else
     // (docs/design/pro-account-scope.md §13.2).
-    if (auth.account != asked) return;
+    if (auth.someoneElseSince(asked)) return;
     AppSnackBar.outcomeOn(
       messenger,
       ok: ok,

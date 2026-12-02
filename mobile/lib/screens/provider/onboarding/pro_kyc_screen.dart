@@ -199,7 +199,7 @@ class _ProKycScreenState extends State<ProKycScreen> {
     final ok = await kyc.addDocument(type, source, contentType);
     // Said wherever she is by then, and to nobody else: the next person read
     // that HER document had not gone (docs/design/pro-account-scope.md §13.2).
-    if (!ok && auth.account == asked) {
+    if (!ok && !auth.someoneElseSince(asked)) {
       AppSnackBar.showOn(
         messenger,
         kyc.error ?? 'Échec de l’envoi du document',

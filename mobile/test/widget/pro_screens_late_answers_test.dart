@@ -61,6 +61,7 @@ import 'package:myweli/services/mock/mock_provider_service.dart';
 import 'package:myweli/services/mock/mock_push_notification_service.dart';
 import 'package:myweli/services/mock/mock_subscription_service.dart';
 import 'package:myweli/widgets/common/app_button.dart';
+import 'package:myweli/widgets/common/app_snack_bar.dart';
 import 'package:myweli/widgets/team/pro_invitations_card.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -177,10 +178,30 @@ class _Pro extends MockProService {
 
   int salonReads = 0;
 
+  /// More salons than a phone shows at once.
+  bool manySalons = false;
+
   @override
-  Future<ApiResponse<MySalonsResult>> getMySalons() {
+  Future<ApiResponse<MySalonsResult>> getMySalons() async {
     salonReads++;
-    return super.getMySalons();
+    final res = await super.getMySalons();
+    if (!manySalons) return res;
+    return ApiResponse.success(
+      MySalonsResult(
+        canAddSalon: false,
+        items: [
+          ...res.data!.items,
+          for (var i = 0; i < 40; i++)
+            SalonMembershipInfo(
+              salonId: SalonId('many_$i'),
+              salonName: 'Salon no $i',
+              role: TeamRole.manager,
+              salonStatus: 'active',
+              verified: false,
+            ),
+        ],
+      ),
+    );
   }
 
   /// The salons whose switch waits on [_held].
@@ -301,6 +322,14 @@ class _Team extends MockProTeamService {
 }
 
 class _Artists extends MockProArtistService {
+  /// A copy: the store deletes from the list it was given, which is the
+  /// mock's own — and the next test would find nobody.
+  @override
+  Future<ApiResponse<List<Artist>>> getArtists(SalonId providerId) async {
+    final res = await super.getArtists(providerId);
+    return ApiResponse.success([...res.data!]);
+  }
+
   @override
   Future<ApiResponse<Artist>> updateArtist(
     String artistId,
@@ -325,6 +354,16 @@ class _Clients extends MockProClientsService {
     required String phone,
     String? note,
   }) => _held.answer('sc1');
+
+  @override
+  Future<ApiResponse<SalonClientPhoneChange>> updatePhone(
+    SalonId providerId,
+    String clientId,
+    String phone,
+  ) async {
+    await _held.answer(null);
+    return super.updatePhone(providerId, clientId, phone);
+  }
 
   @override
   Future<ApiResponse<SalonClient>> updateTags(
@@ -477,6 +516,15 @@ void main() {
           builder: (_, _) => const Scaffold(body: Text('JOURNÉE')),
         ),
         GoRoute(path: '/pro/screen', builder: (_, _) => screen),
+        GoRoute(
+          path: '/pro/photos',
+          builder: (_, _) => const ProPhotosScreen(),
+        ),
+        GoRoute(
+          path: '/pro/clients/:id',
+          builder: (_, state) =>
+              Scaffold(body: Text('FICHE ${state.pathParameters['id']}')),
+        ),
       ],
     );
     await tester.runAsync(() async {
@@ -739,6 +787,30 @@ void main() {
         expectUntouched(tester);
       });
 
+      // Signed out, and nobody after her: she is the one at the sign-in, and
+      // must not believe done what was refused.
+      if (refuse) {
+        testWidgets('${site.name}, refused once she signed out: she is told, '
+            'while nobody else came in', (tester) async {
+          await open(tester, site.screen);
+          _held
+            ..gate = Completer()
+            ..refuse = true;
+          await site.ask(tester);
+          await settleMocks(tester);
+          await tester.runAsync(session.logout);
+          router.go('/pro/login');
+          await settleMocks(tester, rounds: 2);
+          expect(find.byType(SnackBar), findsNothing, reason: 'the scenario');
+          await answerNow(tester);
+
+          expect(tester.takeException(), isNull);
+          expect(at(), '/pro/login');
+          final bar = tester.widget<SnackBar>(find.byType(SnackBar));
+          expect(bar.backgroundColor, SnackKind.error.color);
+        });
+      }
+
       // The control, and the reason a `mounted` check is not the fix: the
       // page (or the card) is gone, the person is not.
       testWidgets('${site.name}, $how once she is back on « Accueil »: she is '
@@ -877,6 +949,19 @@ void main() {
       expect(session.provider?.email, _owner);
     });
 
+    testWidgets('refused once the next person came and left: not a word at '
+        'the sign-in', (tester) async {
+      await ask(tester);
+      _held.refuse = true;
+      await theNextPersonSignsIn(tester);
+      await tester.runAsync(session.logout);
+      router.go('/pro/login');
+      await settleMocks(tester, rounds: 2);
+      await answerNow(tester);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(at(), '/pro/login');
+    });
+
     testWidgets('a request that breaks after she left says it to nobody', (
       tester,
     ) async {
@@ -1010,33 +1095,6 @@ void main() {
         expect(find.widgetWithText(SnackBar, said), findsOneWidget);
       });
     }
-
-    for (final (state, wait) in const [
-      ('gone', Duration(milliseconds: 600)),
-      ('still sliding down', Duration(milliseconds: 60)),
-    ]) {
-      testWidgets('Mes salons, a switch that succeeds, the sheet $state', (
-        tester,
-      ) async {
-        await open(tester, const ProProfileScreen());
-        await tester.tap(find.text('Mes salons'));
-        await settleMocks(tester, rounds: 2);
-        pro.holdSwitch = true;
-        _held.gate = Completer();
-        await tester.tap(find.text('Beauté Divine'));
-        await settleMocks(tester);
-        expect(session.isLoading, isTrue, reason: 'the scenario');
-
-        await tester.tap(find.byTooltip('Fermer'));
-        await tester.pump();
-        await tester.pump(wait);
-        await answerNow(tester);
-
-        expect(tester.takeException(), isNull);
-        expect(session.activeSalonId, 'provider2', reason: 'it did switch');
-        expect(find.byType(ProProfileScreen), findsOneWidget);
-      });
-    }
   });
 
   // Built again as it leaves with its page, whose context answers no more.
@@ -1063,14 +1121,14 @@ void main() {
     });
   }
 
-  // Her role there has another shell, and whoever opened the sheet is told
-  // nothing any more: « Accueil » would ask the server what a Collaborateur
-  // may not see, and « Journée » would hide her own salon from its owner.
-  group('Mes salons closed by hand, the other salon under another role: its '
-      'shell', () {
+  // Closing the sheet does not cancel the switch, and it ends where it always
+  // did: the new salon's « Accueil », or « Journée » for a Collaborateur. The
+  // pop closed the page under it instead — the last one included.
+  group('Mes salons closed by hand, the switch done: the other salon’s first '
+      'page, whatever is on screen', () {
     const staffSalon = SalonId('provider3');
 
-    Future<void> openWith(WidgetTester tester, {required bool asStaff}) async {
+    setUp(() {
       MockData.teamMembers.add(
         TeamMember(
           id: 'tm_jean_provider3',
@@ -1083,52 +1141,119 @@ void main() {
           acceptedAt: DateTime.utc(2026, 7, 2),
         ),
       );
+    });
+
+    /// « Mes salons », opened from a page with nothing under it.
+    Future<void> openPicker(WidgetTester tester) async {
       await open(tester, const ProProfileScreen());
-      if (asStaff) {
-        // As the app does: her own shell under « Profil ».
-        await tester.runAsync(() => session.switchSalon(staffSalon));
-        router.go('/pro/staff');
-        await settleMocks(tester, rounds: 2);
-        unawaited(router.push('/pro/screen'));
-        await settleMocks(tester, rounds: 2);
-      }
-      expect(session.isStaff, asStaff, reason: 'the scenario');
+      router.go('/pro/screen');
+      await settleMocks(tester, rounds: 2);
       await tester.tap(find.text('Mes salons'));
       await settleMocks(tester, rounds: 2);
       pro.holdSwitch = true;
       _held.gate = Completer();
     }
 
-    for (final (asStaff, salon, shell) in const [
-      (false, 'Spa Relax', '/pro/staff'),
-      (true, 'Salon Excellence', '/pro/dashboard'),
-    ]) {
-      testWidgets(asStaff ? 'Collaborateur → owner' : 'owner → Collaborateur', (
-        tester,
-      ) async {
-        await openWith(tester, asStaff: asStaff);
-        await tester.tap(
-          find.descendant(
-            of: find.byType(BottomSheet),
-            matching: find.text(salon),
-          ),
-        );
-        await settleMocks(tester);
-        await tester.tap(find.byTooltip('Fermer'));
-        await settleMocks(tester, rounds: 2);
-        expect(
-          find.byType(ProProfileScreen),
-          findsOneWidget,
-          reason: 'the scenario: not answered',
-        );
-        await answerNow(tester);
+    Finder row(String salon) => find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.text(salon),
+    );
 
-        expect(tester.takeException(), isNull);
-        expect(session.isStaff, !asStaff);
-        expect(find.byType(ProProfileScreen), findsNothing);
-        expect(at(), shell);
-      });
+    for (final (state, wait) in const [
+      ('gone', Duration(milliseconds: 600)),
+      ('still sliding down', Duration(milliseconds: 60)),
+    ]) {
+      for (final (salon, id, page, label) in const [
+        ('Beauté Divine', SalonId('provider2'), '/pro/dashboard', 'ACCUEIL'),
+        ('Spa Relax', staffSalon, '/pro/staff', 'JOURNÉE'),
+      ]) {
+        testWidgets('$label, the sheet $state', (tester) async {
+          await openPicker(tester);
+          await tester.tap(row(salon));
+          await settleMocks(tester);
+          expect(session.isLoading, isTrue, reason: 'the scenario');
+          await tester.tap(find.byTooltip('Fermer'));
+          await tester.pump();
+          await tester.pump(wait);
+          expect(find.byType(ProProfileScreen), findsOneWidget);
+          await answerNow(tester);
+
+          expect(tester.takeException(), isNull);
+          expect(session.activeSalonId, id);
+          expect(at(), page);
+          expect(find.text(label), findsOneWidget);
+          expect(find.byType(ProProfileScreen), findsNothing);
+        });
+      }
     }
+
+    testWidgets('a page opened meanwhile was reading the salon just left: it '
+        'goes too', (tester) async {
+      await openPicker(tester);
+      await tester.tap(row('Beauté Divine'));
+      await settleMocks(tester);
+      await tester.tap(find.byTooltip('Fermer'));
+      await settleMocks(tester, rounds: 2);
+      unawaited(router.push('/pro/photos'));
+      await settleMocks(tester, rounds: 2);
+      expect(
+        find.bySemanticsLabel('Supprimer la photo'),
+        findsNWidgets(_photos.length),
+        reason: 'the scenario',
+      );
+      await answerNow(tester);
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(ProPhotosScreen), findsNothing);
+      expect(find.text('ACCUEIL'), findsOneWidget);
+    });
+
+    testWidgets('two chosen one after the other, both answered: the last one’s '
+        'page', (tester) async {
+      await openPicker(tester);
+      await tester.tap(row('Spa Relax'));
+      await settleMocks(tester);
+      final first = _held.gate!;
+      final second = _held.gate = Completer();
+      await tester.tap(row('Beauté Divine'));
+      await settleMocks(tester);
+      await tester.tap(find.byTooltip('Fermer'));
+      await settleMocks(tester, rounds: 2);
+
+      first.complete();
+      await settleMocks(tester, rounds: 3);
+      expect(at(), '/pro/staff', reason: 'the scenario: the first one');
+      second.complete();
+      await settleMocks(tester, rounds: 3);
+
+      expect(tester.takeException(), isNull);
+      expect(session.activeSalonId, 'provider2');
+      expect(at(), '/pro/dashboard');
+    });
+
+    testWidgets('left open, the tapped row scrolled away: the sheet closes', (
+      tester,
+    ) async {
+      pro.manySalons = true;
+      addTearDown(() => pro.manySalons = false);
+      await openPicker(tester);
+      await tester.tap(row('Beauté Divine'));
+      await settleMocks(tester);
+      await tester.drag(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.byType(ListView),
+        ),
+        const Offset(0, -1500),
+      );
+      await settleMocks(tester, rounds: 2);
+      expect(row('Beauté Divine'), findsNothing, reason: 'the scenario');
+      await answerNow(tester);
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.text('ACCUEIL'), findsOneWidget);
+    });
   });
 
   // ---- « Annuler », which outlives the page -------------------------------
@@ -1220,6 +1345,25 @@ void main() {
 
         expect(pro.saved, hasLength(1));
         expectUntouched(tester);
+      });
+
+      testWidgets('$name: the salon changed while the question was open, '
+          'nothing is sent, and she is told', (tester) async {
+        await open(tester, screen);
+        await delete(tester);
+        await settleMocks(tester);
+        await tester.runAsync(
+          () => session.switchSalon(const SalonId('provider2')),
+        );
+        await confirm(tester, label);
+        await settleMocks(tester);
+
+        expect(tester.takeException(), isNull);
+        expect(pro.saved, isEmpty);
+        expect(
+          find.widgetWithText(SnackBar, 'Suppression impossible.'),
+          findsOneWidget,
+        );
       });
 
       testWidgets('$name: refused, she is told — and nobody else is', (
@@ -1440,7 +1584,8 @@ void main() {
             String name,
             Widget screen,
             Future<void> Function(WidgetTester) ask,
-            Finder sheet,
+            // What she then sees, the sheet having closed itself.
+            Finder then,
           })
         >[
           (
@@ -1467,7 +1612,8 @@ void main() {
               await t.pump();
               await tapText(t, 'Ajouter');
             },
-            sheet: find.byType(BottomSheet),
+            // What the sheet answered: the card it made opens.
+            then: find.text('FICHE sc1'),
           ),
           (
             name: 'Une fiche › Tags',
@@ -1477,7 +1623,7 @@ void main() {
               await settleMocks(t);
               await tapText(t, 'Enregistrer');
             },
-            sheet: find.byType(BottomSheet),
+            then: find.byType(ClientDetailScreen),
           ),
           (
             name: 'Équipe › Inviter un membre',
@@ -1490,7 +1636,7 @@ void main() {
               await tapText(t, 'Manager');
               await tapText(t, 'Envoyer l’invitation');
             },
-            sheet: find.byType(BottomSheet),
+            then: find.widgetWithText(SnackBar, 'Invitation envoyée.'),
           ),
         ];
 
@@ -1504,11 +1650,15 @@ void main() {
         await tester.tapAt(const Offset(400, 20));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 60));
-        expect(sheet.sheet, findsOneWidget, reason: 'still sliding down');
+        expect(
+          find.byType(BottomSheet),
+          findsOneWidget,
+          reason: 'still sliding down',
+        );
         await answerNow(tester);
 
         expect(tester.takeException(), isNull);
-        expect(sheet.sheet, findsNothing);
+        expect(find.byType(BottomSheet), findsNothing);
         expect(find.byType(sheet.screen.runtimeType), findsOneWidget);
       });
 
@@ -1521,7 +1671,57 @@ void main() {
         await answerNow(tester);
 
         expect(tester.takeException(), isNull);
-        expect(sheet.sheet, findsNothing);
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(sheet.then, findsOneWidget);
+      });
+    }
+
+    // A tapped notification opens over what is on screen.
+    for (final (name, screen, ask) in [
+      (
+        'a page',
+        const ArtistFormScreen(artistId: 'artist1') as Widget,
+        (WidgetTester t) => tapText(t, 'Enregistrer'),
+      ),
+      (
+        'the number’s sheet',
+        const ClientDetailScreen(clientId: 'sc3') as Widget,
+        (WidgetTester t) async {
+          await t.tap(find.widgetWithText(TextButton, 'Modifier'));
+          await settleMocks(t);
+          await t.enterText(
+            find.descendant(
+              of: find.byType(IntlPhoneField),
+              matching: find.byType(TextFormField),
+            ),
+            '0708091011',
+          );
+          await t.pump();
+          await tapText(t, 'Enregistrer');
+        },
+      ),
+    ]) {
+      testWidgets('$name, another page opened over it meanwhile: that one '
+          'stays', (tester) async {
+        await open(tester, screen);
+        _held.gate = Completer();
+        await ask(tester);
+        expect(_held.asked, 1, reason: 'the scenario: asked, not answered');
+        unawaited(router.push('/pro/photos'));
+        await settleMocks(tester, rounds: 2);
+        await answerNow(tester);
+
+        expect(tester.takeException(), isNull);
+        expect(find.byType(ProPhotosScreen), findsOneWidget);
+
+        // Found again under it: saved, and « Enregistrer » has nothing to ask.
+        if (screen is! ClientDetailScreen) return;
+        await tester.tap(find.byType(BackButton).last);
+        await settleMocks(tester, rounds: 2);
+        expect(find.byType(BottomSheet), findsOneWidget);
+        await tapText(tester, 'Enregistrer');
+        expect(_held.asked, 1);
+        expect(find.byType(BottomSheet), findsNothing);
       });
     }
   });

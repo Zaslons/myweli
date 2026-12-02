@@ -57,6 +57,14 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
   int get account => _account;
   int _account = 0;
 
+  /// Whether someone else came in since [asked] — [account], read before an
+  /// `await`. **What a screen says once the server answered is for the person
+  /// who asked**: signed in, wherever she is; or signed out with nobody after
+  /// her — then she is the one looking at the sign-in, and must not believe
+  /// done what was refused (docs/design/pro-account-scope.md §13.2).
+  bool someoneElseSince(int asked) =>
+      _account != asked && (_provider != null || _account != asked + 1);
+
   // ---- Membership (team access R4b) ----------------------------------------
 
   /// The acting membership from GET /me/provider — cached in the persisted
@@ -1344,9 +1352,10 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
 
   /// Deletes the signed-in account, then signs it out. The server's answer —
   /// a refusal leaves the person signed in, for the screen to say why — or
-  /// null when the account has left meanwhile: whoever is signed in now asked
-  /// for nothing, and is neither signed out nor spoken to
-  /// (docs/design/pro-account-scope.md §13.1).
+  /// null when there is nothing to do with it any more: someone else is
+  /// signed in, who asked for nothing and is neither signed out nor spoken to;
+  /// or she had already left, and it is done. Left and REFUSED, she is told:
+  /// her account is still there (docs/design/pro-account-scope.md §13.1).
   Future<ApiResponse<void>?> deleteAccount() async {
     if (_provider == null || _deletingAccount) return null;
     final account = _account;
@@ -1354,13 +1363,15 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
     notifyListeners();
     try {
       final answer = await serviceLocator.proService.deleteProviderAccount();
+      if (someoneElseSince(account)) return null;
+      if (!answer.success) return answer;
       if (account != _account) return null;
-      if (answer.success) await logout();
+      await logout();
       return answer;
     } catch (_) {
-      return account == _account
-          ? ApiResponse.error(kGenericErrorMessage)
-          : null;
+      return someoneElseSince(account)
+          ? null
+          : ApiResponse.error(kGenericErrorMessage);
     } finally {
       if (account == _account) {
         _deletingAccount = false;

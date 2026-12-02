@@ -84,7 +84,7 @@ class _ProInvitationsCardState extends State<ProInvitationsCard> {
       () => team.acceptMyInvitation(invitation.id),
     );
     if (mounted) setState(() => _busyId = null);
-    if (auth.account != asked) return;
+    if (auth.someoneElseSince(asked)) return;
     // An expired or vanished card is already gone from the list; the
     // sentence says why.
     AppSnackBar.outcomeOn(
@@ -107,7 +107,7 @@ class _ProInvitationsCardState extends State<ProInvitationsCard> {
     setState(() => _busyId = invitation.id);
     final declined = await team.declineMyInvitation(invitation.id);
     if (mounted) setState(() => _busyId = null);
-    if (!declined && auth.account == asked) {
+    if (!declined && !auth.someoneElseSince(asked)) {
       AppSnackBar.showOn(
         messenger,
         _error(team, invitationDeclineFailedMessage),

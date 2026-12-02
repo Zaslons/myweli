@@ -65,7 +65,7 @@ class _ProBeforeAfterScreenState extends State<ProBeforeAfterScreen> {
       afterSource: after,
       caption: caption,
     );
-    if (!ok && auth.account == asked) {
+    if (!ok && !auth.someoneElseSince(asked)) {
       AppSnackBar.showOn(
         messenger,
         p.error ?? 'Échec de l’envoi',
@@ -96,6 +96,8 @@ class _ProBeforeAfterScreenState extends State<ProBeforeAfterScreen> {
     ProBeforeAfterProvider p,
     int index,
   ) async {
+    // Read before the question: the salon can change under the dialog.
+    final removed = p.pairs[index];
     final confirmed = await showConfirmDialog(
       context,
       title: 'Supprimer cette paire ?',
@@ -106,9 +108,8 @@ class _ProBeforeAfterScreenState extends State<ProBeforeAfterScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final auth = context.read<ProAuthProvider>();
     final asked = auth.account;
-    final removed = p.pairs[index];
     final ok = await p.removePair(providerId, index);
-    if (auth.account != asked) return;
+    if (auth.someoneElseSince(asked)) return;
     if (!ok) {
       AppSnackBar.showOn(
         messenger,
@@ -125,9 +126,9 @@ class _ProBeforeAfterScreenState extends State<ProBeforeAfterScreen> {
         label: 'Annuler',
         // The bar outlives this page — see `pro_photos_screen.dart`.
         onPressed: () async {
-          if (auth.account != asked) return;
+          if (auth.someoneElseSince(asked)) return;
           final restored = await p.restorePairAt(providerId, index, removed);
-          if (!restored && auth.account == asked) {
+          if (!restored && !auth.someoneElseSince(asked)) {
             AppSnackBar.showOn(
               messenger,
               p.error ?? 'Restauration impossible.',

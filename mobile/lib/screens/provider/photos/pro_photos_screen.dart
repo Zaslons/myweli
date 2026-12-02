@@ -110,7 +110,7 @@ class _ProPhotosScreenState extends State<ProPhotosScreen> {
     }
     if (source == null) return;
     final ok = await gallery.addPhoto(providerId, source);
-    if (!ok && auth.account == asked) {
+    if (!ok && !auth.someoneElseSince(asked)) {
       AppSnackBar.showOn(
         messenger,
         gallery.error ?? 'Échec de l’envoi',
@@ -124,6 +124,11 @@ class _ProPhotosScreenState extends State<ProPhotosScreen> {
     ProGalleryProvider gallery,
     int index,
   ) async {
+    // The removed photo and WHERE it was — undo re-inserts it into whatever
+    // the gallery looks like when « Annuler » is tapped, so an upload or a
+    // reorder during the 10s window survives (the review's catch). Read before
+    // the question: the salon can change under the dialog.
+    final removed = gallery.photos[index];
     final confirmed = await showConfirmDialog(
       context,
       title: 'Supprimer cette photo ?',
@@ -134,12 +139,8 @@ class _ProPhotosScreenState extends State<ProPhotosScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final auth = context.read<ProAuthProvider>();
     final asked = auth.account;
-    // The removed photo and WHERE it was — undo re-inserts it into whatever
-    // the gallery looks like when « Annuler » is tapped, so an upload or a
-    // reorder during the 10s window survives (the review's catch).
-    final removed = gallery.photos[index];
     final ok = await gallery.removePhoto(providerId, index);
-    if (auth.account != asked) return;
+    if (auth.someoneElseSince(asked)) return;
     if (!ok) {
       AppSnackBar.showOn(
         messenger,
@@ -160,16 +161,16 @@ class _ProPhotosScreenState extends State<ProPhotosScreen> {
         // A failed undo used to be silent — the Future was discarded.
         //
         // The bar outlives this page, the salon and the session: the next
-        // person's tap does nothing, and [ProGalleryProvider.restorePhotoAt]
-        // refuses a gallery it does not hold.
+        // person's tap does nothing, and the store refuses a gallery it does
+        // not hold.
         onPressed: () async {
-          if (auth.account != asked) return;
+          if (auth.someoneElseSince(asked)) return;
           final restored = await gallery.restorePhotoAt(
             providerId,
             index,
             removed,
           );
-          if (!restored && auth.account == asked) {
+          if (!restored && !auth.someoneElseSince(asked)) {
             AppSnackBar.showOn(
               messenger,
               gallery.error ?? 'Restauration impossible.',
@@ -192,7 +193,7 @@ class _ProPhotosScreenState extends State<ProPhotosScreen> {
     final ok = await gallery.setCover(providerId, index);
     // Unlike the arrows (which discard their future), a failed promotion says
     // so — nothing on the tile moves, so silence would read as a dead tap.
-    if (!ok && auth.account == asked) {
+    if (!ok && !auth.someoneElseSince(asked)) {
       AppSnackBar.showOn(
         messenger,
         gallery.error ?? 'Échec du déplacement',

@@ -388,6 +388,9 @@ void main() {
     final gallery = <String, Future<bool> Function(ProGalleryProvider)>{
       'addPhoto': (s) => s.addPhoto(here, '/tmp/z.jpg'),
       'restorePhotoAt': (s) => s.restorePhotoAt(here, 0, 'z'),
+      'removePhoto': (s) => s.removePhoto(here, 0),
+      'movePhoto': (s) => s.movePhoto(here, 0, 1),
+      'setCover': (s) => s.setCover(here, 1),
     };
     final pairs = <String, Future<bool> Function(ProBeforeAfterProvider)>{
       'addPair': (s) => s.addPair(here, beforeSource: 'b', afterSource: 'a'),
@@ -396,6 +399,7 @@ void main() {
         0,
         const BeforeAfterPair(before: 'b', after: 'a'),
       ),
+      'removePair': (s) => s.removePair(here, 0),
     };
 
     void expectNothingSent() {
@@ -414,7 +418,7 @@ void main() {
         final store = ProGalleryProvider();
         await store.load(here);
         expect(await run(store), isTrue);
-        expect(store.photos, hasLength(3));
+        verify(() => pro.updateGalleryPhotos(here, any())).called(1);
       });
       test('$name: once the salon changed, no — nor once the next one is '
           'read', () async {
@@ -432,7 +436,7 @@ void main() {
         final store = ProBeforeAfterProvider();
         await store.load(here);
         expect(await run(store), isTrue);
-        expect(store.pairs, hasLength(2));
+        verify(() => pro.updateBeforeAfters(here, any())).called(1);
       });
       test('$name: once the salon changed, no — nor once the next one is '
           'read', () async {

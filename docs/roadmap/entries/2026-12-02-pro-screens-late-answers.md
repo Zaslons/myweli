@@ -1,0 +1,16 @@
+- 🟡 **MyWeli Pro : un écran n’agit sur une réponse que pour la personne, et depuis la page, qui l’ont demandée (sécurité et données · 2026-12-02 — suite de #952).** Branche `fix/pro-screens-late-answers`, depuis `main` `180eac6f`. Spec : [pro-account-scope.md](../../design/pro-account-scope.md) §13, règle dans [SYSTEM.md](../../design/SYSTEM.md) §15. Arrive chez les gens avec la prochaine version de MyWeli Pro.
+  - **Ce qui n’allait pas,** chaque fois reproduit par un essai rouge avant toute correction :
+    - **« Supprimer mon compte »** répondu après une déconnexion déconnectait la personne suivante. La couche du dessous faisait pire, et personne ne l’avait vu : elle effaçait la session gardée de cette personne ;
+    - **une galerie entière pouvait disparaître, avec une seule personne** : supprimer une photo, changer de salon, toucher « Annuler » dans les 10 secondes. L’app envoyait une liste d’une seule photo à la place de toutes les autres. « Avant / Après » pareil ;
+    - **une page fermait celle du dessous** : « Mes salons » et « Équipe » fermés à la main pendant une requête, et onze pages quittées par « Retour » juste avant la réponse (une réservation, un service, un employé, le profil du salon…) ;
+    - **la personne suivante lisait le résultat demandé par la précédente** : une invitation, « Équipe », les photos, un document de vérification, un avis signalé.
+  - **Ce que fait la PR :**
+    - un résultat se dit à la personne qui l’a demandé, où qu’elle soit dans l’app, et à personne d’autre ;
+    - une page ou une feuille ne ferme qu’elle-même (`popOwnRoute`) ;
+    - « Supprimer mon compte » dit qu’il travaille et ne se touche pas deux fois ; « Déconnexion » reste ouverte pendant ce temps ;
+    - « Annuler » et un ajout de photo refusent une liste qui n’est pas celle du salon ;
+    - « Rejoindre » pendant un changement de salon ne dit plus « impossible » à quelqu’un qui a rejoint.
+  - **Tous les autres écrans Pro ont été lus** pour la même forme : la liste, et pourquoi il n’y a rien à changer, est au §13.5.
+  - **Vérifié :** @@VERIFIED@@ Pas lu sur un vrai téléphone.
+  - **Reste :** l’app cliente a la même forme pour « Supprimer mon compte ». Reproduit, pas corrigé ici : une autre app, une autre PR.
+  - Rien n’est fusionné.

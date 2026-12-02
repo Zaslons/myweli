@@ -32,7 +32,7 @@ class ProGalleryProvider extends ChangeNotifier implements SalonScoped {
 
   /// The salon whose list this is, once read. **A save sends the WHOLE list**,
   /// so one made from another salon's — or from the empty one a switch leaves
-  /// — would replace the gallery it names by a single photo. « Annuler » stays
+  /// — would replace the gallery it names. « Annuler » stays
   /// 10 s on screen and a picker as long as it takes: the salon can change
   /// meanwhile (docs/design/pro-account-scope.md §13.4).
   SalonId? _loadedFor;
@@ -177,6 +177,7 @@ class ProGalleryProvider extends ChangeNotifier implements SalonScoped {
   /// Reorder (audit 3.6 — the first photo is the listing cover): swap the
   /// photo with its neighbour and persist through the same gallery PUT.
   Future<bool> movePhoto(SalonId providerId, int index, int delta) async {
+    if (_loadedFor != providerId) return false;
     final scope = _scope;
     final target = index + delta;
     if (index < 0 ||
@@ -207,6 +208,7 @@ class ProGalleryProvider extends ChangeNotifier implements SalonScoped {
   /// Derives from the CURRENT list at call time, never a captured one — the
   /// [restorePhotoAt] rule.
   Future<bool> setCover(SalonId providerId, int index) async {
+    if (_loadedFor != providerId) return false;
     final scope = _scope;
     // 0 is already the cover; nothing to write.
     if (index <= 0 || index >= _photos.length) return false;
@@ -254,6 +256,7 @@ class ProGalleryProvider extends ChangeNotifier implements SalonScoped {
   }
 
   Future<bool> removePhoto(SalonId providerId, int index) async {
+    if (_loadedFor != providerId) return false;
     final scope = _scope;
     if (index < 0 || index >= _photos.length) return false;
     final next = [..._photos]..removeAt(index);

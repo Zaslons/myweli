@@ -427,7 +427,7 @@ class _MemberActionsSheet extends StatelessWidget {
     if (role == null || role == member.role) return;
     final ok = await team.changeRole(member.id, role: role);
     if (context.mounted) popOwnRoute(context);
-    if (auth.account != asked) return;
+    if (auth.someoneElseSince(asked)) return;
     if (ok) {
       // The row names who, and shows the new role; the snackbar says what
       // happened (app-team-email-seams.md §4 — the website's words).
@@ -453,7 +453,7 @@ class _MemberActionsSheet extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     final ok = await team.resend(member.id);
     if (context.mounted) popOwnRoute(context);
-    if (auth.account != asked) return;
+    if (auth.someoneElseSince(asked)) return;
     AppSnackBar.outcomeOn(
       messenger,
       ok: ok,
@@ -486,7 +486,7 @@ class _MemberActionsSheet extends StatelessWidget {
     if (!confirmed) return;
     final ok = await team.revoke(member.id);
     if (context.mounted) popOwnRoute(context);
-    if (auth.account != asked) return;
+    if (auth.someoneElseSince(asked)) return;
     AppSnackBar.outcomeOn(
       messenger,
       ok: ok,

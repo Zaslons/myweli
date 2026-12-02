@@ -11,6 +11,7 @@ import '../../core/theme/colors.dart';
 import '../../core/theme/text_styles.dart';
 import '../../core/utils/pop_own_route.dart';
 import '../../core/utils/salon_go_live.dart';
+import '../../core/utils/salon_id.dart';
 import '../../core/utils/team_error_messages.dart';
 import '../../models/salon_membership_info.dart';
 import '../../models/team_member.dart';
@@ -27,11 +28,13 @@ import '../common/timed_cached_image.dart';
 /// not add a salon — that is the web's (App Store 3.1.1,
 /// docs/design/pro-app-login-only.md).
 ///
-/// Returns the switched-to salon id, or null (dismissed / switch refused).
-Future<String?> showSalonPicker(BuildContext context) {
+/// A switch that succeeds leads to that salon's « Accueil » — « Journée » for a
+/// Collaborateur ([_SalonPickerSheetState._choose]): the caller has nothing to
+/// do after it.
+Future<void> showSalonPicker(BuildContext context) {
   // Refresh in place — the sheet opens on cached data instantly.
   context.read<ProAuthProvider>().loadMySalons();
-  return showModalBottomSheet<String>(
+  return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
@@ -51,6 +54,38 @@ class _SalonPickerSheetState extends State<_SalonPickerSheet> {
   /// salon — so the reason renders here. A snackbar would be pruned by the
   /// modal barrier and painted under the scrim.
   String? _error;
+
+  /// Switches to [salonId] — here, not on its row: the list builds only the
+  /// rows it shows, and the tapped one can be scrolled away while the server
+  /// answers.
+  ///
+  /// **Closing the sheet by hand does not cancel the switch**, and it ends where
+  /// it always did: on the new salon's « Accueil » or « Journée ». Every other
+  /// page was reading the salon just left — its stores are reset, it loads only
+  /// as it opens, and what is typed there would be saved to the other one
+  /// (docs/design/pro-account-scope.md §13.3).
+  Future<void> _choose(SalonId salonId) async {
+    final auth = context.read<ProAuthProvider>();
+    if (salonId == auth.activeSalonId) {
+      Navigator.of(context).pop();
+      return;
+    }
+    final router = GoRouter.maybeOf(context);
+    final outcome = await auth.switchSalonOutcome(salonId);
+    if (outcome != SalonSwitchOutcome.switched) {
+      if (!mounted) return;
+      // No answer names the network, as every other screen does; a refusal
+      // keeps its sentence (web-pro-no-connection-copy.md §5).
+      setState(
+        () => _error = outcome == SalonSwitchOutcome.offline
+            ? kNoConnectionMessage
+            : salonSwitchRefusedMessage,
+      );
+      return;
+    }
+    if (mounted) popOwnRoute(context);
+    router?.go(proLandingRoute(auth, null));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -135,11 +170,7 @@ class _SalonPickerSheetState extends State<_SalonPickerSheet> {
                         (s) => _SalonTile(
                           salon: s,
                           isActive: s.salonId == activeId,
-                          // The answer can outlive the sheet: closed, or gone
-                          // with the session that asked.
-                          onFailed: (msg) {
-                            if (mounted) setState(() => _error = msg);
-                          },
+                          onTap: () => _choose(s.salonId),
                         ),
                       ),
                     ],
@@ -158,14 +189,13 @@ class _SalonTile extends StatelessWidget {
   const _SalonTile({
     required this.salon,
     required this.isActive,
-    required this.onFailed,
+    required this.onTap,
   });
 
   final SalonMembershipInfo salon;
   final bool isActive;
 
-  /// Reports a failed switch up to the sheet, which renders it inline.
-  final ValueChanged<String> onFailed;
+  final VoidCallback onTap;
 
   /// The salon's state, for its own line (B0.18 — salon-go-live-approval
   /// §6.1 « Badge / row line », decision 136 item 8): every row says it, a
@@ -255,33 +285,7 @@ class _SalonTile extends StatelessWidget {
           ? const Icon(Icons.check, color: AppColors.textPrimary)
           : null,
       selected: isActive,
-      onTap: () async {
-        final auth = context.read<ProAuthProvider>();
-        if (isActive) {
-          Navigator.of(context).pop();
-          return;
-        }
-        final router = GoRouter.maybeOf(context);
-        final wasStaff = auth.isStaff;
-        final outcome = await auth.switchSalonOutcome(salon.salonId);
-        if (outcome != SalonSwitchOutcome.switched) {
-          // No answer names the network, as every other screen does; a
-          // refusal keeps its sentence (web-pro-no-connection-copy.md §5).
-          onFailed(
-            outcome == SalonSwitchOutcome.offline
-                ? kNoConnectionMessage
-                : salonSwitchRefusedMessage,
-          );
-          return;
-        }
-        // Closed by hand while the switch was out: the app is in that salon all
-        // the same, and the page under the sheet stays.
-        if (context.mounted) popOwnRoute(context, salon.salonId);
-        // Unless her role there has another shell: whoever opened the sheet
-        // goes to it, but hears of nothing once it is closed
-        // (docs/design/pro-account-scope.md §13.3).
-        if (auth.isStaff != wasStaff) router?.go(proLandingRoute(auth, null));
-      },
+      onTap: onTap,
     );
   }
 }

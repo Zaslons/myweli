@@ -33,7 +33,7 @@ class ProBeforeAfterProvider extends ChangeNotifier implements SalonScoped {
 
   /// The salon whose list this is, once read. **A save sends the WHOLE list**,
   /// so one made from another salon's — or from the empty one a switch leaves
-  /// — would replace the list it names by a single pair. « Annuler » stays
+  /// — would replace the list it names. « Annuler » stays
   /// 10 s on screen and a picker as long as it takes: the salon can change
   /// meanwhile (docs/design/pro-account-scope.md §13.4).
   SalonId? _loadedFor;
@@ -167,6 +167,7 @@ class ProBeforeAfterProvider extends ChangeNotifier implements SalonScoped {
   }
 
   Future<bool> removePair(SalonId providerId, int index) async {
+    if (_loadedFor != providerId) return false;
     final scope = _scope;
     if (index < 0 || index >= _pairs.length) return false;
     final next = [..._pairs]..removeAt(index);

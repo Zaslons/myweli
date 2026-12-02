@@ -73,13 +73,6 @@ class _ProInvitationsScreenState extends State<ProInvitationsScreen> {
     }
   }
 
-  /// Someone else signed in since [asked] was read ([ProAuthProvider.account]):
-  /// the answer is not theirs to hear. Signed out with nobody after her, the
-  /// person who asked is the one looking at the sign-in: she is told
-  /// (docs/design/pro-account-scope.md §13.2).
-  static bool _someoneElse(ProAuthProvider? auth, int? asked) =>
-      auth != null && auth.isAuthenticated && auth.account != asked;
-
   /// A refused accept or decline, in the invitee's words
   /// ([invitationActionError]).
   String _actionError(ProTeamProvider team, String failed) =>
@@ -106,7 +99,7 @@ class _ProInvitationsScreenState extends State<ProInvitationsScreen> {
     // This page may be left meanwhile: she is told all the same, as from the
     // « Accueil » card.
     if (mounted) setState(() => _busyId = null);
-    if (auth?.account != asked) return;
+    if (auth?.someoneElseSince(asked!) ?? false) return;
     AppSnackBar.outcomeOn(
       messenger,
       ok: member != null,
@@ -157,7 +150,7 @@ class _ProInvitationsScreenState extends State<ProInvitationsScreen> {
     // the root messenger onto the sign-in screen; a card gone because it was
     // accepted elsewhere enters that salon, where « Introuvable » would lie.
     setState(() => _leaving = true);
-    if (!await auth.leaveEmptiedRejoin() && !_someoneElse(auth, asked)) {
+    if (!await auth.leaveEmptiedRejoin() && !auth.someoneElseSince(asked)) {
       AppSnackBar.showOn(messenger, error, kind: SnackKind.error);
     }
   }
@@ -175,7 +168,7 @@ class _ProInvitationsScreenState extends State<ProInvitationsScreen> {
     if (!ok) {
       if (_gate && await _leaveIfSignedOut(team, auth!, messenger)) return;
       if (mounted) setState(() => _busyId = null);
-      if (auth?.account != asked) return;
+      if (auth?.someoneElseSince(asked!) ?? false) return;
       AppSnackBar.showOn(
         messenger,
         _actionError(team, invitationDeclineFailedMessage),
@@ -218,7 +211,7 @@ class _ProInvitationsScreenState extends State<ProInvitationsScreen> {
       );
       return true;
     }
-    if (_someoneElse(auth, asked)) return true;
+    if (auth.someoneElseSince(asked)) return true;
     AppSnackBar.showOn(
       messenger,
       'Veuillez vous reconnecter.',
