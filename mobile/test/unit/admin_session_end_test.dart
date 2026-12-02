@@ -204,6 +204,17 @@ void main() {
       await stays();
     });
 
+    test('a request refused although the session was just renewed', () async {
+      server = (req) async => req.url.path == '/admin/auth/refresh'
+          ? json({'accessToken': 'a2', 'refreshToken': 'r2'})
+          : json({'error': 'unauthorized'}, 401);
+      await service.overview();
+      await pumpEventQueue();
+      expect(auth.isAuthenticated, isTrue);
+      expect(auth.sessionExpired, isFalse);
+      expect(await store.read(), contains('r2'));
+    });
+
     test('coming back to a tab still signed in', () async {
       await auth.recheck();
       await stays();
