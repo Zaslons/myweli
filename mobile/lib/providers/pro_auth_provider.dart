@@ -46,6 +46,15 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
   String? get error => _error;
   bool get isAuthenticated => _provider != null;
 
+  /// The account's number: it moves at every change of WHO is signed in
+  /// ([_setProvider]). **Whatever waits — for the server, for the phone's
+  /// storage — takes it before waiting and compares it after, and writes
+  /// nothing once it has moved**: no field, no cached copy, no sign-out, no
+  /// navigation, no question under the next person's name. Salons share
+  /// phones, so one person signing in right after another is the normal case
+  /// (docs/design/pro-account-scope.md §12).
+  int _account = 0;
+
   // ---- Membership (team access R4b) ----------------------------------------
 
   /// The acting membership from GET /me/provider — cached in the persisted
@@ -181,10 +190,14 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
   }
 
   /// One write after the other: each read-modify-writes the same session
-  /// blob, and two in flight at once would lose one of them.
+  /// blob, and two in flight at once would lose one of them. None once the
+  /// account has changed: the blob is the next one's, and so are its writes.
   Future<void> _cacheShape() async {
+    final account = _account;
     await _authService.cacheProviderMembership(_membership);
+    if (account != _account) return;
     await _authService.cacheProviderSalonMarket(_market);
+    if (account != _account) return;
     _keptFacts = _activeSalon == null ? null : SalonFacts.of(_activeSalon!);
     await _authService.cacheProviderSalonFacts(_keptFacts);
   }
@@ -250,24 +263,27 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
   /// state (B0.18).
   Future<void> loadMySalons() async {
     if (_provider == null || _loadingSalons) return;
+    final account = _account;
     _loadingSalons = true;
     final done = Completer<void>();
     _salonsLoad = done.future;
     try {
       final res = await serviceLocator.proService.getMySalons();
-      if (res.success && res.data != null) {
+      if (account == _account && res.success && res.data != null) {
         _salons = res.data!.items;
         notifyListeners();
       }
     } catch (_) {
       /* keep the cached list */
     } finally {
-      _loadingSalons = false;
-      _salonsLoad = null;
       done.complete();
-      if (_salonsAgain) {
-        _salonsAgain = false;
-        unawaited(loadMySalons());
+      if (account == _account) {
+        _loadingSalons = false;
+        _salonsLoad = null;
+        if (_salonsAgain) {
+          _salonsAgain = false;
+          unawaited(loadMySalons());
+        }
       }
     }
   }
@@ -285,12 +301,14 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
   Future<SalonSwitchOutcome> switchSalonOutcome(SalonId salonId) async {
     if (_provider == null) return SalonSwitchOutcome.refused;
     if (salonId == activeSalonId) return SalonSwitchOutcome.switched;
+    final account = _account;
     _isLoading = true;
     notifyListeners();
     try {
       final res = await serviceLocator.proService.getMyProvider(
         salonId: salonId,
       );
+      if (account != _account) return SalonSwitchOutcome.refused;
       if (res.success && res.data != null) {
         // The selection and the salon's shape move together, before any
         // await — a frame between them would see the new salon with the old
@@ -298,7 +316,9 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
         _selectedSalonId = salonId;
         _applyShape(res.data!);
         await _authService.setSelectedProviderSalon(salonId);
+        if (account != _account) return SalonSwitchOutcome.refused;
         await _cacheShape();
+        if (account != _account) return SalonSwitchOutcome.refused;
         ProSalonScope.resetAll();
         return SalonSwitchOutcome.switched;
       }
@@ -315,7 +335,7 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
       // is safe, the selection is only persisted once the probe succeeds.
       return SalonSwitchOutcome.offline;
     } finally {
-      _isLoading = false;
+      if (account == _account) _isLoading = false;
       notifyListeners();
     }
   }
@@ -372,7 +392,8 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
 
   /// The refresh in flight, shared: a second caller joins it rather than
   /// returning early, so [completeRejoin] can wait for one started before the
-  /// accept before it asks again.
+  /// accept before it asks again. Shared by ONE account: the next one's
+  /// starts its own ([_setProvider] drops this one).
   Future<void>? _membershipRefresh;
 
   /// Fetch + cache the membership. On `not_a_member` (revoked — R4a) the
@@ -383,8 +404,9 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
   /// go-live state too ([salonGoLiveState]).
   Future<void> refreshMembership() {
     if (_provider == null) return Future<void>.value();
+    final account = _account;
     return _membershipRefresh ??= _refreshMembership().whenComplete(() {
-      _membershipRefresh = null;
+      if (account == _account) _membershipRefresh = null;
     });
   }
 
@@ -394,31 +416,37 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
   /// card would keep the old state.
   @override
   Future<void> rereadMembership() async {
+    final account = _account;
     final out = _membershipRefresh;
     if (out != null) await out;
-    await refreshMembership();
+    if (account == _account) await refreshMembership();
   }
 
   /// [loadMySalons] AFTER any load already out, for the same reason
   /// ([rereadMembership]): today's guard returns at once while one is out.
   @override
   Future<void> rereadMySalons() async {
+    final account = _account;
     final out = _salonsLoad;
     if (out != null) await out;
-    await loadMySalons();
+    if (account == _account) await loadMySalons();
   }
 
   Future<void> _refreshMembership() async {
+    final account = _account;
     try {
       var res = await serviceLocator.proService.getMyProvider();
+      if (account != _account) return;
       if (!res.success && res.code == 'forbidden' && _selectedSalonId != null) {
         await _clearSalonSelection();
+        if (account != _account) return;
         // The lost salon's stores go with it, whatever the refetch answers
         // (B7.14 — docs/design/pro-app-batch7.md §2.14). Here, not inside
         // `_clearSalonSelection`: the rejoin gate calls that after its
         // awaits, and a reset there would empty the cards it seeded (S9).
         ProSalonScope.resetAll();
         res = await serviceLocator.proService.getMyProvider();
+        if (account != _account) return;
       }
       if (res.success && res.data != null) {
         await _takeShape(res.data!);
@@ -442,21 +470,26 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
   /// or one answered BEFORE the accept, which must not undo it (C2).
   Future<void> checkMembershipAlive() async {
     if (_provider == null || _probing || _rejoinPending || _accepting) return;
+    final account = _account;
     _probing = true;
     var fellBack = false;
     try {
       var res = await serviceLocator.proService.getMyProvider();
+      if (account != _account) return;
       if (!res.success && res.code == 'forbidden' && _selectedSalonId != null) {
         // R6: revoked from the SELECTED salon only — fall back to the
         // default salon and reshape; the session survives.
         await _clearSalonSelection();
+        if (account != _account) return;
         fellBack = true;
         // Whatever the refetch answers (B7.14): a failed one used to keep
         // the lost salon's stores, shown under the default salon's name.
         ProSalonScope.resetAll();
         res = await serviceLocator.proService.getMyProvider();
+        if (account != _account) return;
         if (res.success && res.data != null) {
           await loadMySalons();
+          if (account != _account) return;
         }
       }
       if (res.code == 'not_a_member') {
@@ -469,7 +502,7 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
     } catch (_) {
       /* transient — the next action retries */
     } finally {
-      _probing = false;
+      if (account == _account) _probing = false;
       // The selection fell back and the default salon did not answer: the
       // session now acts in a salon it does not know — the gate must learn
       // it, though nothing else changed on screen.
@@ -547,19 +580,22 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
   /// check, and the banner keeps the name taken by the first.
   Future<void>? _revokedCheck;
 
-  Future<void> _onNotAMember() =>
-      _revokedCheck ??= _decideOnRevoked().whenComplete(() {
-        _revokedCheck = null;
-      });
+  Future<void> _onNotAMember() {
+    final account = _account;
+    return _revokedCheck ??= _decideOnRevoked().whenComplete(() {
+      if (account == _account) _revokedCheck = null;
+    });
+  }
 
   Future<void> _decideOnRevoked() async {
+    final account = _account;
     // Live session only; and while the gate holds it or an accept runs, a
     // not_a_member is the lost salon's, or older than the accept (C2).
     if (_provider == null || _rejoinPending || _accepting) return;
     final notice = salonName;
     final lostSalon = _membership?.salonName;
     final cards = await _invitationsOrNone();
-    if (_provider == null || _rejoinPending || _accepting) return;
+    if (account != _account || _rejoinPending || _accepting) return;
     if (cards.isNotEmpty) {
       await _enterRejoin(cards, notice: notice, lostSalon: lostSalon);
       return;
@@ -568,7 +604,7 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
     // active — the reason it is no longer pending. Ask once more before
     // ending a session that may have a salon after all.
     if (await _membershipCameBack()) return;
-    if (_provider == null || _rejoinPending || _accepting) return;
+    if (account != _account || _rejoinPending || _accepting) return;
     await _signOutRevoked(notice);
   }
 
@@ -585,11 +621,14 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
 
   /// The re-check before a sign-out (§2.4): a 200 means a membership exists
   /// again — the app takes its shape in place, as the R6 fallback does.
+  /// False too once the account it was asked for has changed.
   Future<bool> _membershipCameBack() async {
+    final account = _account;
     try {
       final res = await serviceLocator.proService.getMyProvider();
-      if (!res.success || res.data == null || _provider == null) return false;
+      if (account != _account || !res.success || res.data == null) return false;
       await _takeShape(res.data!);
+      if (account != _account) return false;
       ProSalonScope.resetAll();
       unawaited(loadMySalons());
       notifyListeners();
@@ -613,6 +652,7 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
     required String notice,
     String? lostSalon,
   }) async {
+    final account = _account;
     _rejoinPending = true;
     _rejoinInvitations = List.unmodifiable(cards);
     _rejoinNotice = notice;
@@ -629,12 +669,16 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
     ProSalonScope.resetAll();
     try {
       await _authService.cacheProviderMembership(null);
+      if (account != _account) return;
       await _authService.cacheProviderSalonMarket(null);
+      if (account != _account) return;
       await _authService.cacheProviderSalonFacts(null);
     } catch (_) {
       /* best-effort — the next refresh overwrites it */
     }
+    if (account != _account) return;
     await _clearSalonSelection();
+    if (account != _account) return;
     notifyListeners();
     _router.go('/pro/invitations');
   }
@@ -653,10 +697,11 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
   /// already ended).
   Future<bool> leaveEmptiedRejoin() async {
     if (_provider == null || !_rejoinPending) return false;
+    final account = _account;
     // Taken before anything is nulled (C1).
     final notice = _rejoinNotice ?? salonName;
     final cameBack = await _membershipCameBack();
-    if (_provider == null || !_rejoinPending) return false;
+    if (account != _account || !_rejoinPending) return false;
     if (cameBack) {
       _landInJoinedSalon(staff: isStaff);
       return true;
@@ -678,7 +723,9 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
   /// survenue. Réessayez. »).
   Future<bool> endExpiredRejoin() async {
     if (_provider == null || !_rejoinPending) return true;
+    final account = _account;
     if (await _authService.getCurrentProvider() != null) return false;
+    if (account != _account) return true;
     await logout();
     _router.go('/pro/login');
     return true;
@@ -702,16 +749,17 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
     VoidCallback? onAccepted,
   }) async {
     if (!_rejoinPending || _accepting) return null;
+    final account = _account;
     _accepting = true;
     try {
       final joined = await accept();
       if (joined == null) return null;
-      if (_provider == null || !_rejoinPending) return joined;
+      if (account != _account || !_rejoinPending) return joined;
       onAccepted?.call();
       await completeRejoin(joinedRole: joined.role);
       return joined;
     } finally {
-      _accepting = false;
+      if (account == _account) _accepting = false;
     }
   }
 
@@ -723,8 +771,9 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
   Future<TeamMember?> acceptInvitation(
     Future<TeamMember?> Function() accept,
   ) async {
+    final account = _account;
     final joined = await accept();
-    if (joined != null) {
+    if (joined != null && account == _account) {
       // A load already out keeps its place; this one runs after it.
       if (_loadingSalons) {
         _salonsAgain = true;
@@ -748,10 +797,12 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
   /// that ended meanwhile (a sign-out) stays where its sign-out sent it.
   Future<void> completeRejoin({TeamRole? joinedRole}) async {
     if (_provider == null || !_rejoinPending) return;
+    final account = _account;
     final inFlight = _membershipRefresh;
     if (inFlight != null) await inFlight;
+    if (account != _account) return;
     await refreshMembership();
-    if (_provider == null || !_rejoinPending) return;
+    if (account != _account || !_rejoinPending) return;
     final staff = _membership == null ? joinedRole == TeamRole.staff : isStaff;
     _landInJoinedSalon(staff: staff);
   }
@@ -801,10 +852,34 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
   /// Another account is another salon, or another role in the same one. The
   /// same account (a membership refresh, a salon switch) resets nothing
   /// here; a switch resets the salon stores itself.
+  ///
+  /// It also moves the account number ([_account]), and forgets what the
+  /// session held of the previous account — here rather than at the
+  /// sign-out, which can fail and leave the sign-in on screen all the same:
+  ///
+  /// - its salon, its role there, its choice of salon, its gate;
+  /// - what it still has out: those answers write nothing any more, and the
+  ///   next account's own reads start at once instead of joining them.
   void _setProvider(ProviderUser? next) {
     final changed = next?.id != _provider?.id;
     _provider = next;
     if (!changed) return;
+    _account++;
+    _membership = null;
+    _activeSalon = null;
+    _clearValidation();
+    _market = null;
+    _keptFacts = null;
+    _selectedSalonId = null;
+    _salons = const [];
+    _clearRejoin();
+    _membershipRefresh = null;
+    _loadingSalons = false;
+    _salonsLoad = null;
+    _salonsAgain = false;
+    _probing = false;
+    _revokedCheck = null;
+    _accepting = false;
     _sessionEndedNotice = false;
     ProSalonScope.resetAll();
     AccountScope.resetAll();
@@ -845,24 +920,10 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
     final ended = _endedWhileLeaving;
     _endedWhileLeaving = false;
     if (ended && _provider != null) {
-      _clearSession();
+      _setProvider(null);
       _sessionEndedNotice = true;
       _router.go('/pro/login');
     }
-  }
-
-  /// What a sign-out forgets of the session itself.
-  void _clearSession() {
-    _setProvider(null);
-    _membership = null;
-    _activeSalon = null;
-    _clearValidation();
-    _market = null;
-    _keptFacts = null;
-    _selectedSalonId = null;
-    _salons = const [];
-    _salonsAgain = false;
-    _clearRejoin();
   }
 
   final GoRouter? _routerOverride;
@@ -908,38 +969,53 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
       });
 
   Future<void> _loadCurrentProvider() async {
+    var account = _account;
     _isLoading = true;
     notifyListeners();
 
     try {
-      _setProvider(await _authService.getCurrentProvider());
+      final stored = await _authService.getCurrentProvider();
+      if (account != _account) return;
+      _setProvider(stored);
+      account = _account;
       _error = null;
       if (_provider != null) {
         // Instant shaping from the cached membership + the R6 selection,
         // then a live refresh (which also catches an offline revocation —
         // R4b — and validates the selection, falling back on a 403).
-        _membership = await _authService.getCachedProviderMembership();
+        // One by one: the phone's storage can fail at any of them, and what
+        // was read before it stands.
+        final membership = await _authService.getCachedProviderMembership();
+        if (account != _account) return;
+        _membership = membership;
         // The salon's clock with it — so a refresh that fails below still
         // leaves the salon known (pro-app-salon-not-loaded.md §3.1).
-        _market = await _authService.getCachedProviderSalonMarket();
+        final market = await _authService.getCachedProviderSalonMarket();
+        if (account != _account) return;
+        _market = market;
         // And what « Profil » shows of it, for an offline card (B8.3).
-        _keptFacts = await _authService.getCachedProviderSalonFacts();
-        _selectedSalonId = await _authService.getSelectedProviderSalon();
+        final keptFacts = await _authService.getCachedProviderSalonFacts();
+        if (account != _account) return;
+        _keptFacts = keptFacts;
+        final selected = await _authService.getSelectedProviderSalon();
+        if (account != _account) return;
+        _selectedSalonId = selected;
         _markRestored();
         // The stored shape is read: the first frame may take it now, before
         // the refresh below — the salon's clock included.
         notifyListeners();
         _syncPush();
         await refreshMembership();
+        if (account != _account) return;
         unawaited(loadMySalons());
       }
     } catch (e) {
-      _error = kGenericErrorMessage;
+      if (account == _account) _error = kGenericErrorMessage;
     } finally {
       // Signed out, or the restore itself failed: there is nothing more the
       // stored session can say, so it counts as restored.
       _markRestored();
-      _isLoading = false;
+      if (account == _account) _isLoading = false;
       notifyListeners();
     }
   }
@@ -966,12 +1042,28 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
   List<TeamInvitation> get pendingInvitations => _pendingInvitations;
   bool get hasPendingInvitations => _pendingInvitations.isNotEmpty;
 
+  /// What every way in does once the server signed [user] in: the account,
+  /// its push registration, its salon, « Mes salons ». False when it is no
+  /// longer the one signed in by the time its salon answered — the read ended
+  /// the session (S11), or the person left: whoever is signed in now did not
+  /// come in by this call, and the wait on screen may be theirs.
+  Future<bool> _enter(ProviderUser user) async {
+    _setProvider(user);
+    final account = _account;
+    _syncPush();
+    await refreshMembership();
+    if (account != _account) return false;
+    unawaited(loadMySalons());
+    return true;
+  }
+
   /// Login handling for the three bridged sign-ins: signed in → true;
   /// invitations → false with [pendingInvitations] set (the screen shows
   /// the « Invitations » step); failure → false with error/errorCode.
   /// Signed in but revoked with nothing pending → false with neither: the
   /// refresh ended the session and left [consumeRevokedNotice] (S11).
   Future<bool> _bridgedLogin(Future<ProviderLoginResult> Function() run) async {
+    var mine = true;
     _isLoading = true;
     _error = null;
     _errorCode = null;
@@ -980,13 +1072,7 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
     notifyListeners();
     try {
       final result = await run();
-      if (result.signedIn) {
-        _setProvider(result.provider);
-        _syncPush();
-        await refreshMembership();
-        unawaited(loadMySalons());
-        return _provider != null;
-      }
+      if (result.signedIn) return mine = await _enter(result.provider!);
       if (result.hasInvitations) {
         _pendingInvitations = result.invitations;
         _invitationProof = result.proof;
@@ -1003,7 +1089,7 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
       _error = kGenericErrorMessage;
       return false;
     } finally {
-      _isLoading = false;
+      if (mine) _isLoading = false;
       notifyListeners();
     }
   }
@@ -1013,6 +1099,7 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
   Future<bool> acceptPendingInvitation(String invitationId) async {
     final proof = _invitationProof;
     if (proof == null) return false;
+    var mine = true;
     _isLoading = true;
     _error = null;
     _errorCode = null;
@@ -1023,13 +1110,9 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
         proof,
       );
       if (response.success && response.data != null) {
-        _setProvider(response.data);
         _pendingInvitations = const [];
         _invitationProof = null;
-        _syncPush();
-        await refreshMembership();
-        unawaited(loadMySalons());
-        return _provider != null;
+        return mine = await _enter(response.data!);
       }
       _error = response.error ?? 'Invitation impossible à accepter.';
       _errorCode = response.code;
@@ -1038,7 +1121,7 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
       _error = kGenericErrorMessage;
       return false;
     } finally {
-      _isLoading = false;
+      if (mine) _isLoading = false;
       notifyListeners();
     }
   }
@@ -1180,13 +1263,13 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
   /// last check left; a check replaces it (the 202 bridge's rule).
   ///
   /// Created or signed in: a sign-in's success steps — the sign-in's
-  /// feedback cleared, [_setProvider] (it resets ProSalonScope and
-  /// AccountScope), push, the membership, the salons. A refresh that ended
-  /// the session (S3b) is [ProviderSignUpEnded], not a success.
+  /// feedback cleared, then [_enter]. A refresh that ended the session (S3b)
+  /// is [ProviderSignUpEnded], not a success.
   Future<ProviderSignUpResult> _signUp(
     Future<ProviderSignUpResult> Function() run, {
     bool keepHeld = false,
   }) async {
+    var mine = true;
     _isLoading = true;
     if (!keepHeld) {
       _pendingInvitations = const [];
@@ -1202,11 +1285,8 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
           _errorCode = null;
           _pendingInvitations = const [];
           _invitationProof = null;
-          _setProvider(provider);
-          _syncPush();
-          await refreshMembership();
-          unawaited(loadMySalons());
-          return _provider != null ? result : const ProviderSignUpEnded();
+          mine = await _enter(provider);
+          return mine ? result : const ProviderSignUpEnded();
         case ProviderSignUpInvited(:final invitations, :final proof):
           _error = null;
           _errorCode = null;
@@ -1224,7 +1304,7 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
         stage: ProSignUpStage.register,
       );
     } finally {
-      _isLoading = false;
+      if (mine) _isLoading = false;
       notifyListeners();
     }
   }
@@ -1266,7 +1346,7 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
         /* best-effort */
       }
       await _authService.logoutProvider();
-      _clearSession();
+      _setProvider(null);
       _error = null;
     } catch (e) {
       // Still signed in: the account keeps its salon too.

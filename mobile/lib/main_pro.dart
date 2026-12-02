@@ -178,6 +178,7 @@ PushMessageHandler proPushHandler(
   launchPaths: ProRouter.launchPaths,
   allowedRoutePrefixes: kProRoutePrefixes,
   ensureSalon: auth.switchSalon, // returns true immediately when already there
+  account: () => auth.provider?.id,
   salonSwitchFallbackRoute: '/pro/dashboard',
   // MyWeli's notice switches on its own screen, which says why a switch
   // did not happen (B0.18 decision 136 item 3) — as the feed row.

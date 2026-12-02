@@ -2,8 +2,13 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myweli/core/di/dependency_injection.dart';
+import 'package:myweli/core/utils/salon_id.dart';
 import 'package:myweli/models/api_response.dart';
+import 'package:myweli/models/pro_membership.dart';
 import 'package:myweli/models/provider_user.dart';
+import 'package:myweli/models/salon_facts.dart';
+import 'package:myweli/models/salon_market.dart';
+import 'package:myweli/models/team_member.dart';
 import 'package:myweli/providers/pro_auth_provider.dart';
 import 'package:myweli/services/interfaces/pro_service_interface.dart';
 import 'package:myweli/services/mock/mock_auth_service.dart';
@@ -19,6 +24,27 @@ class _CountingAuth extends MockAuthService {
 
   /// The stored session, when the test wants one.
   ProviderUser? stored;
+
+  /// What it keeps of the salon — and the read of it the phone's storage
+  /// fails at.
+  ProMembership? membership;
+  SalonMarket? market;
+  String? breaksAt;
+
+  T _read<T>(String what, T value) =>
+      what == breaksAt ? throw StateError('keystore') : value;
+
+  @override
+  Future<ProMembership?> getCachedProviderMembership() async =>
+      _read('membership', membership);
+  @override
+  Future<SalonMarket?> getCachedProviderSalonMarket() async =>
+      _read('market', market);
+  @override
+  Future<SalonFacts?> getCachedProviderSalonFacts() async =>
+      _read('facts', null);
+  @override
+  Future<SalonId?> getSelectedProviderSalon() async => _read('selection', null);
 
   @override
   Future<ProviderUser?> getCurrentProvider() async {
@@ -48,7 +74,10 @@ void main() {
   setUp(() {
     counting
       ..loads = 0
-      ..stored = null;
+      ..stored = null
+      ..membership = null
+      ..market = null
+      ..breaksAt = null;
   });
 
   test(
@@ -107,6 +136,40 @@ void main() {
       expect(auth.isAuthenticated, isTrue, reason: 'a failed refresh keeps it');
     },
   );
+
+  // A Collaborateur whose phone fails at one of the reads opens on her own
+  // shell all the same: the role alone decides which.
+  for (final (breaksAt, known) in [
+    ('market', false),
+    ('facts', true),
+    ('selection', true),
+  ]) {
+    test('a stored session whose $breaksAt cannot be read keeps what was read '
+        'before it', () async {
+      counting
+        ..stored = ProviderUser(
+          id: 'acct_1',
+          phoneNumber: '',
+          businessName: '',
+          businessType: BusinessType.other,
+          createdAt: DateTime.utc(2026),
+        )
+        ..membership = const ProMembership(
+          role: TeamRole.staff,
+          capabilities: {},
+          salonId: SalonId('provider1'),
+          salonName: 'Salon Excellence',
+        )
+        ..market = const SalonMarket(salonId: SalonId('provider1'))
+        ..breaksAt = breaksAt;
+
+      final auth = ProAuthProvider();
+      await auth.ready;
+
+      expect(auth.isStaff, isTrue);
+      expect(auth.salonKnown, known);
+    });
+  }
 
   test('restored lands for a signed-out start too', () async {
     final auth = ProAuthProvider();
