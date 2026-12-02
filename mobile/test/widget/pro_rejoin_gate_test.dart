@@ -8,15 +8,18 @@ import 'package:myweli/core/access/pro_access_guard.dart';
 import 'package:myweli/core/access/pro_salon_scope.dart';
 import 'package:myweli/core/di/dependency_injection.dart';
 import 'package:myweli/core/push/push_registration.dart';
+import 'package:myweli/core/utils/salon_id.dart';
 import 'package:myweli/core/utils/team_error_messages.dart';
 import 'package:myweli/models/api_response.dart';
 import 'package:myweli/models/pro_membership.dart';
+import 'package:myweli/models/provider_user.dart';
 import 'package:myweli/models/team_member.dart';
 import 'package:myweli/providers/pro_auth_provider.dart';
 import 'package:myweli/providers/pro_team_provider.dart';
 import 'package:myweli/screens/provider/auth/pro_login_screen.dart';
 import 'package:myweli/screens/provider/team/pro_invitations_screen.dart';
 import 'package:myweli/services/api/api_errors.dart';
+import 'package:myweli/services/interfaces/pro_service_interface.dart';
 import 'package:myweli/services/mock/mock_auth_service.dart';
 import 'package:myweli/services/mock/mock_data.dart';
 import 'package:myweli/services/mock/mock_device_registration_service.dart';
@@ -40,13 +43,14 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final team = _GateTeam();
   final storage = _HeldAuth();
+  final probe = _HeldPro();
 
   setUpAll(() async {
     await initializeDateFormatting('fr_FR', null);
     await loadRealFonts(); // the 200% check measures text
     SharedPreferences.setMockInitialValues({});
     serviceLocator.authService = storage;
-    serviceLocator.proService = MockProService();
+    serviceLocator.proService = probe;
     serviceLocator.proTeamService = team;
     serviceLocator.proPushRegistration = PushRegistration(
       push: MockPushNotificationService(),
@@ -59,7 +63,10 @@ void main() {
     team.acceptAnswer = null;
     team.declineAnswer = null;
     team.holdAccept = null;
-    storage.holdMembershipClear = null;
+    storage
+      ..holdMembershipClear = null
+      ..holdCurrent = null;
+    probe.hold = null;
     // The stores of earlier tests are disposed; a reset must not reach them.
     ProSalonScope.clear();
     await serviceLocator.authService.logoutProvider();
@@ -416,6 +423,73 @@ void main() {
     expect(auth.isAuthenticated, isFalse);
   });
 
+  // ---- The answer that comes back to somebody else --------------------------
+  // docs/design/pro-account-scope.md §13: the session ends under the gate (the
+  // server refuses it), and the next person signs in on the salon's phone
+  // before what the gate asked is answered. Each case holds another wait.
+  for (final (name, script, hold) in [
+    (
+      '« Rejoindre », accepted',
+      (WidgetTester t) async {},
+      () => team.holdAccept = Completer<void>(),
+    ),
+    (
+      '« Rejoindre » on a card that expired: the last look before the way out',
+      (WidgetTester t) async => expireInvitations(),
+      () => probe.hold = Completer<void>(),
+    ),
+    (
+      '« Rejoindre » on a dead session: the look at what is stored',
+      (WidgetTester t) async {
+        team.acceptAnswer = ApiResponse.error(
+          'Non connecté',
+          code: 'unauthorized',
+        );
+        // What a refused refresh does: the STORED session is cleared.
+        await t.runAsync(serviceLocator.authService.logoutProvider);
+      },
+      () => storage.holdCurrent = Completer<void>(),
+    ),
+  ]) {
+    testWidgets('$name, answered to the next person: not a word', (
+      tester,
+    ) async {
+      await reachGate(tester);
+      final auth = sessionOf(tester, find.byType(ProInvitationsScreen));
+      await script(tester);
+      final answer = hold();
+      await tester.tap(find.text('Rejoindre'));
+      await settle(tester, steps: 3);
+
+      unawaited(auth.signOutRevoked());
+      await settle(tester, steps: 3);
+      expect(auth.isAuthenticated, isFalse, reason: 'the scenario');
+      unawaited(
+        auth
+            .requestEmailOtp('jean@salon-excellence.test')
+            .then(
+              (_) => auth.verifyEmailOtp(
+                'jean@salon-excellence.test',
+                MockAuthService.demoOtp,
+              ),
+            ),
+      );
+      await settle(tester, steps: 6);
+      expect(
+        auth.provider?.email,
+        'jean@salon-excellence.test',
+        reason: 'the scenario',
+      );
+      expect(find.byType(SnackBar), findsNothing, reason: 'the scenario');
+
+      answer.complete();
+      await settle(tester, steps: 4);
+
+      expect(find.byType(SnackBar), findsNothing);
+      expect(auth.provider?.email, 'jean@salon-excellence.test');
+    });
+  }
+
   // ---- Review finding 5: a session that died under the gate ----------------
 
   for (final (label, script) in <(String, void Function(_GateTeam))>[
@@ -723,6 +797,18 @@ class _GateTeam extends MockProTeamService {
 class _HeldAuth extends MockAuthService {
   Completer<void>? holdMembershipClear;
 
+  /// The NEXT look at the stored account — that one only.
+  Completer<void>? holdCurrent;
+
+  @override
+  Future<ProviderUser?> getCurrentProvider() async {
+    final held = holdCurrent;
+    holdCurrent = null;
+    final answer = await super.getCurrentProvider();
+    if (held != null) await held.future;
+    return answer;
+  }
+
   @override
   Future<void> cacheProviderMembership(ProMembership? membership) async {
     final hold = holdMembershipClear;
@@ -731,5 +817,20 @@ class _HeldAuth extends MockAuthService {
       await hold.future;
     }
     return super.cacheProviderMembership(membership);
+  }
+}
+
+/// GET /me/provider, whose NEXT answer a test can hold — that one only: the
+/// next person asks for theirs meanwhile.
+class _HeldPro extends MockProService {
+  Completer<void>? hold;
+
+  @override
+  Future<ApiResponse<MyProviderInfo>> getMyProvider({SalonId? salonId}) async {
+    final held = hold;
+    hold = null;
+    final answer = await super.getMyProvider(salonId: salonId);
+    if (held != null) await held.future;
+    return answer;
   }
 }

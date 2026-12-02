@@ -520,6 +520,39 @@ void main() {
       expect(seen, ['Bearer access-1']);
     });
 
+    // MyWeli Pro, the phone a salon shares (docs/design/pro-account-scope.md
+    // §13.1): « Supprimer mon compte », then « Déconnexion » while the server
+    // still works on it. The 204 forgot whichever session was stored by then.
+    test('an account deleted late does not take the next person’s session '
+        'with it', () async {
+      final store = await _storeOf(_proSession);
+      final answer = Completer<http.Response>();
+      final client = MockClient(
+        (req) => req.method == 'DELETE'
+            ? answer.future
+            : Future.value(http.Response('', 204)),
+      );
+      final pro = ApiProService(
+        client: client,
+        baseUrl: 'http://x',
+        providerSessionStore: store,
+      );
+      final auth = ApiAuthService(
+        client: client,
+        baseUrl: 'http://x',
+        providerSessionStore: store,
+      );
+      final deletion = pro.deleteProviderAccount();
+      await pumpEventQueue();
+
+      await auth.logoutProvider();
+      await store.save(nextPerson);
+      answer.complete(http.Response('', 204));
+
+      expect((await deletion).success, isTrue, reason: 'it WAS deleted');
+      expect(await store.read(), nextPerson);
+    });
+
     test('a profile edit is not written over the next person', () async {
       final store = await _storeOf(_clientSession);
       final answer = Completer<http.Response>();
