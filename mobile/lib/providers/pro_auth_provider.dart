@@ -853,14 +853,26 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
   /// same account (a membership refresh, a salon switch) resets nothing
   /// here; a switch resets the salon stores itself.
   ///
-  /// It also moves the account number ([_account]) and drops what the
-  /// previous account still has out: those answers write nothing any more,
-  /// and the next account's own reads start at once instead of joining them.
+  /// It also moves the account number ([_account]), and forgets what the
+  /// session held of the previous account — here rather than at the
+  /// sign-out, which can fail and leave the sign-in on screen all the same:
+  ///
+  /// - its salon, its role there, its choice of salon, its gate;
+  /// - what it still has out: those answers write nothing any more, and the
+  ///   next account's own reads start at once instead of joining them.
   void _setProvider(ProviderUser? next) {
     final changed = next?.id != _provider?.id;
     _provider = next;
     if (!changed) return;
     _account++;
+    _membership = null;
+    _activeSalon = null;
+    _clearValidation();
+    _market = null;
+    _keptFacts = null;
+    _selectedSalonId = null;
+    _salons = const [];
+    _clearRejoin();
     _membershipRefresh = null;
     _loadingSalons = false;
     _salonsLoad = null;
@@ -908,23 +920,10 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
     final ended = _endedWhileLeaving;
     _endedWhileLeaving = false;
     if (ended && _provider != null) {
-      _clearSession();
+      _setProvider(null);
       _sessionEndedNotice = true;
       _router.go('/pro/login');
     }
-  }
-
-  /// What a sign-out forgets of the session itself.
-  void _clearSession() {
-    _setProvider(null);
-    _membership = null;
-    _activeSalon = null;
-    _clearValidation();
-    _market = null;
-    _keptFacts = null;
-    _selectedSalonId = null;
-    _salons = const [];
-    _clearRejoin();
   }
 
   final GoRouter? _routerOverride;
@@ -984,17 +983,22 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
         // Instant shaping from the cached membership + the R6 selection,
         // then a live refresh (which also catches an offline revocation —
         // R4b — and validates the selection, falling back on a 403).
+        // One by one: the phone's storage can fail at any of them, and what
+        // was read before it stands.
         final membership = await _authService.getCachedProviderMembership();
+        if (account != _account) return;
+        _membership = membership;
         // The salon's clock with it — so a refresh that fails below still
         // leaves the salon known (pro-app-salon-not-loaded.md §3.1).
         final market = await _authService.getCachedProviderSalonMarket();
+        if (account != _account) return;
+        _market = market;
         // And what « Profil » shows of it, for an offline card (B8.3).
         final keptFacts = await _authService.getCachedProviderSalonFacts();
+        if (account != _account) return;
+        _keptFacts = keptFacts;
         final selected = await _authService.getSelectedProviderSalon();
         if (account != _account) return;
-        _membership = membership;
-        _market = market;
-        _keptFacts = keptFacts;
         _selectedSalonId = selected;
         _markRestored();
         // The stored shape is read: the first frame may take it now, before
@@ -1342,7 +1346,7 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
         /* best-effort */
       }
       await _authService.logoutProvider();
-      _clearSession();
+      _setProvider(null);
       _error = null;
     } catch (e) {
       // Still signed in: the account keeps its salon too.

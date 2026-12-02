@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
@@ -10,6 +10,7 @@ import 'package:myweli/core/access/pro_salon_scope.dart';
 import 'package:myweli/core/di/dependency_injection.dart';
 import 'package:myweli/core/push/push_registration.dart';
 import 'package:myweli/core/utils/salon_id.dart';
+import 'package:myweli/main_pro.dart' show proPushHandler;
 import 'package:myweli/models/api_response.dart';
 import 'package:myweli/models/pro_membership.dart';
 import 'package:myweli/models/pro_sign_up_fields.dart';
@@ -243,8 +244,14 @@ class _Auth extends Mock implements AuthServiceInterface {
     return ProviderSignUpCreated(next);
   }
 
+  /// The phone's storage will not forget the session: the sign-out fails.
+  bool keepsSession = false;
+
   @override
-  Future<void> logoutProvider() async => signedIn = null;
+  Future<void> logoutProvider() async {
+    if (keepsSession) throw StateError('keystore');
+    signedIn = null;
+  }
 
   Future<void> _keep(String op, void Function() write) async {
     world.written.add('${world.who}: $op');
@@ -395,7 +402,7 @@ List<_Case> _reads(
     me: () => [_revoked],
     cards: () => [_card(_salonA2)],
   ),
-  _Case('$name, unreadable', start, held: 'awa: me', me: () => [null]),
+
   _Case(
     '$name, the salon switched to refused',
     start,
@@ -418,7 +425,8 @@ List<_Case> _reads(
     me: () => [_forbidden, _in(_salonA)],
     elsewhere: true,
   ),
-  for (final kept in ['membership', 'market', 'facts'])
+  // Not the facts: nothing is written after them.
+  for (final kept in ['membership', 'market'])
     _Case(
       '$name, the answer being kept ($kept)',
       start,
@@ -473,6 +481,12 @@ List<_Case> _reads(
 final _cases = [
   ..._reads('the shared read', (pro, _) => pro.refreshMembership()),
   ..._reads('the 403 guard', (pro, _) => pro.checkMembershipAlive()),
+  _Case(
+    'the shared read, unreadable',
+    (pro, _) => pro.refreshMembership(),
+    held: 'awa: me',
+    me: () => [null],
+  ),
   _Case(
     'the 403 guard, « Mes salons » after a fallback',
     (pro, _) => pro.checkMembershipAlive(),
@@ -640,7 +654,9 @@ void main() {
   });
 
   setUp(() {
-    auth.signedIn = null;
+    auth
+      ..signedIn = null
+      ..keepsSession = false;
     world = _World(auth);
     auth.world = world;
     pro.world = world;
@@ -657,6 +673,10 @@ void main() {
       initialLocation: '/pro/start',
       routes: [
         GoRoute(path: '/pro/:page', builder: (_, _) => const SizedBox()),
+        GoRoute(
+          path: '/pro/appointment/:id',
+          builder: (_, _) => const SizedBox(),
+        ),
       ],
     );
   });
@@ -1059,6 +1079,120 @@ void main() {
       await asked;
 
       expect(pro.membership?.salonId, _salonA);
+    });
+  });
+
+  // The sign-out's button goes to the sign-in whatever the sign-out answered,
+  // so the next person can come in over an account that never left.
+  group('a sign-out that failed, and Binta signs in over Awa:', () {
+    test('nothing of Awa\'s salon is hers', () async {
+      final pro = await start();
+      await signInAtOnce(pro, _awa);
+      world.me['awa'] = [_in(_salonA2)];
+      expect(await pro.switchSalon(_salonA2), isTrue);
+      auth.keepsSession = true;
+      await pro.logout();
+      expect(pro.provider, _awa, reason: 'the scenario');
+      final bintas = world.hold('binta: me');
+
+      final signingIn = signIn(pro, _binta);
+      await bintas.reached;
+
+      expect(pro.membership, isNull);
+      expect(pro.activeSalon, isNull);
+      expect(pro.salonKnown, isFalse);
+      expect(pro.salonFacts, isNull);
+      expect(pro.salonGoLiveState, isNull);
+      expect(pro.selectedSalonId, isNull);
+      expect(pro.salons, isEmpty);
+      bintas.release();
+      expect(await signingIn, isTrue);
+      expect(pro.activeSalonId, _salonB);
+    });
+
+    test('nor her « Invitations »', () async {
+      final pro = await awaAt(_gateCase);
+      auth.keepsSession = true;
+      await pro.logout();
+      expect(pro.rejoinPending, isTrue, reason: 'the scenario');
+
+      await signInAtOnce(pro, _binta);
+
+      expect(pro.rejoinPending, isFalse);
+      expect(pro.rejoinInvitations, isEmpty);
+      expect(pro.rejoinRevokedSalon, isNull);
+    });
+  });
+
+  // A salon push switches salon first (R6), and asks the server for it.
+  group('a notification Awa tapped, her salon\'s answer still out:', () {
+    List<String> pages() => [
+      for (final m in router.routerDelegate.currentConfiguration.matches)
+        m.matchedLocation,
+    ];
+
+    /// On « Accueil », the app's router on screen and the app's own handler.
+    Future<(ProAuthProvider, Future<void> Function())> awaHome(
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      final pro = (await tester.runAsync(start))!;
+      await tester.runAsync(() => signInAtOnce(pro, _awa));
+      router.go('/pro/dashboard');
+      await tester.pumpAndSettle();
+      final handler = proPushHandler(pro, router: router);
+      return (
+        pro,
+        () => handler.handleData({
+          'providerId': _salonA2.toString(),
+          'route': '/pro/appointment/a1?salon=$_salonA2',
+        }),
+      );
+    }
+
+    for (final (what, answer) in [
+      ('taken', _in(_salonA2)),
+      ('refused', _forbidden),
+    ]) {
+      for (final next in [null, _binta]) {
+        testWidgets('$what, ${next?.id ?? 'nobody'} signed in after her — it '
+            'opens nothing', (tester) async {
+          final (pro, tap) = await awaHome(tester);
+          world.me['awa'] = [answer];
+          final awas = world.hold('awa: me');
+          late Future<void> tapped;
+          await tester.runAsync(() async {
+            tapped = tap();
+            await awas.reached;
+            await pro.logout();
+            router.go('/pro/login');
+            if (next == null) return;
+            await signInAtOnce(pro, next);
+            router.go('/pro/staff');
+          });
+          await tester.pumpAndSettle();
+          final before = pages();
+
+          await tester.runAsync(() async {
+            awas.release();
+            await tapped;
+          });
+          await tester.pumpAndSettle();
+
+          expect(before, [next == null ? '/pro/login' : '/pro/staff']);
+          expect(pages(), before);
+        });
+      }
+    }
+
+    testWidgets('CONTROL — she is still there: it opens', (tester) async {
+      final (_, tap) = await awaHome(tester);
+      world.me['awa'] = [_in(_salonA2)];
+
+      await tester.runAsync(tap);
+      await tester.pumpAndSettle();
+
+      expect(pages(), ['/pro/dashboard', '/pro/appointment/a1']);
     });
   });
 

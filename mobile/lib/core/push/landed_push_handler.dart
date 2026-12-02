@@ -32,6 +32,7 @@ PushMessageHandler landedPushHandler({
   required Set<String> launchPaths,
   required List<String> allowedRoutePrefixes,
   Future<bool> Function(SalonId providerId)? ensureSalon,
+  Object? Function()? account,
   String? salonSwitchFallbackRoute,
   bool Function(String route, SalonId providerId)? routeSwitchesSalon,
 }) {
@@ -54,6 +55,7 @@ PushMessageHandler landedPushHandler({
     allowedRoutePrefixes: allowedRoutePrefixes,
     isAuthenticated: ready,
     ensureSalon: ensureSalon,
+    account: account,
     salonSwitchFallbackRoute: salonSwitchFallbackRoute,
     routeSwitchesSalon: routeSwitchesSalon,
   );
