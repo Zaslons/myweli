@@ -628,6 +628,17 @@ void main() {
           refused: 'Refusé par le serveur',
         ),
         (
+          name: 'Équipe › Renvoyer l’invitation',
+          screen: const TeamScreen(),
+          ask: (t) async {
+            await t.tap(drawnEmail(_pending));
+            await settleMocks(t);
+            await t.tap(find.textContaining('Renvoyer l’invitation'));
+          },
+          done: 'Invitation renvoyée.',
+          refused: 'Refusé par le serveur',
+        ),
+        (
           name: 'Équipe › Révoquer l’accès',
           screen: const TeamScreen(),
           ask: (t) async {
