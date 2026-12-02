@@ -41,6 +41,7 @@ import 'package:myweli/services/mock/mock_data.dart';
 const _salonA = SalonId('salon-a');
 const _salonA2 = SalonId('salon-a2');
 const _salonB = SalonId('salon-b');
+const _salonB2 = SalonId('salon-b2');
 
 ProviderUser _person(String id) => ProviderUser(
   id: id,
@@ -336,8 +337,9 @@ class _SalonStore implements SalonScoped {
 /// What happened on the phone before the late answer lands.
 enum _Then {
   nobody('nobody signed in after her'),
-  signedIn('Binta is signed in'),
-  signingIn('Binta is signing in, her own read still out');
+  signedIn('Binta is signed in, in the other of her salons'),
+  signingIn('Binta is signing in, her own read still out'),
+  onGate('Binta is held on « Invitations » herself');
 
   const _Then(this.label);
   final String label;
@@ -672,14 +674,33 @@ void main() {
     return pro.signInWithGoogle();
   }
 
-  /// [signIn], at once: it waits for nobody else's answer.
-  Future<void> signInAtOnce(ProAuthProvider pro, ProviderUser who) async {
+  /// [signIn], at once: it waits for nobody else's answer, and asks what a
+  /// sign-in asks.
+  Future<void> signInAtOnce(
+    ProAuthProvider pro,
+    ProviderUser who, {
+    List<String> asking = const ['me', 'salons'],
+  }) async {
+    final before = world.asked.length;
     final ok = await signIn(pro, who).timeout(
       const Duration(seconds: 2),
       onTimeout: () => fail('${who.id}\'s sign-in waits for another\'s answer'),
     );
     expect(ok, isTrue, reason: '${who.id} signs in');
     await pumpEventQueue();
+    expect(world.asked.sublist(before), [
+      for (final a in asking) '${who.id}: $a',
+    ]);
+  }
+
+  /// A former member of a salon that invited her again (the rejoin gate).
+  Future<void> signInOnGate(ProAuthProvider pro, ProviderUser who) async {
+    world
+      ..me[who.id] = [_revoked]
+      ..cards[who.id] = [_card(_salonB)];
+    await signInAtOnce(pro, who, asking: ['me', 'cards', 'salons']);
+    expect(pro.rejoinPending, isTrue, reason: '${who.id}\'s gate');
+    expect(pro.rejoinInvitations.single.providerId, _salonB);
   }
 
   /// All there is to see of the session, on the screen and on the phone —
@@ -763,11 +784,15 @@ void main() {
                 break;
               case _Then.signedIn:
                 await signInAtOnce(pro, _binta);
+                world.me['binta'] = [_in(_salonB2)];
+                expect(await pro.switchSalon(_salonB2), isTrue);
                 router.go('/pro/dashboard');
               case _Then.signingIn:
                 bintas = world.hold('binta: me');
                 signingIn = signIn(pro, _binta);
                 await bintas.reached;
+              case _Then.onGate:
+                await signInOnGate(pro, _binta);
             }
             final before = picture(pro);
 
@@ -801,11 +826,8 @@ void main() {
       final asked = pro.refreshMembership();
       await awas.reached;
       await pro.logout();
-      world.asked.clear();
-
       await signInAtOnce(pro, _binta);
 
-      expect(world.asked, ['binta: me', 'binta: salons']);
       expect(pro.activeSalonId, _salonB);
       expect(pro.salonTimezone, 'Africa/Libreville');
       expect(pro.salonLoading, isFalse);
@@ -856,14 +878,9 @@ void main() {
       final asked = pro.refreshMembership();
       await awas.reached;
       await pro.logout();
-      world
-        ..me['binta'] = [_revoked]
-        ..cards['binta'] = [_card(_salonB)];
 
-      await signInAtOnce(pro, _binta);
+      await signInOnGate(pro, _binta);
 
-      expect(pro.rejoinPending, isTrue);
-      expect(pro.rejoinInvitations.single.providerId, _salonB);
       awas.release();
       await asked;
     });
@@ -880,13 +897,9 @@ void main() {
       });
       await awas.reached;
       await pro.logout();
-      world
-        ..me['binta'] = [_revoked]
-        ..cards['binta'] = [_card(_salonB)];
 
-      await signInAtOnce(pro, _binta);
+      await signInOnGate(pro, _binta);
 
-      expect(pro.rejoinPending, isTrue);
       awas.release();
       await asked;
     });
@@ -902,10 +915,7 @@ void main() {
       }, onAccepted: () => entering = true);
       await awas.reached;
       await pro.logout();
-      world
-        ..me['binta'] = [_revoked]
-        ..cards['binta'] = [_card(_salonB)];
-      await signInAtOnce(pro, _binta);
+      await signInOnGate(pro, _binta);
       final bintas = world.hold('binta accepts');
       final hers = pro.acceptRejoin(() async {
         await world.pass('binta accepts');
@@ -929,6 +939,110 @@ void main() {
       bintas.release();
       await hers;
     });
+
+    // The other way round: Awa's late answer ends hers, not the one Binta has
+    // out — two at once is what each of these is there to prevent.
+    test(
+      'her 403 is looked into once, Awa\'s guard ending meanwhile',
+      () async {
+        final pro = await start();
+        await signInAtOnce(pro, _awa);
+        final awas = world.hold('awa: me');
+        final asked = pro.checkMembershipAlive();
+        await awas.reached;
+        await pro.logout();
+        await signInAtOnce(pro, _binta);
+        final bintas = world.hold('binta: me');
+        final hers = pro.checkMembershipAlive();
+        await bintas.reached;
+        final before = [...world.asked];
+
+        awas.release();
+        await asked;
+        await pro.checkMembershipAlive();
+
+        expect(world.asked, before);
+        bintas.release();
+        await hers;
+      },
+    );
+
+    test(
+      '« Mes salons » is asked once, Awa\'s load ending meanwhile',
+      () async {
+        final pro = await start();
+        await signInAtOnce(pro, _awa);
+        final awas = world.hold('awa: salons');
+        final asked = pro.loadMySalons();
+        await awas.reached;
+        await pro.logout();
+        await signInAtOnce(pro, _binta);
+        final bintas = world.hold('binta: salons');
+        final hers = pro.loadMySalons();
+        await bintas.reached;
+        final before = [...world.asked];
+
+        awas.release();
+        await asked;
+        await pro.loadMySalons();
+
+        expect(world.asked, before);
+        bintas.release();
+        await hers;
+      },
+    );
+
+    test('her « plus membre » is decided once, Awa\'s decision ending '
+        'meanwhile', () async {
+      final pro = await start();
+      await signInAtOnce(pro, _awa);
+      world.me['awa'] = [_revoked];
+      final awas = world.hold('awa: cards');
+      final asked = pro.refreshMembership();
+      await awas.reached;
+      await pro.logout();
+      await signInAtOnce(pro, _binta);
+      world.me['binta'] = [_revoked];
+      final bintas = world.hold('binta: cards');
+      final hers = pro.checkMembershipAlive();
+      await bintas.reached;
+
+      awas.release();
+      await asked;
+      final again = pro.refreshMembership();
+      await pumpEventQueue();
+
+      expect(world.asked.where((a) => a == 'binta: cards'), hasLength(1));
+      bintas.release();
+      await hers;
+      await again;
+    });
+
+    test(
+      'her « Mes salons » after a submit waits for no load of Awa\'s',
+      () async {
+        final pro = await start();
+        await signInAtOnce(pro, _awa);
+        final awas = world.hold('awa: salons');
+        final asked = pro.loadMySalons();
+        await awas.reached;
+        await pro.logout();
+        final bintas = world.hold('binta: me');
+        final signingIn = signIn(pro, _binta);
+        await bintas.reached;
+
+        await pro.rereadMySalons().timeout(
+          const Duration(seconds: 2),
+          onTimeout: () => fail('it waits for Awa\'s'),
+        );
+
+        expect([for (final s in pro.salons) s.salonId], [_salonB]);
+        bintas.release();
+        await signingIn;
+        awas.release();
+        await asked;
+      },
+    );
 
     test('Awa herself, signed in again, gets a read of her own', () async {
       final pro = await start();
@@ -985,6 +1099,7 @@ void main() {
           _Hold? bintas;
           Future<bool>? signingIn;
           if (then == _Then.signedIn) await signInAtOnce(pro, _binta);
+          if (then == _Then.onGate) await signInOnGate(pro, _binta);
           if (then == _Then.signingIn) {
             bintas = world.hold('binta: me');
             signingIn = signIn(pro, _binta);

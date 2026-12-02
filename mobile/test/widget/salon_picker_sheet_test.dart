@@ -304,15 +304,20 @@ void main() {
       'breaks nothing', (tester) async {
     final auth = await signInOwner(tester);
     await pumpPicker(tester, auth);
+    // The list the sheet opens on, landed: the refused switch then asks for
+    // its own, and that is what is still out when the sheet closes.
+    await drain(tester);
     pro.fault = _Fault.refused;
 
     await tester.tap(find.text('Beauté Divine'));
     await tester.tap(find.byTooltip('Fermer'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('Mes salons'), findsNothing, reason: 'the sheet is gone');
+    expect(auth.isLoading, isTrue, reason: 'the switch is still out');
     await drain(tester);
 
-    expect(find.text('Mes salons'), findsNothing);
-    expect(auth.isLoading, isFalse, reason: 'the switch has answered');
+    expect(auth.isLoading, isFalse, reason: 'it has answered');
     expect(tester.takeException(), isNull);
   });
 
