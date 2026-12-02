@@ -88,6 +88,7 @@ class PushMessageHandler {
     required this.navigate,
     required this.allowedRoutePrefixes,
     this.ensureSalon,
+    this.account,
     this.isAuthenticated,
     this.salonSwitchFallbackRoute,
     this.routeSwitchesSalon,
@@ -110,6 +111,12 @@ class PushMessageHandler {
   /// Pro only: make [providerId] the active salon. Returns false when the
   /// account can't act on it (revoked, unknown).
   final Future<bool> Function(SalonId providerId)? ensureSalon;
+
+  /// Pro only: who is signed in. [ensureSalon] asks the server, and the
+  /// person can be gone by the time it answers — signed out, the next one
+  /// signed in: the tap was not theirs, so it then goes nowhere, not even to
+  /// [salonSwitchFallbackRoute] (docs/design/pro-account-scope.md §12).
+  final Object? Function()? account;
 
   /// Null → treat as authenticated (the consumer app before session restore
   /// passes a real predicate; tests may omit it).
@@ -156,7 +163,9 @@ class PushMessageHandler {
           providerId != null &&
           (routeSwitchesSalon?.call(route, providerId) ?? false);
       if (providerId != null && switcher != null && !switchesItself) {
+        final asked = account?.call();
         final ok = await switcher(providerId);
+        if (account?.call() != asked) return;
         if (!ok) {
           final fallback = salonSwitchFallbackRoute;
           if (fallback != null) await navigate(fallback);

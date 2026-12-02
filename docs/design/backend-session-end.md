@@ -685,9 +685,6 @@ MyWeli Pro share the code. Nothing here reaches a phone before the next builds.
 - **The app killed while a sign-out waits** (up to 5 s for the notifications, then 5 s for the logout)
   opens signed in again: §3.7's order tells the server before the phone forgets. If the server had already
   ended the session, the access token still works for 15 minutes at most.
-- **MyWeli Pro's shared read of the salon** (`ProAuthProvider.refreshMembership`) checks no such count. A
-  person who signs in while the previous one's read is still out can join it and take its salon, until
-  the next read; the server refuses what is not theirs. It predates F3 and is its own task.
 - **Installed builds** keep today's behaviour until they update: a sign-out that tells the server nothing,
   and a session ended by a 429 or a 5xx. Nothing on the server depends on them changing.
 - **Not read:** a real phone against the production server. It is the owner's device pass of the next
@@ -709,8 +706,9 @@ nothing.
   the lost booking, and a refusal that did not count as an ending.
 - **Also taken:** the phone step's « Fermer », « Profil » left meanwhile, one sign-out at a time in Pro, a
   « Pas de connexion » that could no longer be true, and two assertions that could not fail.
-- **Not taken, stated in §16.4:** the app killed mid sign-out, and Pro's shared read of the salon. The web
-  storage's own order (its writes wait for an encryption, its erasures do not) is for the console's PR.
+- **Not taken:** the app killed mid sign-out, stated in §16.4, and Pro's shared read of the salon, fixed
+  since in its own PR ([pro-account-scope.md](pro-account-scope.md) §12). The web storage's own order (its
+  writes wait for an encryption, its erasures do not) is for the console's PR.
 
 ## 17. As built — the admin console (2026-12-02)
 
