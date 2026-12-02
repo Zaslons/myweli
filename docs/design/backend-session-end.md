@@ -559,13 +559,18 @@ Branch `feat/f3-web-logout`, from `main` `54e860f5`, on the owner's « Yes, buil
 ### 15.3 Tests, each watched red
 
 - `web/tests/session-end-bff.test.ts`, 54 tests on the routes themselves, client and Pro.
-- `web/tests/e2e/session-end.spec.ts`, 8 tests in a real browser: the sign-out reaches the API and
+- `web/tests/e2e/session-end.spec.ts`, 10 tests in a real browser: the sign-out reaches the API and
   empties the jar; a page on another port of the same host (the same **site**, so its POST carries the
-  cookies, which the test reads) gets a 403 and the session lives; a refused refresh empties the jar; a
-  429 keeps it, and « Réessayer » brings the page back.
-- **The control:** on `main`'s code, all 8 browser tests fail.
+  cookies, which the test reads) gets a 403 and the session lives, and so does a page of another site
+  (no cookie goes); a refused refresh empties the jar; a 429 keeps it, and « Réessayer » brings the page
+  back.
+- **The control:** on `main`'s code, all 10 browser tests fail. There, the form posted from another site
+  emptied the jar: OBSERVED, not only reasoned.
 - **Mutations:** 39 on the unit tests, all RED; 3 on the browser tests (no origin check, a 429 read as
-  a refusal, the `ended` mark never set), each failing its own two tests and no other.
+  a refusal, the `ended` mark never set), each failing its own tests and no other.
+- **One test was wrong first:** it read the cookies once « Réessayer » had gone, which is before the
+  renewal answered, and failed in the full suite. It waits for the page's own content now; 80 of 80 over
+  eight rounds in parallel.
 
 ### 15.4 Residuals
 
