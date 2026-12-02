@@ -5,6 +5,10 @@ import 'package:http/http.dart' as http;
 
 import '../interfaces/session_store.dart';
 
+/// How long a sign-out waits for the server to end the session
+/// (docs/design/backend-session-end.md §3.7). The website's `LOGOUT_TIMEOUT_MS`.
+const kLogoutTimeout = Duration(seconds: 5);
+
 /// Wraps authenticated HTTP calls with transparent **silent refresh**, so a
 /// short-lived access token expiring mid-session is invisible to the user.
 ///
@@ -12,11 +16,19 @@ import '../interfaces/session_store.dart';
 /// and on a **401** exchanges the stored refresh token at [refreshPath] for a
 /// fresh pair, rotates the stored session, and retries the request **once**.
 ///
-/// Failure handling is deliberate:
-/// - a **rejected** refresh (non-2xx — e.g. the refresh token was revoked by
-///   reuse-detection) clears the session so the app falls back to sign-in;
-/// - a **transport failure** during refresh leaves the session intact (a flaky
-///   network must not log the user out) — the original 401 is surfaced.
+/// **Only the server's 401 to a refresh ends the session** (F3,
+/// docs/design/backend-session-end.md §3.7, §16) — expired, revoked, reused,
+/// the account banned. Then the original 401 is the answer, the session is
+/// cleared, and the app falls back to sign-in. Anything else says nothing
+/// about the session, which stays:
+/// - a 429, a 5xx, an answer without the new pair → `500 session_unavailable`,
+///   « Une erreur est survenue. Réessayez. ». Never the original 401, which
+///   asked a person whose session is alive to sign in again; never a 502 or
+///   503, which a creating write reads as a lost answer and asks again;
+/// - no answer at all → `null`, « Pas de connexion. Réessayez. », like any
+///   other call nothing answered.
+///
+/// [signOut] ends the session on the server before this phone forgets it.
 ///
 /// It is store-shape-agnostic: it only touches the top-level `token` and
 /// `refreshToken` keys of the persisted JSON, so the same client works for the
@@ -53,11 +65,13 @@ class RefreshingHttpClient {
   Future<String?> accessToken() => _field('token');
 
   /// Runs [run] (which builds a request given a bearer token). On 401 it
-  /// refreshes once and retries. Returns null on a transport failure or when
-  /// not signed in; any non-401 response is returned as-is.
+  /// refreshes once and retries. Returns null on a transport failure (the
+  /// refresh's included) or when not signed in; any non-401 response is
+  /// returned as-is.
   Future<http.Response?> send(
     Future<http.Response> Function(String token) run,
   ) async {
+    final since = serial;
     final token = await accessToken();
     if (token == null) return null;
     final first = await _guard(() => run(token));
@@ -66,22 +80,80 @@ class RefreshingHttpClient {
     // Another request already rotated the session while this one was in
     // flight: its token is the fresh one — no second exchange.
     final stored = await accessToken();
-    if (stored == null) return first; // the session ended meanwhile
+    // The session ended meanwhile, and the token stored now may be the next
+    // person's: never this request under their name.
+    if (stored == null || serial != since) return first;
     if (stored != token) return _guard(() => run(stored));
 
-    final fresh = await _refresh();
-    if (fresh == null) return first; // refresh failed → original 401 stands
-    return _guard(() => run(fresh));
+    return switch (await _refresh()) {
+      _Renewed(:final token) => _guard(() => run(token)),
+      _Ended() => first,
+      _Unavailable() => http.Response(
+        jsonEncode(const {'error': 'session_unavailable'}),
+        500,
+        headers: const {'content-type': 'application/json'},
+      ),
+      _NoAnswer() => null,
+    };
   }
 
-  /// Merge [changes] into the stored session JSON without disturbing the
-  /// (possibly just-rotated) tokens — used to persist profile edits.
-  Future<void> mergeIntoSession(Map<String, dynamic> changes) async {
-    final map = await _readMap();
-    if (map == null) return;
-    map.addAll(changes);
-    await _store.save(jsonEncode(map));
+  /// « Déconnexion »: the server ends the session at [logoutPath] — its whole
+  /// family, so a copy of the token dies too — while this phone still holds
+  /// the token that names it; then the phone forgets it ([forget]).
+  ///
+  /// Best effort, [kLogoutTimeout] at most: offline, a refusal or a storage
+  /// that cannot be read never holds a sign-out back. A token the server was
+  /// not told about ends by its own expiry.
+  Future<void> signOut(String logoutPath) async {
+    String? refreshToken;
+    try {
+      refreshToken = await _field('refreshToken');
+    } catch (_) {
+      /* unreadable: nothing to tell the server, still something to clear */
+    }
+    if (refreshToken != null && refreshToken.isNotEmpty) {
+      await _guard(
+        () => _client
+            .post(
+              Uri.parse('$_baseUrl$logoutPath'),
+              headers: const {'content-type': 'application/json'},
+              body: jsonEncode({'refreshToken': refreshToken}),
+            )
+            .timeout(kLogoutTimeout),
+      );
+    }
+    await forget();
   }
+
+  /// This phone forgets the session, on purpose: a sign-out's last step, and
+  /// all there is to do after a deletion (the server ended it with the
+  /// account). Announced to nobody ([sessionsEnded] is for a session the
+  /// person did NOT leave). A refresh still in flight then saves nothing back
+  /// and ends nothing.
+  Future<void> forget() async {
+    _countEnd();
+    await _store.clear();
+  }
+
+  /// Rewrites the stored session JSON with [change], without disturbing the
+  /// (possibly just-rotated) tokens. Nothing when nobody is signed in — nor
+  /// when the session ended since [since] (by default, since this call): the
+  /// storage answers what it held when it was asked, and saving that back
+  /// would undo the sign-out, or write into the next person's session.
+  Future<void> rewriteSession(
+    Map<String, dynamic> Function(Map<String, dynamic> session) change, {
+    int? since,
+  }) async {
+    final asked = since ?? serial;
+    final map = await _readMap();
+    if (map == null || serial != asked) return;
+    await _store.save(jsonEncode(change(map)));
+  }
+
+  /// [rewriteSession] with [changes] laid over it — used to persist profile
+  /// edits.
+  Future<void> mergeIntoSession(Map<String, dynamic> changes, {int? since}) =>
+      rewriteSession((session) => {...session, ...changes}, since: since);
 
   Future<String?> _field(String key) async {
     final map = await _readMap();
@@ -105,24 +177,35 @@ class RefreshingHttpClient {
   /// The identity ([SessionStore.identity]) of each session this client
   /// ENDED — the server refused to renew it, or what is stored cannot be
   /// renewed. Never for a transport failure (the session is kept), nor for a
-  /// sign-out, which clears its store itself. Shared by every instance, like
+  /// sign-out ([forget]). Shared by every instance, like
   /// the single flight: each service builds its own client over the same
   /// session, and whichever one hears the refusal speaks for all of them.
   static Stream<Object> get sessionsEnded => _ended.stream;
 
   /// Clear the stored session and say so.
   Future<void> _end() async {
+    _countEnd();
     await _store.clear();
     _ended.add(_store.identity);
   }
 
-  /// The refresh in flight per session (store identity + endpoint), shared by
-  /// every client instance — see the class comment.
-  static final Map<(Object, String), Future<String?>> _inflight = {};
+  /// How many sessions have ended in this store — signed out, deleted or
+  /// refused — by store identity. What tells an answer that comes back too
+  /// late from one that comes back in time: read it before asking, compare it
+  /// before writing. It moves BEFORE the store is cleared, so a write that
+  /// compared in time is the one the clearing then erases (on a phone, whose
+  /// storage works in the order it is asked).
+  int get serial => _ends[_store.identity] ?? 0;
+  static final Map<Object, int> _ends = {};
+  void _countEnd() => _ends[_store.identity] = serial + 1;
+
+  /// The refresh in flight per session (store identity + its [serial] +
+  /// endpoint), shared by every client instance — see the class comment.
+  static final Map<(Object, int, String), Future<_Renewal>> _inflight = {};
 
   /// Joins the session's in-flight refresh, or starts one.
-  Future<String?> _refresh() {
-    final key = (_store.identity, '$_baseUrl$refreshPath');
+  Future<_Renewal> _refresh() {
+    final key = (_store.identity, serial, '$_baseUrl$refreshPath');
     // A block body on purpose: `=> _inflight.remove(key)` would return this
     // very future to whenComplete, which would then wait on itself forever.
     return _inflight[key] ??= _exchange().whenComplete(() {
@@ -131,22 +214,20 @@ class RefreshingHttpClient {
   }
 
   /// Exchange the stored refresh token for a new pair and rotate the session.
-  /// Returns the new access token, or null. Clears the session only when the
-  /// refresh is genuinely dead (no token, malformed, or server rejection) — not
-  /// on a transport failure, so a flaky network keeps the user signed in.
-  Future<String?> _exchange() async {
+  Future<_Renewal> _exchange() async {
+    final since = serial;
     final map = await _readMap();
     if (map == null) {
       // Nothing (readable) is stored, so nothing to announce: a sign-out got
       // here first, or another exchange already ended it — `send` reads the
       // token before it ever asks for an exchange.
       await _store.clear();
-      return null;
+      return const _Ended();
     }
     final refreshToken = map['refreshToken'];
     if (refreshToken is! String || refreshToken.isEmpty) {
-      await _end();
-      return null;
+      await _end(); // nothing to renew it with
+      return const _Ended();
     }
     final res = await _guard(
       () => _client.post(
@@ -155,28 +236,42 @@ class RefreshingHttpClient {
         body: jsonEncode({'refreshToken': refreshToken}),
       ),
     );
-    if (res == null) return null; // transport failure → keep the session
-    if (res.statusCode != 200) {
-      await _end(); // refresh rejected (revoked/expired) → end session
-      return null;
+    // Read again: the answer is about the session that was asked for. One
+    // signed out meanwhile, or the next person's, is neither rotated nor
+    // ended by it — and what was saved meanwhile (a profile edit, the chosen
+    // salon) is kept.
+    final current = await _readMap();
+    if (serial != since || current == null) return const _Ended();
+    if (current['refreshToken'] != refreshToken) {
+      // Renewed by someone else meanwhile: another tab of the admin console,
+      // whose storage they share. Asked again, the request uses that pair.
+      return const _Unavailable();
     }
-    final Map<String, dynamic> body;
+    if (res == null) return const _NoAnswer();
+    if (res.statusCode == 401) {
+      await _end();
+      return const _Ended();
+    }
+    final pair = res.statusCode == 200 ? _pairIn(res.body) : null;
+    if (pair == null) return const _Unavailable();
+    current['token'] = pair.access;
+    current['refreshToken'] = pair.refresh;
+    await _store.save(jsonEncode(current));
+    return _Renewed(pair.access);
+  }
+
+  /// The new pair in a refresh's 200, or null: a page, a body cut off, or JSON
+  /// without both.
+  static ({String access, String refresh})? _pairIn(String body) {
     try {
-      body = jsonDecode(res.body) as Map<String, dynamic>;
+      final json = jsonDecode(body) as Map<String, dynamic>;
+      return (
+        access: json['accessToken'] as String,
+        refresh: json['refreshToken'] as String,
+      );
     } catch (_) {
-      await _end();
       return null;
     }
-    final newAccess = body['accessToken'];
-    final newRefresh = body['refreshToken'];
-    if (newAccess is! String || newRefresh is! String) {
-      await _end();
-      return null;
-    }
-    map['token'] = newAccess;
-    map['refreshToken'] = newRefresh;
-    await _store.save(jsonEncode(map));
-    return newAccess;
   }
 
   Future<http.Response?> _guard(Future<http.Response> Function() run) async {
@@ -186,4 +281,31 @@ class RefreshingHttpClient {
       return null;
     }
   }
+}
+
+/// What a refresh came to.
+sealed class _Renewal {
+  const _Renewal();
+}
+
+/// The new pair is stored; [token] is its access token.
+class _Renewed extends _Renewal {
+  const _Renewed(this.token);
+  final String token;
+}
+
+/// There is no session to renew any more: the server refused it, or it was
+/// left while the refresh was out.
+class _Ended extends _Renewal {
+  const _Ended();
+}
+
+/// The server could not renew it and refused nothing. The session stays.
+class _Unavailable extends _Renewal {
+  const _Unavailable();
+}
+
+/// Nothing answered. The session stays.
+class _NoAnswer extends _Renewal {
+  const _NoAnswer();
 }

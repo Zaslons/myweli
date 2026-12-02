@@ -4,6 +4,9 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:myweli/core/constants/failure_messages.dart';
+import 'package:myweli/services/api/api_errors.dart';
+import 'package:myweli/services/api/idempotent_write.dart';
 import 'package:myweli/services/api/refreshing_http_client.dart';
 import 'package:myweli/services/interfaces/session_store.dart';
 import 'package:myweli/services/secure_session_store.dart';
@@ -94,19 +97,117 @@ void main() {
     },
   );
 
-  test(
-    'a transport failure during refresh keeps the session (no logout)',
-    () async {
+  // F3 (docs/design/backend-session-end.md §3.7, §16): only the server's 401
+  // to a refresh ends a session. The rest used to end it too (every answer but
+  // a 200) or to surface the original 401 — « Veuillez vous reconnecter. » to
+  // somebody whose session is alive.
+  group('a refresh that is not a refusal keeps the session', () {
+    Future<(http.Response?, String?, int)> refreshAnswering(
+      Future<http.Response> Function() refresh,
+    ) async {
       final store = await _store();
+      final before = await store.read();
+      var asked = 0;
       final mock = MockClient((req) async {
-        if (req.url.path == '/auth/refresh') throw Exception('network down');
-        return http.Response('', 401);
+        if (req.url.path == '/auth/refresh') return refresh();
+        asked++;
+        return http.Response(jsonEncode({'error': 'unauthorized'}), 401);
+      });
+      final res = await _client(mock, store).send((t) => _get(mock, t));
+      expect(await store.read(), before, reason: 'the session, untouched');
+      final error = res == null
+          ? networkError<void>().error
+          : errorFromResponse<void>(res).error;
+      return (res, error, asked);
+    }
+
+    for (final (why, refresh) in <(String, http.Response)>[
+      ('a 429', http.Response(jsonEncode({'error': 'rate_limited'}), 429)),
+      ('a 500', http.Response('', 500)),
+      ('a 502', http.Response('<html>', 502)),
+      ('a 503', http.Response('', 503)),
+      ('a 403 (a gateway, not the API)', http.Response('', 403)),
+      ('a 404', http.Response('', 404)),
+      ('a page in a 200', http.Response('<html>', 200)),
+      (
+        'a 200 without the new pair',
+        http.Response(jsonEncode({'accessToken': 'a'}), 200),
+      ),
+    ]) {
+      test('$why → a 500 of our own, « Une erreur est survenue. »', () async {
+        final (res, error, asked) = await refreshAnswering(() async => refresh);
+
+        expect(res!.statusCode, 500);
+        expect(jsonDecode(res.body), {'error': 'session_unavailable'});
+        expect(error, kGenericErrorMessage);
+        expect(asked, 1, reason: 'the request is not sent again');
+      });
+    }
+
+    test('no answer → null, « Pas de connexion »', () async {
+      final (res, error, asked) = await refreshAnswering(
+        () async => throw Exception('network down'),
+      );
+
+      expect(res, isNull);
+      expect(error, kNoConnectionMessage);
+      expect(asked, 1);
+    });
+
+    // To `sendIdempotent` a 502 or a 503 is a lost answer: passed through, a
+    // busy refresh had the booking asked again at once, into the same refusal,
+    // and then « Pas de connexion » said to somebody online.
+    test('a creating write is asked once, and gets its answer', () async {
+      final store = await _store();
+      final asked = <String>[];
+      final mock = MockClient((req) async {
+        asked.add(req.url.path);
+        return http.Response('', req.url.path == '/auth/refresh' ? 503 : 401);
       });
 
-      final res = await _client(mock, store).send((t) => _get(mock, t));
+      final res = await sendIdempotent(
+        _client(mock, store),
+        (t, key) => mock.post(Uri.parse('http://x/appointments'), headers: key),
+        key: 'k1',
+      );
 
-      expect(res!.statusCode, 401);
-      expect(await store.read(), isNotNull); // a flaky network must not log out
+      expect(res?.statusCode, 500);
+      expect(asked, ['/appointments', '/auth/refresh']);
+    });
+  });
+
+  test(
+    'what was saved while a refresh was out is kept (a profile edit)',
+    () async {
+      final store = await _store();
+      final hold = Completer<void>();
+      final mock = MockClient((req) async {
+        if (req.url.path == '/auth/refresh') {
+          await hold.future;
+          return http.Response(
+            jsonEncode({'accessToken': 'new-access', 'refreshToken': 'r2'}),
+            200,
+          );
+        }
+        return http.Response(
+          '',
+          req.headers['Authorization'] == 'Bearer new-access' ? 200 : 401,
+        );
+      });
+      final client = _client(mock, store);
+
+      final read = client.send((t) => _get(mock, t));
+      await pumpEventQueue();
+      await client.mergeIntoSession({
+        'user': {'id': 'u1', 'name': 'Awa'},
+      });
+      hold.complete();
+      expect((await read)!.statusCode, 200);
+
+      final stored = jsonDecode((await store.read())!) as Map<String, dynamic>;
+      expect(stored['user'], {'id': 'u1', 'name': 'Awa'});
+      expect(stored['token'], 'new-access');
+      expect(stored['refreshToken'], 'r2');
     },
   );
 

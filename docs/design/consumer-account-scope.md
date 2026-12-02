@@ -143,6 +143,10 @@ enregistrée sur personne.
   porte l'identité de la session — la clé même de son vol unique
   (`_inflight`). Une panne de transport garde la session et n'annonce rien,
   comme aujourd'hui.
+  > **Depuis F3 (2026-12-02), seul un 401 au renouvellement met fin à la
+  > session** : une réponse illisible ou sans la nouvelle paire, un 429 ou un
+  > 5xx la gardent et n'annoncent rien
+  > ([backend-session-end.md](backend-session-end.md) §16).
 - `AuthServiceInterface` gagne `Stream<void> get sessionEnded` : la session
   du client a pris fin **sans** déconnexion. `ApiAuthService` relaie
   l'annonce de **sa** session (pas celle du Pro, qui a sa clé) et oublie son

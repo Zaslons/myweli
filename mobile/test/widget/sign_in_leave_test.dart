@@ -17,6 +17,7 @@ import 'package:myweli/services/interfaces/favorites_service_interface.dart';
 import 'package:myweli/services/mock/mock_auth_service.dart';
 import 'package:myweli/services/mock/mock_data.dart';
 import 'package:myweli/widgets/common/app_button.dart';
+import 'package:myweli/widgets/common/brand_loader.dart';
 import 'package:myweli/widgets/provider/heart_after_sign_in.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -296,6 +297,16 @@ void main() {
         find.widgetWithText(AppButton, 'Continuer'),
       );
       expect(continuer.isLoading, isFalse);
+      // « Fermer » says it, where it was tapped: a sign-out now asks the
+      // server first, a few seconds on a bad network (F3).
+      expect(
+        find.descendant(
+          of: find.byTooltip('Fermer'),
+          matching: find.byType(BrandLoader),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.close), findsNothing);
       await settle(tester);
       expect(authProvider.isAuthenticated, isFalse);
     });

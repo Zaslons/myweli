@@ -8,6 +8,10 @@ import '../../services/interfaces/push_notification_service_interface.dart';
 import '../utils/app_clock.dart';
 import 'push_offer.dart';
 
+/// How long a sign-out waits for this phone's unregistration, before the
+/// session itself is ended (`kLogoutTimeout`).
+const kUnregisterTimeout = Duration(seconds: 5);
+
 /// Orchestrates the app push lifecycle on top of the two seam services:
 /// register-on-login-if-granted, ask-after-first-booking, re-register on token
 /// refresh, and unregister-on-logout. All work is **best-effort** — it never
@@ -162,14 +166,21 @@ class PushRegistration {
   }
 
   /// On logout — remove this device's token before the session is cleared.
+  /// [kUnregisterTimeout] at most: a sign-out never waits on a network that
+  /// answers nothing (docs/design/backend-session-end.md §3.7). Given up, it
+  /// sends nothing any more: `unregister` reads whoever is signed in THEN, and
+  /// the next person's phone would lose its own notifications.
   Future<void> unregister() async {
     _unregisterSerial++;
+    var givenUp = false;
     try {
-      final token = await _push.getToken();
-      if (token == null) return;
-      await _devices.unregister(token);
+      await () async {
+        final token = await _push.getToken();
+        if (token == null || givenUp) return;
+        await _devices.unregister(token);
+      }().timeout(kUnregisterTimeout);
     } catch (_) {
-      /* best-effort */
+      givenUp = true; // best-effort
     }
   }
 

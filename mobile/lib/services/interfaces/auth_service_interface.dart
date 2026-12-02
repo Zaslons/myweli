@@ -22,6 +22,9 @@ abstract class AuthServiceInterface {
   Future<ApiResponse<String>> requestEmailOtp(String email);
   Future<ApiResponse<User>> verifyEmailOtp(String email, String code);
 
+  /// « Déconnexion »: the session ends on the server first — a few seconds at
+  /// most, whatever it answers — then on this phone
+  /// (docs/design/backend-session-end.md §3.7). [logoutProvider] is the same.
   Future<void> logout();
   Future<User?> getCurrentUser();
 

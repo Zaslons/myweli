@@ -120,7 +120,7 @@ class ProSalonUnavailableScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<ProAuthProvider>();
-    final waiting = auth.salonLoading;
+    final waiting = auth.salonLoading || auth.isSigningOut;
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -131,7 +131,8 @@ class ProSalonUnavailableScreen extends StatelessWidget {
         actions: [
           // An icon, as on the rejoin gate: a text action crowds the bar at
           // 200 %. Held while an answer is out — a sign-out under a refresh
-          // would have the refresh land on a signed-out session.
+          // would have the refresh land on a signed-out session — and while
+          // the sign-out itself runs, a few seconds on a bad network.
           IconButton(
             onPressed: waiting ? null : onSignOut,
             icon: const Icon(Icons.logout),

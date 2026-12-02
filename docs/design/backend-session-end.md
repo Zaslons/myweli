@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Module** | Backend auth (`backend/lib/src/db/refresh_exchange.dart`, the three auth repositories, new logout routes, the maintenance tick, the front door's IP limit); the four clients' sign-out (MyWeli, MyWeli Pro, the website's two BFFs, the admin console) |
-| **Status** | **Approved 2026-12-01** (§11, decisions 306–313). **The backend is live** (§14): #948 merged 2026-12-02 (`54e860f5`) and deployed the same day (revision `myweli-api-00069-klf`), after the read-only count (§14.1). The Cloudflare rule exempts the three logouts since 2026-12-02 09:34 UTC. **The website is built** on `feat/f3-web-logout` (§15); not merged. Written 2026-12-01 on the owner's « Start F3 first » (decision 305); read once by an independent security reviewer told to refute it (§13). Next, each on the owner's word: the website's merge, the read of the first night's prune, the apps, the console |
+| **Status** | **Approved 2026-12-01** (§11, decisions 306–313). **The backend is live** (§14): #948 merged 2026-12-02 (`54e860f5`) and deployed the same day (revision `myweli-api-00069-klf`), after the read-only count (§14.1). The Cloudflare rule exempts the three logouts since 2026-12-02 09:34 UTC. **The website is live** (§15): #949 merged 2026-12-02 11:24 UTC (`c958f162`) and read back on myweli.com. **The two apps are built** on `feat/f3-apps-logout` (§16); not merged, and they reach people with the next builds. Written 2026-12-01 on the owner's « Start F3 first » (decision 305); read once by an independent security reviewer told to refute it (§13). Next, each on the owner's word: the apps' merge, the read of the first night's prune, the console |
 | **Owner** | the project owner: the answers, each merge, the production deploy |
-| **Last updated** | 2026-12-02 (§15, the website as built) |
+| **Last updated** | 2026-12-02 (§16, the apps as built) |
 | **PRD ref / phase** | Security model (BACKEND.md §3.1, threats T4, T17, T71) · V1 |
 | **BACKLOG item** | B0.10, decision 305 (F3 of [consumer-store-packet.md](consumer-store-packet.md) §10) |
 | **ROADMAP entry** | [2026-12-01-session-end-spec.md](../roadmap/entries/2026-12-01-session-end-spec.md) |
@@ -596,8 +596,9 @@ Branch `feat/f3-web-logout`, from `main` `54e860f5`, on the owner's « Yes, buil
   rare); the second predates this PR.
 - **The other BFF routes check no origin.** `SameSite=Lax` keeps other sites out; a page on another
   `myweli.com` host is not kept out, as before.
-- **To read on myweli.com after the merge:** that Vercel passes `Sec-Fetch-Site` and the asked `Host`.
-  Vercel's previews are behind its own sign-in, so it could not be read before.
+- **Read on myweli.com after the merge** (2026-12-02 11:27 UTC): Vercel passes `Sec-Fetch-Site` and the
+  asked `Host`. Both logouts answered 200 to our own origin and 403, with no `Set-Cookie`, to another
+  site, `admin.myweli.com`, `same-site` and `cross-site`; before the merge, 200 to all of them.
 
 ### 15.5 An independent review (2026-12-02)
 
@@ -612,3 +613,101 @@ One reviewer, told to refute the branch, read it with the API's refresh path and
   - the two pages that read on, the line for an unconfirmed sign-out, the source test, the `Origin`
     fallback against a real server, and two comments that claimed too much.
 - **Not taken:** the « signed out » mark (§15.4), left for the owner to ask for.
+
+## 16. As built — the two apps (2026-12-02)
+
+Branch `feat/f3-apps-logout`, from `main` `c958f162`, on the owner's « Yes, build the apps ». MyWeli and
+MyWeli Pro share the code. Nothing here reaches a phone before the next builds.
+
+### 16.1 What ships
+
+- **« Déconnexion »** (`RefreshingHttpClient.signOut`, called by `ApiAuthService.logout` and
+  `logoutProvider`):
+  1. the phone's notification token is withdrawn, as before, and now given up on after 5 s;
+  2. the stored refresh token goes to `POST /auth/logout` or `/auth/provider/logout`, 5 s at most,
+     whatever the answer;
+  3. the session is forgotten. A storage that cannot be read is cleared all the same.
+- **A deletion asks for no logout:** its sessions went with the account. It only forgets. MyWeli Pro's
+  sign-out that follows finds nothing stored.
+- **Only a 401 to a refresh ends a session.** Until now any other answer ended it, a 429 or a 503
+  included, and so did a 200 the app could not read.
+- **An answer that comes back after a sign-out** belongs to nobody any more. The client counts the sessions
+  that ended in each store (signed out, deleted or refused), and everything that writes compares the count
+  first:
+  - a renewal saves nothing, ends nothing and announces nothing; the next person's is never shared with it;
+  - a late 401 is not sent again with the next person's token, nor is a booking whose answer was lost;
+  - a profile edit is not written over the next person's session;
+  - Pro's copies in the session (membership, chosen salon, market, facts) no longer undo a sign-out that
+    lands between their read and their write.
+- **What was saved while a renewal was out is kept** (a name, the chosen salon): the renewal writes the
+  new pair into what is stored now, not into what it read before asking.
+- **The four sign-out controls say they are working:** the two « Déconnexion » buttons, the icon of
+  « Impossible de charger votre salon » (the screen a person without a network is on), and « Fermer » on
+  the sign-in's phone step. The gate « Invitations » already held its own. Leaving « Profil » meanwhile no
+  longer loses the end of the sign-out: the sign-in page for Pro, « Vous êtes déconnecté·e. » for clients.
+
+### 16.2 Where it adds to §3.7
+
+- **What a screen is told when the session is kept.** §3.7 says only that it stays. The client used to
+  hand back the original 401 when nothing answered the refresh, so a person whose session was alive read
+  « Veuillez vous reconnecter. ».
+  - A busy or failing server: a `500 session_unavailable` made by the client, « Une erreur est survenue.
+    Réessayez. ». Not the server's own 502 or 503, which a creating write reads as a lost answer and asks
+    again (§15.5 found it on the website).
+  - Nothing answered: « Pas de connexion. Réessayez. », like any other call.
+- **The admin console** shares the client, so its session too ends on a 401 only, from its next deploy.
+  Its logout call and its return to the login screen stay for its own PR.
+- [consumer-account-scope.md](consumer-account-scope.md) §2.4 announced an unreadable renewal as the end
+  of a session. It no longer is one.
+
+### 16.3 Tests, each watched red
+
+- `test/unit/session_sign_out_test.dart`: both apps' sign-out through the service the screens use, the
+  two deletions, and the answers that come back late, with a storage as slow and as ordered as a phone's.
+- `test/unit/refreshing_http_client_test.dart` and `session_ended_test.dart`: every answer that is not a
+  refusal keeps the session, and the sentence a person reads. Four tests there pinned the old rule and
+  were turned around.
+- `test/widget/sign_out_busy_test.dart` and `sign_in_leave_test.dart`: the four controls; two sign-outs
+  asked at once are one; « Profil » left meanwhile.
+- `test/unit/push_registration_test.dart`: the unregistration's limit, and that given up it sends nothing.
+- **56 mutations, all RED,** each for a failed test and not a compile error.
+- **The suites:** `flutter analyze` 0 issues, `dart format` clean, 4,859 tests passed and 115 skipped (the
+  goldens, which CI runs on Linux).
+- **Against the production API** (2026-12-02), the apps' own sign-out code with made-up tokens: 204 on both
+  routes, logged `auth_logout … outcome=unknown` for `consumer` and `provider`.
+
+### 16.4 Residuals
+
+- **Offline at a sign-out,** or a server slower than 5 s: this phone is signed out, and the token lives
+  until it expires. The same request may still land later, and then it ends the session.
+- **A renewal whose 200 cannot be read** may have spent the token. A retry within the 30 s grace recovers;
+  a later one is refused as reuse, and the person signs in again.
+- **The app killed while a sign-out waits** (up to 5 s for the notifications, then 5 s for the logout)
+  opens signed in again: §3.7's order tells the server before the phone forgets. If the server had already
+  ended the session, the access token still works for 15 minutes at most.
+- **MyWeli Pro's shared read of the salon** (`ProAuthProvider.refreshMembership`) checks no such count. A
+  person who signs in while the previous one's read is still out can join it and take its salon, until
+  the next read; the server refuses what is not theirs. It predates F3 and is its own task.
+- **Installed builds** keep today's behaviour until they update: a sign-out that tells the server nothing,
+  and a session ended by a 429 or a 5xx. Nothing on the server depends on them changing.
+- **Not read:** a real phone against the production server. It is the owner's device pass of the next
+  builds: sign out, and the API's log says `auth_logout principal=consumer outcome=revoked` (`provider`
+  for Pro).
+
+### 16.5 An independent review (2026-12-02)
+
+One reviewer, told to refute the branch, read it with both providers and the server's refresh path, and ran
+nothing.
+- **No blocker.** The renewal's own guard holds on a phone, whose storage works in the order it is asked.
+  Every refused token answers 401, and a way to sign out stays reachable on every screen.
+- **Two defects of this branch, fixed, each with a test watched red:**
+  - the unregistration given up after 5 s was not stopped. If its token came after the next person had
+    signed in, it withdrew that person's notifications;
+  - two tabs of the admin console share their storage but not their memory. The slower renewal found the
+    other's pair and answered « sign in again ». It is « try again » now.
+- **Older than the branch, fixed because §16.1 claimed it:** the profile edit, Pro's copies in the session,
+  the lost booking, and a refusal that did not count as an ending.
+- **Also taken:** the phone step's « Fermer », « Profil » left meanwhile, one sign-out at a time in Pro, a
+  « Pas de connexion » that could no longer be true, and two assertions that could not fail.
+- **Not taken, stated in §16.4:** the app killed mid sign-out, and Pro's shared read of the salon. The web
+  storage's own order (its writes wait for an encryption, its erasures do not) is for the console's PR.

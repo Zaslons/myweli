@@ -20,6 +20,7 @@ import '../../widgets/common/app_button.dart';
 import '../../widgets/common/app_snack_bar.dart';
 import '../../widgets/common/app_text_field.dart';
 import '../../widgets/common/apple_logo.dart';
+import '../../widgets/common/brand_loader.dart';
 import '../../widgets/common/code_sent_to.dart';
 import '../../widgets/common/google_g_logo.dart';
 import '../../widgets/common/inline_feedback.dart';
@@ -339,7 +340,11 @@ class _LoginScreenState extends State<LoginScreen> {
           // while a request runs: a sign-in that lands after the screen has
           // gone would leave them signed in while they believe they cancelled.
           leading: IconButton(
-            icon: const Icon(Icons.close),
+            // On the phone step it signs out, a few seconds on a bad network
+            // (backend-session-end.md §16): it says so where it was tapped.
+            icon: _cancelling
+                ? const BrandLoader(size: AppTheme.iconS, fast: true)
+                : const Icon(Icons.close),
             tooltip: 'Fermer',
             onPressed: auth.isLoading ? null : _close,
           ),

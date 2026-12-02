@@ -148,6 +148,7 @@ class ProfileScreen extends StatelessWidget {
                   AppButton(
                     text: 'Déconnexion',
                     type: AppButtonType.secondary,
+                    isLoading: authProvider.isSigningOut,
                     onPressed: () async {
                       final confirmed = await showConfirmDialog(
                         context,
@@ -161,15 +162,22 @@ class ProfileScreen extends StatelessWidget {
                       );
 
                       if (confirmed && context.mounted) {
+                        // Taken now: the person may leave this page while the
+                        // sign-out runs, and it still has an end to say.
+                        final router = GoRouter.of(context);
+                        final messenger = ScaffoldMessenger.of(context);
                         // Every store of the account is reset by the sign-out
                         // itself (AccountScope — consumer-account-scope.md).
                         await authProvider.logout();
                         // A guest can browse: signing out lands on Accueil,
                         // not on a sign-in (decision 208). Said only once it
                         // happened — a failed sign-out keeps the account.
-                        if (context.mounted && !authProvider.isAuthenticated) {
-                          context.go('/home');
-                          AppSnackBar.show(context, 'Vous êtes déconnecté·e.');
+                        if (!authProvider.isAuthenticated) {
+                          router.go('/home');
+                          AppSnackBar.showOn(
+                            messenger,
+                            'Vous êtes déconnecté·e.',
+                          );
                         }
                       }
                     },
