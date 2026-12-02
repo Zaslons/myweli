@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from 'next/server';
-import { callApi, respond } from '../../../../../lib/bff';
+import { callApi, carrySession, respond } from '../../../../../lib/bff';
 
 /// BFF: the caller's own deposit-proof signed URL (parity 1.3 — « Voir ma
 /// capture »). Ownership-scoped server-side. `?redirect=1` 307s straight to
@@ -17,7 +17,7 @@ export async function GET(
     req.nextUrl.searchParams.get('redirect') === '1'
   ) {
     const url = (result.body as { url?: string }).url;
-    if (url) return NextResponse.redirect(url, 307);
+    if (url) return carrySession(NextResponse.redirect(url, 307), result);
   }
   return respond(result);
 }

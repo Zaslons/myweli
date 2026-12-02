@@ -1231,8 +1231,41 @@ const receivedUploads = new Map();
 const promoted = (u) =>
   typeof u === 'string' ? u.replace('https://cdn.stub/pending/', 'https://cdn.stub/') : u;
 
+/// F3 (docs/design/backend-session-end.md §15): the refresh tokens each logout
+/// route was sent, and what a given token's refresh answers when a test says so
+/// (`POST /__stub/refresh {token, status}`; 200 again puts it back). Keyed by
+/// token, so specs running beside each other never meet.
+const loggedOut = { '/auth/logout': [], '/auth/provider/logout': [] };
+const refreshStatus = new Map();
+
 createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${port}`);
+  if (url.pathname === '/__stub/refresh' && req.method === 'POST') {
+    const { token, status } = await readBody(req);
+    refreshStatus.set(token, status);
+    return json(res, 200, {});
+  }
+  if (url.pathname === '/__stub/logouts') return json(res, 200, loggedOut);
+  // A page of another origin, with a form that posts where the test says.
+  if (url.pathname === '/__stub/piege') {
+    res.writeHead(200, { 'content-type': 'text/html' });
+    return res.end(
+      `<form method="post" action="${url.searchParams.get('action')}"><button>Go</button></form>`,
+    );
+  }
+  if (url.pathname in loggedOut && req.method === 'POST') {
+    loggedOut[url.pathname].push((await readBody(req)).refreshToken);
+    res.writeHead(204);
+    return res.end();
+  }
+  if (url.pathname === '/auth/refresh' || url.pathname === '/auth/provider/refresh') {
+    const status = refreshStatus.get((await readBody(req)).refreshToken) ?? 200;
+    if (status !== 200) {
+      return json(res, status, {
+        error: status === 401 ? 'refresh_invalid' : 'rate_limited',
+      });
+    }
+  }
   if (url.pathname === '/__stub/uploads') {
     const record = receivedUploads.get(url.searchParams.get('key') ?? '');
     res.writeHead(record ? 200 : 404, { 'content-type': 'application/json' });

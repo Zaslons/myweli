@@ -145,10 +145,12 @@ export function AccountClient() {
         router.replace('/connexion?returnTo=/mon-compte');
         return;
       }
-      const a = await listAppointments();
-      const f = await getFavorites();
+      // The page is its error state already: no more calls, each of which would
+      // ask again for a session the API could not renew.
+      const a = m.status === 200 ? await listAppointments() : undefined;
+      const f = a?.status === 200 ? await getFavorites() : undefined;
       if (!active) return;
-      if (m.status !== 200 || a.status !== 200) {
+      if (a?.status !== 200 || !f) {
         setError(true);
         setLoading(false);
         return;

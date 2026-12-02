@@ -1,6 +1,11 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { apiBase } from './server-api';
-import { AT_COOKIE, RT_COOKIE, setSessionCookies } from './session';
+import {
+  AT_COOKIE,
+  clearSessionCookies,
+  RT_COOKIE,
+  setSessionCookies,
+} from './session';
 
 /// BFF core: call the dart_frog API under the session, with **silent refresh**.
 /// Reads the access cookie; on 401 uses the refresh cookie → POST /auth/refresh →
@@ -11,6 +16,9 @@ export type ApiResult = {
   status: number;
   body: unknown;
   tokens?: { at: string; rt: string };
+  /// The server said this session is over ([sessionEnded]): `respond` clears
+  /// its cookies.
+  ended?: boolean;
 };
 
 function call(path: string, init: RequestInit, accessToken: string) {
@@ -24,22 +32,49 @@ function call(path: string, init: RequestInit, accessToken: string) {
   });
 }
 
-async function refresh(
+/// The answer when the session could not be renewed and the server refused
+/// nothing: an error the page can retry, the cookies untouched.
+///
+/// **A 500, not a 502.** Nothing was done. To `sendIdempotent` a 502 is a lost
+/// answer: it asked again at once, into the limit that had just refused it, and
+/// then told an online person « Pas de connexion »
+/// (docs/design/backend-session-end.md §15.2).
+export function renewalUnavailable(): ApiResult {
+  return { status: 500, body: { error: 'session_unavailable' } };
+}
+
+/// What asking for a new pair of tokens came to, for both BFFs.
+///
+/// **Only the server's 401 is a refusal.** A 429, a 5xx or an OK that cannot be
+/// used says nothing about the session — and the website meets the 429 for
+/// other people's calls, its visitors sharing one address in the API's per-IP
+/// limit (T71). Signing someone out on one would end a live session. The apps
+/// follow the same rule (docs/design/backend-session-end.md §3.7, §15).
+export async function exchangeRefreshToken(
+  path: '/auth/refresh' | '/auth/provider/refresh',
   refreshToken: string,
-): Promise<{ at: string; rt: string } | null> {
-  const r = await fetch(`${apiBase}/auth/refresh`, {
+): Promise<{ at: string; rt: string } | 'refused' | 'unavailable'> {
+  const r = await fetch(`${apiBase}${path}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ refreshToken }),
   });
-  if (!r.ok) return null;
+  if (r.status === 401) return 'refused';
+  if (!r.ok) return 'unavailable';
   const b = (await r.json().catch(() => ({}))) as {
     accessToken?: string;
     refreshToken?: string;
   };
   return b.accessToken && b.refreshToken
     ? { at: b.accessToken, rt: b.refreshToken }
-    : null;
+    : 'unavailable';
+}
+
+/// The answer for a session the server ended — expired, signed out elsewhere,
+/// or banned. The cookies go with it: kept, the browser re-sent a dead token
+/// with every call for thirty days.
+export function sessionEnded(): ApiResult {
+  return { status: 401, body: { error: 'session_expired' }, ended: true };
 }
 
 /// The answer for a 2xx the BFF cannot hand on as one (502, as
@@ -94,8 +129,9 @@ export async function callApi(
   try {
     res = at ? await call(path, init, at) : new Response(null, { status: 401 });
     if (res.status === 401 && rt) {
-      const refreshed = await refresh(rt);
-      if (!refreshed) return { status: 401, body: { error: 'session_expired' } };
+      const refreshed = await exchangeRefreshToken('/auth/refresh', rt);
+      if (refreshed === 'refused') return sessionEnded();
+      if (refreshed === 'unavailable') return renewalUnavailable();
       tokens = refreshed;
       res = await call(path, init, refreshed.at);
     }
@@ -123,14 +159,24 @@ export async function callApi(
   return { status: res.status, body, tokens };
 }
 
-/// Build the handler's NextResponse, re-cookie-ing if the session was refreshed.
+/// Put on [res] what the call did to the session: the new cookies if it was
+/// refreshed, none left if the server ended it. `respond` does it for every
+/// JSON answer; a route that builds another kind (a redirect) calls it itself —
+/// rotated tokens dropped on the way leave the browser holding a spent one.
+export function carrySession(res: NextResponse, result: ApiResult): NextResponse {
+  if (result.tokens) setSessionCookies(res, result.tokens.at, result.tokens.rt);
+  if (result.ended) clearSessionCookies(res);
+  return res;
+}
+
+/// Build the handler's NextResponse, with the session's cookies as the call
+/// left them ([carrySession]).
 export function respond(result: ApiResult): NextResponse {
   const res =
     result.status === 204
       ? new NextResponse(null, { status: 204 })
       : NextResponse.json(result.body, { status: result.status });
-  if (result.tokens) setSessionCookies(res, result.tokens.at, result.tokens.rt);
-  return res;
+  return carrySession(res, result);
 }
 
 // --- appointment enrichment ---------------------------------------------------

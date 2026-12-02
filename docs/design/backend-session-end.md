@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Module** | Backend auth (`backend/lib/src/db/refresh_exchange.dart`, the three auth repositories, new logout routes, the maintenance tick, the front door's IP limit); the four clients' sign-out (MyWeli, MyWeli Pro, the website's two BFFs, the admin console) |
-| **Status** | **Approved 2026-12-01** (§11, decisions 306–313). **The backend is built** on `feat/f3-session-end-backend` (§14), after the read-only count (§14.1); not merged, not deployed. Written the same day on the owner's « Start F3 first » (decision 305); read once by an independent security reviewer told to refute it (§13). Next, each on the owner's word: the merge, the deploy and its reads, the Cloudflare script, then the website, the apps and the console |
+| **Status** | **Approved 2026-12-01** (§11, decisions 306–313). **The backend is live** (§14): #948 merged 2026-12-02 (`54e860f5`) and deployed the same day (revision `myweli-api-00069-klf`), after the read-only count (§14.1). The Cloudflare rule exempts the three logouts since 2026-12-02 09:34 UTC. **The website is built** on `feat/f3-web-logout` (§15); not merged. Written 2026-12-01 on the owner's « Start F3 first » (decision 305); read once by an independent security reviewer told to refute it (§13). Next, each on the owner's word: the website's merge, the read of the first night's prune, the apps, the console |
 | **Owner** | the project owner: the answers, each merge, the production deploy |
-| **Last updated** | 2026-12-01 (§14, as built) |
+| **Last updated** | 2026-12-02 (§15, the website as built) |
 | **PRD ref / phase** | Security model (BACKEND.md §3.1, threats T4, T17, T71) · V1 |
 | **BACKLOG item** | B0.10, decision 305 (F3 of [consumer-store-packet.md](consumer-store-packet.md) §10) |
 | **ROADMAP entry** | [2026-12-01-session-end-spec.md](../roadmap/entries/2026-12-01-session-end-spec.md) |
@@ -352,7 +352,7 @@ The full backend suite runs with Postgres, and both twins get the same tests.
 | ~~How many sessions each limit ends at the deploy, and whether any phone-only account has one~~ | Read 2026-12-01 (§14.1): none phone-only |
 | That `flutter_secure_storage` on the web keeps the admin session in script-readable storage | its package source, at the console's PR |
 | That every released app build treats `refresh_invalid` as signed out (old builds in the stores) | each released build's client code, by tag |
-| ~~The Cloudflare edge rule's exact path list~~ | Read at the backend PR from `infra/cloudflare/96-api-front-door.sh`: the three prefixes. The script now carries the logout exceptions; the LIVE rule changes when the owner re-runs it (§14.2) |
+| ~~The Cloudflare edge rule's exact path list~~ | Read at the backend PR from `infra/cloudflare/96-api-front-door.sh`: the three prefixes. The script carries the logout exceptions, and the live rule has them since 2026-12-02 (§14.2) |
 
 ## 11. Questions for the owner (each with a recommendation)
 
@@ -488,7 +488,7 @@ Read 2026-12-01 21:52 UTC on the owner's « Yes, run the count », by B2's metho
   - each batch deletes by primary key from a `LIMIT`ed sub-select and re-checks its rule on the rows it locks;
   - a rotated row with no `rotated_at` (rotated before 0037) is pruned, as the exchange already treats it as rotated long ago;
   - the batch and the bound are 5,000 and 20, per rule per table.
-- **The per-IP exception:** `kIpUnlimitedLogoutPaths`, matched exactly. The Cloudflare rule's script (`96-api-front-door.sh`) carries the same three paths with `ne`, and a test pins the two sets equal. **The edge rule changes only when the owner re-runs that script.** Until then the edge still counts logouts, at 10 per 10 seconds, looser than the origin's 10 per minute.
+- **The per-IP exception:** `kIpUnlimitedLogoutPaths`, matched exactly. The Cloudflare rule's script (`96-api-front-door.sh`) carries the same three paths with `ne`, and a test pins the two sets equal. **The live edge rule carries them since 2026-12-02 09:34 UTC**, on the owner's « Yes, update the rule »: steps 1 and 5 of the script only, read back, then bursts of 15 requests — 45 logouts in a row all answered by the server, `/auth/refresh` and `/admin/auth/refresh` still blocked by Cloudflare from the 11th. Before it, the 13th logout of a burst was refused.
 - **The admin console's label** « Déconnexion admin » for `admin.logout` (`audit_actions.dart`), because a test requires one for every code the backend writes.
 
 ### 14.3 Tests, each watched red
@@ -520,3 +520,95 @@ One reviewer, told to refute the branch, read it against §3, §6 and §8 and ra
   - **a refresh aborted by a deadlock answers 500** (PLAUSIBLE): a reuse revoke racing a logout, ban or prune batch on the same family. The logout and the ban are retried; the refresh is not. Wrapping the three refreshes in `retriedTransaction` is a follow-up, kept out of an untested change to the hot path;
   - **an admin logout's audit row is written after the revoke commits**, as the password change's is. A failed append answers 500 after a real logout;
   - **§6's « a refresh after a ban → `outcome=suspended` »:** the ban deletes the rows, so that refresh is `invalid`. `suspended` answers only a row minted in a race with the ban, and the tests assert exactly that.
+
+## 15. As built — the website (2026-12-02)
+
+Branch `feat/f3-web-logout`, from `main` `54e860f5`, on the owner's « Yes, build the website ».
+
+### 15.1 What ships
+
+- **« Se déconnecter », client and Pro** (`web/lib/logout-bff.ts`; the two routes only name their API
+  path, their cookie and what to clear):
+  1. the origin check;
+  2. the session's refresh token to `POST /auth/logout` or `/auth/provider/logout`, awaited for 5 s at
+     most, whatever the answer;
+  3. the cookies cleared, and the same `{ ok: true }` as before. No refresh cookie: no call.
+- **The origin check** (`web/lib/same-origin.ts`): `Sec-Fetch-Site` must be `same-origin`. A browser
+  too old to send it is judged on `Origin` against the `Host` asked, port included; `null` matches
+  nothing. With neither header, the request is served: no page is driving that client. A refusal is
+  `403 forbidden`; nothing is called and no cookie moves.
+- **A refused refresh clears the cookies,** for every route of both BFFs. `callApi` and `callApiPro`
+  mark the answer `ended`, and `respond` / `respondPro` clear. The Pro one also drops the chosen
+  salon, as a sign-out does.
+- **The salon switch** built its answer by hand and would have kept a dead session's cookies. It goes
+  through `respondPro` now.
+
+### 15.2 Where it departs from §3.7
+
+- **Only a 401 is a refusal.** §3.7 says « when refresh is refused », and the code read every non-200
+  as one. A 429, a 5xx or an unusable OK is now `500 session_unavailable` with the cookies kept: a page
+  shows its error and « Réessayer », a write says its own failure sentence. It is the rule §3.7
+  gives the apps, and the website needs it more: its visitors share one address in the per-IP limit
+  (T71), so one person's 429 can be caused by others. Before, that person was sent to the sign-in page
+  over a live session; with the cookies cleared, they would really have been signed out.
+  - **An OK without its tokens** is the one case where the server may have spent the token: a retry
+    within the 30 s grace recovers, a later one ends the session as reuse.
+  - **The account and the Pro home** stop at a first read that failed. Each further read would have asked
+    the busy API for the session again.
+- **The deposit photo's redirect carries the renewed tokens** (`carrySession`). Not in the spec, found
+  while mapping who sets cookies: `?redirect=1` answered a bare 307, so a refresh made on that click
+  was lost, the browser kept a spent token, and its next use past the 30 s grace ended the session as
+  reuse.
+
+### 15.3 Tests, each watched red
+
+- `web/tests/session-end-bff.test.ts`, 118 tests: 55 on the routes themselves, client and Pro, and 63
+  on the source of the 62 routes that call the API. Such a route may not build its answer from the
+  API's by hand, which is how the salon switch and the deposit photo lost the session.
+- `web/tests/e2e/session-end.spec.ts`, 12 tests in a real browser and against a real server:
+  - the sign-out reaches the API and empties the jar;
+  - a page on another port of the same host (the same **site**, so its POST carries the cookies, which
+    the test reads) gets a 403 and the session lives; so does a page of another site, which sends none;
+  - without `Sec-Fetch-Site`, `Origin` decides, against the `Host` the server was really asked on;
+  - a refused refresh empties the jar;
+  - a 429 keeps it, the page does not read on, and « Réessayer » brings it back.
+- **The control:** on `main`'s code, all 12 browser tests fail. There, the form posted from another site
+  emptied the jar: OBSERVED, not only reasoned.
+- **Mutations:** 43 on the route tests and 7 on the browser tests, all RED. In the browser, each fails
+  only the tests of the thing it breaks.
+- **One test was wrong first:** it read the cookies once « Réessayer » had gone, which is before the
+  renewal answered, and failed in the full suite. It waits for the page's own content now; 80 of 80 over
+  eight rounds in parallel.
+
+### 15.4 Residuals
+
+- **The API unreachable, or slower than 5 s, at a sign-out:** this browser is cleared, and the token
+  lives until it expires. One line says so (`[logout] … not confirmed`), never the token.
+- **A request already renewing when someone signs out** can set cookies again after they were cleared,
+  so the browser is signed in again. `main` has the same race, with a worse end.
+  - If the API confirmed the logout, the refresh token in them is dead (the whole family went) and the
+    access token works for 15 minutes at most.
+  - If it did not confirm within 5 s, that refresh token is **live**.
+  - Closing it needs a « signed out » mark only a sign-in removes. Not built: a mistake in it would lock
+    people out after signing in, for a race that needs a renewal slower than the sign-out.
+- **A slow answer arriving after a new sign-in** can clear the new cookies (a dead session's) or put the
+  previous person's back (a live one's). It needs a request still open through a whole sign-in (INFERRED
+  rare); the second predates this PR.
+- **The other BFF routes check no origin.** `SameSite=Lax` keeps other sites out; a page on another
+  `myweli.com` host is not kept out, as before.
+- **To read on myweli.com after the merge:** that Vercel passes `Sec-Fetch-Site` and the asked `Host`.
+  Vercel's previews are behind its own sign-in, so it could not be read before.
+
+### 15.5 An independent review (2026-12-02)
+
+One reviewer, told to refute the branch, read it with the API's refresh path and ran nothing.
+- **No blocker.** No bypass of the origin check, and no status other than 401 by which the API ends a
+  session. Every other route that calls the API already handed the session on.
+- **Taken:**
+  - **the 502 was the wrong answer** for a session that could not be renewed. To the four creating
+    writes (`sendIdempotent`) it means a lost answer: the booking form asked again at once, into the same
+    limit, then told an online person « Pas de connexion ». It is a 500 now, asked once;
+  - the sign-out race was understated (§15.4, corrected);
+  - the two pages that read on, the line for an unconfirmed sign-out, the source test, the `Origin`
+    fallback against a real server, and two comments that claimed too much.
+- **Not taken:** the « signed out » mark (§15.4), left for the owner to ask for.
