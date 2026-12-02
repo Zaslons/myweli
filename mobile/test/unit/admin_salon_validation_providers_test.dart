@@ -882,6 +882,9 @@ void main() {
           if (req.url.path == '/admin/auth/login') {
             return json({'accessToken': 't2', 'refreshToken': 'r2'});
           }
+          if (req.url.path == '/admin/auth/logout') {
+            return http.Response('', 204);
+          }
           reads++;
           return json(queuePage(total: 3));
         }),

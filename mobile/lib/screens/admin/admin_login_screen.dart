@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants/failure_messages.dart';
 import '../../core/forms/field_errors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/colors.dart';
@@ -8,6 +9,7 @@ import '../../core/theme/text_styles.dart';
 import '../../core/utils/validators.dart';
 import '../../providers/admin/admin_auth_provider.dart';
 import '../../widgets/common/app_button.dart';
+import '../../widgets/common/app_snack_bar.dart';
 import '../../widgets/common/app_text_field.dart';
 import '../../widgets/common/inline_feedback.dart';
 
@@ -80,6 +82,13 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                     color: AppColors.textTertiary,
                   ),
                 ),
+                // Why they are here, when they did not ask to be: the words
+                // the two apps use.
+                if (auth.sessionExpired)
+                  const InlineFeedback(
+                    kSessionEndedMessage,
+                    kind: SnackKind.info,
+                  ),
                 const SizedBox(height: AppTheme.spacingL),
                 AppTextField(
                   label: 'Email',

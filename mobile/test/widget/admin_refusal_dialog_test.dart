@@ -271,14 +271,14 @@ void main() {
         t,
         answering((
           ok: false,
-          code: 'unauthorized',
-          message: 'Session expirée ou hors ligne',
+          code: 'network',
+          message: 'Pas de connexion. Réessayez.',
         )),
       );
       await t.tap(find.text('Photos insuffisantes'));
       await t.enterText(find.byType(TextField), 'Une note');
       await press(t);
-      expect(find.text('Session expirée ou hors ligne'), findsOneWidget);
+      expect(find.text('Pas de connexion. Réessayez.'), findsOneWidget);
       expect(find.byType(SnackBar), findsNothing);
       expect(find.text('Une note'), findsOneWidget);
       expect(result, isNull);

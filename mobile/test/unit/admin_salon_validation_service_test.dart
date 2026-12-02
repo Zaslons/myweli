@@ -117,8 +117,7 @@ void main() {
       expect(res.error, 'Données invalides.');
     });
 
-    test('nothing answered (no session, no network): the session sentence, '
-        'not route_missing', () async {
+    test('nothing answered: « Pas de connexion », not route_missing', () async {
       final s = AdminService(
         client: MockClient((_) async => throw http.ClientException('down')),
         baseUrl: 'http://x',
@@ -128,8 +127,8 @@ void main() {
         state: SalonValidationState.pending,
       );
       expect(res.routeMissing, isFalse);
-      expect(res.code, 'unauthorized');
-      expect(res.error, 'Session expirée ou hors ligne');
+      expect(res.code, 'network');
+      expect(res.error, 'Pas de connexion. Réessayez.');
     });
 
     test(

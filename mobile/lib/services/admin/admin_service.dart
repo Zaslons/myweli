@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -38,6 +39,29 @@ class AdminService {
   late final RefreshingHttpClient _authed;
 
   Future<bool> hasSession() async => (await _store.read()) != null;
+
+  /// The session ended without « Déconnexion »: the server refused to renew it
+  /// (30 minutes unused, 12 hours, the admin disabled), or another tab, which
+  /// shares the storage, signed out. `AdminAuthProvider` returns to the login
+  /// on it (docs/design/backend-session-end.md §3.7, §17).
+  Stream<void> get sessionEnded => _sessionEnded.stream;
+  final _sessionEnded = StreamController<void>.broadcast();
+
+  /// Every authed call goes through here, so that no answer leaves the console
+  /// looking signed in over no session at all.
+  ///
+  /// `null` then means one thing: nothing answered. A console with no session
+  /// left gets the 401 it would have got — it used to be the same `null`, and
+  /// one sentence for both, « Session expirée ou hors ligne ».
+  Future<http.Response?> _send(
+    Future<http.Response> Function(String token) run,
+  ) async {
+    final res = await _authed.send(run);
+    if (res != null && res.statusCode != 401) return res;
+    if (await hasSession()) return res;
+    _sessionEnded.add(null);
+    return res ?? http.Response(jsonEncode({'error': 'unauthorized'}), 401);
+  }
 
   Future<ApiResponse<bool>> login(String email, String password) async {
     final http.Response res;
@@ -84,7 +108,9 @@ class AdminService {
     );
   }
 
-  Future<void> logout() => _store.clear();
+  /// « Déconnexion »: the server ends the session first — five seconds at
+  /// most, whatever it answers — then this browser forgets it.
+  Future<void> logout() => _authed.signOut('/admin/auth/logout');
 
   Future<ApiResponse<Map<String, dynamic>>> overview() =>
       _get('/admin/analytics/overview');
@@ -329,7 +355,7 @@ class AdminService {
   Future<ApiResponse<Map<String, dynamic>>> _get(String path) async =>
       _shape(await _rawGet(path));
 
-  Future<http.Response?> _rawGet(String path) => _authed.send(
+  Future<http.Response?> _rawGet(String path) => _send(
     (t) => _client.get(
       Uri.parse('$_baseUrl$path'),
       headers: {'Authorization': 'Bearer $t'},
@@ -362,7 +388,7 @@ class AdminService {
     String path, {
     Map<String, dynamic>? body,
   }) async {
-    final res = await _authed.send(
+    final res = await _send(
       (t) => _client.put(
         Uri.parse('$_baseUrl$path'),
         headers: {
@@ -381,7 +407,7 @@ class AdminService {
   }) async => _shape(await _rawPost(path, body: body));
 
   Future<http.Response?> _rawPost(String path, {Map<String, dynamic>? body}) =>
-      _authed.send(
+      _send(
         (t) => _client.post(
           Uri.parse('$_baseUrl$path'),
           headers: {
@@ -394,10 +420,7 @@ class AdminService {
 
   ApiResponse<Map<String, dynamic>> _shape(http.Response? res) {
     if (res == null) {
-      return ApiResponse.error(
-        'Session expirée ou hors ligne',
-        code: 'unauthorized',
-      );
+      return ApiResponse.error(kNoConnectionMessage, code: 'network');
     }
     if (res.statusCode >= 200 && res.statusCode < 300) {
       final decoded = res.body.isEmpty
@@ -429,10 +452,7 @@ class AdminService {
     bool anyNotFoundIsRouteMissing = false,
   }) {
     if (res == null) {
-      return AdminResponse.failure(
-        'Session expirée ou hors ligne',
-        code: 'unauthorized',
-      );
+      return AdminResponse.failure(kNoConnectionMessage, code: 'network');
     }
     final body = _jsonObject(res.body);
     if (res.statusCode >= 200 && res.statusCode < 300) {

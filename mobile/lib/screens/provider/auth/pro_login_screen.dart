@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/config/feature_flags.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/constants/failure_messages.dart';
 import '../../../core/constants/unnamed_salon.dart';
 import '../../../core/forms/field_errors.dart';
 import '../../../core/forms/sign_in_refusal.dart';
@@ -28,7 +29,6 @@ import '../../../widgets/common/google_g_logo.dart';
 import '../../../widgets/common/inline_feedback.dart';
 import '../../../widgets/common/reveal_when_shown.dart';
 import '../../../widgets/common/screen_title.dart';
-import '../../../widgets/common/session_ended_notice.dart';
 import '../../../widgets/team/invitation_card.dart';
 import '../../../widgets/team/revoked_access_banner.dart';
 
