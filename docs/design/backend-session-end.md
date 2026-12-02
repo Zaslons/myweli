@@ -722,15 +722,22 @@ here is live before `deploy-admin.yml` runs on the owner's word. The last deploy
 - **« Déconnexion »** sends the refresh token to `POST /admin/auth/logout` first (5 s at most, whatever the
   answer), then forgets the session. Its icon shows it is working, and a second press is the same sign-out.
 - **A session that ended without it goes to the login,** which says « Votre session a expiré.
-  Reconnectez-vous. » and leads back to the same page. Before, every action of every page answered « Session
+  Reconnectez-vous. » and leads back to the same page, a page opened from its list included (go_router
+  keeps the list's address for both: `shownPlace`). Before, every action of every page answered « Session
   expirée ou hors ligne », and nothing led to the login.
-  - **The server refused to renew it:** 30 minutes unused, 12 hours, or the admin disabled.
+  - **The server refused to renew it:** 30 minutes without a renewal, 12 hours, or the admin disabled. A
+    renewal happens at the first action once the access token's 15 minutes are over, so it takes 15 to 30
+    minutes without an action.
   - **Another tab signed out.** The tabs of one browser share the stored session but not their memory. The
     next action finds it gone, and so does coming back to the tab (`AdminSessionWatch`), with nothing asked:
     a page showing identity documents does not wait for a click.
   - Nothing is said to somebody who never signed in, nor after « Déconnexion ».
 - **One sentence, one fact.** « Session expirée ou hors ligne » is gone: no answer is « Pas de connexion.
   Réessayez. », and no session is the login.
+- **« Paiement reçu » with no answer** never says « Réessayez ». The server adds the months to the date it
+  has, so a payment recorded twice credits the salon twice, and the salon's page does not show that date.
+  It says: « Pas de connexion. Le paiement a peut-être été enregistré : vérifiez dans le Journal avant de
+  recommencer. »
 - **The browser's storage runs one operation at a time** (`SecureSessionStore`, on the web only). The web
   plugin encrypts before it writes and erases at once, so a sign-out during a renewal was undone by the
   write that landed after it. The phones' plugins already keep the order.
@@ -747,10 +754,10 @@ that a login screen no longer imports the client app's notice and its routes.
 - `test/unit/secure_session_store_test.dart`: the storage's order, with the control that shows the undone
   sign-out.
 - `test/widget/admin_session_end_test.dart`, on the console's real router and screens: the way to the login
-  and back, a dialog left open, coming back to a tab, the busy icon.
-- **33 mutations, all RED.** One was green first: nothing tested a request refused while the session still
+  and back, from a page opened by its row too, a dialog left open, coming back to a tab, the busy icon.
+- **41 mutations, all RED.** One was green first: nothing tested a request refused while the session still
   stood. It has its test.
-- **The suites:** `flutter analyze` 0 issues, `dart format` clean, 4,887 tests passed and 115 skipped (the
+- **The suites:** `flutter analyze` 0 issues, `dart format` clean, 4,895 tests passed and 115 skipped (the
   goldens, which CI runs on Linux).
 - **In Chromium, on the release build,** against a fake API: the sign-out reaches the API and empties
   `localStorage`; a refusal goes to the login and back to `/admin/kyc`; a second tab leaves its page on
@@ -771,4 +778,23 @@ that a login screen no longer imports the client app's notice and its routes.
   next try works (§16.1). Between tabs nothing orders the storage: a renewal in one tab can write back a
   session another has just signed out of. Its refresh token is dead on the server, and its access token
   works for 15 minutes at most.
+- **What was being typed is lost** when the session ends: a refusal's note, a version floor. The dialog goes
+  with its page.
+- **« Paiement reçu » has no idempotency key.** The sentence above is the only guard against recording the
+  same payment twice. It predates F3; a key on the route would close it.
 - **What the console read stays in its memory** until the page is reloaded, behind the login screen.
+
+### 17.5 An independent review (2026-12-02)
+
+One reviewer, told to refute the branch, read it with the plugin, go_router and the Flutter web engine, and
+ran nothing.
+- **No blocker.** The storage's order holds and cannot stop for ever; the phones are untouched; every call
+  goes through the check; the engine does report « resumed » when the person comes back to the tab.
+- **Taken, each with a test watched red:**
+  - **« back to the same page » was false** for a page opened by its row, which is how a request is
+    reviewed: the sign-in led to the list. The test had opened the page by its address;
+  - **« Paiement reçu »:** the new « Réessayez » invited the double credit (§17.1);
+  - a refused POST and a refused PUT were tested by nothing;
+  - the refused action's snackbar followed to the login and said the same thing twice; a stored session with
+    no token, or one that cannot be read, counted as one.
+- **Stated, not changed:** the typing lost (§17.4).

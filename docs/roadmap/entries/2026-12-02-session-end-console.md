@@ -1,10 +1,12 @@
 - 🟡 **Console d’administration, F3 : « Déconnexion » termine la session sur le serveur, et une session finie ramène à la connexion (sécurité · 2026-12-02 — BACKLOG B0.10, décisions 306 à 313).** Branche `feat/f3-console-logout`, depuis `main` `c86ee454`. Spec : [backend-session-end.md](../../design/backend-session-end.md) §17. En ligne seulement au prochain déploiement de la console, sur le mot du propriétaire.
-  - **Ce qui n’allait pas :** la déconnexion effaçait le navigateur sans prévenir le serveur. Une session finie (30 minutes sans usage, 12 heures, ou fermée dans un autre onglet) laissait la console ouverte, où chaque action répondait « Session expirée ou hors ligne », sans rien qui ramène à la connexion. Et une déconnexion faite pendant un renouvellement pouvait être annulée : le navigateur écrivait la session juste après l’avoir effacée.
+  - **Ce qui n’allait pas :** la déconnexion effaçait le navigateur sans prévenir le serveur. Une session finie (15 à 30 minutes sans rien faire, 12 heures, ou fermée dans un autre onglet) laissait la console ouverte, où chaque action répondait « Session expirée ou hors ligne », sans rien qui ramène à la connexion. Et une déconnexion faite pendant un renouvellement pouvait être annulée : le navigateur écrivait la session juste après l’avoir effacée.
   - **Ce que fait la PR :**
     - « Déconnexion » prévient d’abord le serveur (5 secondes au plus) et montre qu’elle travaille ;
     - une session finie ramène à la connexion, qui dit « Votre session a expiré. Reconnectez-vous. », puis à la même page ;
     - revenir sur un onglet vérifie que la session existe encore : se déconnecter dans un onglet ne laisse plus des pièces d’identité ouvertes dans un autre ;
     - « Session expirée ou hors ligne » disparaît : quand rien ne répond, la console dit « Pas de connexion. Réessayez. » ;
+    - « Paiement reçu » sans réponse n’invite plus à recommencer : enregistré deux fois, un paiement crédite le salon deux fois. La console renvoie au Journal ;
     - le stockage du navigateur fait une opération à la fois, dans l’ordre.
-  - **Vérifié :** 33 mutations sur 33 rouges, et la console compilée comme pour la production, conduite dans Chromium. Sans le correctif du stockage, la session déconnectée y revient bel et bien.
+  - **Relue par un regard indépendant** chargé de la réfuter : aucun bloquant. Corrigé : après la connexion, une demande ouverte depuis la liste ramenait à la liste.
+  - **Vérifié :** 41 mutations sur 41 rouges, et la console compilée comme pour la production, conduite dans Chromium. Sans le correctif du stockage, la session déconnectée y revient bel et bien.
   - Rien n’est fusionné ni déployé. C’est la dernière pièce de F3.
