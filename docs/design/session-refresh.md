@@ -70,6 +70,11 @@ is not atomic (§7); with the server's documented reuse detection
 Unchanged on purpose: a transport failure still keeps the session; a genuine
 rejection still ends it.
 
+> **Since F3 (2026-12-02), a rejection is a 401 and nothing else**: a 429, a 5xx
+> or an unreadable 200 keeps the session too, and a refresh that comes back
+> after a sign-out saves nothing
+> ([backend-session-end.md](backend-session-end.md) §16).
+
 ## 5. Tests (all watched failing — see the commit body)
 
 - `test/unit/refreshing_http_client_test.dart` — against a mock server with
