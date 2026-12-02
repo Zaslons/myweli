@@ -1074,7 +1074,11 @@ void main() {
       );
       await open(tester, const ProProfileScreen());
       if (asStaff) {
+        // As the app does: her own shell under « Profil ».
         await tester.runAsync(() => session.switchSalon(staffSalon));
+        router.go('/pro/staff');
+        await settleMocks(tester, rounds: 2);
+        unawaited(router.push('/pro/screen'));
         await settleMocks(tester, rounds: 2);
       }
       expect(session.isStaff, asStaff, reason: 'the scenario');

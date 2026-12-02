@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Statut** | **Construit le 2026-10-25** sur `feat/pro-signout-reset` (empilée sur #701). Validé le même jour — Q1 = **(a)** les gardes dans cette PR ; Q2 = **(a)** la connexion, avec « Votre session a expiré. Reconnectez-vous. » (§8). Ce qui a été vu : §11. **Complété le 2026-12-02** par la session elle-même (§12), sur `fix/pro-auth-late-answers` |
+| **Statut** | **Construit le 2026-10-25** sur `feat/pro-signout-reset` (empilée sur #701). Validé le même jour — Q1 = **(a)** les gardes dans cette PR ; Q2 = **(a)** la connexion, avec « Votre session a expiré. Reconnectez-vous. » (§8). Ce qui a été vu : §11. **Complété le 2026-12-02** par la session elle-même (§12, #952), puis par les écrans (§13), sur `fix/pro-screens-late-answers` |
 | **Owner** | Sadreddine |
-| **Last updated** | 2026-12-02 (§12) |
+| **Last updated** | 2026-12-02 (§12, §13) |
 | **PRD ref / phase** | FR-AUTH-003 (session, déconnexion) · FR-AUTH-005 (suppression) · accès d'équipe R3/R4 (rôles) · V1 |
 | **Module** | app Pro — `ProAuthProvider`, les magasins montés dans `main_pro.dart` |
 | **Origine** | [consumer-account-scope.md](consumer-account-scope.md) §8, Q2 = (a) : « le jumeau Pro dans une PR à lui » · BACKLOG **B9.14** |
@@ -428,16 +428,144 @@ connecté, et les règles de [pro-rejoin-gate.md](pro-rejoin-gate.md) tiennent
   touchée (§12.2), corrigées ; et des essais qui ne pouvaient pas échouer,
   refaits.
 
-### 12.5 Restes — antérieurs, dans d'autres écrans, non traités ici
+### 12.5 Restes — fermés au §13
 
-- **« Supprimer mon compte »** (`pro_profile_screen.dart`) : la suppression
-  confirmée puis répondue après une déconnexion **déconnecte la personne
-  suivante**. Reproduit par la relecture.
-- **Une carte d'invitation** de l'accueil (`pro_invitations_card.dart`) : son
-  « Rejoindre » répondu après le départ dit « Invitation impossible à
-  accepter. » à la personne suivante.
-- **« Mes salons »** fermé à la main pendant un changement qui réussit :
-  `navigator.pop` ferme alors la page qui était dessous. Une seule personne
-  suffit.
+Les trois défauts que cette relecture avait laissés, dans des écrans —
+« Supprimer mon compte », la carte d'invitation de l'accueil, « Mes salons »
+fermé à la main — sont corrigés au §13, avec les autres écrans qui avaient la
+même forme.
+
+## 13. Les écrans (2026-12-02) — une réponse se dit à qui l'a demandée, une page ne ferme qu'elle-même
+
+**Origine** : les restes du §12.5, puis la lecture de tous les écrans Pro pour
+la même forme : une attente sur le serveur, puis une déconnexion, une navigation
+ou un message du `ScaffoldMessenger` de l'app — qui, eux, survivent à la page.
+**Chaque défaut ci-dessous a été reproduit par un essai rouge avant d'être
+corrigé.** Aucun changement serveur, aucun texte nouveau.
+
+### 13.1 « Supprimer mon compte »
+
+Awa confirme, le serveur tarde, aucun signe d'attente ; elle touche
+« Déconnexion », Binta se connecte. La réponse d'Awa arrive :
+
+- **acceptée, elle déconnectait Binta** (`logout()` sans regarder qui est là) ;
+- **et elle effaçait la session gardée de Binta** — un second étage, que la
+  relecture du §12 n'avait pas vu : `ApiProService.deleteProviderAccount`
+  oubliait la session *stockée à ce moment-là*. Corriger l'écran seul aurait
+  laissé Binta « connectée » jusqu'à sa première requête ;
+- **refusée, elle disait à Binta** de « terminer ou annuler ses rendez-vous ».
+
+Ce qui change :
+
+- `ProAuthProvider.deleteAccount()` relève le numéro de compte (§12.2) et rend
+  `null` quand le compte est parti : ni sortie, ni navigation, ni message ;
+- `RefreshingHttpClient.forget(since:)` n'oublie que la session sous laquelle
+  la suppression a été demandée ;
+- **le bouton dit qu'il travaille** et ne se touche pas deux fois
+  (`isDeletingAccount`, le jumeau de `isSigningOut`) — dans la session et pas
+  dans l'écran : « Profil » fermé puis rouvert le dit encore. **« Déconnexion »
+  reste ouverte** : une requête lente ne retient personne. Le bouton de la
+  personne suivante est libre tout de suite, et la fin en retard de la requête
+  d'Awa ne libère pas le sien.
+
+### 13.2 Ce qu'une réponse dit, et à qui
+
+**La règle** : le résultat se dit à la personne qui a demandé, **où qu'elle soit
+dans l'app**, et à personne d'autre. `mounted` n'est donc pas la garde : la
+carte partie de la liste, la page quittée, la personne est toujours là.
+`ProAuthProvider.account` se relève avant l'attente et se compare après.
+
+| Écran | Ce que la personne suivante lisait |
+|---|---|
+| Une invitation sur « Accueil » / « Journée » — « Rejoindre », « Refuser » | « Invitation impossible à accepter. », **alors que la personne avait rejoint** |
+| « Équipe » — le rôle, l'accès, l'invitation renvoyée | « Accès révoqué. », « Action impossible. » |
+| « Photos », « Avant / Après » — ajouter, supprimer, la couverture, « Annuler » | « Échec de l'envoi », « Photo supprimée » avec son « Annuler » |
+| « Vérification » — un document | « Échec de l'envoi du document » |
+| « Avis » — « Signaler » | « Merci. Notre équipe va examiner cet avis. » |
+
+Trouvés au même endroit, pour une seule personne :
+
+- **« Rejoindre » pendant un changement de salon disait « impossible »** : le
+  magasin rendait « rien » une fois remis à zéro, et « Mes salons » n'était pas
+  relu. Il rend maintenant ce que le serveur a répondu ;
+- **« Invitations » (Profil) se taisait** si on la quittait avant la réponse,
+  quand la carte de l'accueil le disait. Elle le dit aussi ;
+- sur la porte de réadhésion, la session refusée par le serveur pendant la
+  dernière vérification, puis quelqu'un d'autre connecté : le motif se disait à
+  elle. Personne après la sortante : c'est elle qui regarde la connexion, et le
+  motif s'affiche, comme avant.
+
+### 13.3 Une page ne ferme qu'elle-même
+
+`Navigator.pop` ferme **ce qui est au-dessus**, pas la page qui l'appelle. Une
+feuille fermée à la main, une page quittée par « Retour », restent dans l'arbre
+le temps de glisser dehors : `mounted` y est vrai, et la fermeture attendue
+après la réponse fermait **la page du dessous** — la dernière comprise, où
+go_router échoue. **Une seule personne suffit.**
+
+- **« Mes salons »** et les trois actions d'**« Équipe »** fermaient sans rien
+  regarder : à tout moment après la fermeture à la main ;
+- **onze pages et feuilles** ne regardaient que `mounted` : le temps de la
+  transition (≈ 300 ms) — une réservation (accepter, rejeter, terminé, absent),
+  une réservation créée, le profil du salon, un service, un employé, les heures
+  d'un jour, un client ajouté, des tags, une invitation.
+
+`popOwnRoute(context)` (`core/utils/pop_own_route.dart`) ferme la page ou la
+feuille de `context` **si elle est encore au-dessus**, et rien sinon. Une
+notification ouverte par-dessus pendant l'attente n'est plus fermée non plus.
+
+**« Mes salons » fermé à la main, le changement réussi** : l'app est dans l'autre
+salon et la page reste — sauf si le rôle là-bas a une autre coque (propriétaire
+↔ collaborateur) : l'app y va alors elle-même, puisque la feuille ne rend plus
+rien à qui l'avait ouverte. Sans cela, un collaborateur restait sur un
+« Accueil » que le serveur lui refuse.
+
+**Les feuilles d'« Équipe »** lisaient le contexte de la page dans leur
+constructeur : reconstruites en partant avec elle, elles échouaient. Lu avant.
+
+### 13.4 « Annuler », et le choix d'une photo — la liste qu'on a lue
+
+**La trouvaille la plus grave, et elle ne demande qu'une personne.**
+Enregistrer des photos envoie **toute la liste**. « Annuler » reste 10 s à
+l'écran ; la propriétaire supprime une photo, change de salon, touche
+« Annuler » : la liste du premier salon venait d'être vidée par le changement,
+et **sa galerie entière était remplacée par cette seule photo**. La même chose
+si la personne suivante, du même salon, touchait la barre. « Avant / Après »
+pareil. *Vu dans l'essai : trois photos, la requête n'en envoyait qu'une.*
+
+`ProGalleryProvider` et `ProBeforeAfterProvider` savent maintenant **pour quel
+salon** leur liste a été lue (`_loadedFor`), et refusent « Annuler » et un ajout
+pour un autre — le choix d'une photo aussi attend une personne, pas le serveur.
+La personne lit « Restauration impossible. » ; la suivante, rien.
+
+### 13.5 Ce qui a été lu
+
+Tous les écrans de `screens/provider/` (sauf `features/`, V2, cachés) et les
+widgets que l'app Pro monte. Ce qui n'est pas dans les tableaux ci-dessus :
+
+| Lu | Pourquoi rien à changer |
+|---|---|
+| « Déconnexion » (Profil, « Impossible de charger votre salon », la porte) | l'attente EST la sortie, partagée (`logout()`) ; personne n'entre entre sa fin et `/pro/login` |
+| La connexion, l'inscription Android, le démarrage | `mounted`, et la session répond « entrée » seulement si le compte est encore là (§12.2) |
+| « Configuration » (`_enter`, `_goLive`) | `mounted`, et le salon comparé après la réponse |
+| « Journée », rendez-vous, « Disponibilité » (la liste), « Acompte », « Mes données », « Notifications » | un message porté par `context` après `mounted` : la page partie, rien. La feuille de « Journée » se ferme avant la requête |
+| Le fil des notifications, « Tout marquer comme lu » | `mounted`, et seulement si la page est au-dessus |
+| La feuille « Numéro » d'un client | regardait déjà si elle est ouverte (`_open`) |
+| Revenus, « Aperçu », abonnement, calendrier, « Avis » (la lecture) | des lectures : elles n'écrivent que leur propre page |
+| `openExternalUrl`, `callPhone`, l'itinéraire | le téléphone répond, pas le serveur |
+| Une notification touchée | fermée au §12.2 |
+
+`mounted` garde bien contre la personne suivante : sortir remplace toutes les
+pages, et personne ne se connecte pendant une transition de 300 ms. Il ne garde
+pas contre la page du dessous (§13.3).
+
+### 13.6 Les essais
+
+@@TESTS@@
+
+### 13.7 Restes
+
+- **L'app cliente a la même forme** pour « Supprimer mon compte »
+  (`AuthProvider.deleteAccount`, `ApiAuthService.deleteAccount`) : @@CONSUMER@@
 - **Non vérifié** : sur un vrai téléphone. Rien n'arrive chez les gens avant la
   prochaine version de MyWeli Pro.

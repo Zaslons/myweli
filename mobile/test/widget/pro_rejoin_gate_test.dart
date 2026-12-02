@@ -63,6 +63,7 @@ void main() {
     team.acceptAnswer = null;
     team.declineAnswer = null;
     team.holdAccept = null;
+    team.holdDecline = null;
     storage
       ..holdMembershipClear = null
       ..holdCurrent = null;
@@ -490,6 +491,29 @@ void main() {
     });
   }
 
+  testWidgets('« Refuser », refused once the gate is gone: breaks nothing, '
+      'says nothing', (tester) async {
+    await reachGate(tester);
+    final auth = sessionOf(tester, find.byType(ProInvitationsScreen));
+    team.declineAnswer = ApiResponse.error(
+      'Non connecté',
+      code: 'unauthorized',
+    );
+    final answer = team.holdDecline = Completer<void>();
+    await tester.tap(find.text('Refuser'));
+    await settle(tester, steps: 2);
+    unawaited(auth.signOutRevoked());
+    await settle(tester, steps: 3);
+    expect(find.byType(ProInvitationsScreen), findsNothing, reason: 'gone');
+
+    answer.complete();
+    await settle(tester, steps: 3);
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(find.text(banner), findsOneWidget, reason: 'still the sign-in');
+  });
+
   // ---- Review finding 5: a session that died under the gate ----------------
 
   for (final (label, script) in <(String, void Function(_GateTeam))>[
@@ -769,6 +793,7 @@ class _GateTeam extends MockProTeamService {
   /// joined the row (with the token the request was sent under), the answer
   /// is on its way.
   Completer<void>? holdAccept;
+  Completer<void>? holdDecline;
 
   @override
   Future<ApiResponse<TeamMember>> acceptInvitation(String invitationId) async {
@@ -788,6 +813,8 @@ class _GateTeam extends MockProTeamService {
     final scripted = declineAnswer;
     if (scripted == null) return super.declineInvitation(invitationId);
     await Future<void>.delayed(const Duration(milliseconds: 300));
+    final hold = holdDecline;
+    if (hold != null) await hold.future;
     return scripted;
   }
 }
