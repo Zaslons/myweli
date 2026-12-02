@@ -1,7 +1,13 @@
 import { type NextRequest, NextResponse } from 'next/server';
-import { badGateway, lostBodyIsBadGateway } from './bff';
+import {
+  badGateway,
+  exchangeRefreshToken,
+  lostBodyIsBadGateway,
+  sessionEnded,
+} from './bff';
 import { apiBase } from './server-api';
 import {
+  clearProSessionCookies,
   PRO_AT_COOKIE,
   PRO_RT_COOKIE,
   PRO_SALON_COOKIE,
@@ -16,6 +22,8 @@ export type ApiResult = {
   status: number;
   body: unknown;
   tokens?: { at: string; rt: string };
+  /// The server said this session is over: `respondPro` clears its cookies.
+  ended?: boolean;
 };
 
 function call(path: string, init: RequestInit, accessToken: string) {
@@ -27,24 +35,6 @@ function call(path: string, init: RequestInit, accessToken: string) {
       ...(init.body ? { 'content-type': 'application/json' } : {}),
     },
   });
-}
-
-async function refresh(
-  refreshToken: string,
-): Promise<{ at: string; rt: string } | null> {
-  const r = await fetch(`${apiBase}/auth/provider/refresh`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ refreshToken }),
-  });
-  if (!r.ok) return null;
-  const b = (await r.json().catch(() => ({}))) as {
-    accessToken?: string;
-    refreshToken?: string;
-  };
-  return b.accessToken && b.refreshToken
-    ? { at: b.accessToken, rt: b.refreshToken }
-    : null;
 }
 
 /// The backend paths whose acting salon is SESSION-resolved (family B) —
@@ -79,8 +69,10 @@ export async function callApiPro(
   try {
     res = at ? await call(path, init, at) : new Response(null, { status: 401 });
     if (res.status === 401 && rt) {
-      const refreshed = await refresh(rt);
-      if (!refreshed) return { status: 401, body: { error: 'session_expired' } };
+      const refreshed = await exchangeRefreshToken('/auth/provider/refresh', rt);
+      // A refusal ends the session; a 429 or a 5xx does not (`callApi`'s rule).
+      if (refreshed === 'refused') return sessionEnded();
+      if (refreshed === 'unavailable') return badGateway();
       tokens = refreshed;
       res = await call(path, init, refreshed.at);
     }
@@ -115,5 +107,6 @@ export function respondPro(result: ApiResult): NextResponse {
   if (result.tokens) {
     setProSessionCookies(res, result.tokens.at, result.tokens.rt);
   }
+  if (result.ended) clearProSessionCookies(res);
   return res;
 }

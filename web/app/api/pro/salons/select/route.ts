@@ -1,10 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
-import { callApiPro } from '../../../../../lib/bff-pro';
-import {
-  clearProSalonCookie,
-  setProSalonCookie,
-  setProSessionCookies,
-} from '../../../../../lib/session';
+import { callApiPro, respondPro } from '../../../../../lib/bff-pro';
+import { clearProSalonCookie, setProSalonCookie } from '../../../../../lib/session';
 
 /// Pro BFF: switch the acting salon (module `access` R6). The selection is
 /// VALIDATED against the backend BEFORE the httpOnly cookie is set — a
@@ -28,17 +24,7 @@ export async function POST(req: NextRequest) {
     req,
     `/me/provider?salonId=${encodeURIComponent(salonId)}`,
   );
-  if (probe.status !== 200) {
-    const res = NextResponse.json(probe.body, { status: probe.status });
-    if (probe.tokens) {
-      setProSessionCookies(res, probe.tokens.at, probe.tokens.rt);
-    }
-    return res;
-  }
-  const res = NextResponse.json(probe.body, { status: 200 });
-  if (probe.tokens) {
-    setProSessionCookies(res, probe.tokens.at, probe.tokens.rt);
-  }
-  setProSalonCookie(res, salonId);
+  const res = respondPro(probe);
+  if (probe.status === 200) setProSalonCookie(res, salonId);
   return res;
 }
