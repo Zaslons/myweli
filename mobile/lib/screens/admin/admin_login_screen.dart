@@ -38,6 +38,19 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   late final _focusNodes = {'email': _emailFocus, 'password': _passwordFocus};
 
   @override
+  void initState() {
+    super.initState();
+    // The action that found the session over said so in a snackbar, which the
+    // app's messenger carries here: « Veuillez vous reconnecter. » beside the
+    // same fact, on the page that asks for it.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && context.read<AdminAuthProvider>().sessionExpired) {
+        ScaffoldMessenger.of(context).clearSnackBars();
+      }
+    });
+  }
+
+  @override
   void dispose() {
     _email.dispose();
     _password.dispose();

@@ -16,6 +16,11 @@ import '../api/refreshing_http_client.dart';
 import '../interfaces/session_store.dart';
 import 'admin_response.dart';
 
+/// « Paiement reçu » with no answer ([AdminService.markSubscriptionPaid]).
+const kPaymentMaybeRecordedMessage =
+    'Pas de connexion. Le paiement a peut-être été enregistré : vérifiez dans '
+    'le Journal avant de recommencer.';
+
 /// The admin/ops console's single backend client (design:
 /// docs/design/admin-console-ui.md). Auth + data in one place since the console
 /// is small. The admin session lives under its **own** secure key, never mixed
@@ -38,10 +43,12 @@ class AdminService {
   final SessionStore _store;
   late final RefreshingHttpClient _authed;
 
-  Future<bool> hasSession() async => (await _store.read()) != null;
+  /// A session a call can use: something stored that holds no token is none.
+  Future<bool> hasSession() async => (await _authed.accessToken()) != null;
 
   /// The session ended without « Déconnexion »: the server refused to renew it
-  /// (30 minutes unused, 12 hours, the admin disabled), or another tab, which
+  /// (30 minutes without a renewal, 12 hours, the admin disabled), or another
+  /// tab, which
   /// shares the storage, signed out. `AdminAuthProvider` returns to the login
   /// on it (docs/design/backend-session-end.md §3.7, §17).
   Stream<void> get sessionEnded => _sessionEnded.stream;
@@ -188,11 +195,22 @@ class AdminService {
   ) => _post('/admin/providers/$id/feature', body: {'featured': featured});
 
   /// Manual billing (T54): record a payment of [months] months.
+  ///
+  /// **Never « Réessayez » when nothing answered:** the server adds the months
+  /// to the date it has, so a payment recorded twice credits the salon twice,
+  /// and the salon's page does not show that date. « Journal » lists each one.
   Future<ApiResponse<Map<String, dynamic>>> markSubscriptionPaid(
     SalonId id,
     int months,
-  ) =>
-      _post('/admin/providers/$id/subscription/paid', body: {'months': months});
+  ) async {
+    final res = await _post(
+      '/admin/providers/$id/subscription/paid',
+      body: {'months': months},
+    );
+    return res.code == 'network'
+        ? ApiResponse.error(kPaymentMaybeRecordedMessage, code: 'network')
+        : res;
+  }
 
   // --- consumer management ---------------------------------------------------
   Future<ApiResponse<Map<String, dynamic>>> users({

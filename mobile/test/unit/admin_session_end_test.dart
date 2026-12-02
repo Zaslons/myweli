@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:myweli/core/utils/salon_id.dart';
+import 'package:myweli/models/api_response.dart';
 import 'package:myweli/models/salon_validation.dart';
 import 'package:myweli/providers/admin/admin_auth_provider.dart';
 import 'package:myweli/services/admin/admin_service.dart';
@@ -135,6 +137,33 @@ void main() {
       await ends();
     });
 
+    // Each verb goes its own way to the server.
+    for (final (verb, write)
+        in <(String, Future<ApiResponse<Object>> Function(AdminService))>[
+          ('POST', (s) => s.approveKyc('acc_1')),
+          (
+            'PUT',
+            (s) => s.setClientVersionFloor(
+              appId: 'consumer',
+              platform: 'ios',
+              minimumBuild: 1,
+              recommendedBuild: 2,
+              updateUrl: null,
+            ),
+          ),
+        ]) {
+      test('the same from a write ($verb)', () async {
+        server = (req) async =>
+            req.url.path == '/admin/auth/refresh' ? refused : expired;
+
+        final res = await write(service);
+
+        expect(asked.first.method, verb, reason: 'the scenario');
+        expect(res.error, 'Veuillez vous reconnecter.');
+        await ends();
+      });
+    }
+
     test(
       'another tab signed out: the next action finds nothing stored',
       () async {
@@ -194,6 +223,24 @@ void main() {
       expect(res.code, 'network');
       expect(res.error, 'Pas de connexion. Réessayez.');
       await stays();
+    });
+
+    // The server adds the months to the date it has: recorded twice, the salon
+    // is credited twice.
+    test('« Paiement reçu » with no answer never says to try again', () async {
+      server = (_) async => throw http.ClientException('offline');
+      final res = await service.markSubscriptionPaid(SalonId('s1'), 3);
+      expect(res.success, isFalse);
+      expect(res.error, kPaymentMaybeRecordedMessage);
+      expect(res.error, isNot(contains('Réessayez')));
+      expect(res.error, contains('Journal'));
+      await stays();
+    });
+
+    test('CONTROL: refused, it says what the server said', () async {
+      server = (_) async => json({'error': 'not_found'}, 404);
+      final res = await service.markSubscriptionPaid(SalonId('s1'), 3);
+      expect(res.error, 'Introuvable.');
     });
 
     test('the server is too busy to renew it', () async {
@@ -258,4 +305,38 @@ void main() {
       },
     );
   });
+
+  group('what is stored cannot be used', () {
+    Future<AdminAuthProvider> opened(SessionStore broken) async {
+      final p = AdminAuthProvider(
+        service: AdminService(
+          client: MockClient((_) async => json({})),
+          baseUrl: 'http://x',
+          store: broken,
+        ),
+      );
+      addTearDown(p.dispose);
+      await p.restore();
+      return p;
+    }
+
+    test('no token in it: signed out, not offline for ever', () async {
+      final empty = InMemorySessionStore();
+      await empty.save('{"refreshToken":"r1"}');
+      final p = await opened(empty);
+      expect(p.isAuthenticated, isFalse);
+      expect(p.restoring, isFalse);
+    });
+
+    test('it cannot be read: the login, not an endless wait', () async {
+      final p = await opened(_Unreadable());
+      expect(p.isAuthenticated, isFalse);
+      expect(p.restoring, isFalse);
+    });
+  });
+}
+
+class _Unreadable extends InMemorySessionStore {
+  @override
+  Future<String?> read() async => throw StateError('storage');
 }

@@ -179,10 +179,13 @@ void main() {
         src,
         contains(
           'redirect: (context, state) => adminRedirect(\n'
-          '    restoring: auth.restoring,\n'
-          '    authenticated: auth.isAuthenticated,\n'
-          '    location: state.uri,\n'
-          '  ),',
+          '      restoring: auth.restoring,\n'
+          '      authenticated: auth.isAuthenticated,\n'
+          '      location: shownPlace(\n'
+          '        state.uri,\n'
+          '        router.routerDelegate.currentConfiguration,\n'
+          '      ),\n'
+          '    ),',
         ),
       );
     });

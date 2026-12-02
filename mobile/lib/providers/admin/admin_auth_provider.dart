@@ -36,9 +36,14 @@ class AdminAuthProvider extends ChangeNotifier {
   bool get isSigningOut => _signingOut;
   bool _signingOut = false;
 
-  /// On startup: is there a stored admin session?
+  /// On startup: is there a stored admin session? One that cannot be read is
+  /// none — the console waited for ever on an answer that had thrown.
   Future<void> restore() async {
-    _isAuthenticated = await _service.hasSession();
+    try {
+      _isAuthenticated = await _service.hasSession();
+    } catch (_) {
+      _isAuthenticated = false;
+    }
     _restoring = false;
     notifyListeners();
   }

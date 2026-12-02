@@ -105,6 +105,53 @@ void main() {
     expect(find.text(kSessionEndedMessage), findsNothing);
   });
 
+  // How a request is really opened: the row's page is pushed over the list,
+  // and the address stays the list's.
+  testWidgets('a page opened from its list: back to that page, not the list', (
+    t,
+  ) async {
+    final p = await open(t, '/admin/salon-validations');
+    await t.tap(find.text('Beauté Divine').first);
+    await t.pumpAndSettle();
+    expect(find.byType(AdminSalonValidationDetailScreen), findsOneWidget);
+    expect(
+      router.routerDelegate.currentConfiguration.uri.path,
+      '/admin/salon-validations',
+      reason: 'the scenario: the list is still the address',
+    );
+
+    server.refusing = true;
+    await p.dashboard.load();
+    await t.pumpAndSettle();
+    expect(find.byType(AdminLoginScreen), findsOneWidget);
+
+    server.refusing = false;
+    expect(await p.auth.login('admin@myweli.com', 'secret'), isTrue);
+    await t.pumpAndSettle();
+
+    final screen = t.widget<AdminSalonValidationDetailScreen>(
+      find.byType(AdminSalonValidationDetailScreen),
+    );
+    expect(screen.id, 'provider_1');
+  });
+
+  testWidgets('the refused action’s own snackbar does not follow to the '
+      'login: one sentence', (t) async {
+    final p = await open(t, request);
+    ScaffoldMessenger.of(
+      t.element(find.byType(AdminSalonValidationDetailScreen)),
+    ).showSnackBar(const SnackBar(content: Text('Veuillez vous reconnecter.')));
+    await t.pump();
+    expect(find.text('Veuillez vous reconnecter.'), findsOneWidget);
+
+    server.refusing = true;
+    await p.dashboard.load();
+    await t.pumpAndSettle();
+
+    expect(find.text(kSessionEndedMessage), findsOneWidget);
+    expect(find.text('Veuillez vous reconnecter.'), findsNothing);
+  });
+
   testWidgets('with a dialog open, the dialog goes too', (t) async {
     final p = await open(t, request);
     await t.tap(find.text('Refuser'));
