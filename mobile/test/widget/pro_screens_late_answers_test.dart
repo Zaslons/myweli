@@ -348,6 +348,9 @@ class _Artists extends MockProArtistService {
 }
 
 class _Clients extends MockProClientsService {
+  /// The card was linked to an account since it was opened.
+  bool linked = false;
+
   @override
   Future<ApiResponse<String>> addClient(
     SalonId providerId, {
@@ -363,6 +366,7 @@ class _Clients extends MockProClientsService {
     String phone,
   ) async {
     await _held.answer(null);
+    if (linked) return ApiResponse.error('Fiche liée', code: 'client_linked');
     return super.updatePhone(providerId, clientId, phone);
   }
 
@@ -439,6 +443,7 @@ Appointment _booking(String id, AppointmentStatus status) => Appointment(
 void main() {
   final auth = _Auth();
   final pro = _Pro();
+  final clients = _Clients();
   final subscriptions = MockSubscriptionService();
   final team = _Team(subscriptions: subscriptions);
 
@@ -450,7 +455,7 @@ void main() {
       ..proService = pro
       ..proNotificationService = MockNotificationService()
       ..proArtistService = _Artists()
-      ..proClientsService = _Clients()
+      ..proClientsService = clients
       ..proKycService = _Kyc()
       ..subscriptionService = subscriptions
       ..proTeamService = team
@@ -1257,6 +1262,26 @@ void main() {
       expect(find.text('ACCUEIL'), findsOneWidget);
     });
 
+    testWidgets('one salon tapped twice is asked once: a page opened after it '
+        'stays', (tester) async {
+      await openPicker(tester);
+      final first = _held.gate!;
+      await tester.tap(row('Beauté Divine'));
+      await settleMocks(tester);
+      final second = _held.gate = Completer();
+      await tester.tap(row('Beauté Divine'));
+      await settleMocks(tester);
+      first.complete();
+      await settleMocks(tester, rounds: 3);
+      expect(find.text('ACCUEIL'), findsOneWidget, reason: 'the scenario');
+      unawaited(router.push('/pro/photos'));
+      await settleMocks(tester, rounds: 2);
+      second.complete();
+      await settleMocks(tester, rounds: 3);
+
+      expect(find.byType(ProPhotosScreen), findsOneWidget);
+    });
+
     testWidgets('two chosen one after the other, both answered: the last one’s '
         'page', (tester) async {
       await openPicker(tester);
@@ -1413,6 +1438,31 @@ void main() {
 
         expect(pro.saved, hasLength(1));
         expectUntouched(tester);
+      });
+
+      testWidgets('$name: an earlier deletion lands while the question is '
+          'open — the one she asked about goes, and comes back', (
+        tester,
+      ) async {
+        Future<void> deleteFirstOf(int index) async {
+          final buttons = name == 'Photo supprimée'
+              ? find.bySemanticsLabel('Supprimer la photo')
+              : find.text('Supprimer');
+          await tester.tap(buttons.at(index));
+          await settleMocks(tester);
+        }
+
+        await open(tester, screen);
+        _held.gate = Completer();
+        await deleteFirstOf(0);
+        await confirm(tester, label);
+        await deleteFirstOf(1);
+        await answerNow(tester);
+        await confirm(tester, label);
+        await settleMocks(tester);
+        expect(pro.saved.last.$2, whole.skip(2), reason: 'the second one goes');
+        await undo(tester);
+        expect(pro.saved.last.$2, whole.skip(1));
       });
 
       testWidgets('$name: the salon changed while the question was open, '
@@ -1791,6 +1841,48 @@ void main() {
         expect(_held.asked, 1);
         expect(find.byType(BottomSheet), findsNothing);
       });
+    }
+
+    for (final (how, number, linked) in const [
+      // Aïcha Koné's, sc1.
+      ('refused', '0700000001', false),
+      ('the card linked meanwhile', '0708091099', true),
+    ]) {
+      testWidgets(
+        'the number’s sheet, $how under another page: that one stays, '
+        'and the sheet waits under it',
+        (tester) async {
+          clients.linked = linked;
+          addTearDown(() => clients.linked = false);
+          await open(tester, const ClientDetailScreen(clientId: 'sc3'));
+          await tester.tap(find.widgetWithText(TextButton, 'Modifier'));
+          await settleMocks(tester);
+          await tester.enterText(
+            find.descendant(
+              of: find.byType(IntlPhoneField),
+              matching: find.byType(TextFormField),
+            ),
+            number,
+          );
+          await tester.pump();
+          _held.gate = Completer();
+          await tapText(tester, 'Enregistrer');
+          expect(_held.asked, 1, reason: 'the scenario');
+          unawaited(router.push('/pro/photos'));
+          await settleMocks(tester, rounds: 2);
+          await answerNow(tester);
+          expect(find.byType(ProPhotosScreen), findsOneWidget);
+
+          await tester.tap(find.byType(BackButton).last);
+          await settleMocks(tester, rounds: 2);
+          expect(find.byType(BottomSheet), findsOneWidget);
+          expect(
+            find.textContaining('Ce numéro est déjà sur la fiche'),
+            linked ? findsNothing : findsOneWidget,
+            reason: 'why it was refused is there on the way back',
+          );
+        },
+      );
     }
   });
 }

@@ -537,11 +537,12 @@ class _PhoneSheetState extends State<_PhoneSheet> {
     super.dispose();
   }
 
-  /// Whether the sheet is the one on top. Closed under a save by a way its
-  /// [PopScope] does not see (a pop from code, the router), it stays mounted
-  /// while it animates out; a notification can open over it. A pop then would
-  /// close the other route: the client card, or the page on top.
-  bool get _open => ModalRoute.isCurrentOf(context) ?? false;
+  /// Whether the sheet is still on the navigator. Closed under a save by a way
+  /// its [PopScope] does not see (a pop from code, the router), it stays
+  /// mounted while it animates out: the answer is said nowhere. Under a page
+  /// opened over it, it is still there: it takes the answer, and closes itself
+  /// only once on top ([popOwnRoute]).
+  bool get _open => ModalRoute.of(context)?.isActive ?? false;
 
   Future<void> _save() async {
     setState(() {
@@ -564,26 +565,20 @@ class _PhoneSheetState extends State<_PhoneSheet> {
     final refusal = await widget.onSave(sent);
     if (!mounted) return;
     setState(() => _busy = false);
-    if (!_open) {
-      // Found again later, under what covered it: the card holds [sent] now.
-      if (refusal == null) _onCard = sent;
-      return;
-    }
+    if (!_open) return;
     if (refusal?.code == 'client_linked') {
       // Linked since it was opened: nothing in the field can be saved now,
       // whichever number it holds.
-      Navigator.of(context).pop(const _PhoneLinked());
+      popOwnRoute(context, const _PhoneLinked());
       return;
     }
-    if (_phone != sent) {
-      // The answer is about a number the field no longer holds: it is not
-      // said about the one it does. A change was made all the same — the
-      // card holds [sent] now.
-      if (refusal == null) _onCard = sent;
-      return;
-    }
+    // The card holds [sent] now, whatever the field does: nothing to ask again.
+    if (refusal == null) _onCard = sent;
+    // The answer is about a number the field no longer holds: it is not said
+    // about the one it does.
+    if (_phone != sent) return;
     if (refusal == null) {
-      Navigator.of(context).pop(const _PhoneUpdated());
+      popOwnRoute(context, const _PhoneUpdated());
       return;
     }
     switch (refusal.code) {

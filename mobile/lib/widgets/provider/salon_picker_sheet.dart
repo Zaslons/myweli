@@ -55,6 +55,10 @@ class _SalonPickerSheetState extends State<_SalonPickerSheet> {
   /// modal barrier and painted under the scrim.
   String? _error;
 
+  /// The salon chosen, its answer out: tapped again, it is not asked again —
+  /// the second answer would take away the page opened since the first.
+  SalonId? _choosing;
+
   /// Switches to [salonId] — here, not on its row: the list builds only the
   /// rows it shows, and the tapped one can be scrolled away while the server
   /// answers.
@@ -70,8 +74,11 @@ class _SalonPickerSheetState extends State<_SalonPickerSheet> {
       Navigator.of(context).pop();
       return;
     }
+    if (salonId == _choosing) return;
+    _choosing = salonId;
     final router = GoRouter.maybeOf(context);
     final outcome = await auth.switchSalonOutcome(salonId);
+    if (salonId == _choosing) _choosing = null;
     if (outcome != SalonSwitchOutcome.switched) {
       if (!mounted) return;
       // No answer names the network, as every other screen does; a refusal

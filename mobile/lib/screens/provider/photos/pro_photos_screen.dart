@@ -127,7 +127,8 @@ class _ProPhotosScreenState extends State<ProPhotosScreen> {
     // The removed photo and WHERE it was — undo re-inserts it into whatever
     // the gallery looks like when « Annuler » is tapped, so an upload or a
     // reorder during the 10s window survives (the review's catch). Read before
-    // the question: the salon can change under the dialog.
+    // the question, and found again after it: the list can change under the
+    // dialog (an earlier deletion lands, the salon changes).
     final removed = gallery.photos[index];
     final confirmed = await showConfirmDialog(
       context,
@@ -139,7 +140,8 @@ class _ProPhotosScreenState extends State<ProPhotosScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final auth = context.read<ProAuthProvider>();
     final asked = auth.account;
-    final ok = await gallery.removePhoto(providerId, index);
+    final at = gallery.photos.indexOf(removed);
+    final ok = await gallery.removePhoto(providerId, at);
     if (auth.someoneElseSince(asked)) return;
     if (!ok) {
       AppSnackBar.showOn(
@@ -167,7 +169,7 @@ class _ProPhotosScreenState extends State<ProPhotosScreen> {
           if (auth.someoneElseSince(asked)) return;
           final restored = await gallery.restorePhotoAt(
             providerId,
-            index,
+            at,
             removed,
           );
           if (!restored && !auth.someoneElseSince(asked)) {

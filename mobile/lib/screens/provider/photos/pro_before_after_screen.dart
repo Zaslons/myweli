@@ -96,7 +96,8 @@ class _ProBeforeAfterScreenState extends State<ProBeforeAfterScreen> {
     ProBeforeAfterProvider p,
     int index,
   ) async {
-    // Read before the question: the salon can change under the dialog.
+    // Read before the question, and found again after it: the list can change
+    // under the dialog — see `pro_photos_screen.dart`.
     final removed = p.pairs[index];
     final confirmed = await showConfirmDialog(
       context,
@@ -108,7 +109,8 @@ class _ProBeforeAfterScreenState extends State<ProBeforeAfterScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final auth = context.read<ProAuthProvider>();
     final asked = auth.account;
-    final ok = await p.removePair(providerId, index);
+    final at = p.pairs.indexOf(removed);
+    final ok = await p.removePair(providerId, at);
     if (auth.someoneElseSince(asked)) return;
     if (!ok) {
       AppSnackBar.showOn(
@@ -127,7 +129,7 @@ class _ProBeforeAfterScreenState extends State<ProBeforeAfterScreen> {
         // The bar outlives this page — see `pro_photos_screen.dart`.
         onPressed: () async {
           if (auth.someoneElseSince(asked)) return;
-          final restored = await p.restorePairAt(providerId, index, removed);
+          final restored = await p.restorePairAt(providerId, at, removed);
           if (!restored && !auth.someoneElseSince(asked)) {
             AppSnackBar.showOn(
               messenger,
