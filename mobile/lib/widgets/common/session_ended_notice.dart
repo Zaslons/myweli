@@ -147,10 +147,11 @@ class _SessionEndedNoticeState extends State<SessionEndedNotice> {
   /// Accueil if there is none — from the confirmation, that is the hub.
   Future<void> _signInOverAccountScreen() async {
     final router = widget.router;
-    await openSignIn(router, reason: SignInReason.sessionEnded);
-    // Not its answer: it is « no » on Accueil too, where a notification that
-    // waited may already have opened a booking of theirs.
-    if (_auth?.isAuthenticated ?? false) return;
+    final signedIn = await openSignIn(
+      router,
+      reason: SignInReason.sessionEnded,
+    );
+    if (signedIn) return;
     // A route without `onExit` leaves go_router's stack as it pops
     // (`delegate.dart` `_handlePopPageWithRouteMatch`), so the top read after
     // each pop is the new one. Bounded: a stack is a handful of screens.

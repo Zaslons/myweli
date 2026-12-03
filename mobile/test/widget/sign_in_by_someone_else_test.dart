@@ -533,6 +533,44 @@ void main() {
     expect(session.user?.email, _binta);
   });
 
+  testWidgets('each end is its own: the next person, whose session ends in '
+      'turn, comes back to their page', (tester) async {
+    await awaOn(tester, ['/bookings']);
+    await theSessionEnds(tester);
+    await tapSignIn(tester);
+    await signInOnScreen(tester, _binta);
+    await settle(tester);
+    expect(stack(), ['/home'], reason: 'the scenario');
+
+    unawaited(router.push('/profile'));
+    await settle(tester);
+    await theSessionEnds(tester);
+    await tapSignIn(tester);
+    await signInOnScreen(tester, _binta);
+    await settle(tester);
+    expect(session.user?.email, _binta);
+    expect(stack(), ['/home', '/profile']);
+  });
+
+  testWidgets('a session that ends at the number’s step was over nobody’s '
+      'page: whoever signs in next comes back to it', (tester) async {
+    await launch(tester);
+    unawaited(router.push('/profile'));
+    await settle(tester);
+    await tapSignIn(tester);
+    await signInOnScreen(tester, 'fatou3@myweli.test', untilTheNumber: true);
+    await theSessionEnds(tester);
+    await tester.tap(find.byTooltip('Fermer'));
+    await settle(tester);
+    expect(at(), '/profile', reason: 'the scenario');
+
+    await tapSignIn(tester);
+    await signInOnScreen(tester, _binta);
+    await settle(tester);
+    expect(session.user?.email, _binta);
+    expect(stack(), ['/home', '/profile']);
+  });
+
   // ---- What was asked before signing in (§13.2) ----------------------------
 
   testWidgets('a heart tapped on the page she left open is set, and said, on '

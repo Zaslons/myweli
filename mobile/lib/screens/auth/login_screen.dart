@@ -97,9 +97,6 @@ class _LoginScreenState extends State<LoginScreen> {
   /// spin for a request it did not start (§2.2).
   bool _cancelling = false;
 
-  /// Gone to Accueil instead of the screen beneath ([_leave]).
-  bool _wentToAccueil = false;
-
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -108,7 +105,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   void dispose() {
-    _ticket?.answer(!_wentToAccueil && (_auth?.isAuthenticated ?? false));
+    _ticket?.answer(_auth?.isAuthenticated ?? false);
     _cooldownTimer?.cancel();
     _emailController.dispose();
     _codeController.dispose();
@@ -136,12 +133,10 @@ class _LoginScreenState extends State<LoginScreen> {
   /// [LoginScreen.returnTo] once signed in.
   ///
   /// Signed in over somebody else's page: Accueil, INSTEAD of the pop — after
-  /// it, their page would be seen on the way. The opener hears « not back »
-  /// from [dispose], once this screen and that page are gone, so nothing
-  /// carries on from there.
+  /// it, their page would be seen on the way. The opener hears from [dispose],
+  /// once that page is gone: answered here, it would carry on from it.
   void _leave({required bool signedIn}) {
     if (signedIn && SessionEndedNotice.isSomeoneElsesBeneath(context)) {
-      _wentToAccueil = true;
       GoRouter.of(context).go('/home');
       return;
     }

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Statut** | **Construit le 2026-10-25** sur `feat/consumer-signout-reset` — empilée sur F1 (#699) puis, F1 et F2 fusionnés, rebasée sur `main` (`dfdc4178`) le même jour. Validé le même jour — Q1 = **(a)** la personne reste où elle est, seul un écran du compte part vers la connexion ; Q2 = **(a)** le jumeau Pro dans une PR à lui (§8). Ce qui a été vu : §11 · **Complété le 2026-12-03** (§12) : les écrans — une réponse se dit à qui l'a demandée, une page ne ferme qu'elle-même |
+| **Statut** | **Construit le 2026-10-25** sur `feat/consumer-signout-reset` — empilée sur F1 (#699) puis, F1 et F2 fusionnés, rebasée sur `main` (`dfdc4178`) le même jour. Validé le même jour — Q1 = **(a)** la personne reste où elle est, seul un écran du compte part vers la connexion ; Q2 = **(a)** le jumeau Pro dans une PR à lui (§8). Ce qui a été vu : §11 · **Complété le 2026-12-03** (§12) : les écrans — une réponse se dit à qui l'a demandée, une page ne ferme qu'elle-même · **et le même jour (§13, décision 314)** : quelqu'un d'autre qui se connecte par-dessus la page d'une personne arrive à l'Accueil |
 | **Owner** | Sadreddine |
 | **Last updated** | 2026-12-03 |
 | **PRD ref / phase** | FR-AUTH-003 (session, « explicit logout ») · FR-AUTH-005 (suppression du compte) · V1 |
@@ -174,8 +174,10 @@ peut encore arriver sur ce téléphone — celui dont A se servait.
 > dessinent leur propre page déconnectée. L'avis lit enfin le DERNIER écran de
 > la pile (`router.state`) : l'adresse de la configuration ignorait les écrans
 > ouverts par `push`, c'est-à-dire tous les écrans du compte. Après
-> « Déconnexion » et une suppression, l'Accueil (décision 208). Le texte
-> ci-dessous est celui de la décision Q1 = a, avant A3.
+> « Déconnexion » et une suppression, l'Accueil (décision 208). **Pour la même
+> personne : quelqu'un d'autre qui se connecte arrive à l'Accueil (décision 314,
+> [§13](#13-quelquun-dautre-se-connecte-par-dessus--laccueil-2026-12-03-décision-314)).**
+> Le texte ci-dessous est celui de la décision Q1 = a, avant A3.
 
 - **« Déconnexion » et « Supprimer mon compte »** : rien ne change à l'écran
   (la confirmation, puis la connexion ; « Compte supprimé » pour la
@@ -461,7 +463,8 @@ Arrive chez les gens avec la prochaine version de l'app cliente.
 Dans MyWeli Pro, sortir d'un compte remplace toutes les pages. Ici, la session
 refusée par le serveur **laisse la page en place** : la connexion s'ouvre par-dessus
 et y revient ([consumer-signin-push.md](consumer-signin-push.md) §2.7), pour la
-personne qui se connecte. Deux conséquences :
+personne qui se connecte *(depuis le §13, écrit le même jour : pour la même personne ;
+quelqu'un d'autre arrive à l'Accueil)*. Deux conséquences :
 
 - **`mounted` est vrai pour la personne suivante** : il ne garde ni d'elle, ni de la
   page du dessous ;
@@ -550,7 +553,8 @@ répondu, et plus « échec » dès que le compte a changé.
 
 ### 12.3 Les pages et les feuilles
 
-**Pour la personne suivante, connectée par-dessus la page** :
+**Pour la personne suivante, connectée par-dessus la page** (elle n'y revient plus depuis
+le §13 ; ces gardes tiennent encore quand la page d'Awa est sous une page ouverte depuis) :
 
 | Écran | Ce qu'elle recevait |
 |---|---|
@@ -707,12 +711,10 @@ Tous les écrans de `screens/` hors `provider/` et `admin/`, et les widgets que
   fermée à la main), « Modifier le profil ». La règle du §12.0 voudrait qu'un refus s'y
   dise aussi ; c'est la décision déjà notée pour MyWeli Pro (où le dire, et avec quels
   mots — « Une erreur est survenue. » sur une autre page semble parler d'elle).
-- **Ce qu'une page montre déjà, quand quelqu'un d'autre se connecte par-dessus** : « Voir
+- ~~**Ce qu'une page montre déjà, quand quelqu'un d'autre se connecte par-dessus** : « Voir
   ma capture » ouverte en grand y est encore à son retour, et un rendez-vous d'Awa laisse
-  une page « introuvable » à Binta. Les pages corrigées ici l'ont été une par une ; la
-  correction d'ensemble serait d'aller à l'Accueil quand la personne qui se connecte n'est
-  pas celle dont la session a fini. Elle change ce que la décision 213 a validé (la
-  connexion revient à l'écran) : **au propriétaire**.
+  une page « introuvable » à Binta.~~ **Répondu par le propriétaire le même jour : l'Accueil
+  (décision 314, §13).**
 - **La clé d'envoi d'une réservation est neuve après une reconnexion**, même de la même
   personne : une réponse perdue sur le réseau, la session finie entre-temps, et
   « Confirmer » de nouveau ne se reconnaissent pas. Trois choses à la fois ; les clés
@@ -776,8 +778,10 @@ se connecte. Elle arrive à l'Accueil :
   **les pages ouvertes à ce moment-là** (leur clé dans la pile) et de qui elles sont.
 - La connexion, avant de se fermer, lui demande de qui est la page du dessous. Celle de
   quelqu'un d'autre : `go('/home')` à la place de sa fermeture.
-- Qui l'avait ouverte entend alors **« pas revenue »** (`openSignIn` rend `false`), une
-  fois la connexion partie : rien ne continue depuis une page qui n'est plus là.
+- **Qui l'avait ouverte n'est répondu qu'une fois la page d'Awa partie** (`dispose` de la
+  connexion) : « Confirmer », « Signaler », « Modifier le profil » demandent déjà si leur
+  page est encore là, et s'arrêtent. Répondu plus tôt, « Confirmer » ouvrait la confirmation
+  par-dessus l'Accueil.
 - **Les gardes du §12 restent.** Pendant l'étape du numéro, la personne suivante est déjà
   connectée et la page d'Awa encore dessous ; et une page d'Awa peut rester sous une page
   ouverte depuis.
