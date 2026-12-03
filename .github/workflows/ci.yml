@@ -874,6 +874,15 @@ jobs:
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
 
+      # The build needs an NDK the runner image does not carry and downloads it
+      # itself, once: a cut download lost the job twice on 2026-12-03. This
+      # installs the same NDK first, in three attempts at most. The version is
+      # the build's own, read by the script and typed nowhere.
+      # Guarded: backend/test/infra/android_ndk_install_test.dart.
+      - name: Install the build's NDK, with a bounded retry
+        timeout-minutes: 10
+        run: bash ../tool/install_android_ndk.sh
+
       # arm64 only: it is what the reference low-end Android actually runs, and
       # a universal APK's number is not the one a user downloads.
       - name: Build release APK (consumer, arm64)
