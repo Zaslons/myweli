@@ -614,7 +614,11 @@ signed-out page (`EmptyState`, why, and « Se connecter ») instead of sending
 the person away, and every way into the sign-in goes through `openSignIn`,
 which opens it OVER the current screen, with « Fermer » back to it
 ([consumer-signin-push.md](consumer-signin-push.md) §2.1, §2.5). `returnTo`
-serves only a sign-in with nothing beneath it.
+serves only a sign-in with nothing beneath it. And **a page that does not
+exist**: « Page introuvable » (`MissingPageScreen`), over where the person was,
+in the client app and in MyWeli Pro — never go_router's own page, which is in
+English and lets nothing be opened over it
+([salon-state-and-refusals.md](salon-state-and-refusals.md) §10.5).
 
 ### 12.1 The shared pieces (B9.8, 2026-10-25)
 

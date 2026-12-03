@@ -690,27 +690,38 @@ Over the four entry points (client, Pro, Pro on Android, console) it found:
   `SalonNotifier` writes.
 
 Everything else resolves. What stays out of its sight is a path put together at
-run time, and a route that a later server sends to an older app (§10.5).
+run time, and a route that a later server sends to an older app: « Page
+introuvable » is for that one (§10.5).
 
-### 10.5 ❓ Open — a « Page introuvable » of our own
+### 10.5 « Page introuvable » (decision 316)
 
-Nothing in either app is known to lead to a missing page any more. One way is
-left: a notification written by a newer server, opened by a phone that has not
-updated. « Notifications » opens a row's route as it came, and a tapped push
-checks the beginning of it only. She then gets go_router's page: English, a
-technical sentence, and a « Home » that leads back to it.
+**Asked in #957, answered the same day: « Yes, build it ».** The question: no
+button in either app is known to lead to a missing page any more, and one way is
+left. A notification written by a newer server, opened by a phone that has not
+updated: « Notifications » opens a row's route as it came, and a tapped push
+checks the beginning of it only. The person got go_router's page: English, a
+technical sentence, a « Home » that led back to it.
 
-**Recommended: yes, one page for the two apps,** with the website's words.
+| | the client app | MyWeli Pro |
+|---|---|---|
+| the bar | « Page introuvable », and « Retour » when a page is beneath | the same |
+| the sentence, the website's | « Cette page n'existe pas (ou plus). » | the same |
+| the button | « Découvrir des salons » → Accueil | « Retour à l'accueil » → each person's own (`proLandingRoute`), the sign-in when nobody is in |
 
-- Title « Page introuvable », then « Cette page n'existe pas (ou plus). »
-- Client: « Découvrir des salons », to Accueil. Pro: « Retour à l'accueil », to
-  the dashboard, or to the sign-in if nobody is in.
-- An `EmptyState` in a `Scaffold`, on a route of its own that go_router's
-  `onException` opens. Not its `errorBuilder`: that only redraws the error page,
-  over which nothing can be opened (§10.8), a tapped notification included.
-  Half a day with its tests and pictures. The console can take it too.
-
-It is a screen and words nobody has signed off, so it is not built here.
+- **It opens over where the person was,** whether she was pushed or sent there,
+  and « Retour » goes back. With nothing beneath, the button is the way out. A
+  second missing page while there changes nothing.
+- **A page like any other,** at `/introuvable` in both routers
+  (`MissingPageScreen`), which go_router's `onException` opens
+  (`core/router/missing_page.dart`). Not its `errorBuilder`: that only redraws
+  go_router's own page, which is alone in the stack and lets nothing be opened
+  over it (§10.8). A notification tapped while there, and the sign-in, open on
+  top.
+- **`openSignIn` lost the case it had for go_router's page:** the two apps have no
+  such page any more. What it does for a sign-in that could not be shown stays.
+- **No four states:** it reads nothing, and it can always be drawn, offline too.
+- **The admin console keeps go_router's page.** It is a website for the team, and
+  the question was about the two apps.
 
 ### 10.6 Gates
 
@@ -724,8 +735,13 @@ It is a screen and words nobody has signed off, so it is not built here.
 - `booking_error_cta_test.dart` asks for the Accueil tab's own route, not for a
   string.
 - `test/widget/sign_in_from_a_missing_page_test.dart` (§10.8): the app's own
-  routes, stores and root widgets. 4 red of 5 on `main`; the fifth is the
-  control, an error page that was pushed.
+  router, stores and root widgets. Red without « Page introuvable », and the last
+  one without `openSignIn`'s own answer.
+- `test/widget/missing_page_test.dart` (§10.5): each app's own router, built as
+  the app builds it. Where it opens and what is beneath, each button for each
+  person, a feed row and a tapped push of a newer server, and a page opened on
+  top. `layout_test.dart` holds it at three widths and twice the text size;
+  three pictures.
 
 ### 10.7 Left
 
@@ -742,5 +758,6 @@ the session while she is there; « Votre session a expiré · Se connecter » sh
 its « Se connecter » drew nothing, and no sign-in could open any more, nor any
 tapped notification, until the app restarted. After a `go` to a page that does
 not exist, go_router draws its error page alone: what is pushed over it is never
-on the screen. Fixed in `openSignIn`, for whatever page it is asked from:
+on the screen. The apps have no such page any more (§10.5), and `openSignIn`
+answers for a sign-in that could not be shown, from whatever page it is asked:
 [consumer-signin-push.md](consumer-signin-push.md) §2.1.
