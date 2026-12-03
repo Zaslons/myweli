@@ -105,6 +105,56 @@ class JournalService {
     );
   }
 
+  /// One booking, read by its salon — `GET /appointments/{id}` for a Pro
+  /// (decision 297, docs/design/client-phone-for-salon.md §3.1).
+  ///
+  /// The scope is resolved in the **booking's** salon, from the member's row,
+  /// never in one the request names: a booking opened from another salon's
+  /// notification needs no selection, and another salon's is a 403.
+  ///
+  /// The row is the one the list gives, plus `clientContact`. **This is the only
+  /// answer that carries it** (T89): one booking at a time, each read recorded.
+  /// A list would hand one member every client's number in one request.
+  Future<JournalResult> booking(String accountId, String appointmentId) async {
+    final row = await _appointments.byId(appointmentId);
+    if (row == null) return (ok: false, error: 'not_found', data: null);
+    final providerId = row['providerId'] as String? ?? '';
+    final scope = await _members.journalScope(
+      accountId,
+      providerId,
+      manage: false,
+    );
+    final own =
+        scope.ownArtistId != null && row['artistId'] == scope.ownArtistId;
+    if (!scope.all && !own) {
+      return (ok: false, error: 'forbidden', data: null);
+    }
+
+    final now = _now();
+    final salon = await _providers.byId(providerId);
+    // A salon MyWeli suspended keeps its bookings and is given no number.
+    final mayReach = salon != null && salon['status'] != 'suspended';
+    final contact = mayReach ? await _clients.contactOf(row, now: now) : null;
+    var rows = [
+      {
+        ...(await _clients.enrichForProvider(providerId, [row])).single,
+        'clientContact': ?contact,
+      },
+    ];
+    if (!scope.all) {
+      rows = ClientsService.maskContactsOffDay(
+        rows,
+        now: now,
+        tzName: salon?['timezone'] as String?,
+      );
+    }
+    final answer = rows.single;
+    if (answer.containsKey('clientContact')) {
+      await _clients.recordContactRead(accountId, row);
+    }
+    return (ok: true, error: null, data: answer);
+  }
+
   /// `{open, close, breaks[]}` for the weekday, or null when the salon is
   /// closed (no available template slots, or the date is blocked) — the grid
   /// then renders a neutral axis (spec §2.1).

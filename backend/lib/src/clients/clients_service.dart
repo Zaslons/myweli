@@ -12,6 +12,13 @@ import 'provider_audit_log.dart';
 
 typedef ClientsResult = ({bool ok, String? error, Map<String, dynamic>? data});
 
+/// How long after the appointment its salon may still read the client's number
+/// on the booking (decision 317 — docs/design/client-phone-for-salon.md §3.3):
+/// long enough to send a deposit back, or to call someone who did not come.
+/// `/politique-confidentialite` says it in days; `legal.test.tsx` reads this
+/// constant.
+const Duration kClientContactWindow = Duration(days: 30);
+
 /// The salon client base (module `clients` C1 — docs/design/clients-c1.md).
 ///
 /// Ownership: every entry point requires the `clients.view` capability
@@ -21,7 +28,8 @@ typedef ClientsResult = ({bool ok, String? error, Map<String, dynamic>? data});
 /// salon", exactly like every other pro surface.
 ///
 /// Reads of the base are AUDITED (T46/T39): `clients.list` and `clients.view`
-/// rows in the provider audit log.
+/// rows in the provider audit log. So is each read of an app client's number
+/// on a booking (`appointments.contact`, T89).
 ///
 /// Stats are computed salon-scoped aggregates over appointments — a client's
 /// bookings resolve by `userId`, plus (for guests) by `clientPhone` on
@@ -518,6 +526,9 @@ class ClientsService {
   /// `salonClientId`/`clientNoShowCount` stay (ids and counters, not contact
   /// data); the client card itself sits behind audited `clients.view`.
   ///
+  /// **`clientContact` masks with them** (decision 297): the number an app
+  /// client gave is the same contact data as the one a salon typed.
+  ///
   /// **A13: `clientDisplayName` masks with the phone.** Before A13 the pro app
   /// rendered the literal « Client » for every app-originated booking, so there
   /// was no name here to mask; now there is. A name is contact data of a
@@ -540,10 +551,55 @@ class ClientsService {
           if (sameDay) return a;
           return {...a}
             ..remove('clientPhone')
+            ..remove('clientContact')
             ..remove('clientDisplayName');
         }(),
     ];
   }
+
+  /// The number the client who booked [appointment] gave on their account, for
+  /// its salon to reach them (decision 297 — docs/design/client-phone-for-salon.md
+  /// §3.2). Null when there is none to give: the salon entered the booking
+  /// itself, the account is gone or has no number, or the appointment is more
+  /// than [kClientContactWindow] old.
+  ///
+  /// **Read from the account each time, never copied.** It follows the client's
+  /// edits and goes with the account, with nothing to erase. Above all it never
+  /// becomes `clientPhone`, nor a card's `phone`: both are KEYS (a guest's card,
+  /// its history, its absences), and an unverified number there would let
+  /// anyone claim a guest by typing their number (T49).
+  ///
+  /// Whether the reader may have it — their role, the day, the salon's state —
+  /// is the caller's (`JournalService.booking`).
+  Future<Map<String, dynamic>?> contactOf(
+    Map<String, dynamic> appointment, {
+    required DateTime now,
+  }) async {
+    final userId = appointment['userId'] as String?;
+    if (userId == null || userId == 'manual') return null;
+    final at = DateTime.tryParse(
+      appointment['appointmentDate'] as String? ?? '',
+    );
+    if (at == null || now.isAfter(at.add(kClientContactWindow))) return null;
+    final user = await _users.userById(userId);
+    final phone = user?.phoneNumber;
+    if (user == null || phone == null || phone.isEmpty) return null;
+    return {'phone': phone, 'verified': user.phoneVerified};
+  }
+
+  /// One salon member read one client's number on a booking (T89): who, and
+  /// which booking — never the number. Awaited before the answer leaves, like
+  /// the card's `clients.view` (T46): a read that cannot be recorded is not
+  /// given.
+  Future<void> recordContactRead(
+    String accountId,
+    Map<String, dynamic> appointment,
+  ) => _audit.log(
+    providerId: appointment['providerId'] as String,
+    actorAccountId: accountId,
+    action: 'appointments.contact',
+    targetId: appointment['id'] as String,
+  );
 
   /// Provider appointment payload enrichment: `salonClientId` +
   /// `clientNoShowCount` (the accept-screen badge — clients-c1.md §5).
