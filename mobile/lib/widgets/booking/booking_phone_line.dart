@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../core/theme/colors.dart';
 import '../../core/theme/text_styles.dart';
 import '../../core/utils/formatters.dart';
-import '../common/app_snack_bar.dart';
 import '../common/inline_feedback.dart';
 
 /// The number the salon will see on this booking, on « Confirmer »
@@ -22,6 +21,7 @@ class BookingPhoneLine extends StatelessWidget {
     required this.phone,
     required this.missing,
     required this.onEdit,
+    this.askFocus,
   });
 
   static const String ask =
@@ -33,6 +33,10 @@ class BookingPhoneLine extends StatelessWidget {
 
   /// Opens « Modifier le profil ». Null while the booking is being sent.
   final VoidCallback? onEdit;
+
+  /// « Ajouter »'s: where a refused « Confirmer » puts the focus, on the way to
+  /// put it right (SYSTEM.md §14 rule 5).
+  final FocusNode? askFocus;
 
   @override
   Widget build(BuildContext context) {
@@ -69,12 +73,13 @@ class BookingPhoneLine extends StatelessWidget {
       );
     }
     if (missing) {
-      final onEdit = this.onEdit;
-      return InlineFeedback(
-        ask,
-        action: onEdit == null
-            ? null
-            : SnackAction(label: 'Ajouter', onPressed: onEdit),
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          // Its own `action` would speak as « Ajouter » alone.
+          const InlineFeedback(ask),
+          _edit('Ajouter', 'Ajouter votre numéro', focus: askFocus),
+        ],
       );
     }
     return SizedBox(
@@ -89,7 +94,7 @@ class BookingPhoneLine extends StatelessWidget {
               color: AppColors.textSecondary,
             ),
           ),
-          _edit('Ajouter', 'Ajouter votre numéro'),
+          _edit('Ajouter', 'Ajouter votre numéro', focus: askFocus),
         ],
       ),
     );
@@ -97,8 +102,9 @@ class BookingPhoneLine extends StatelessWidget {
 
   /// The visible word is in the spoken label (WCAG 2.5.3), which says what it
   /// changes: the page has other things to modify.
-  Widget _edit(String label, String spoken) => TextButton(
+  Widget _edit(String label, String spoken, {FocusNode? focus}) => TextButton(
     onPressed: onEdit,
+    focusNode: focus,
     // In line with the text it belongs to, on whichever side it lands.
     style: TextButton.styleFrom(
       padding: EdgeInsets.zero,

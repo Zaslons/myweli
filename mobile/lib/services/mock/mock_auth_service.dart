@@ -493,6 +493,14 @@ class MockAuthService implements AuthServiceInterface {
   }
 
   @override
+  Future<ApiResponse<User>> refreshCurrentUser() async {
+    final user = await getCurrentUser();
+    return user == null
+        ? ApiResponse.error('Utilisateur non connecté')
+        : ApiResponse.success(user);
+  }
+
+  @override
   Future<ApiResponse<User>> updateUser({
     String? name,
     String? avatarUrl,

@@ -58,9 +58,15 @@ class _Salon extends MockProService {
   /// How the server answers a change of salon; null: it accepts.
   ApiResponse<MyProviderInfo>? switchRefusal;
 
+  /// Whose capture was asked for, and what « Réessayer » waits on.
+  final List<String> captures = [];
+  Completer<void>? switchGate;
+
   void clear() {
     answers = [];
     gate = null;
+    captures.clear();
+    switchGate = null;
     asked.clear();
     listReads = 0;
     list = [];
@@ -103,11 +109,32 @@ class _Salon extends MockProService {
       ApiResponse.success(true);
 
   @override
-  Future<ApiResponse<MyProviderInfo>> getMyProvider({SalonId? salonId}) {
+  Future<ApiResponse<bool>> acceptAppointment(String appointmentId) async =>
+      ApiResponse.success(true);
+
+  @override
+  Future<ApiResponse<String>> depositScreenshotUrl(String appointmentId) async {
+    captures.add(appointmentId);
+    return ApiResponse.error('x');
+  }
+
+  @override
+  Future<ApiResponse<MyProviderInfo>> getMyProvider({SalonId? salonId}) async {
+    if (salonId != null) await switchGate?.future;
     final refusal = switchRefusal;
-    if (salonId != null && refusal != null) return Future.value(refusal);
+    if (salonId != null && refusal != null) return refusal;
     return super.getMyProvider(salonId: salonId);
   }
+}
+
+/// Another store of the salon, hearing what changed.
+class _Others implements HearsBookingChanges {
+  _Others(this.heard);
+  final List<BookingChange> heard;
+  @override
+  void bookingChanged(BookingChange change) => heard.add(change);
+  @override
+  void resetForSalonSwitch() {}
 }
 
 void main() {
@@ -156,6 +183,7 @@ void main() {
   final offline = _Answer.error(kNoConnectionMessage, code: 'network');
 
   late ProAuthProvider auth;
+  late ProAppointmentProvider list;
 
   Future<void> open(
     WidgetTester tester, {
@@ -171,7 +199,7 @@ void main() {
       () => serviceLocator.authService.setSelectedProviderSalon(null),
     );
     auth = await signInPro(tester, email: email);
-    final appointments = ProSalonScope.track(ProAppointmentProvider());
+    final appointments = list = ProSalonScope.track(ProAppointmentProvider());
     final journal = ProSalonScope.track(ProJournalProvider());
     if (fromList) {
       await appointments.loadAppointments(const SalonId('provider1'));
@@ -264,6 +292,23 @@ void main() {
       salon.gate!.complete();
       await settleMocks(tester);
       expect(find.text(_shown), findsOneWidget);
+    });
+
+    testWidgets('a walk-in without one waits for none, and misses none', (
+      tester,
+    ) async {
+      salon
+        ..list = [booking(userId: 'manual')]
+        ..answers = [offline]
+        ..gate = Completer();
+      await open(tester, fromList: true);
+      await tester.pump();
+      expect(find.text('Awa Koné'), findsOneWidget, reason: 'the booking');
+      expect(find.text('Téléphone'), findsNothing);
+      salon.gate!.complete();
+      await settleMocks(tester);
+      expect(find.text('Téléphone'), findsNothing);
+      expect(find.text(_notLoaded), findsNothing);
     });
 
     testWidgets('a walk-in’s stays when the read fails: nothing is missing', (
@@ -480,8 +525,14 @@ void main() {
           expect(find.text(said), findsOneWidget);
           expect(salon.asked, isEmpty);
           expectNoBooking();
-          salon.switchRefusal = null;
+          salon
+            ..switchRefusal = null
+            ..switchGate = Completer();
           await tester.tap(button('Réessayer'));
+          await tester.pump();
+          expect(find.byType(SkeletonDetail), findsOneWidget);
+          expect(button('Réessayer'), findsNothing, reason: 'one press');
+          salon.switchGate!.complete();
           await settleMocks(tester, rounds: 4);
           expect(auth.activeSalonId, other);
           expect(find.text(_shown), findsOneWidget);
@@ -497,14 +548,121 @@ void main() {
     ];
     await open(tester);
     await settleMocks(tester);
+    final heard = <BookingChange>[];
+    final others = ProSalonScope.track(_Others(heard));
     await tester.tap(button('Client arrivé'));
     await settleMocks(tester);
     expect(find.text('Arrivée enregistrée'), findsOneWidget);
+    // « Ma journée » never opened and knows no salon: the booking names it, and
+    // « Accueil » and the client card find their own by it.
+    expect(ProSalonScope.isTracked(others), isTrue);
+    expect(heard.single.providerId, const SalonId('provider1'));
     expect(button('Client arrivé'), findsNothing);
     expect(find.text(_shown), findsOneWidget);
     expect(salon.asked, ['b1']);
     expect(salon.listReads, 0);
     await tester.pump(const Duration(seconds: 6));
+  });
+
+  // The server wrote its answer before the arrival, and the phone got it after.
+  testWidgets('« Client arrivé » while the number is on its way: the older '
+      'answer does not bring the button back', (tester) async {
+    final row = booking(status: AppointmentStatus.confirmed);
+    salon
+      ..list = [row]
+      ..answers = [ok(row.copyWith(clientContact: given))]
+      ..gate = Completer();
+    await open(tester, fromList: true);
+    await tester.pump();
+    await tester.tap(button('Client arrivé'));
+    await settleMocks(tester);
+    expect(button('Client arrivé'), findsNothing);
+    salon.gate!.complete();
+    await settleMocks(tester);
+    expect(find.text(_shown), findsOneWidget, reason: 'the answer came');
+    expect(button('Client arrivé'), findsNothing);
+    expect(list.appointments.single.arrivedAt, isNotNull);
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  group('the « Rendez-vous » list under the page', () {
+    testWidgets('a booking opened from its notification joins it, without its '
+        'number, and « Accepter » shows there', (tester) async {
+      salon
+        ..answers = [ok(booking(contact: given))]
+        ..gate = Completer();
+      await open(tester, fromList: true);
+      expect(list.appointments, isEmpty, reason: 'made since');
+      salon.gate!.complete();
+      await settleMocks(tester);
+      expect(list.appointments, [booking()]);
+      await tester.tap(button('Accepter'));
+      await settleMocks(tester);
+      expect(list.appointments.single.status, AppointmentStatus.confirmed);
+      await tester.pump(const Duration(seconds: 6));
+    });
+
+    testWidgets('« introuvable »: its old row leaves', (tester) async {
+      salon
+        ..list = [booking()]
+        ..answers = [_Answer.error('x', code: 'not_found')]
+        ..gate = Completer();
+      await open(tester, fromList: true);
+      expect(list.appointments, hasLength(1), reason: 'the scenario');
+      salon.gate!.complete();
+      await settleMocks(tester, rounds: 2);
+      expect(list.appointments, isEmpty);
+    });
+
+    testWidgets('a failed read changes nothing in it', (tester) async {
+      salon
+        ..list = [booking()]
+        ..answers = [offline];
+      await open(tester, fromList: true);
+      await settleMocks(tester, rounds: 2);
+      expect(list.appointments, [booking()]);
+    });
+  });
+
+  group('the deposit’s capture', () {
+    Appointment withDeposit([String? capture]) =>
+        booking().copyWith(depositAmount: 5000, depositScreenshotUrl: capture);
+    const none = 'Aucune capture jointe pour le moment.';
+    const asked = 'Capture indisponible. Réessayez plus tard.';
+
+    testWidgets('joined since the list loaded: the read brings it', (
+      tester,
+    ) async {
+      salon
+        ..list = [withDeposit()]
+        ..answers = [ok(withDeposit('key-1'))]
+        ..gate = Completer();
+      await open(tester, fromList: true);
+      await tester.pump();
+      expect(find.text(none), findsOneWidget);
+      expect(salon.captures, isEmpty);
+      salon.gate!.complete();
+      await settleMocks(tester);
+      expect(salon.captures, ['b1']);
+      expect(find.text(asked), findsOneWidget);
+      expect(find.text(none), findsNothing);
+    });
+
+    testWidgets('another one, or another booking’s: asked for again, never the '
+        'last one shown', (tester) async {
+      salon
+        ..list = [withDeposit('key-1'), withDeposit('key-2').copyWith(id: 'b2')]
+        ..answers = [
+          ok(withDeposit('key-2')),
+          ok(withDeposit('key-2').copyWith(id: 'b2')),
+        ];
+      await open(tester, fromList: true);
+      await settleMocks(tester);
+      expect(salon.captures, ['b1', 'b1']);
+      shownId.value = 'b2';
+      await settleMocks(tester);
+      expect(salon.captures, ['b1', 'b1', 'b2']);
+    });
   });
 
   testWidgets('a Collaborateur: today’s client can be called; the client base '

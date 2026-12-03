@@ -92,8 +92,15 @@ class _Auth extends MockAuthService {
   /// « Confirmer » asks for it and books nothing
   /// (docs/design/client-phone-for-salon.md §3.5).
   @override
-  Future<ApiResponse<User>> verifyEmailOtp(String email, String code) async {
-    final r = await super.verifyEmailOtp(email, code);
+  Future<ApiResponse<User>> verifyEmailOtp(String email, String code) async =>
+      _withNumber(await super.verifyEmailOtp(email, code));
+
+  /// …and the server's account has it too (« Confirmer » reads it again).
+  @override
+  Future<ApiResponse<User>> refreshCurrentUser() async =>
+      _withNumber(await super.refreshCurrentUser());
+
+  static ApiResponse<User> _withNumber(ApiResponse<User> r) {
     final user = r.data;
     return user == null
         ? r

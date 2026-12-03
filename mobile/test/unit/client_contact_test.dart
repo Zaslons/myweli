@@ -76,6 +76,7 @@ void main() {
       contact,
     );
     expect(reachable.clientPhone, isNull, reason: 'never the guest’s key');
+    expect(reachable.copyWith(clearClientContact: true), bare);
     expect(reachable.providerId, const SalonId('p1'));
   });
 }

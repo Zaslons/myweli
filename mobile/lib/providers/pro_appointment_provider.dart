@@ -124,15 +124,7 @@ class ProAppointmentProvider extends ChangeNotifier
       final response = await _proService.acceptAppointment(appointmentId);
       if (scope != _scope) return response.success;
       if (response.success) {
-        // Update local appointment
-        final index = _appointments.indexWhere((a) => a.id == appointmentId);
-        if (index != -1) {
-          _appointments[index] = _appointments[index].copyWith(
-            status: AppointmentStatus.confirmed,
-          );
-        }
         _error = null;
-        notifyListeners();
         _announce(appointmentId, BookingChangeKind.accepted, known);
         return true;
       } else {
@@ -169,14 +161,7 @@ class ProAppointmentProvider extends ChangeNotifier
       );
       if (scope != _scope) return response.success;
       if (response.success) {
-        final index = _appointments.indexWhere((a) => a.id == appointmentId);
-        if (index != -1) {
-          _appointments[index] = _appointments[index].copyWith(
-            status: AppointmentStatus.cancelled,
-          );
-        }
         _error = null;
-        notifyListeners();
         _announce(appointmentId, BookingChangeKind.rejected, known);
         return true;
       } else {
@@ -206,14 +191,7 @@ class ProAppointmentProvider extends ChangeNotifier
       final response = await _proService.markAppointmentComplete(appointmentId);
       if (scope != _scope) return response.success;
       if (response.success) {
-        final index = _appointments.indexWhere((a) => a.id == appointmentId);
-        if (index != -1) {
-          _appointments[index] = _appointments[index].copyWith(
-            status: AppointmentStatus.completed,
-          );
-        }
         _error = null;
-        notifyListeners();
         _announce(appointmentId, BookingChangeKind.completed, known);
         return true;
       } else {
@@ -243,14 +221,7 @@ class ProAppointmentProvider extends ChangeNotifier
       final response = await _proService.markNoShow(appointmentId);
       if (scope != _scope) return response.success;
       if (response.success) {
-        final index = _appointments.indexWhere((a) => a.id == appointmentId);
-        if (index != -1) {
-          _appointments[index] = _appointments[index].copyWith(
-            status: AppointmentStatus.noShow,
-          );
-        }
         _error = null;
-        notifyListeners();
         _announce(appointmentId, BookingChangeKind.noShow, known);
         return true;
       } else {
@@ -382,11 +353,10 @@ class ProAppointmentProvider extends ChangeNotifier
     }
   }
 
-  /// R6 multi-salons: drop the previous salon's data on a switch.
-  /// The detail's four writes, announced once the server accepted them, so
-  /// « Ma journée », « Accueil » and the client card follow at once
-  /// (docs/design/app-pro-home-journal-fresh.md §2.1). This list already
-  /// carries the change; it is not told again.
+  /// The detail's four writes, once the server accepted them: this list first,
+  /// by the rule it follows for everyone else's changes ([bookingChanged] — an
+  /// accepted booking leaves « En attente »), then « Ma journée », « Accueil »
+  /// and the client card (docs/design/app-pro-home-journal-fresh.md §2.1).
   void _announce(
     String appointmentId,
     BookingChangeKind kind,
@@ -396,18 +366,62 @@ class ProAppointmentProvider extends ChangeNotifier
         _appointments.where((a) => a.id == appointmentId).firstOrNull ?? known;
     final providerId = row?.providerId ?? _loadedProviderId;
     if (providerId == null) return;
-    ProSalonScope.bookingChanged(
-      BookingChange(
-        appointmentId: appointmentId,
-        providerId: providerId,
-        kind: kind,
-        clientPhone: row?.clientPhone,
-      ),
-      except: this,
+    final change = BookingChange(
+      appointmentId: appointmentId,
+      providerId: providerId,
+      kind: kind,
+      clientPhone: row?.clientPhone,
     );
+    bookingChanged(change);
+    ProSalonScope.bookingChanged(change, except: this);
   }
 
-  /// A change made elsewhere (« Ma journée »): the row follows, with no
+  /// « Détails » read this booking: the server's answer is newer than the row
+  /// under the page. It takes that row's place, joins the list — a booking
+  /// opened from its notification was made after the list loaded — or leaves
+  /// it, exactly as the list's own read would have answered
+  /// (docs/design/client-phone-for-salon.md §17.2). The page used to read the
+  /// whole list for this, and the list it left behind had lost its filter.
+  ///
+  /// **Without the client's number**, which stays in no store of the app. A list
+  /// that never loaded, failed, or is on its way keeps its own answer.
+  void bookingRead(Appointment read) {
+    if (!_holdsItsAnswer || read.providerId != _loadedProviderId) return;
+    final rows = [..._appointments];
+    final i = rows.indexWhere((a) => a.id == read.id);
+    final was = i == -1 ? null : rows.removeAt(i);
+    if (_belongsToLoadedList(read)) {
+      final later = rows.indexWhere(
+        (a) => a.appointmentDate.isAfter(read.appointmentDate),
+      );
+      rows.insert(
+        was != null && was.appointmentDate == read.appointmentDate
+            ? i
+            : later == -1
+            ? rows.length
+            : later,
+        read.copyWith(clearClientContact: true),
+      );
+    }
+    _appointments = rows;
+    notifyListeners();
+  }
+
+  /// « Détails » was told there is no such booking for this person: its row was
+  /// an old one.
+  void bookingGone(String appointmentId) {
+    if (!_appointments.any((a) => a.id == appointmentId)) return;
+    _appointments = [
+      for (final a in _appointments)
+        if (a.id != appointmentId) a,
+    ];
+    notifyListeners();
+  }
+
+  bool get _holdsItsAnswer =>
+      _loadedProviderId != null && !_isLoading && _loadError == null;
+
+  /// A change made here or elsewhere (« Ma journée »): the row follows, with no
   /// reload. A row its new status takes out of a filtered list leaves it.
   @override
   void bookingChanged(BookingChange change) {

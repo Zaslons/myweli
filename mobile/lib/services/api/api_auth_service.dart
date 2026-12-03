@@ -439,7 +439,29 @@ class ApiAuthService implements AuthServiceInterface {
     return _adoptUser(res, since);
   }
 
-  /// A `User` answered by a `/me` write becomes the current one, and the
+  @override
+  Future<ApiResponse<User>> refreshCurrentUser() async {
+    if (await _authed.accessToken() == null) {
+      return ApiResponse.error('Utilisateur non connecté');
+    }
+    final since = _authed.serial;
+    final adopted = _adopted;
+    final res = await _authed.send(
+      (token) => _client.get(_uri('/me'), headers: _bearer(token)),
+    );
+    // An edit was answered while this read was out: the read may be older than
+    // it, and would put the previous number back.
+    final current = _currentUser;
+    if (_adopted != adopted && _authed.serial == since && current != null) {
+      return ApiResponse.success(current);
+    }
+    return _adoptUser(res, since);
+  }
+
+  /// How many answers [_adoptUser] kept.
+  int _adopted = 0;
+
+  /// A `User` answered by `/me` becomes the current one, and the
   /// stored session's — without disturbing a token the silent refresh may
   /// have just rotated during the call. Unless the session it was asked under
   /// ([since]) has ended: the change was made, on an account no longer signed
@@ -454,6 +476,7 @@ class ApiAuthService implements AuthServiceInterface {
     final user = read.data;
     if (!read.success || user == null) return read;
     if (_authed.serial != since) return ApiResponse.success(user);
+    _adopted++;
     _currentUser = user;
     await _authed.mergeIntoSession({'user': user.toJson()}, since: since);
     return ApiResponse.success(user);

@@ -5,15 +5,14 @@ import '../../widgets/common/app_snack_bar.dart';
 
 /// Opening something outside the app (L1 — docs/design/legal-l1.md §5).
 ///
-/// **Two functions, and deliberately not eleven.** There are eleven `launchUrl`
-/// call sites in `lib/`, and they are five different behaviours, not one:
+/// **A few named functions, and deliberately not one.** The `launchUrl` call
+/// sites this file started from were eleven, and five different behaviours:
 ///
 ///   * `helpers.dart:37-124` is a *navigation-app chooser* — it probes five map
 ///     apps with `canLaunchUrl`, adds an Android `geo:` fallback, and shows a
 ///     picker sheet when several are present;
-///   * `appointment_detail_screen`, `provider_detail_screen` and
-///     `client_detail_screen` are **contact** actions with `tel:` ↔ `wa.me`
-///     fallback semantics;
+///   * `appointment_detail_screen` and `provider_detail_screen` are **contact**
+///     actions with `tel:` ↔ `wa.me` fallback semantics;
 ///   * `deposit_payment_sheet` + `mobile_money.dart` are **operator deep links**.
 ///
 /// A single `openUrl()` swallowing all five would be a lowest-common-denominator
@@ -24,9 +23,10 @@ import '../../widgets/common/app_snack_bar.dart';
 /// failure copy — and serves the new legal links. The remaining eight were
 /// recorded as a follow-up rather than swept; the four `tel:` ones have since
 /// moved to [callPhone] (B7.11), because two of them asked `canLaunchUrl`
-/// first and so did nothing on most phones.
+/// first and so did nothing on most phones, and the client card's `wa.me` to
+/// [chatOnWhatsApp], which a booking shares.
 ///
-/// Both capture the `ScaffoldMessenger` **before** the await: the widget may be
+/// Each captures the `ScaffoldMessenger` **before** the await: the widget may be
 /// gone by the time the platform answers, and reading `context` afterwards is
 /// the classic use-after-dispose in this codebase.
 

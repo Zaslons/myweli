@@ -58,17 +58,23 @@ class ProBookingProvider extends ChangeNotifier implements HearsBookingChanges {
   int _request = 0;
   bool _disposed = false;
 
-  Future<void> load() async {
+  /// The changes heard while the read is out. The server accepted each one, and
+  /// may have written the answer before it: they are laid over that answer, or
+  /// « Client arrivé » would come back under the thumb that just pressed it.
+  final List<BookingChange> _heard = [];
+
+  /// True once the server's answer is the one shown; false when something came
+  /// before it (another read, another salon, the page gone).
+  Future<bool> load() async {
     final request = ++_request;
-    _read = ProBookingRead.loading;
-    _error = null;
-    notifyListeners();
+    _heard.clear();
+    _waiting();
     try {
       final r = await _service.getAppointment(appointmentId);
-      if (request != _request) return;
+      if (request != _request) return false;
       final booking = r.data;
       if (r.success && booking != null) {
-        _booking = booking;
+        _booking = _heard.fold<Appointment>(booking, (b, c) => c.applyTo(b));
         _read = ProBookingRead.done;
       } else if (r.code == 'not_found' || r.code == 'forbidden') {
         // Shown a moment ago or not, it is no longer this person's to read.
@@ -81,10 +87,24 @@ class ProBookingProvider extends ChangeNotifier implements HearsBookingChanges {
         ProAccessGuard.report(r.code);
       }
     } catch (_) {
-      if (request != _request) return;
+      if (request != _request) return false;
       _error = kGenericErrorMessage;
       _read = ProBookingRead.failed;
     }
+    notifyListeners();
+    return true;
+  }
+
+  /// The app is changing to this booking's own salon, and [load] follows: the
+  /// page waits, rather than keep a « Réessayer » that can be pressed again.
+  void changingSalon() {
+    _request++;
+    _waiting();
+  }
+
+  void _waiting() {
+    _read = ProBookingRead.loading;
+    _error = null;
     notifyListeners();
   }
 
@@ -102,8 +122,10 @@ class ProBookingProvider extends ChangeNotifier implements HearsBookingChanges {
   /// opened yet, and knows no salon.
   @override
   void bookingChanged(BookingChange change) {
+    if (change.appointmentId != appointmentId) return;
+    if (_read == ProBookingRead.loading) _heard.add(change);
     final booking = _booking;
-    if (booking == null || change.appointmentId != appointmentId) return;
+    if (booking == null) return;
     _booking = change.applyTo(booking);
     notifyListeners();
   }

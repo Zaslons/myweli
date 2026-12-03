@@ -138,11 +138,53 @@ void main() {
     ).thenAnswer((_) => answers.removeAt(0));
     final p = ProBookingProvider('b1');
     final old = p.load();
-    await p.load();
+    expect(await p.load(), isTrue);
     first.complete(ApiResponse.error(kNoConnectionMessage, code: 'network'));
-    await old;
+    expect(await old, isFalse, reason: 'not the answer shown');
     expect(p.read, ProBookingRead.done);
     expect(p.booking!.clientContact, contact);
+  });
+
+  // « Client arrivé » pressed while the number is still on its way.
+  test(
+    'a change heard while the read is out is laid over its answer, which may '
+    'be older; the next read’s own answer stands',
+    () async {
+      final at = DateTime.utc(2026, 12, 4, 9, 55);
+      for (final known in [row(status: AppointmentStatus.confirmed), null]) {
+        final held = Completer<ApiResponse<Appointment>>();
+        when(() => service.getAppointment('b1')).thenAnswer((_) => held.future);
+        final p = ProSalonScope.track(ProBookingProvider('b1', known: known));
+        final loading = p.load();
+        ProSalonScope.bookingChanged(
+          BookingChange(
+            appointmentId: 'b1',
+            providerId: const SalonId('p1'),
+            kind: BookingChangeKind.arrived,
+            arrivedAt: at,
+          ),
+        );
+        final older = row(
+          status: AppointmentStatus.confirmed,
+        ).copyWith(clientContact: contact);
+        held.complete(ApiResponse.success(older));
+        expect(await loading, isTrue);
+        expect(p.booking, older.copyWith(arrivedAt: at));
+
+        answer(ApiResponse.success(older));
+        await p.load();
+        expect(p.booking, older, reason: 'undone since, by someone else');
+      }
+    },
+  );
+
+  test('« Réessayer » on another salon’s booking: the page waits while the app '
+      'changes salon', () async {
+    final p = ProBookingProvider('b1')..failedBefore(kNoConnectionMessage);
+    var told = 0;
+    p.addListener(() => told++);
+    p.changingSalon();
+    expect((p.read, p.error, told), (ProBookingRead.loading, null, 1));
   });
 
   test('another salon or another person: the booking leaves at once, and an '

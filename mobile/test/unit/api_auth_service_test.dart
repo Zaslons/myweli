@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -176,6 +177,117 @@ void main() {
       expect((stored['user'] as Map)['name'], 'Awa'); // profile update kept
     },
   );
+
+  // « Confirmer » shows the account's number back: what the website changed is
+  // on the server only (docs/design/client-phone-for-salon.md §17.2).
+  group('refreshCurrentUser', () {
+    const other = '+2250700000202';
+
+    /// Signs in with [_phone], then answers `GET /me` with [read].
+    Future<(ApiAuthService, InMemorySessionStore, List<String>)> signedIn(
+      Future<http.Response> Function() read,
+    ) async {
+      final store = InMemorySessionStore();
+      final asked = <String>[];
+      final service = ApiAuthService(
+        client: MockClient((req) async {
+          if (req.url.path == '/auth/otp/verify') return _verifyOk();
+          if (req.url.path != '/me') return http.Response('{}', 200);
+          asked.add('${req.method} ${req.headers['Authorization']}');
+          return req.method == 'GET'
+              ? read()
+              : http.Response(
+                  jsonEncode(
+                    _userJson()
+                      ..['phoneNumber'] =
+                          (jsonDecode(req.body) as Map)['phone'],
+                  ),
+                  200,
+                );
+        }),
+        baseUrl: 'http://x',
+        sessionStore: store,
+      );
+      await service.verifyOtp(_phone, '123456');
+      return (service, store, asked);
+    }
+
+    http.Response me(String? phone) =>
+        http.Response(jsonEncode(_userJson()..['phoneNumber'] = phone), 200);
+
+    Future<Object?> storedPhone(InMemorySessionStore store) async =>
+        ((jsonDecode((await store.read())!) as Map)['user']
+            as Map)['phoneNumber'];
+
+    test('reads /me, and keeps the answer: changed or removed', () async {
+      for (final phone in [other, null]) {
+        final (service, store, asked) = await signedIn(() async => me(phone));
+        final res = await service.refreshCurrentUser();
+        expect(asked, ['GET Bearer access-123']);
+        expect(res.data!.phoneNumber, phone);
+        expect((await service.getCurrentUser())!.phoneNumber, phone);
+        expect(await storedPhone(store), phone);
+        final stored = jsonDecode((await store.read())!) as Map;
+        expect(stored['token'], 'access-123', reason: 'still signed in');
+      }
+    });
+
+    test('a failure changes nothing', () async {
+      for (final failure in <Future<http.Response> Function()>[
+        () async => throw Exception('down'),
+        () async => http.Response('{"error":"internal"}', 500),
+        () async => http.Response('<html>', 200),
+      ]) {
+        final (service, store, _) = await signedIn(failure);
+        expect((await service.refreshCurrentUser()).success, isFalse);
+        expect((await service.getCurrentUser())!.phoneNumber, _phone);
+        expect(await storedPhone(store), _phone);
+      }
+    });
+
+    test('signed out: the server is not asked', () async {
+      var asked = 0;
+      final service = ApiAuthService(
+        client: MockClient((_) async {
+          asked++;
+          return me(other);
+        }),
+        baseUrl: 'http://x',
+        sessionStore: InMemorySessionStore(),
+      );
+      expect((await service.refreshCurrentUser()).success, isFalse);
+      expect(asked, 0);
+    });
+
+    test(
+      'an edit made here while it was out wins: the read may be older',
+      () async {
+        final held = Completer<http.Response>();
+        final (service, store, asked) = await signedIn(() => held.future);
+        final reading = service.refreshCurrentUser();
+        await pumpEventQueue();
+        expect(asked, hasLength(1), reason: 'the scenario: it is out');
+        await service.updateUser(phone: other);
+        held.complete(me(_phone));
+        expect((await reading).data!.phoneNumber, other);
+        expect((await service.getCurrentUser())!.phoneNumber, other);
+        expect(await storedPhone(store), other);
+      },
+    );
+
+    test('signed out while it was out: it signs nobody back in', () async {
+      final held = Completer<http.Response>();
+      final (service, store, asked) = await signedIn(() => held.future);
+      final reading = service.refreshCurrentUser();
+      await pumpEventQueue();
+      expect(asked, hasLength(1), reason: 'the scenario: it is out');
+      await service.logout();
+      held.complete(me(other));
+      await reading;
+      expect(await service.getCurrentUser(), isNull);
+      expect(await store.read(), isNull);
+    });
+  });
 
   test('a transport failure becomes a friendly error', () async {
     final client = MockClient((req) async => throw Exception('down'));

@@ -66,6 +66,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
   /// the notes is the form's error until there is one (decision 319).
   bool _numberMissing = false;
   final _phoneLine = GlobalKey();
+  final _addNumber = FocusNode();
 
   /// Whose confirmation this is. The server can end a session under this page,
   /// and the sign-in opens over it (consumer-account-scope.md §12.3). Hers
@@ -112,13 +113,18 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
           reason: SignInReason.booking,
         );
         if (!signedIn && mounted && context.canPop()) context.pop();
+        return;
       }
+      // The number this page shows back can have been changed on the website;
+      // the sign-in above brought the server's own.
+      await context.read<AuthProvider>().refreshUser();
     });
   }
 
   @override
   void dispose() {
     _notesController.dispose();
+    _addNumber.dispose();
     super.dispose();
   }
 
@@ -159,23 +165,23 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
   ///   this page left, she would believe nothing was booked, and book again.
   ///   Not to the next person, who can be signed in on this very page (§12.3).
   Future<void> _handleConfirm(double depositAmount, double balanceDue) async {
-    final notes = _notesController.text.isEmpty ? null : _notesController.text;
     final auth = context.read<AuthProvider>();
+    final asked = auth.person;
     // No number, no booking: the salon could not reach her. « Modifier le
     // profil » can empty it, so an account can be here without one. The
     // website's form requires it too. A session that ended under this page is
     // not this: the server says so, with the way back in.
-    if (auth.isAuthenticated && (auth.user?.phoneNumber ?? '').isEmpty) {
-      setState(() => _numberMissing = true);
-      // At each press: at 200 % the line is above the fold, and a button that
-      // only moved the first time would look dead the second.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final line = _phoneLine.currentContext;
-        if (line != null) unawaited(Scrollable.ensureVisible(line));
-      });
-      return;
+    if (auth.isAuthenticated && !_hasNumber(auth)) {
+      // Added on the website since this page opened, it is on the account.
+      setState(() => _isLoading = true);
+      await auth.refreshUser();
+      if (!mounted || auth.someoneElseSince(asked)) return;
+      setState(() => _isLoading = false);
+      // Her session ended on that very read: it was said, with the way back in.
+      if (!auth.isAuthenticated) return;
+      if (!_hasNumber(auth)) return _askForNumber();
     }
-    final asked = auth.person;
+    final notes = _notesController.text.isEmpty ? null : _notesController.text;
     final router = GoRouter.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final appointments = context.read<AppointmentProvider>();
@@ -290,6 +296,22 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
               isOnlyRouteBack: false,
             ),
     );
+  }
+
+  bool _hasNumber(AuthProvider auth) =>
+      (auth.user?.phoneNumber ?? '').isNotEmpty;
+
+  /// The line above the notes is the form's error (SYSTEM.md §14 rule 5).
+  void _askForNumber() {
+    setState(() => _numberMissing = true);
+    // At each press: at 200 % the line is above the fold, and a button that
+    // only moved the first time would look dead the second.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final line = _phoneLine.currentContext;
+      if (line == null) return;
+      _addNumber.requestFocus();
+      unawaited(Scrollable.ensureVisible(line));
+    });
   }
 
   @override
@@ -543,6 +565,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
                           child: BookingPhoneLine(
                             phone: auth.user?.phoneNumber ?? '',
                             missing: _numberMissing,
+                            askFocus: _addNumber,
                             onEdit: _isLoading
                                 ? null
                                 : () => context.push('/profile/edit'),

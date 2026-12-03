@@ -67,6 +67,26 @@ class _Bookings extends MockAppointmentService {
 }
 
 class _Auth extends MockAuthService {
+  /// What the website changed on the account, answered by « the account as the
+  /// server has it now » — null: what this phone has.
+  User Function(User)? onServer;
+  bool offline = false;
+  Completer<void>? readGate;
+  int reads = 0;
+
+  @override
+  Future<ApiResponse<User>> refreshCurrentUser() async {
+    reads++;
+    await readGate?.future;
+    if (offline) return ApiResponse.error('Pas de connexion', code: 'network');
+    final here = await super.refreshCurrentUser();
+    final change = onServer;
+    final user = here.data;
+    return change == null || user == null
+        ? here
+        : ApiResponse.success(change(user));
+  }
+
   /// The next person, signed in with Google, with no number on file.
   @override
   Future<ApiResponse<User>> signInWithGoogle() async => ApiResponse.success(
@@ -81,6 +101,7 @@ class _Auth extends MockAuthService {
 
 void main() {
   final bookings = _Bookings();
+  final account = _Auth();
 
   // The mock writes a changed number on its own list of people, which the
   // next test signs in from.
@@ -92,7 +113,7 @@ void main() {
     await initializeDateFormatting('fr_FR', null);
     SharedPreferences.setMockInitialValues({});
     serviceLocator
-      ..authService = _Auth()
+      ..authService = account
       ..providerService = MockProviderService()
       ..appointmentService = bookings
       ..messagingService = MockMessagingService()
@@ -103,6 +124,11 @@ void main() {
     bookings
       ..gate = null
       ..notes.clear();
+    account
+      ..onServer = null
+      ..offline = false
+      ..readGate = null
+      ..reads = 0;
     MockData.users
       ..clear()
       ..addAll(people);
@@ -182,7 +208,10 @@ void main() {
   }
 
   Finder button(String text) => find.widgetWithText(AppButton, text);
-  final confirm = button('Confirmer la réservation');
+  // By its label, not its text: busy, it draws a spinner in its place.
+  final confirm = find.byWidgetPredicate(
+    (w) => w is AppButton && w.text == 'Confirmer la réservation',
+  );
   final notes = find.byType(TextField);
 
   testWidgets(
@@ -257,6 +286,124 @@ void main() {
     expect(bookings.notes, hasLength(1));
     await tester.pump(const Duration(seconds: 8));
   });
+
+  // The phone keeps what its last sign-in or edit here answered.
+  group('the number as the server has it', () {
+    User without(User u) =>
+        User(id: u.id, name: u.name, email: u.email, createdAt: u.createdAt);
+    const changed = '+2250700000202';
+    const changedShown = '+225 07 00 00 02 02';
+
+    testWidgets('changed on the website: « Confirmer » shows the new one', (
+      tester,
+    ) async {
+      account.onServer = (u) => u.copyWith(phoneNumber: changed);
+      await open(tester);
+      expect(find.text(changedShown), findsOneWidget);
+      expect(find.text('+225 07 00 00 01 01'), findsNothing);
+      expect(account.reads, 1);
+    });
+
+    testWidgets('removed there: it asks, and books nothing without one', (
+      tester,
+    ) async {
+      account.onServer = without;
+      await open(tester);
+      expect(find.text(_ask), findsOneWidget);
+      expect(find.text(_lead), findsNothing);
+      await tester.tap(confirm);
+      await settleMocks(tester);
+      expect(bookings.notes, isEmpty);
+    });
+
+    testWidgets('no network: the number this phone has stays, and books', (
+      tester,
+    ) async {
+      account.offline = true;
+      await open(tester);
+      expect(find.text('+225 07 00 00 01 01'), findsOneWidget);
+      await tester.tap(confirm);
+      await settleMocks(tester);
+      expect(bookings.notes, hasLength(1));
+      await tester.pump(const Duration(seconds: 8));
+    });
+
+    testWidgets('added there since the page opened: the press reads it, shows '
+        'it and books, the button busy meanwhile', (tester) async {
+      await open(tester, phone: null);
+      expect(find.text(_ask), findsOneWidget);
+      account
+        ..onServer = ((u) => u.copyWith(phoneNumber: changed))
+        ..readGate = Completer();
+      await tester.tap(confirm);
+      await tester.pump();
+      expect(tester.widget<AppButton>(confirm).isLoading, isTrue);
+      expect(bookings.notes, isEmpty);
+      account.readGate!.complete();
+      await settleMocks(tester);
+      expect(bookings.notes, hasLength(1));
+      expect(find.text(changedShown), findsOneWidget);
+      expect(find.byType(InlineFeedback), findsNothing);
+      await tester.pump(const Duration(seconds: 8));
+    });
+
+    testWidgets(
+      'her session ends on that read: nothing is sent, and she is not '
+      'asked for a number',
+      (tester) async {
+        await open(tester, phone: null);
+        account.readGate = Completer();
+        await tester.tap(confirm);
+        await tester.pump();
+        await tester.runAsync(auth.logout);
+        account.readGate!.complete();
+        await settleMocks(tester);
+        expect(bookings.notes, isEmpty);
+        expect(find.text(_ask), findsNothing);
+        expect(tester.widget<AppButton>(confirm).isLoading, isFalse);
+      },
+    );
+
+    testWidgets(
+      'someone else signs in during that read: her press asks nothing '
+      'of them',
+      (tester) async {
+        await open(tester, phone: null);
+        account.readGate = Completer();
+        await tester.tap(confirm);
+        await tester.pump();
+        await tester.runAsync(() async {
+          await auth.logout();
+          await auth.signInWithGoogle();
+        });
+        account.readGate!.complete();
+        await settleMocks(tester);
+        expect(auth.user!.id, 'someone-else', reason: 'the scenario');
+        expect(find.text(_ask), findsOneWidget);
+        expect(find.byType(InlineFeedback), findsNothing);
+        expect(tester.widget<AppButton>(confirm).isLoading, isFalse);
+        expect(bookings.notes, isEmpty);
+      },
+    );
+  });
+
+  testWidgets(
+    'a refused press: « Ajouter » has the focus, and says what it adds '
+    'in both its places',
+    (tester) async {
+      await open(tester, phone: null);
+      final semantics = tester.ensureSemantics();
+      final add = find.bySemanticsLabel('Ajouter votre numéro');
+      expect(add, findsOneWidget);
+      await tester.tap(confirm);
+      await settleMocks(tester);
+      expect(find.byType(InlineFeedback), findsOneWidget, reason: 'refused');
+      expect(add, findsOneWidget);
+      expect(find.bySemanticsLabel('Ajouter'), findsNothing);
+      expect(Focus.of(tester.element(find.text('Ajouter'))).hasFocus, isTrue);
+      semantics.dispose();
+    },
+  );
 
   testWidgets('a salon with a deposit: no number, and the payment does not '
       'open', (tester) async {

@@ -121,6 +121,7 @@ class _ProAppointmentDetailScreenState
     final booking = _booking;
     final wanted = widget.salonId;
     if (wanted != null && wanted != auth.activeSalonId) {
+      booking.changingSalon();
       final outcome = await auth.switchSalonOutcome(wanted);
       if (!mounted || booking != _booking) return;
       if (outcome != SalonSwitchOutcome.switched) {
@@ -134,7 +135,15 @@ class _ProAppointmentDetailScreenState
         return;
       }
     }
-    await booking.load();
+    if (!await booking.load() || !mounted) return;
+    // The list under this page learns what was read, or that nothing is there.
+    final list = context.read<ProAppointmentProvider>();
+    final read = booking.booking;
+    if (booking.read == ProBookingRead.done && read != null) {
+      list.bookingRead(read);
+    } else if (booking.read == ProBookingRead.gone) {
+      list.bookingGone(booking.appointmentId);
+    }
   }
 
   @override
@@ -320,6 +329,12 @@ class _ProAppointmentDetailScreenState
                   ),
                   const SizedBox(height: AppTheme.spacingS),
                   _DepositProof(
+                    // One State per capture: the read can bring one the row
+                    // did not have, and the page can change booking.
+                    key: ValueKey((
+                      appointment.id,
+                      appointment.depositScreenshotUrl,
+                    )),
                     appointmentId: appointment.id,
                     hasProof: appointment.depositScreenshotUrl != null,
                   ),
@@ -463,7 +478,11 @@ class _DepositProof extends StatefulWidget {
   final String appointmentId;
   final bool hasProof;
 
-  const _DepositProof({required this.appointmentId, required this.hasProof});
+  const _DepositProof({
+    super.key,
+    required this.appointmentId,
+    required this.hasProof,
+  });
 
   @override
   State<_DepositProof> createState() => _DepositProofState();

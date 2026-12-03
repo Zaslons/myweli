@@ -271,6 +271,8 @@ class Appointment extends Equatable {
     String? clientDisplayName,
     String? clientPhone,
     ClientContact? clientContact,
+    // What a list may keep of the one booking « Détails » read.
+    bool clearClientContact = false,
     String? notes,
     String? depositScreenshotUrl,
     DateTime? createdAt,
@@ -316,7 +318,9 @@ class Appointment extends Equatable {
       clientName: clientName ?? this.clientName,
       clientDisplayName: clientDisplayName ?? this.clientDisplayName,
       clientPhone: clientPhone ?? this.clientPhone,
-      clientContact: clientContact ?? this.clientContact,
+      clientContact: clearClientContact
+          ? null
+          : clientContact ?? this.clientContact,
       notes: notes ?? this.notes,
       depositScreenshotUrl: depositScreenshotUrl ?? this.depositScreenshotUrl,
       createdAt: createdAt ?? this.createdAt,
