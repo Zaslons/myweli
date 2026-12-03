@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Module** | `journal` and `clients` ([MODULES.md](../MODULES.md)). Backend (`GET /appointments/{id}` for a salon, the contract); MyWeli Pro and its website (the booking page); MyWeli, client (« Confirmer »); the privacy policy |
-| **Status** | **Draft, 2026-12-03.** Written on the owner's « Yes, write the spec ». Read by an independent reviewer told to refute it, then redesigned (§15). Nothing is built. Five questions in §11 |
+| **Status** | **Approved 2026-12-03** (§11, decisions 317–321). Written the same day on the owner's « Yes, write the spec », read by an independent reviewer told to refute it, then redesigned (§15). Nothing is built: PR A is next, then the deploy, then PR B (§12) |
 | **Owner** | the project owner: the answers, each merge, the production deploy |
 | **Last updated** | 2026-12-03 |
 | **PRD ref / phase** | FR-PAY-005 (refunds are between the salon and the client: « Myweli surfaces the policy **and the contact** »), FR-PRO-BOOK-001, FR-PRO-BOOK-004 · V1 |
@@ -219,7 +219,7 @@ Le salon pourra vous joindre au
 
 ### 3.6 The policy
 
-Proposed (§11 Q4), in `politique-confidentialite`. New words in bold:
+Approved (decision 320), in `politique-confidentialite`. New words in bold:
 
 1. **« Vos rendez-vous »** — date, salon, prestations, montants, et les notes que vous ajoutez à la réservation.
    **Le salon où vous réservez voit, sur ce rendez-vous, votre nom et le numéro enregistré sur votre compte,
@@ -353,6 +353,10 @@ server's constant; `type-overflow` at 320 px.
 
 ## 11. Questions for the owner (each with a recommendation)
 
+**Answered 2026-12-03: « Approve as recommended »**, decisions 317 (Q1: (a), 30 days after the appointment), 318
+(Q2: yes, walk-ins included), 319 (Q3: yes), 320 (Q4: as written) and 321 (Q5: one PR, then the deploy, then
+the apps).
+
 1. **How long does the salon see the number?**
    - **(a)** From the booking until 30 days after the appointment, bookings already made included.
    - **(b)** Until the end of the appointment's day.
@@ -403,7 +407,7 @@ server's constant; `type-overflow` at 320 px.
 
 ## 14. Definition of done
 
-- [ ] The answers recorded as decisions; this spec → Approved.
+- [x] The answers recorded as decisions 317–321; this spec → Approved (2026-12-03).
 - [ ] PR A: §10's tests green and each watched red; the full backend suite with Postgres; the website's; the
       contract; T89, T39 and T40 in BACKEND.md §7; the policy read back on `myweli.com`.
 - [ ] The deploy, and the read of §12 step 4.

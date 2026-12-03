@@ -1,6 +1,6 @@
 - 🟡 **Le salon peut joindre le client qui a réservé : la spec, avant tout code (documentation · 2026-12-03 — BACKLOG B0.10, décision 297 ; FR-PAY-005).** Branche `docs/client-phone-for-salon-spec`, depuis `main` `3c3d36f5`, sur le « Yes, write the spec » du propriétaire. Spec : [client-phone-for-salon.md](../../design/client-phone-for-salon.md).
   - **Le problème :** MyWeli exige un numéro de chaque client, « Le salon l’utilise pour vous contacter au sujet de vos rendez-vous », et aucun rendez-vous ne l’a jamais porté jusqu’à un salon.
-  - **Ce que la spec propose :**
+  - **Ce que la spec décide :**
     - le salon voit ce numéro sur le rendez-vous, avec « Appeler » et « WhatsApp », marqué « Donné par le client, non vérifié » ;
     - il est lu un rendez-vous à la fois, quand quelqu’un l’ouvre, et chaque lecture est inscrite. Il n’est dans aucune liste ;
     - il est lu dans le compte du client, jamais copié : il suit ses changements et disparaît avec le compte ;
@@ -10,4 +10,5 @@
     - la politique de confidentialité et la page de suppression le disent, avant que le premier numéro ne parte.
   - **Trouvé en lisant le code :** quand sa lecture échoue, la page d’un rendez-vous de MyWeli Pro affiche un rendez-vous inventé, « Client », avec « Accepter » et « Rejeter ». Sa correction est dans la spec.
   - **Relue par un regard indépendant** chargé de la réfuter : un bloquant et neuf points à corriger, tous vérifiés dans le code. La première version mettait le numéro dans la liste des rendez-vous ; elle a été redessinée.
-  - Rien n’est construit. Cinq questions au propriétaire (§11), puis la fusion de cette spec.
+  - **Les cinq réponses du propriétaire, le 2026-12-03 : « Approve as recommended »** (décisions 317 à 321) : 30 jours après le rendez-vous ; « Appeler » et « WhatsApp », clients de passage compris ; « Confirmer » montre le numéro et en demande un s’il manque ; les textes tels qu’écrits ; le serveur et le site dans une même PR, puis la mise en production, puis les deux apps.
+  - Rien n’est construit.
