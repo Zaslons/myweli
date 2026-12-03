@@ -1847,9 +1847,27 @@ void main() {
       expect(find.text('Je suis enceinte'), findsOneWidget);
       await theNextPersonSignsInOverThePage(tester);
       expect(find.text('Je suis enceinte'), findsNothing);
+      // The page is theirs from then on, as it was hers.
+      await tester.enterText(find.byType(TextField), 'Sans parfum');
+      await signInOverThePage(tester, _binta);
+      expect(find.text('Sans parfum'), findsOneWidget);
       await tester.tap(confirmButton);
       await settleMocks(tester, rounds: 2);
-      expect(appointments.bookingNotes, [null]);
+      expect(appointments.bookingNotes, ['Sans parfum']);
+    });
+
+    testWidgets('the deposit’s sheet open, nothing sent, and the sign-in over '
+        'it closed: nothing is said of a booking she did not make', (
+      tester,
+    ) async {
+      await openFor(tester, paid);
+      await tester.tap(pay);
+      await settleMocks(tester);
+      await auth.expireSession();
+      await tester.pump();
+      router.go('/home');
+      await settleMocks(tester, rounds: 3);
+      expect(find.byType(SnackBar), findsNothing);
     });
 
     // It is written in the sheet, and the sign-in opened over it at once.
@@ -2092,6 +2110,7 @@ void main() {
         find.widgetWithText(SnackBar, 'Refusé par le serveur'),
         findsOneWidget,
       );
+      expect(find.byType(SnackBarAction), findsNothing, reason: 'signed in');
       await tester.tap(confirmButton);
       await settleMocks(tester);
       expect(_held.asked, 2);
