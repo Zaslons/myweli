@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Module** | `journal` and `clients` ([MODULES.md](../MODULES.md)). Backend (`GET /appointments/{id}` for a salon, the contract); MyWeli Pro and its website (the booking page); MyWeli, client (« Confirmer »); the privacy policy |
-| **Status** | **Approved 2026-12-03** (§11, decisions 317–321). Written the same day on the owner's « Yes, write the spec », read by an independent reviewer told to refute it, then redesigned (§15). Merged 2026-12-03 (#960, `8f43740c`). **PR A, the server and the website, is built** (§16) and waits for its merge, then the server's deploy the same day; PR B, the two apps, comes after (§12) |
+| **Status** | **Approved 2026-12-03** (§11, decisions 317–321). Written the same day on the owner's « Yes, write the spec », read by an independent reviewer told to refute it, then redesigned (§15). Merged 2026-12-03 (#960, `8f43740c`). **PR A, the server and the website, is live** since 2026-12-03 (§16.6): #962 (`35eede80`), the policy read back on myweli.com, then the server (`myweli-api-00070-6ch`). Seen live: a walk-in's number on the Pro website. **Not seen yet: a client's own number on a real booking, and its line in the audit trail.** Left: that read, then PR B, the two apps (§12) |
 | **Owner** | the project owner: the answers, each merge, the production deploy |
 | **Last updated** | 2026-12-03 |
 | **PRD ref / phase** | FR-PAY-005 (refunds are between the salon and the client: « Myweli surfaces the policy **and the contact** »), FR-PRO-BOOK-001, FR-PRO-BOOK-004 · V1 |
@@ -388,7 +388,8 @@ the apps).
 3. **Read the policy on `myweli.com`,** then **the server's deploy**, on the owner's word and their approval, the
    same day. No migration. Rolling back is the previous revision, and the fallback covers it.
 4. **The read:** on the Pro website, with the owner, a booking made in the app shows the number and its line; the
-   audit has its row; the same booking read by its client does not carry the field.
+   audit has its row; the same booking read by its client does not carry the field. *Half done on 2026-12-03
+   (§16.6): it needs a booking made by a client, at a live salon.*
 5. **PR B, the two apps**, with their next builds.
 6. **B3 continues:**
    - the notes say why the number is asked. It is true on the Pro website from the deploy, and in MyWeli Pro from
@@ -408,12 +409,14 @@ the apps).
 ## 14. Definition of done
 
 - [x] The answers recorded as decisions 317–321; this spec → Approved (2026-12-03).
-- [ ] PR A: §10's tests green and each watched red; the full backend suite with Postgres; the website's; the
-      contract; T89, T39 and T40 in BACKEND.md §7; the policy read back on `myweli.com`.
-- [ ] The deploy, and the read of §12 step 4.
+- [x] PR A: §10's tests green and each watched red; the full backend suite with Postgres; the website's; the
+      contract; T89, T39 and T40 in BACKEND.md §7; the policy read back on `myweli.com` (2026-12-03).
+- [x] The deploy (2026-12-03, `myweli-api-00070-6ch`).
+- [ ] The read of §12 step 4: the walk-in half is done, the client's half is not.
 - [ ] PR B: the two apps' tests, the goldens looked at, SYSTEM §11's row; a real call from a real phone with the
       next Pro build.
-- [ ] [consumer-store-packet.md](consumer-store-packet.md) §2's phone row, §3.5 and F2 closed.
+- [x] [consumer-store-packet.md](consumer-store-packet.md) §2's phone row, §3.5 and F2 updated (2026-12-03). What the
+      notes say of MyWeli Pro waits for PR B.
 
 ## 15. Independent review (2026-12-03)
 
@@ -503,3 +506,26 @@ that gives a number to the wrong person. Two should-fix and three nits, all take
 
 `/pro/clients/[id]` is 375 px wide on a 320 px phone at Android's doubled text, for its figures' tiles
 (WEB-SYSTEM §15 row 38). It was 383 before this PR, for its number.
+
+### 16.6 The merge, the deploy and the read (2026-12-03)
+
+| When (UTC) | What | Read |
+|---|---|---|
+| 16:29 | #962 merged on the owner's « Yes, merge 962 » (`35eede80`) | 12 of 12 checks; the merged tree is the tested head's; no attribution line. One CI job had failed (« Mobile — APK size »: the runner's download of the Android NDK was cut) and passed when run again |
+| 16:32 | myweli.com serves it | both public pages read: the eight new sentences and dates there, the five old ones gone (the same script, before the merge, said the opposite). `GET /api/pro/appointments/x` without a session: 401, `private, no-store` |
+| 17:08 | the server deployed, on « Yes, deploy it » then « Yes, approve it » (run 47152634088, `image_tag=35eede8`) | `myweli-api-00070-6ch`, 100 %, the digest of that tag; nine outside requests answer as before; no error line. The rollback is `00069-klf` |
+| 17:37 | one booking opened on the Pro website, with the owner signed in to the demo salon | below |
+
+**Seen live, on a walk-in's booking:**
+- the API answers the salon 200 where it answered 403. The page read that one booking and no list, so the fallback
+  of §12 was not used;
+- the answer is the list's row, field for field, with no `clientContact`, and `private, no-store`. An unknown id is
+  a 404;
+- the page shows the number grouped, « Appeler » and « WhatsApp » on the same digits, and no line under it;
+- the audit trail has no `appointments.contact` row. It must have none: nothing of a client's was given. (Read-only,
+  with a refused write as the control, and `clients.view`'s 27 rows to show that it is the live table.)
+
+**Not seen: a client's own number, its line, and its audit row.** The demo salon is a draft, so no client can book it,
+and its 16 bookings are the salon's own. Until someone opens a client's booking, that half rests on the tests (§16.3).
+The check is the same two reads: the page, then one `appointments.contact` row with the booking's id and an empty `meta`.
+
