@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Module** | `journal` and `clients` ([MODULES.md](../MODULES.md)). Backend (`GET /appointments/{id}` for a salon, the contract); MyWeli Pro and its website (the booking page); MyWeli, client (« Confirmer »); the privacy policy |
-| **Status** | **Approved 2026-12-03** (§11, decisions 317–321). Written the same day on the owner's « Yes, write the spec », read by an independent reviewer told to refute it, then redesigned (§15). Merged 2026-12-03 (#960, `8f43740c`). **PR A, the server and the website, is live** since 2026-12-03 (§16.6): #962 (`35eede80`), the policy read back on myweli.com, then the server (`myweli-api-00070-6ch`). Seen live: a walk-in's number on the Pro website. **Not seen yet: a client's own number on a real booking, and its line in the audit trail.** Left: that read, then PR B, the two apps (§12) |
+| **Status** | **Approved 2026-12-03** (§11, decisions 317–321). Written the same day on the owner's « Yes, write the spec », read by an independent reviewer told to refute it, then redesigned (§15). Merged 2026-12-03 (#960, `8f43740c`). **PR A, the server and the website, is live** since 2026-12-03 (§16.6): #962 (`35eede80`), the policy read back on myweli.com, then the server (`myweli-api-00070-6ch`). Seen live: a walk-in's number on the Pro website. **Not seen yet: a client's own number on a real booking, and its line in the audit trail.** **PR B, the two apps, is built** (§17) and waits for its merge; it reaches people with the next builds. Left: that merge, that read, and a real call from a real phone |
 | **Owner** | the project owner: the answers, each merge, the production deploy |
 | **Last updated** | 2026-12-03 |
 | **PRD ref / phase** | FR-PAY-005 (refunds are between the salon and the client: « Myweli surfaces the policy **and the contact** »), FR-PRO-BOOK-001, FR-PRO-BOOK-004 · V1 |
@@ -384,13 +384,15 @@ the apps).
    website's page, the policy. Its merge deploys `myweli.com`, with no Apple or Google review in progress, as for
    the last policy change. The Pro website reads a booking through the new route, and the API refuses that until
    its deploy. **So between the merge and the deploy the page falls back to the list**, as today, on a 403. The
-   fallback leaves with PR B.
+   fallback leaves with PR B (§17.2).
 3. **Read the policy on `myweli.com`,** then **the server's deploy**, on the owner's word and their approval, the
    same day. No migration. Rolling back is the previous revision, and the fallback covers it.
 4. **The read:** on the Pro website, with the owner, a booking made in the app shows the number and its line; the
    audit has its row; the same booking read by its client does not carry the field. *Half done on 2026-12-03
    (§16.6): it needs a booking made by a client, at a live salon.*
-5. **PR B, the two apps**, with their next builds.
+5. **PR B, the two apps**, with their next builds (§17). **From then on the server does not go back before
+   `myweli-api-00070-6ch`:** an older one refuses this read to every salon, and the new app and website would say
+   « introuvable » for every booking.
 6. **B3 continues:**
    - the notes say why the number is asked. It is true on the Pro website from the deploy, and in MyWeli Pro from
      its next release. *Better: send the client app to review once that Pro build is out;*
@@ -528,4 +530,50 @@ that gives a number to the wrong person. Two should-fix and three nits, all take
 **Not seen: a client's own number, its line, and its audit row.** The demo salon is a draft, so no client can book it,
 and its 16 bookings are the salon's own. Until someone opens a client's booking, that half rests on the tests (§16.3).
 The check is the same two reads: the page, then one `appointments.contact` row with the booking's id and an empty `meta`.
+
+## 17. PR B as built (2026-12-03) — the two apps
+
+On the owner's « Merge, then the apps ». Branch `feat/apps-client-phone`, from `main` `bca64078`.
+
+### 17.1 Where it is
+
+| Part | Where |
+|---|---|
+| The contact, tolerant: anything malformed is no contact, and the booking opens | `ClientContact` (`mobile/lib/models/appointment.dart`) |
+| The one read, for the open salon, and its mock | `ProServiceInterface.getAppointment` |
+| The state of ONE booking, made by its page and gone with it: no store of the app keeps a client's number | `mobile/lib/providers/pro_booking_provider.dart` |
+| MyWeli Pro's booking page and its states (§3.5) | `pro_appointment_detail_screen.dart` |
+| « Téléphone » | `BookingContact` (SYSTEM §11.1) |
+| « Appeler » and « WhatsApp » for a person's number, shared with the client card, whose « WhatsApp » now says when nothing opens | `callPhone`, `chatOnWhatsApp` (`external_link.dart`) |
+| « Confirmer », in the client app | `BookingPhoneLine`, `booking_confirmation_screen.dart` |
+
+### 17.2 What differs from §3.5, and what came with it
+
+- **A refusal hides the booking even when its row was known.** §3.5 keeps a known row on a failure. A 403 or a 404 is not
+  one: the booking is no longer this person's to read (a Collaborateur whose booking went to a colleague).
+- **A notification about another salon whose change of salon fails** says why, in the picker's words, with « Réessayer ».
+  It read the open salon's list before, and drew the invented booking.
+- **Three things the whole-list read was hiding:**
+  - opening a booking from « En attente » replaced that tab's list with every booking. It no longer touches it;
+  - the page's own buttons announce a change by the booking's salon. Opened from a notification, the list is not there
+    any more to name it, so the page passes the booking it shows. « Client arrivé » passes its salon too;
+  - the page no longer reads again after « Client arrivé »: it hears its own change, with the number kept.
+- **The website drops its fallback** (§12 step 2): a 403 is « introuvable », and the list is not asked.
+- **« Payer l'acompte »** refuses without a number too, before the payment opens. §3.5 named « Confirmer » only.
+
+### 17.3 Checked
+
+- **The number on one line** at 360dp up to 200 % text, on both pages, and broken between two pairs at 320dp and 200 %.
+  Both pages are in the size gate, at every width and scale it measures.
+- **Each row of §3.5's two tables,** opened from the list, from « Ma journée », cold, and from a notification about another
+  salon, each with a read that fails and a retry that works.
+- **@@MUT@@**
+- **Eleven pictures,** looked at: the booking with a client's number, at 200 %, a walk-in's, loading, not loaded, gone;
+  « Confirmer » with a number, at 200 %, without, and pressed without.
+- **Not checked:** a real phone. The call, WhatsApp on a real number, VoiceOver and TalkBack are the next device pass's.
+
+### 17.4 Found, not fixed here
+
+On this page a refused « Accepter », « Rejeter », « Terminé » or « Absent » says nothing: the button comes back and the booking
+stays as it was. It did before this PR. « Ma journée » and the website both say it.
 
