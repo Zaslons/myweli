@@ -74,7 +74,6 @@ void main() {
     // `bookingErrorCta`, whose argument is precisely that it answers for two
     // booking codes and null for everything else.
     expect(kDiscoverSalonsCta.label, 'Découvrir des salons');
-    expect(kDiscoverSalonsCta.href, '/');
     expect(bookingErrorCta('provider_suspended'), kDiscoverSalonsCta);
     // The pair: the constant must not have turned the function unconditional.
     expect(bookingErrorCta('slot_unavailable'), isNull);

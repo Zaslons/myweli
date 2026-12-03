@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
 /// Why the sign-in opened. Its line is written on the screen, under
@@ -51,6 +51,8 @@ String safeReturnTo(String? returnTo) {
 ///   only when that route is popped; a later `go` that removes it would leave
 ///   an `await` on `push` hanging for good. So the sign-in screen answers
 ///   here itself — when it closes, and in its `dispose`, whatever removed it.
+///   One that never reached the screen has no `dispose`: [openSignIn] answers
+///   for it.
 /// - **[isOpen] is a listenable**, so a notification tap waiting for the
 ///   sign-in is replayed only once it has closed, on top of where the person
 ///   lands — never on top of the sign-in, whose success closes the route on
@@ -128,6 +130,11 @@ class SignInTicket {
 /// Router, where `GoRouter.of(context)` finds nothing.
 ///
 /// A second call while one is open is ignored and answers `false`.
+///
+/// **On go_router's error page it takes that page's place**, with nothing
+/// beneath: « Fermer » and success lead to Accueil. After a `go` to a page that
+/// does not exist, go_router draws its error page alone, and whatever is pushed
+/// over it is never on the screen.
 Future<bool> openSignIn(
   GoRouter router, {
   SignInReason reason = SignInReason.none,
@@ -136,26 +143,42 @@ Future<bool> openSignIn(
   final answer = Completer<bool>();
   SignInGate._answer = answer;
   SignInGate.isOpen.value = true;
+  final location = Uri(
+    path: '/login',
+    queryParameters: {if (reason != SignInReason.none) 'reason': reason.name},
+  ).toString();
   try {
-    // Not awaited: the answer comes from the screen (see [SignInGate]).
-    unawaited(
-      router
-          .push<Object?>(
-            Uri(
-              path: '/login',
-              queryParameters: {
-                if (reason != SignInReason.none) 'reason': reason.name,
-              },
-            ).toString(),
-          )
-          .catchError((Object _) {
-            if (!answer.isCompleted) answer.complete(false);
-            return null;
-          }),
-    );
+    if (router.routerDelegate.currentConfiguration.isError) {
+      router.go(location);
+    } else {
+      // Not awaited: the answer comes from the screen (see [SignInGate]).
+      unawaited(
+        router.push<Object?>(location).catchError((Object _) {
+          if (!answer.isCompleted) answer.complete(false);
+          return null;
+        }),
+      );
+    }
+    unawaited(_answerIfNeverShown(router, answer));
     return await answer.future;
   } finally {
     if (identical(SignInGate._answer, answer)) SignInGate._answer = null;
     SignInGate.isOpen.value = false;
+  }
+}
+
+/// Answers « not signed in » for a sign-in that is not among the pages once a
+/// frame has been drawn: it was never built, so nobody else will answer, and the
+/// gate would stay shut until the app restarts. A `go` in the same instant takes
+/// it out before it is drawn.
+Future<void> _answerIfNeverShown(
+  GoRouter router,
+  Completer<bool> answer,
+) async {
+  await WidgetsBinding.instance.endOfFrame;
+  if (answer.isCompleted) return;
+  final pages = router.routerDelegate.currentConfiguration.matches;
+  if (!pages.any((page) => page.matchedLocation == '/login')) {
+    answer.complete(false);
   }
 }

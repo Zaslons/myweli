@@ -330,6 +330,10 @@ navigation client est derrière `widget.preview`, et l'import de la constante
 qui ne correspond plus à rien fait échouer le test. Contrôles positifs : le
 scanner sur des sources synthétiques (`/favorites`, un ternaire, un `returnTo`
 imbriqué, un `goNamed` inconnu), et des comptes minimaux par app.
+*(2026-12-03 : il ne lisait que les chemins écrits **dans** l'appel, et
+« Découvrir des salons » menait à `/` par une constante. Il lit maintenant tout
+chemin, où qu'il soit écrit, et ceux que le serveur met dans ses notifications :
+[salon-state-and-refusals.md](salon-state-and-refusals.md) §10.4.)*
 
 `test/widget/carto_basemap_layer_test.dart` — la liste fixe des deux écrans
 devient : **chaque fichier de code contenant `FlutterMap(` utilise

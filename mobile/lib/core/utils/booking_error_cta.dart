@@ -11,7 +11,8 @@
 /// that render it.
 ///
 /// Mirrors `bookingErrorCta` in `web/lib/booking/window.ts` — same codes, same
-/// label, same destination — so a client meets one product on either surface.
+/// label, same place — so a client meets one product on either surface. The
+/// same PLACE, not the same path: each surface's own Accueil.
 /// The web twin is the reason this is a free function rather than a method:
 /// `core/utils/team_error_messages.dart` set the precedent of one table shared
 /// by the mock and the API service so copy cannot drift between backends.
@@ -34,9 +35,15 @@ class BookingErrorCta {
 /// calling [bookingErrorCta] — whose whole argument is that it answers for two
 /// booking codes and `null` for everything else. Reuse the words, not the
 /// function; §17's « one way to say a thing » is about the words.
+///
+/// **Accueil** (docs/design/salon-state-and-refusals.md §10): salons, the
+/// search and the tabs, and nothing of the salon that is gone under « Retour ».
+/// It was `/`, copied from the website with the rest: a page this app does not
+/// have, so the way out was go_router's « Page Not Found ». Not `/providers`
+/// either: opened with `go`, the list has no back arrow and no tabs.
 const kDiscoverSalonsCta = BookingErrorCta(
   label: 'Découvrir des salons',
-  href: '/',
+  href: '/home',
 );
 
 BookingErrorCta? bookingErrorCta(String? code) {
