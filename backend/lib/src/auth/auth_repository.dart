@@ -355,6 +355,21 @@ abstract interface class AuthRepository {
   });
   Future<bool> deleteUser(String id);
 
+  /// The account [id] exactly so: [email] proven, [name], [phone] unproven, no
+  /// photo. Made when absent, written back when there; an unproven holder of
+  /// [email] loses it, as at any proof (B16.3 §5.1). **`status` is not touched:**
+  /// a banned account stays banned. Answers the photo it replaced, for the
+  /// caller to erase.
+  ///
+  /// For the store-review account alone (`DemoClientService`,
+  /// docs/design/client-review-account.md §5.3).
+  Future<String?> putAccount({
+    required String id,
+    required String email,
+    required String name,
+    required String phone,
+  });
+
   // --- An account's e-mail — docs/design/account-email-change.md (B16.3) --
   /// Whether changing [userId]'s address also takes a code sent to its
   /// current one (decision 265): the account has a proven address and no
@@ -867,6 +882,37 @@ class InMemoryAuthRepository implements AuthRepository {
       }
     }
     return user;
+  }
+
+  @override
+  Future<String?> putAccount({
+    required String id,
+    required String email,
+    required String name,
+    required String phone,
+  }) async {
+    final key = email.trim().toLowerCase();
+    final holder = _usersByEmail[key];
+    if (holder != null && holder.id != id) {
+      // Postgres: the unique index on the address.
+      if (holder.emailVerified) throw StateError('putAccount: address taken');
+      _take(holder);
+    }
+    final user =
+        _usersById[id] ?? AuthUser(id: id, createdAt: DateTime.now().toUtc());
+    final photo = user.avatarUrl;
+    if (user.email != null) _usersByEmail.remove(user.email);
+    if (user.phoneNumber != null) _usersByPhone.remove(user.phoneNumber);
+    user
+      ..email = key
+      ..emailVerified = true
+      ..authProvider = 'email'
+      ..name = name
+      ..phoneNumber = phone
+      ..phoneVerified = false
+      ..avatarUrl = null;
+    _addUser(user);
+    return photo;
   }
 
   @override

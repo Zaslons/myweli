@@ -4,6 +4,7 @@ import '../access/capabilities.dart';
 import '../access/membership_service.dart';
 import '../appointments/appointment_repository.dart';
 import '../auth/auth_repository.dart';
+import '../auth/demo_client_seam.dart';
 import '../auth/provider_auth_repository.dart';
 import '../salon_time.dart';
 import '../validators.dart';
@@ -477,7 +478,12 @@ class ClientsService {
           'id': _newId('client'),
           'providerId': providerId,
           'userId': userId,
-          'displayName': user?.name ?? 'Client',
+          // The card keeps the name of the first booking for good: the
+          // store-review account's is its own, whatever its holder typed
+          // (docs/design/client-review-account.md §5.3).
+          'displayName': userId == kDemoClientId
+              ? kDemoClientName
+              : user?.name ?? 'Client',
           'phone': phoneFree ? verifiedPhone : null,
           'tags': const <String>[],
           'lastVisitAt': null,
@@ -581,6 +587,10 @@ class ClientsService {
       appointment['appointmentDate'] as String? ?? '',
     );
     if (at == null || now.isAfter(at.add(kClientContactWindow))) return null;
+    // Never a number its holder typed: it could be anybody's.
+    if (userId == kDemoClientId) {
+      return {'phone': kDemoClientPhone, 'verified': false};
+    }
     final user = await _users.userById(userId);
     final phone = user?.phoneNumber;
     if (user == null || phone == null || phone.isEmpty) return null;

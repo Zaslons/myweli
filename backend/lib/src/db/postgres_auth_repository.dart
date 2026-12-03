@@ -588,6 +588,37 @@ class PostgresAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<String?> putAccount({
+    required String id,
+    required String email,
+    required String name,
+    required String phone,
+  }) {
+    final key = email.trim().toLowerCase();
+    return _retried(
+      raced: true,
+      () => _pool.runTx((tx) async {
+        await _takeUnproven(tx, key, except: id);
+        final rows = await tx.execute(
+          Sql.named(
+            'WITH before AS (SELECT avatar_url FROM users WHERE id = @id) '
+            'INSERT INTO users (id, email, email_verified, auth_provider, name, '
+            'phone_number, phone_verified) '
+            "VALUES (@id, @e, true, 'email', @n, @p, false) "
+            'ON CONFLICT (id) DO UPDATE SET email = EXCLUDED.email, '
+            'email_verified = true, auth_provider = EXCLUDED.auth_provider, '
+            'name = EXCLUDED.name, phone_number = EXCLUDED.phone_number, '
+            'phone_verified = false, avatar_url = NULL '
+            'RETURNING (SELECT avatar_url FROM before)',
+          ),
+          parameters: {'id': id, 'e': key, 'n': name, 'p': phone},
+        );
+        return rows.first[0] as String?;
+      }),
+    );
+  }
+
+  @override
   Future<bool> deleteUser(String id) async {
     final user = await userById(id);
     if (user == null) return false;

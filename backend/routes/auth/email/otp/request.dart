@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:dart_frog/dart_frog.dart';
 import 'package:myweli_backend/src/auth/auth_methods.dart';
 import 'package:myweli_backend/src/auth/auth_repository.dart';
+import 'package:myweli_backend/src/auth/demo_client_seam.dart';
 import 'package:myweli_backend/src/auth/smoke_seam.dart';
 import 'package:myweli_backend/src/email/email_provider.dart';
 import 'package:myweli_backend/src/email/send_budget.dart';
@@ -37,9 +38,15 @@ Future<Response> onRequest(RequestContext context) async {
     return jsonError(HttpStatus.tooManyRequests, result.error!);
   }
 
+  // The store-review account (T90): same path, same 202, no mail — `.test` can
+  // receive none — and the resend slot given back, so « Continuer avec e-mail »
+  // never ends in « Trop de demandes ». The reviewer types the FIXED code.
+  if (isDemoClient(email)) {
+    await context.read<AuthRepository>().refundEmailOtpResend(email);
+  }
   // Deliver the code (best-effort; never logs it). In dev the LogProvider
   // no-ops and `devCode` is echoed below.
-  if (result.code != null) {
+  else if (result.code != null) {
     final sent = await context.read<EmailProvider>().send(
       // COLD: an anonymous caller picked this address. Budgeted tightly —
       // docs/design/backend-email-send-budget.md §2.

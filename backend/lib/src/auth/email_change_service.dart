@@ -4,6 +4,7 @@ import '../email/send_budget.dart';
 import '../security/identity_limits.dart';
 import '../security/rate_limiter.dart';
 import 'auth_repository.dart';
+import 'demo_client_seam.dart';
 
 /// What a change request did (`POST /me/email/otp/request`, §3.1).
 ///
@@ -57,6 +58,13 @@ class EmailChangeService {
   final int _limit;
   final void Function(String)? _log;
 
+  /// The store-review account keeps its address, which is in both stores' notes
+  /// — and that address is nobody else's to ask for: a code asked for it spends
+  /// its resend allowance, and a handful of calls from any account would have
+  /// refused the reviewer's sign-in (client-review-account.md §5.4, T90).
+  bool _reviewAccount(String userId, String email) =>
+      userId == kDemoClientId || isDemoClient(email);
+
   Future<bool> _underLimit(String userId) =>
       allowUnderLimit(_limiter, emailChangeBucket(userId), _limit, log: _log);
 
@@ -66,8 +74,11 @@ class EmailChangeService {
   ///
   /// Errors: `not_found`, `account_suspended`, `email_unchanged` (already its
   /// proven address — its own unproven one is accepted: that is how it gets
-  /// proven), `rate_limited`, `otp_resend_limit`.
+  /// proven), `rate_limited`, `otp_resend_limit`, `demo_account_locked`.
   Future<EmailChangeRequestResult> request(String userId, String email) async {
+    if (_reviewAccount(userId, email)) {
+      return _requestRefused('demo_account_locked');
+    }
     final user = await _auth.userById(userId);
     if (user == null) return _requestRefused('not_found');
     if (user.status == 'banned') return _requestRefused('account_suspended');
@@ -127,6 +138,9 @@ class EmailChangeService {
     String code, {
     String? currentCode,
   }) async {
+    if (_reviewAccount(userId, email)) {
+      return emailChangeRefused('demo_account_locked');
+    }
     if (!await _underLimit(userId)) return emailChangeRefused('rate_limited');
     final result = await _auth.changeEmail(
       userId,

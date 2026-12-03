@@ -48,6 +48,8 @@ Future<Response> onRequest(RequestContext context, String id) async {
       return jsonError(HttpStatus.forbidden, 'forbidden');
     case 'not_completed':
       return jsonError(HttpStatus.forbidden, 'not_completed');
+    case 'demo_account_locked':
+      return jsonError(HttpStatus.forbidden, 'demo_account_locked');
     // Ours, not the caller's — and the only one here worth retrying.
     case 'storage_unavailable':
       return storageUnavailable();

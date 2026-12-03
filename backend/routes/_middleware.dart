@@ -31,6 +31,7 @@ import 'package:myweli_backend/src/auth/tokens.dart';
 import 'package:myweli_backend/src/client_version/client_version_service.dart';
 import 'package:myweli_backend/src/clients/clients_service.dart';
 import 'package:myweli_backend/src/cors.dart';
+import 'package:myweli_backend/src/demo/demo_client_service.dart';
 import 'package:myweli_backend/src/demo/demo_reset_service.dart';
 import 'package:myweli_backend/src/dependencies.dart';
 import 'package:myweli_backend/src/deposit_service.dart';
@@ -76,6 +77,7 @@ Handler middleware(Handler handler) {
       .use(provider<EmailChangeService>((_) => emailChangeService))
       .use(provider<SmokeSeam>((_) => smokeSeam))
       .use(provider<DemoSeam>((_) => demoSeam))
+      .use(provider<DemoClientService>((_) => demoClientService))
       .use(provider<DemoResetService>((_) => demoResetService))
       .use(provider<MaintenanceTick>((_) => maintenanceTick))
       .use(provider<GoogleIdTokenVerifier>((_) => googleIdTokenVerifier))
