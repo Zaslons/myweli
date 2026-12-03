@@ -75,6 +75,120 @@ void main() {
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
+  group('a screen reader or a switch is on (§15)', () {
+    // `accessibleNavigation` — read in the engine of Flutter 3.47.9. iOS:
+    // VoiceOver or Switch Control. Android: whatever service reads the screen
+    // (TalkBack, Switch Access, Voice Access). Set on the PLATFORM, not on a
+    // `MediaQuery` of ours: what is tested is that the bar hears the phone.
+    void assistiveTechnology(WidgetTester tester, {required bool on}) {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          FakeAccessibilityFeatures(accessibleNavigation: on);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+    }
+
+    Future<void> show(
+      WidgetTester tester, {
+      required SnackKind kind,
+      SnackAction? action,
+    }) async {
+      await tester.pumpWidget(
+        wrapApp(scaffoldMessengerKey: key, home: const Scaffold()),
+      );
+      AppSnackBar.showOn(
+        key.currentState!,
+        'Message',
+        kind: kind,
+        action: action,
+      );
+      await settleIn(tester);
+    }
+
+    for (final (kind, onlyWayBack) in [
+      (SnackKind.success, false),
+      (SnackKind.error, false),
+      (SnackKind.success, true),
+    ]) {
+      testWidgets('a bar with an action waits for the person '
+          '(${kind.name}, only way back: $onlyWayBack)', (tester) async {
+        assistiveTechnology(tester, on: true);
+        var done = false;
+        await show(
+          tester,
+          kind: kind,
+          action: SnackAction(
+            label: 'Annuler',
+            onPressed: () => done = true,
+            isOnlyRouteBack: onlyWayBack,
+          ),
+        );
+
+        await tester.pump(const Duration(minutes: 2));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(
+          find.text('Message'),
+          findsOneWidget,
+          reason:
+              'reaching the action means swiping or scanning through the '
+              'screen: 3 s or 10 s takes it away from the people who need '
+              'the time',
+        );
+
+        await tester.tap(find.text('Annuler'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(done, isTrue);
+        expect(find.text('Message'), findsNothing);
+      });
+    }
+
+    testWidgets('and it can be sent away without its action', (tester) async {
+      // It stays: so it needs a way out that is not « Annuler ». Flutter gives
+      // the bar the `dismiss` semantics action, which the engine hands to
+      // VoiceOver's escape gesture and to Android's ACTION_DISMISS.
+      final handle = tester.ensureSemantics();
+      assistiveTechnology(tester, on: true);
+      await show(
+        tester,
+        kind: SnackKind.success,
+        action: SnackAction(label: 'Annuler', onPressed: () {}),
+      );
+
+      tester.semantics.dismiss(find.semantics.byLabel('Message'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Message'), findsNothing);
+      handle.dispose();
+    });
+
+    testWidgets('a bar with nothing to reach still goes by itself', (
+      tester,
+    ) async {
+      assistiveTechnology(tester, on: true);
+      await show(tester, kind: SnackKind.error);
+
+      // Its 6 s exactly: `app_snack_bar_test.dart`.
+      await tester.pump(const Duration(milliseconds: 6100));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Message'), findsNothing);
+    });
+
+    testWidgets('off: the same bar keeps §15 and leaves', (tester) async {
+      // The control: without it, a bar that always stayed would pass above.
+      assistiveTechnology(tester, on: false);
+      await show(
+        tester,
+        kind: SnackKind.success,
+        action: SnackAction(label: 'Annuler', onPressed: () {}),
+      );
+
+      await tester.pump(const Duration(milliseconds: 10100));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Message'), findsNothing);
+    });
+  });
+
   testWidgets(
     'a snackbar under an open sheet is PRUNED — feedback belongs inside the '
     'modal',

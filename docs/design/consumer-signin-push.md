@@ -219,7 +219,7 @@ The server refused a renewal; `SessionEndedNotice` hears it (`session_ended_noti
 
 | Where the person is | What happens | After sign-in | After « Fermer » |
 |---|---|---|---|
-| A screen that can show itself signed out: any public screen, « Rendez-vous », « Actu », Profil, Modifier le profil, the booking hub | the snackbar « Votre session a expiré. Reconnectez-vous. », its action « Se connecter » → `openSignIn(reason: sessionEnded)` | the same screen, which loads again (§2.3) | the same screen, signed out |
+| A screen that can show itself signed out: any public screen, « Rendez-vous », « Actu », Profil, Modifier le profil, the booking hub | the snackbar « Votre session a expiré. Reconnectez-vous. », for 10 s (decision 314), its action « Se connecter » → `openSignIn(reason: sessionEnded)` | the same screen, which loads again (§2.3) | the same screen, signed out |
 | A screen that only exists for an account: a booking's detail, the confirmation, Préférences, Mes données | `openSignIn(reason: sessionEnded)` **over that screen**, at once | the same screen, which loads again (§2.3) | back to the nearest screen beneath that can show itself signed out (Accueil if there is none). From the confirmation, that is the hub, with its choice |
 
 - **This keeps decision Q1 = a** of [consumer-account-scope.md](consumer-account-scope.md) §2.5: the session ends where the person is, and the sign-in brings them back there. What changes is that the sign-in is now over the screen, not instead of it, so the stack beneath survives. §11 Q10 asks for that refinement.
