@@ -57,6 +57,11 @@ export async function submitOtpLogin(page: Page, email: string): Promise<void> {
 /// `/pro/connexion`, and a gate that then measures the login page reports green
 /// about a page it was not asked about — the vacuity this repo has recorded
 /// twice (SYSTEM §20; `type-overflow.spec.ts`'s own anchor comment).
+///
+/// **Arrival is the address, not the load**: the landing page is still reading
+/// when this returns. A test that then records requests, or changes the session,
+/// before opening another page would meet this one's too: sign in on a page of
+/// its own and close it (`signInAndLeave`, `session-end.spec.ts`).
 export async function signInPro(page: Page, email = PRO_EMAIL): Promise<void> {
   await page.goto('/pro/connexion');
   await submitOtpLogin(page, email);
