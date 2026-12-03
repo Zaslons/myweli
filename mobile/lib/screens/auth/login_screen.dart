@@ -27,6 +27,7 @@ import '../../widgets/common/inline_feedback.dart';
 import '../../widgets/common/legal_consent_text.dart';
 import '../../widgets/common/phone_number_field.dart';
 import '../../widgets/common/screen_title.dart';
+import '../../widgets/common/session_ended_notice.dart';
 
 /// Consumer sign-in — Google + Apple (flag-hidden) + email OTP, replacing the
 /// phone-OTP login (auth overhaul P3; mirrors the web flow). After ANY
@@ -39,6 +40,10 @@ import '../../widgets/common/screen_title.dart';
 /// them back there, and its opener hears whether they came back signed in
 /// (`SignInGate`). With nothing beneath it, « Fermer » goes to Accueil and
 /// success to [returnTo].
+///
+/// **Except over a page somebody else left open** — the server ended their
+/// session under it: success then goes to Accueil
+/// (consumer-account-scope.md §13, decision 314).
 class LoginScreen extends StatefulWidget {
   /// Where success goes when nothing is beneath — an in-app path only
   /// (`safeReturnTo`).
@@ -92,6 +97,9 @@ class _LoginScreenState extends State<LoginScreen> {
   /// spin for a request it did not start (§2.2).
   bool _cancelling = false;
 
+  /// Gone to Accueil instead of the screen beneath ([_leave]).
+  bool _wentToAccueil = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -100,7 +108,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   void dispose() {
-    _ticket?.answer(_auth?.isAuthenticated ?? false);
+    _ticket?.answer(!_wentToAccueil && (_auth?.isAuthenticated ?? false));
     _cooldownTimer?.cancel();
     _emailController.dispose();
     _codeController.dispose();
@@ -126,7 +134,17 @@ class _LoginScreenState extends State<LoginScreen> {
   /// and the opener hears the answer AFTER the pop, so what it does next
   /// lands on that screen, not on this one. Nothing beneath: Accueil, or
   /// [LoginScreen.returnTo] once signed in.
+  ///
+  /// Signed in over somebody else's page: Accueil, INSTEAD of the pop — after
+  /// it, their page would be seen on the way. The opener hears « not back »
+  /// from [dispose], once this screen and that page are gone, so nothing
+  /// carries on from there.
   void _leave({required bool signedIn}) {
+    if (signedIn && SessionEndedNotice.isSomeoneElsesBeneath(context)) {
+      _wentToAccueil = true;
+      GoRouter.of(context).go('/home');
+      return;
+    }
     // Flutter's own navigator: the screen also works without a router
     // above it (the layout tests build it alone).
     final navigator = Navigator.of(context);

@@ -33,6 +33,10 @@ bool isAccountOnlyRoute(String location) =>
 /// an account screen, the sign-in opens over it and comes back to it
 /// (consumer-signin-push.md §2.7, decision 213).
 ///
+/// **For the same person.** The pages she had open are hers: someone else who
+/// signs in over one lands on Accueil ([isSomeoneElsesBeneath];
+/// consumer-account-scope.md §13, decision 314).
+///
 /// One listener at the app's root (`MaterialApp.builder`, under its
 /// `ScaffoldMessenger`), rather than one per screen. [router] is passed in:
 /// the builder sits ABOVE the Router, where `GoRouter.of` finds nothing.
@@ -46,12 +50,38 @@ class SessionEndedNotice extends StatefulWidget {
   final GoRouter router;
   final Widget child;
 
+  /// Asked by the sign-in as it closes, the person signed in: whether the page
+  /// beneath it was open when the server ended the session of somebody else
+  /// than them. Opened since, it is theirs: they opened it, signed out.
+  static bool isSomeoneElsesBeneath(BuildContext context) =>
+      context
+          .findAncestorStateOfType<_SessionEndedNoticeState>()
+          ?._isSomeoneElsesBeneath ??
+      false;
+
   @override
   State<SessionEndedNotice> createState() => _SessionEndedNoticeState();
 }
 
 class _SessionEndedNoticeState extends State<SessionEndedNotice> {
   AuthProvider? _auth;
+
+  /// The last session the server ended: whose it was ([AuthProvider.person])
+  /// and the pages then open, by their key in the router's stack — a page
+  /// keeps its own.
+  int? _endedFor;
+  Set<Key> _openThen = const {};
+
+  bool get _isSomeoneElsesBeneath {
+    final endedFor = _endedFor;
+    final auth = _auth;
+    if (endedFor == null || auth == null) return false;
+    // The last one is the sign-in itself.
+    final pages = widget.router.routerDelegate.currentConfiguration.matches;
+    return pages.length > 1 &&
+        _openThen.contains(pages[pages.length - 2].pageKey) &&
+        auth.someoneElseSince(endedFor);
+  }
 
   @override
   void didChangeDependencies() {
@@ -86,6 +116,12 @@ class _SessionEndedNoticeState extends State<SessionEndedNotice> {
     final here = _here();
     // The sign-in is already the way back.
     if (here.startsWith('/login')) return;
+    _endedFor = _auth?.person;
+    _openThen = {
+      for (final page
+          in widget.router.routerDelegate.currentConfiguration.matches)
+        page.pageKey,
+    };
     if (isAccountOnlyRoute(here)) {
       // Its reason line says « Votre session a expiré. Reconnectez-vous. ».
       unawaited(_signInOverAccountScreen());
@@ -106,16 +142,15 @@ class _SessionEndedNoticeState extends State<SessionEndedNotice> {
 
   /// The sign-in opens over the account screen (decision 213, refining
   /// Q1 = a: the session ends where the person is, and comes back there).
-  /// Signed in: the screen loads again by itself (`ReloadOnSignIn`).
-  /// « Fermer »: back to the nearest screen that can show itself signed out,
+  /// Signed in: the screen loads again by itself (`ReloadOnSignIn`) — or, for
+  /// someone else, the sign-in went to Accueil. « Fermer »: back to the nearest screen that can show itself signed out,
   /// Accueil if there is none — from the confirmation, that is the hub.
   Future<void> _signInOverAccountScreen() async {
     final router = widget.router;
-    final signedIn = await openSignIn(
-      router,
-      reason: SignInReason.sessionEnded,
-    );
-    if (signedIn) return;
+    await openSignIn(router, reason: SignInReason.sessionEnded);
+    // Not its answer: it is « no » on Accueil too, where a notification that
+    // waited may already have opened a booking of theirs.
+    if (_auth?.isAuthenticated ?? false) return;
     // A route without `onExit` leaves go_router's stack as it pops
     // (`delegate.dart` `_handlePopPageWithRouteMatch`), so the top read after
     // each pop is the new one. Bounded: a stack is a handful of screens.

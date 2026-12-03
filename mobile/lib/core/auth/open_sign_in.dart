@@ -119,6 +119,11 @@ class SignInTicket {
 /// decides what comes next — carry on, or nothing; « Fermer » returns them
 /// exactly where they were.
 ///
+/// **`false` is « not back here », not « signed out »**: whoever signed in over
+/// a page somebody else left open is on Accueil, and that page is gone
+/// (consumer-account-scope.md §13). What needs no page asks the account
+/// instead, as a heart does.
+///
 /// It takes the [router] itself: the session-ended notice lives above the
 /// Router, where `GoRouter.of(context)` finds nothing.
 ///

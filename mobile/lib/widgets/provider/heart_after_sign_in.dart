@@ -84,6 +84,10 @@ SnackAction? _undo(
 /// the tap's own `userId` and `isFavorite` were the guest's (`''` and
 /// `false`), and a card may be rebuilt or unmounted while its list reloads
 /// for the new account (§2.3). The account is read only AFTER the sign-in.
+///
+/// Set from Accueil too, where the sign-in may have gone instead: it needs no
+/// page, and nothing there would show that it was not
+/// (consumer-account-scope.md §13.2).
 Future<void> heartAfterSignIn({
   required GoRouter router,
   required ScaffoldMessengerState messenger,
@@ -91,9 +95,9 @@ Future<void> heartAfterSignIn({
   required FavoritesProvider favorites,
   required SalonId salonId,
 }) async {
-  final signedIn = await openSignIn(router, reason: SignInReason.heart);
+  await openSignIn(router, reason: SignInReason.heart);
   final userId = auth.user?.id;
-  if (!signedIn || userId == null) return;
+  if (userId == null) return;
   final asked = auth.person;
   final outcome = await favorites.addIfMissing(userId, salonId);
   if (auth.someoneElseSince(asked)) return;

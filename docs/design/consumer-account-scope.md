@@ -731,3 +731,61 @@ Tous les écrans de `screens/` hors `provider/` et `admin/`, et les widgets que
   connexion.
 - **Non vérifié** : sur un vrai téléphone. Rien n'arrive chez les gens avant la
   prochaine version de l'app cliente.
+
+## 13. Quelqu'un d'autre se connecte par-dessus : l'Accueil (2026-12-03, décision 314)
+
+**La question** (§12.8) : la session finit sous la page d'Awa, la connexion s'ouvre
+par-dessus, et c'est Binta qui se connecte. La décision 213 la ramenait sur la page
+d'Awa. **Réponse du propriétaire : « Yes, go to Accueil »**. Elle précise la décision
+213, qui reste entière pour Awa.
+
+### 13.1 La règle
+
+**Une page ouverte pendant la session d'Awa est la sienne. Quelqu'un d'autre qui se
+connecte par-dessus arrive à l'Accueil ; tout ce qui était ouvert s'en va avec elle.**
+
+| Qui se connecte | Par-dessus | Arrive |
+|---|---|---|
+| Awa de nouveau | sa page | sur sa page, avec ce qu'elle y avait écrit (décision 213) |
+| **quelqu'un d'autre** | une page ouverte avant la fin de la session d'Awa | **l'Accueil** |
+| quelqu'un d'autre | une page ouverte **depuis** : la sienne, ouverte sans compte | sur cette page ; « Confirmer », le cœur, « Signaler » continuent (décisions 204 et 205) |
+| n'importe qui | une page ouverte après « Déconnexion », ou sans que personne ait jamais été connecté | sur cette page : « Déconnexion » mène déjà à l'Accueil (décision 208) |
+
+- **Quel que soit le chemin vers la connexion** : ouverte d'elle-même sur un écran du
+  compte, la barre « Votre session a expiré », le « Se connecter » de la page, un cœur.
+- **« Quelqu'un d'autre » est celui du §12.0** (`person`) : quelqu'un entré puis reparti
+  compte aussi. Deux comptes d'une même personne sont deux personnes : l'app ne peut pas
+  le savoir.
+- **La page d'Awa ne se voit pas en passant** : la connexion s'en va sur l'Accueil, elle
+  ne se ferme pas d'abord sur la page.
+- **Pas de phrase** : elle vient de se connecter, l'Accueil est à elle.
+
+### 13.2 Ce que la personne avait demandé avant de se connecter
+
+Binta, sans compte, touche quelque chose sur une page qu'Awa avait laissée ouverte, puis
+se connecte. Elle arrive à l'Accueil :
+
+- **un cœur est posé quand même**, et dit (« Ajouté aux favoris », décision 205) : il n'a
+  pas besoin de la page, et rien ne montrerait qu'il n'a pas été posé ;
+- « Confirmer » et « Signaler » s'arrêtent là : rien n'est réservé ni signalé, et cela se
+  voit. Elle choisit de nouveau.
+
+### 13.3 Comment
+
+- `SessionEndedNotice` apprend la fin de la session et connaît le routeur : il retient
+  **les pages ouvertes à ce moment-là** (leur clé dans la pile) et de qui elles sont.
+- La connexion, avant de se fermer, lui demande de qui est la page du dessous. Celle de
+  quelqu'un d'autre : `go('/home')` à la place de sa fermeture.
+- Qui l'avait ouverte entend alors **« pas revenue »** (`openSignIn` rend `false`), une
+  fois la connexion partie : rien ne continue depuis une page qui n'est plus là.
+- **Les gardes du §12 restent.** Pendant l'étape du numéro, la personne suivante est déjà
+  connectée et la page d'Awa encore dessous ; et une page d'Awa peut rester sous une page
+  ouverte depuis.
+
+### 13.4 Hors périmètre
+
+- **La personne suivante qui ne se connecte pas** : « Fermer » mène à l'écran le plus
+  proche qui sait se montrer déconnecté (décision 213), inchangé.
+- **MyWeli Pro** : une sortie y remplace déjà toutes les pages.
+- **Le site** : la connexion y est une page à part, à la place de la précédente ; rien
+  n'y reste ouvert dessous. La page où elle revient n'a pas été relue ici.
