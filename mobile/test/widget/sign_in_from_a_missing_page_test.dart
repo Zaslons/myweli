@@ -159,39 +159,49 @@ void main() {
     expect(find.byType(LoginScreen), findsOneWidget);
   });
 
-  testWidgets('…signed in, the notification she had tapped opens', (
-    tester,
-  ) async {
-    await signInFromTheMissingPage(tester);
-    // main.dart's wiring, without Firebase.
-    final handler = PushMessageHandler(
-      navigate: (route) async => router.push<Object?>(route),
-      ready: SignInGate.whenClosed,
-      allowedRoutePrefixes: kConsumerRoutePrefixes,
-      isAuthenticated: () => session.isAuthenticated,
-    );
-    unawaited(handler.handleData(const {'route': '/bookings'}));
+  for (final (who, email, beneath) in [
+    ('she', 'awa@myweli.test', ['/home', kMissingPagePath]),
+    // Decision 315: it was not theirs (consumer-account-scope.md §13).
+    ('someone else', 'binta@myweli.test', ['/home']),
+  ]) {
+    testWidgets(
+      '…signed in, $who: over ${beneath.last}, where the notification '
+      'that waited opens',
+      (tester) async {
+        await signInFromTheMissingPage(tester);
+        // main.dart's wiring, without Firebase.
+        final handler = PushMessageHandler(
+          navigate: (route) async => router.push<Object?>(route),
+          ready: SignInGate.whenClosed,
+          allowedRoutePrefixes: kConsumerRoutePrefixes,
+          isAuthenticated: () => session.isAuthenticated,
+        );
+        unawaited(handler.handleData(const {'route': '/bookings'}));
 
-    Finder field() => find.descendant(
-      of: find.byType(LoginScreen),
-      matching: find.byType(TextField),
+        Finder field() => find.descendant(
+          of: find.byType(LoginScreen),
+          matching: find.byType(TextField),
+        );
+        await tester.enterText(field().first, email);
+        await tester.tap(
+          find.widgetWithText(AppButton, 'Continuer avec e-mail'),
+        );
+        await settle(tester);
+        await tester.enterText(field().first, MockAuthService.demoOtp);
+        await tester.tap(find.widgetWithText(AppButton, 'Se connecter'));
+        await settle(tester);
+        // A new account gives its number; the sign-in is still open meanwhile.
+        expect(session.user?.email, email, reason: 'the scenario');
+        expect(stack().last, '/login');
+        await tester.enterText(field().first, '0700000001');
+        await tester.tap(find.widgetWithText(AppButton, 'Continuer'));
+        await settle(tester);
+        expect(SignInGate.isOpen.value, isFalse);
+        expect(stack(), [...beneath, '/bookings']);
+        await settle(tester);
+      },
     );
-    await tester.enterText(field().first, 'binta@myweli.test');
-    await tester.tap(find.widgetWithText(AppButton, 'Continuer avec e-mail'));
-    await settle(tester);
-    await tester.enterText(field().first, MockAuthService.demoOtp);
-    await tester.tap(find.widgetWithText(AppButton, 'Se connecter'));
-    await settle(tester);
-    // A new account gives its number; the sign-in is still open meanwhile.
-    expect(session.isAuthenticated, isTrue, reason: 'the scenario');
-    expect(stack().last, '/login');
-    await tester.enterText(field().first, '0700000001');
-    await tester.tap(find.widgetWithText(AppButton, 'Continuer'));
-    await settle(tester);
-    expect(SignInGate.isOpen.value, isFalse);
-    expect(stack(), ['/home', kMissingPagePath, '/bookings']);
-    await settle(tester);
-  });
+  }
 
   testWidgets('taken out of the stack before it was drawn, it answers all the '
       'same', (tester) async {

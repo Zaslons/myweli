@@ -569,7 +569,7 @@ Each question has a recommendation. Answers unblock the item named in brackets.
 
 **A page that does not exist** — asked on 2026-12-03 in #957.
 
-316. Our own « Page introuvable », in French, in the client app and in MyWeli Pro, instead of go_router's « Page Not Found »? — ✅ **Answered (2026-12-03): « Yes, build it »,** the recommendation, with the website's words ([salon-state-and-refusals.md](design/salon-state-and-refusals.md) §10.5). 315 is #958's.
+316. Our own « Page introuvable », in French, in the client app and in MyWeli Pro, instead of go_router's « Page Not Found »? — ✅ **Answered (2026-12-03): « Yes, build it »,** the recommendation, with the website's words ([salon-state-and-refusals.md](design/salon-state-and-refusals.md) §10.5).
 
 ---
 
