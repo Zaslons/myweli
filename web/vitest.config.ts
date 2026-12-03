@@ -1,7 +1,7 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
-// `npm run test:stress`: React's Scheduler yields after every task — the timing
+// `npm run test:stress`: React's Scheduler yields before every task — the timing
 // that, on a loaded runner, lets a test read the page before an effect ran
 // (tests/support/scheduler-stress.ts).
 const schedulerStress = process.env.MYWELI_SCHEDULER_STRESS === '1';

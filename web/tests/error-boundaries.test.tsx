@@ -11,8 +11,7 @@ import { scrubEvent } from '../lib/sentry-scrub';
 /// **Neither boundary existed.** A thrown render or data error showed Next's
 /// default page — English, no way out, nothing reported.
 
-// `globals` is off in `vitest.config.ts`, so RTL's auto-cleanup never runs and
-// each `render` STACKS in the same document (the house idiom — see legal.test).
+// Each test starts from an empty document (tests/setup.ts does it too).
 afterEach(cleanup);
 
 vi.mock('@sentry/nextjs', () => ({

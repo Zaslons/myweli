@@ -18,11 +18,9 @@ import { COMPANY, LEGAL_ROUTES, LEGAL_UPDATED_AT } from '../lib/legal';
 /// the slugs the app links to are the slugs that exist, and that the marker
 /// separating engineering facts from legal judgement never shipped.
 
-// `globals` is off in `vitest.config.ts`, so RTL's auto-cleanup never runs and
-// each `render` STACKS in the same document. Without this the h1 counts read
-// 1 → 3 → 5 → 7 across the file — which is exactly how this was found: three
-// pages "had" extra h1s that a DOM dump showed were the previous tests' renders.
-// The house idiom (b6-rating-chip, add-salon, abonnement-setup) is explicit.
+// Each test starts from an empty document (tests/setup.ts does it too, since
+// 2026-12-03). When nothing unmounted, the h1 counts read 1 → 3 → 5 → 7 across the
+// file: three pages "had" extra h1s that were the previous tests' renders.
 afterEach(cleanup);
 
 const PAGES = [

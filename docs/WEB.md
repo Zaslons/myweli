@@ -387,9 +387,13 @@ All within budget, and the check failed as it should with the LCP budget set to 
 - **Unit** (Vitest + React Testing Library): components, hooks, SEO/JSON-LD helpers.
   **Wait for what an effect draws** (`findBy…`, not `getBy…`, after an async
   render): a synchronous read right after `await findBy…` can land before the
-  effect ran. `npm run test:stress` (React's Scheduler yields after every task,
+  effect ran. `npm run test:stress` (React's Scheduler yields before every task,
   [tests/support/scheduler-stress.ts](../web/tests/support/scheduler-stress.ts))
   makes that race fail every run instead of once in a few hundred; CI runs it.
+  **What a test renders is unmounted when it ends**, in every file:
+  [tests/setup.ts](../web/tests/setup.ts) does it, so a new file needs no `cleanup`
+  of its own. A page left mounted can run after its file's `window` is gone, and
+  turn a run red with every test green.
 - **e2e** (Playwright): provider page renders + valid JSON-LD; booking funnel;
   login; pro dashboard core flows.
 - **Lighthouse CI** budget gate on public pages (CWV + SEO score).
