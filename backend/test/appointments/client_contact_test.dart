@@ -58,6 +58,12 @@ void main() {
 
   ContactWorld world({ProviderAuditLogRepository? audit}) {
     final appts = InMemoryAppointmentRepository();
+    // A copy: the tests below write to it, and the default shares the global
+    // seed.
+    final providers = InMemoryProvidersRepository(
+      (jsonDecode(jsonEncode(seedProviders)) as List)
+          .cast<Map<String, dynamic>>(),
+    );
     return ContactWorld(
       users: InMemoryAuthRepository(tokens: tokens, echoDevCode: true),
       providerAuth: InMemoryProviderAuthRepository(
@@ -65,15 +71,13 @@ void main() {
         echoDevCode: true,
       ),
       memberships: InMemoryMembershipRepository(),
-      // A copy: the suspension below writes to it, and the default shares the
-      // global seed.
-      providers: InMemoryProvidersRepository(
-        (jsonDecode(jsonEncode(seedProviders)) as List)
-            .cast<Map<String, dynamic>>(),
-      ),
+      providers: providers,
       appts: appts,
       cards: InMemoryClientsRepository(appointments: appts),
       audit: audit ?? InMemoryProviderAuditLogRepository(),
+      // `byId` hands out the stored map itself.
+      setTimezone: (id, tzName) async =>
+          (await providers.byId(id))!['timezone'] = tzName,
     );
   }
 
@@ -108,13 +112,19 @@ void main() {
       return context;
     }
 
-    Request request(String id, {String? sub, String? role, String? method}) {
+    Request request(
+      String id, {
+      String? sub,
+      String? role,
+      String? method,
+      String query = '',
+    }) {
       final headers = {
         if (sub != null)
           'Authorization':
               'Bearer ${tokens.issueAccessToken(subject: sub, role: role!).token}',
       };
-      final uri = Uri.parse('http://localhost/appointments/$id');
+      final uri = Uri.parse('http://localhost/appointments/$id$query');
       return Request(method ?? 'GET', uri, headers: headers);
     }
 
@@ -176,6 +186,18 @@ void main() {
         expect(mine.containsKey(key), isFalse, reason: key);
       }
       expect(await w.contactReads('provider1'), isEmpty);
+    });
+
+    test('the salon open on the screen: another one’s booking is refused, and '
+        'nothing is read for it', () async {
+      Future<int> asked(String query) async => (await detail.onRequest(
+        ctx(request('b', sub: owner, role: 'provider', query: query)),
+        'b',
+      )).statusCode;
+      expect(await asked('?salonId=provider2'), HttpStatus.forbidden);
+      expect(await w.contactReads('provider1'), isEmpty);
+      expect(await asked('?salonId=provider1'), HttpStatus.ok);
+      expect(await w.contactReads('provider1'), hasLength(1));
     });
 
     test('everybody else is refused', () async {
@@ -369,8 +391,11 @@ void main() {
       );
     });
 
-    // What the list above cannot see: an answer added later. Only two files may
-    // name the field, and one may ask for the number.
+    // What the test above cannot see: an answer it does not call (the dashboard,
+    // the administrator's pages), or one added later. Only two files may name
+    // the field, one may ask for the number, and the files that read ANY
+    // account's number are these: a new one is a new reader, so check who
+    // receives it before adding it. Blind spot: a SQL join on `phone_number`.
     test('one reader of the number, and one answer that carries it', () {
       final sources = [
         for (final dir in ['lib', 'routes'])
@@ -395,6 +420,26 @@ void main() {
             )
             .length,
         1,
+      );
+      expect(
+        naming(RegExp(r'\.phoneNumber\b')),
+        [
+          // Accounts and their own answers.
+          'lib/src/auth/auth_repository.dart',
+          'lib/src/auth/provider_auth_repository.dart',
+          'lib/src/db/postgres_auth_repository.dart',
+          // A Pro account's number, not a client's.
+          'lib/src/access/membership_service.dart',
+          'lib/src/access/salon_directory_service.dart',
+          'lib/src/salon_provisioning_service.dart',
+          'lib/src/validation/salon_validation_service.dart',
+          // A client's: a proven one on their card, the contact of this test.
+          'lib/src/clients/clients_service.dart',
+          // A client's: where MyWeli's own message goes, and the manual bookings
+          // a proven number finds for its owner.
+          'lib/src/messaging/booking_notifier.dart',
+          'routes/appointments/index.dart',
+        ]..sort(),
       );
       expect(naming(RegExp(r'\.booking\(\s*principal')), [
         'routes/appointments/[id]/index.dart',

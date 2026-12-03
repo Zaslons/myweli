@@ -22,6 +22,7 @@ class ContactWorld {
     required this.appts,
     required this.cards,
     required this.audit,
+    required this.setTimezone,
   }) {
     members = MembershipService(memberships, providerAuth);
     clients = ClientsService(providerAuth, members, users, cards, appts, audit);
@@ -41,6 +42,10 @@ class ContactWorld {
   final AppointmentRepository appts;
   final ClientsRepository cards;
   final ProviderAuditLogRepository audit;
+
+  /// Moves a salon to another market's clock. The product has no such act: a
+  /// salon's zone comes from its area (T57), and these salons are in Abidjan.
+  final Future<void> Function(String providerId, String tzName) setTimezone;
   late final MembershipService members;
   late final ClientsService clients;
   late final JournalService journal;
@@ -51,8 +56,8 @@ class ContactWorld {
   final _run = DateTime.now().microsecondsSinceEpoch;
   var _seq = 0;
 
-  /// An account with [phone] given by its owner, unproven — every account's
-  /// state while SMS is off.
+  /// An account with [phone] given by its owner, unproven — as every number is
+  /// given while SMS is off.
   Future<AuthUser> client({String? phone, String name = 'Awa'}) async {
     final email = 'client${_seq++}-$_run@myweli.test';
     final code = (await users.requestEmailOtp(email)).devCode!;
@@ -392,6 +397,28 @@ void clientContactContract(Future<ContactWorld> Function() make) {
     );
   });
 
+  // Libreville is UTC+1: at 23:30 UTC its day has turned and Abidjan's has not.
+  test('« today » is the SALON’s day, on its own clock', () async {
+    final c = await w.client(phone: numberA);
+    final staff = (await w.member('staff', artistId: 'artist1')).accountId;
+    Future<void> own(String id, DateTime at) =>
+        w.booking(id, userId: c.id, artistId: 'artist1', at: at);
+    await own('the-day-before', DateTime.utc(2030, 6, 12, 16));
+    await own('the-day', DateTime.utc(2030, 6, 13, 16));
+    w.now = DateTime.utc(2030, 6, 12, 23, 30);
+    Future<Set<String>> reachable() async => {
+      for (final id in ['the-day-before', 'the-day'])
+        if ((await w.read(staff, id)).containsKey('clientContact')) id,
+    };
+    expect(await reachable(), {'the-day-before'}, reason: 'Abidjan: the 12th');
+    await w.setTimezone('provider1', 'Africa/Libreville');
+    try {
+      expect(await reachable(), {'the-day'}, reason: 'Libreville: the 13th');
+    } finally {
+      await w.setTimezone('provider1', 'Africa/Abidjan');
+    }
+  });
+
   test('a Collaborateur linked to no artist reads nothing', () async {
     final c = await w.client(phone: numberA);
     final staff = (await w.member('staff')).accountId;
@@ -454,7 +481,25 @@ void clientContactContract(Future<ContactWorld> Function() make) {
       unproven(numberA),
     );
     expect(await w.refusal(owner, 'theirs-there'), 'forbidden');
-    expect(await w.contactReads('provider2'), hasLength(1));
+    // The salon open on the screen narrows, and is never what grants.
+    for (final (open, error) in [
+      ('provider1', 'forbidden'),
+      ('provider2', null),
+      ('', null),
+    ]) {
+      final r = await w.journal.booking(owner, 'mine-there', salonId: open);
+      expect(r.error, error, reason: 'open: « $open »');
+    }
+    final outsider = await w.owner('provider1');
+    expect(
+      (await w.journal.booking(
+        outsider,
+        'mine-there',
+        salonId: 'provider2',
+      )).error,
+      'forbidden',
+    );
+    expect(await w.contactReads('provider2'), hasLength(3));
     expect(await w.contactReads('provider1'), isEmpty);
   });
 

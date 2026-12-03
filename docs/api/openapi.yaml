@@ -3536,7 +3536,8 @@ paths:
         `GET /appointments` gives the salon, with `salonClientId`,
         `clientDisplayName` and `clientNoShowCount`, plus `clientContact`,
         which no other answer carries. The caller's access is resolved in the
-        **booking's** salon, so no `salonId` is needed and none is read. A
+        **booking's** salon, so no `salonId` is needed; one that is sent only
+        narrows (another salon's booking is then a 403). A
         Collaborateur reads their own bookings only, and off-day their client's
         contact is left out (T40). Not a member of that salon, or a
         colleague's booking: 403. Each answer that carries `clientContact` is
@@ -3548,6 +3549,14 @@ paths:
       security: [{ bearerAuth: [] }]
       parameters:
         - { in: path, name: id, required: true, schema: { type: string } }
+        - in: query
+          name: salonId
+          required: false
+          schema: { type: string }
+          description: >-
+            A salon's read only: the salon open on the caller's screen. A
+            booking of another one, even of theirs, is a 403. Absent → any
+            booking of a salon they belong to.
       responses:
         '200':
           description: >-
@@ -6187,8 +6196,9 @@ components:
             verified:
               type: boolean
               description: >
-                Whether the client proved the number with a code. False for
-                every account while SMS is off.
+                Whether the client proved the number with a code. While SMS is
+                off nothing new can be proven; a number proven before stays so
+                until it is changed.
         notes: { type: string, nullable: true }
         depositScreenshotUrl: { type: string, nullable: true }
         createdAt: { type: string, format: date-time }

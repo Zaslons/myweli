@@ -112,13 +112,26 @@ class JournalService {
   /// never in one the request names: a booking opened from another salon's
   /// notification needs no selection, and another salon's is a 403.
   ///
+  /// [salonId] only narrows: a caller who says which salon is open on their
+  /// screen gets that salon's bookings. Without it a member of two salons was
+  /// given, and recorded as having read, a number for a page that then said
+  /// « Rendez-vous introuvable. » (the website sends its open salon on every
+  /// request).
+  ///
   /// The row is the one the list gives, plus `clientContact`. **This is the only
   /// answer that carries it** (T89): one booking at a time, each read recorded.
   /// A list would hand one member every client's number in one request.
-  Future<JournalResult> booking(String accountId, String appointmentId) async {
+  Future<JournalResult> booking(
+    String accountId,
+    String appointmentId, {
+    String? salonId,
+  }) async {
     final row = await _appointments.byId(appointmentId);
     if (row == null) return (ok: false, error: 'not_found', data: null);
     final providerId = row['providerId'] as String? ?? '';
+    if (salonId != null && salonId.isNotEmpty && salonId != providerId) {
+      return (ok: false, error: 'forbidden', data: null);
+    }
     final scope = await _members.journalScope(
       accountId,
       providerId,

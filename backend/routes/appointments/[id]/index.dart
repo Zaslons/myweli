@@ -24,6 +24,7 @@ Future<Response> onRequest(RequestContext context, String id) async {
     final r = await context.read<JournalService>().booking(
       principal.userId,
       id,
+      salonId: context.request.uri.queryParameters['salonId'],
     );
     if (!r.ok) return resultResponse(ok: false, error: r.error, body: null);
     return Response.json(body: r.data, headers: kPrivateNoStore);

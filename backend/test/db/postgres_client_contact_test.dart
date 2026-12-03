@@ -81,6 +81,16 @@ void main() {
       appts: PostgresAppointmentRepository(pool),
       cards: PostgresClientsRepository(pool),
       audit: PostgresProviderAuditLogRepository(pool),
+      setTimezone: (id, tzName) => pool.execute(
+        Sql.named(
+          // The seed stores its document as a JSON string; the repository
+          // reads either form.
+          "UPDATE providers SET data = jsonb_set(CASE jsonb_typeof(data) "
+          "WHEN 'string' THEN (data #>> '{}')::jsonb ELSE data END, "
+          "'{timezone}', to_jsonb(@tz:text)) WHERE id = @id",
+        ),
+        parameters: {'id': id, 'tz': tzName},
+      ),
     );
   });
 }

@@ -413,7 +413,7 @@ the apps).
 - [ ] The deploy, and the read of §12 step 4.
 - [ ] PR B: the two apps' tests, the goldens looked at, SYSTEM §11's row; a real call from a real phone with the
       next Pro build.
-- [ ] [consumer-store-packet.md](consumer-store-packet.md) §3.5 and F2 closed.
+- [ ] [consumer-store-packet.md](consumer-store-packet.md) §2's phone row, §3.5 and F2 closed.
 
 ## 15. Independent review (2026-12-03)
 
@@ -466,23 +466,40 @@ On the owner's « Merge, then build ». Branch `feat/client-phone-for-salon`, fr
   phone it takes 261 px and its card holds 238: it ran out of the card. It now breaks there, once, between two
   pairs; at 360 px and everywhere else it is on one line. The two actions do the same, one under the other.
   The client card draws the same row, so it changes there too, at doubled text only.
-- **A booking of another of the person's salons is « introuvable »** on the website, as before. The server answers
-  for both salons, and this page's clock, services and role are the open one's. A notification still switches first.
+- **The salon open on the screen narrows the read.** §3.1 reads no `salonId`, and a member of two salons is answered
+  for both. But this page's clock, services and role are the open salon's, so it says « introuvable » for the
+  other's booking, as before: a number was sent, and recorded as read, for a page that did not show it. An optional
+  `salonId`, which the website already sends, now makes that a 403. It never grants anything. A notification still
+  switches salon first.
 - **The website's own answer carries `private, no-store`** too. The spec only asked it of the server.
 - **« Écrivez-nous »** on `/suppression-compte` is a link to « Aide & Support ». The words are the approved ones.
 
 ### 16.3 Checked
 
-- **Server:** 15 rules run on both stores, the in-memory one and a real Postgres (on a database of its own), then
-  the route, and the thirteen other answers a salon gets, none of which carries the number. The whole suite passes.
-- **29 server mutations, 27 red.** The two others change nothing: no account is called « manual », and an
+- **Server:** 16 rules run on both stores, the in-memory one and a real Postgres (on a database of its own), then
+  the route. Thirteen of a salon's other answers are called, and none carries the number. For the rest (the
+  dashboard, the administrator's pages, an answer written later) a test reads the source: which files name the
+  field, which one asks for it, and which files read any account's number at all. The whole suite passes.
+- **@@N@@ server mutations, all red but two.** Those change nothing: no account is called « manual », and an
   administrator is a member of no salon, so the scope refuses them without the role check.
 - **Website:** 25 unit mutations, all red. Six layout mutations in a real browser, all red, with a control that
   stays green.
 - **Looked at,** at 320, 360, 375, 768 and 1280 px, with normal text, Android's doubled text and a 200 % browser font.
 
-### 16.4 Found, not fixed here
+### 16.4 Independent review of the code (2026-12-03)
+
+One reviewer, told to refute the change, with the spec, the code and both stores at hand. No blocker, and no path
+that gives a number to the wrong person. Two should-fix and three nits, all taken:
+
+- **Nothing tested that a Collaborateur's « today » is the salon's own day** on this read. Both test salons are in
+  Abidjan, so passing no time zone left every test green. → A salon moved to Libreville, at 23:30 UTC, on both stores.
+- **Four documents had become false** (clients-c1, web-m7-2, web-m7, the purge's list of audit actions) and the store
+  packet will at the deploy. → Corrected, or dated.
+- **A number recorded for a page that said « introuvable ».** → The optional `salonId` (§16.2).
+- **The contract said « false for every account while SMS is off ».** A number proven before stays proven. → Reworded.
+- **« The thirteen other answers » read as all of them.** → §16.3 says which, and the source test covers more.
+
+### 16.5 Found, not fixed here
 
 `/pro/clients/[id]` is 375 px wide on a 320 px phone at Android's doubled text, for its figures' tiles
 (WEB-SYSTEM §15 row 38). It was 383 before this PR, for its number.
-

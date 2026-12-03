@@ -402,15 +402,17 @@ export async function listProviderReviews(
 /// (decision 297 — docs/design/client-phone-for-salon.md §3.1). 404 = not one
 /// of this salon's bookings.
 ///
-/// The server answers in the BOOKING's salon, so a member of two salons is
-/// answered for both: the one that is not open here is « introuvable » on this
-/// page, whose clock, services and role are the open salon's.
+/// [salonId] is the salon open here: this page's clock, services and role are
+/// its own, so another salon's booking is « introuvable » even to a member of
+/// both. The server refuses it already when a salon was picked (the BFF sends
+/// the choice), and so sends no number for a page that would not show it; the
+/// comparison below is for a session that never picked one.
 ///
 /// **A 403 is asked again of the salon's list.** The website is live on merge
 /// and the server by a manual deploy (§12): until then the API refuses every
 /// salon here, and the page shows what it showed before, without the number.
-/// Once deployed a 403 is a real one, and the list answers 404. This goes with
-/// the two apps' PR.
+/// Once deployed a 403 is a real one, and the list answers 404. **This goes
+/// with the two apps' PR, and a 403 must then be a 404 here.**
 export async function getProAppointment(
   id: string,
   salonId: string,

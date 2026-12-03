@@ -4791,13 +4791,16 @@ export interface paths {
          *
          *     **The client who booked it** (`role=user`): their own booking, with the salon's facts (the `provider*` fields). Anyone else's is a 403.
          *
-         *     **Its salon** (`role=provider`, decision 297 — docs/design/client-phone-for-salon.md §3.1): the row `GET /appointments` gives the salon, with `salonClientId`, `clientDisplayName` and `clientNoShowCount`, plus `clientContact`, which no other answer carries. The caller's access is resolved in the **booking's** salon, so no `salonId` is needed and none is read. A Collaborateur reads their own bookings only, and off-day their client's contact is left out (T40). Not a member of that salon, or a colleague's booking: 403. Each answer that carries `clientContact` is recorded in the salon's audit trail (`appointments.contact`), without the number.
+         *     **Its salon** (`role=provider`, decision 297 — docs/design/client-phone-for-salon.md §3.1): the row `GET /appointments` gives the salon, with `salonClientId`, `clientDisplayName` and `clientNoShowCount`, plus `clientContact`, which no other answer carries. The caller's access is resolved in the **booking's** salon, so no `salonId` is needed; one that is sent only narrows (another salon's booking is then a 403). A Collaborateur reads their own bookings only, and off-day their client's contact is left out (T40). Not a member of that salon, or a colleague's booking: 403. Each answer that carries `clientContact` is recorded in the salon's audit trail (`appointments.contact`), without the number.
          *
          *     An administrator: 403.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description A salon's read only: the salon open on the caller's screen. A booking of another one, even of theirs, is a 403. Absent → any booking of a salon they belong to. */
+                    salonId?: string;
+                };
                 header?: never;
                 path: {
                     id: string;
@@ -8045,7 +8048,7 @@ export interface components {
             clientContact?: {
                 /** @description E.164 */
                 phone: string;
-                /** @description Whether the client proved the number with a code. False for every account while SMS is off. */
+                /** @description Whether the client proved the number with a code. While SMS is off nothing new can be proven; a number proven before stays so until it is changed. */
                 verified: boolean;
             };
             notes?: string | null;
