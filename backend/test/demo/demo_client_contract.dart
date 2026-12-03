@@ -181,11 +181,12 @@ void demoClientContract(
         'and no other has its address', () async {
       for (var i = 0; i < 40; i++) {
         await w.signIn();
-        await Future.wait([
-          w.erasure.eraseUser(kDemoClientId),
-          w.tryCode(kTestDemoCode),
-          w.tryCode(kTestDemoCode),
-        ]);
+        final racing = (w.tryCode(kTestDemoCode), w.tryCode(kTestDemoCode));
+        final deleting = w.erasure.eraseUser(kDemoClientId);
+        for (final r in [await racing.$1, await racing.$2]) {
+          expect((r.ok, r.user?.id), (true, kDemoClientId));
+        }
+        await deleting;
         expectProfile((await w.signIn()).user!);
       }
       final holders = await w.users.listUsers(
