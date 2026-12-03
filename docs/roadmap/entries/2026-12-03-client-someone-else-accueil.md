@@ -1,0 +1,13 @@
+- 🟡 **MyWeli (app cliente) : quelqu’un d’autre qui se connecte par-dessus la page d’une personne arrive à l’Accueil (sécurité et données · 2026-12-03 — décision 315, suite de #954).** PR #958. Branche `fix/client-someone-else-accueil`, depuis `main` `1a7651e5`, sur le « Yes, go to Accueil » du propriétaire. Spec : [consumer-account-scope.md](../../design/consumer-account-scope.md) §13. Précise la décision 213. Arrive chez les gens avec la prochaine version de l’app cliente.
+  - **Ce qui n’allait pas :** dans cette app, quand le serveur met fin à une session, la page reste en place et la connexion s’ouvre par-dessus. Quelqu’un d’autre qui se connectait revenait sur cette page, avec ce qui y était encore ouvert : la capture du paiement de la personne précédente, en grand.
+  - **Ce que fait la PR :**
+    - les pages ouvertes pendant la session d’une personne sont les siennes. Quand quelqu’un d’autre se connecte, elles s’en vont, toutes, sans se montrer en passant : il est à l’Accueil ;
+    - une page ouverte depuis, sans compte, est la sienne : il y reste, ce qu’il avait demandé continue (« Confirmer », le cœur, « Signaler »), et « Retour » ne mène plus à ce que l’autre avait laissé dessous ;
+    - la même personne qui se reconnecte retrouve sa page et tout ce qu’elle y avait écrit, comme avant ;
+    - un cœur touché sur la page de l’autre avant de se connecter est posé quand même, et dit ;
+    - la barre « Votre session a expiré » s’en va dès que quelqu’un se connecte : son « Se connecter » ouvrait la connexion par-dessus quelqu’un de connecté.
+  - **Ce que cela coûte :** quelqu’un qui a deux comptes et revient avec l’autre arrive à l’Accueil et choisit de nouveau son créneau. L’app ne peut pas savoir que c’est la même personne.
+  - **Vérifié :** 22 essais rouges contre le code de `main`, verts ici ; 26 mutations rouges sur 26 ; la suite entière verte (5 604), #955 comprise, dont le code touche le même fichier ; `flutter analyze` à 0. Pas lu sur un vrai téléphone.
+  - **Relue par un regard indépendant, en deux passes,** chargé de la réfuter. La première a trouvé « Retour » et la barre ; la seconde, un « Confirmer » qui s’ouvrait en double, une régression de cette PR. Tout est corrigé.
+  - **Trouvé en passant, une autre PR :** « Découvrir des salons », sur un salon qui n’existe plus, mène à une page d’erreur en anglais, d’où l’on ne revient pas.
+  - Rien n’est fusionné.
