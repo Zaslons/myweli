@@ -480,7 +480,7 @@ On the owner's « Merge, then build ». Branch `feat/client-phone-for-salon`, fr
   the route. Thirteen of a salon's other answers are called, and none carries the number. For the rest (the
   dashboard, the administrator's pages, an answer written later) a test reads the source: which files name the
   field, which one asks for it, and which files read any account's number at all. The whole suite passes.
-- **@@N@@ server mutations, all red but two.** Those change nothing: no account is called « manual », and an
+- **35 server mutations, all red but two.** Those change nothing: no account is called « manual », and an
   administrator is a member of no salon, so the scope refuses them without the role check.
 - **Website:** 25 unit mutations, all red. Six layout mutations in a real browser, all red, with a control that
   stays green.

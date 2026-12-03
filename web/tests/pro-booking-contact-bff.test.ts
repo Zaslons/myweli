@@ -49,6 +49,12 @@ describe('GET /api/pro/appointments/[id]', () => {
     expect(sent[0].auth).toBe('Bearer access');
   });
 
+  it('says which salon is open, so another one’s booking is refused and no number is sent for it', async () => {
+    const sent = api(403, { error: 'forbidden' });
+    await read('a1', 'myweli_pro_at=access; myweli_pro_rt=refresh; myweli_pro_salon=p2');
+    expect(new URL(sent[0].url, 'http://api').searchParams.get('salonId')).toBe('p2');
+  });
+
   it('an id cannot leave its place in the path', async () => {
     const sent = api(404, { error: 'not_found' });
     await read('../me/provider');

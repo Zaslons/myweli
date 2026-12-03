@@ -8,4 +8,5 @@
   - **La politique de confidentialité et la page de suppression** le disent dans la même PR (six changements, décision 320), donc avant que le premier numéro ne parte. Un test lit les 30 jours dans le code du serveur.
   - **Avant la mise en production du serveur,** il refuse encore cette lecture : la page relit alors la liste, comme avant, sans le numéro.
   - **Trouvé en regardant la page :** avec le texte doublé d’Android sur un écran de 320 px, le numéro est plus large que sa carte. Il se coupe là, une fois, entre deux paires, et nulle part ailleurs.
-  - **Vérifié :** les règles sur les deux magasins de données, en mémoire et Postgres ; 60 mutations, toutes rouges sauf deux qui ne changent rien ; la page regardée à cinq largeurs et trois tailles de texte.
+  - **Vérifié :** les règles sur les deux magasins de données, en mémoire et Postgres ; 66 mutations, toutes rouges sauf deux qui ne changent rien ; la page regardée à cinq largeurs et trois tailles de texte.
+  - **Relue par un regard indépendant** chargé de la réfuter : aucun bloquant, aucun chemin qui donne un numéro à la mauvaise personne. Pris en compte : un test manquait sur le « jour » d’un salon d’un autre fuseau ; un membre de deux salons faisait inscrire une lecture pour une page qui disait « introuvable » ; quatre documents devenaient faux.
