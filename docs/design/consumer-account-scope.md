@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Statut** | **Construit le 2026-10-25** sur `feat/consumer-signout-reset` — empilée sur F1 (#699) puis, F1 et F2 fusionnés, rebasée sur `main` (`dfdc4178`) le même jour. Validé le même jour — Q1 = **(a)** la personne reste où elle est, seul un écran du compte part vers la connexion ; Q2 = **(a)** le jumeau Pro dans une PR à lui (§8). Ce qui a été vu : §11 · **Complété le 2026-12-03** (§12) : les écrans — une réponse se dit à qui l'a demandée, une page ne ferme qu'elle-même |
+| **Statut** | **Construit le 2026-10-25** sur `feat/consumer-signout-reset` — empilée sur F1 (#699) puis, F1 et F2 fusionnés, rebasée sur `main` (`dfdc4178`) le même jour. Validé le même jour — Q1 = **(a)** la personne reste où elle est, seul un écran du compte part vers la connexion ; Q2 = **(a)** le jumeau Pro dans une PR à lui (§8). Ce qui a été vu : §11 · **Complété le 2026-12-03** (§12) : les écrans — une réponse se dit à qui l'a demandée, une page ne ferme qu'elle-même · **et le même jour (§13, décision 315)** : quelqu'un d'autre qui se connecte par-dessus la page d'une personne arrive à l'Accueil |
 | **Owner** | Sadreddine |
 | **Last updated** | 2026-12-03 |
 | **PRD ref / phase** | FR-AUTH-003 (session, « explicit logout ») · FR-AUTH-005 (suppression du compte) · V1 |
@@ -174,8 +174,10 @@ peut encore arriver sur ce téléphone — celui dont A se servait.
 > dessinent leur propre page déconnectée. L'avis lit enfin le DERNIER écran de
 > la pile (`router.state`) : l'adresse de la configuration ignorait les écrans
 > ouverts par `push`, c'est-à-dire tous les écrans du compte. Après
-> « Déconnexion » et une suppression, l'Accueil (décision 208). Le texte
-> ci-dessous est celui de la décision Q1 = a, avant A3.
+> « Déconnexion » et une suppression, l'Accueil (décision 208). **Pour la même
+> personne : quelqu'un d'autre qui se connecte arrive à l'Accueil (décision 315,
+> [§13](#13-quelquun-dautre-se-connecte-par-dessus--laccueil-2026-12-03-décision-315)).**
+> Le texte ci-dessous est celui de la décision Q1 = a, avant A3.
 
 - **« Déconnexion » et « Supprimer mon compte »** : rien ne change à l'écran
   (la confirmation, puis la connexion ; « Compte supprimé » pour la
@@ -461,7 +463,8 @@ Arrive chez les gens avec la prochaine version de l'app cliente.
 Dans MyWeli Pro, sortir d'un compte remplace toutes les pages. Ici, la session
 refusée par le serveur **laisse la page en place** : la connexion s'ouvre par-dessus
 et y revient ([consumer-signin-push.md](consumer-signin-push.md) §2.7), pour la
-personne qui se connecte. Deux conséquences :
+personne qui se connecte *(depuis le §13, écrit le même jour : pour la même personne ;
+quelqu'un d'autre arrive à l'Accueil)*. Deux conséquences :
 
 - **`mounted` est vrai pour la personne suivante** : il ne garde ni d'elle, ni de la
   page du dessous ;
@@ -551,7 +554,8 @@ répondu, et plus « échec » dès que le compte a changé.
 
 ### 12.3 Les pages et les feuilles
 
-**Pour la personne suivante, connectée par-dessus la page** :
+**Pour la personne suivante, connectée par-dessus la page** (elle n'y revient plus depuis
+le §13 ; ces gardes tiennent encore pendant l'étape du numéro de la connexion) :
 
 | Écran | Ce qu'elle recevait |
 |---|---|
@@ -708,12 +712,10 @@ Tous les écrans de `screens/` hors `provider/` et `admin/`, et les widgets que
   fermée à la main), « Modifier le profil ». La règle du §12.0 voudrait qu'un refus s'y
   dise aussi ; c'est la décision déjà notée pour MyWeli Pro (où le dire, et avec quels
   mots — « Une erreur est survenue. » sur une autre page semble parler d'elle).
-- **Ce qu'une page montre déjà, quand quelqu'un d'autre se connecte par-dessus** : « Voir
+- ~~**Ce qu'une page montre déjà, quand quelqu'un d'autre se connecte par-dessus** : « Voir
   ma capture » ouverte en grand y est encore à son retour, et un rendez-vous d'Awa laisse
-  une page « introuvable » à Binta. Les pages corrigées ici l'ont été une par une ; la
-  correction d'ensemble serait d'aller à l'Accueil quand la personne qui se connecte n'est
-  pas celle dont la session a fini. Elle change ce que la décision 213 a validé (la
-  connexion revient à l'écran) : **au propriétaire**.
+  une page « introuvable » à Binta.~~ **Répondu par le propriétaire le même jour : l'Accueil
+  (décision 315, §13).**
 - **La clé d'envoi d'une réservation est neuve après une reconnexion**, même de la même
   personne : une réponse perdue sur le réseau, la session finie entre-temps, et
   « Confirmer » de nouveau ne se reconnaissent pas. Trois choses à la fois ; les clés
@@ -732,3 +734,98 @@ Tous les écrans de `screens/` hors `provider/` et `admin/`, et les widgets que
   connexion.
 - **Non vérifié** : sur un vrai téléphone. Rien n'arrive chez les gens avant la
   prochaine version de l'app cliente.
+
+## 13. Quelqu'un d'autre se connecte par-dessus : l'Accueil (2026-12-03, décision 315)
+
+**La question** (§12.8) : la session finit sous la page d'Awa, la connexion s'ouvre
+par-dessus, et c'est Binta qui se connecte. La décision 213 la ramenait sur la page
+d'Awa. **Réponse du propriétaire : « Yes, go to Accueil »**. Elle précise la décision
+213, qui reste entière pour Awa.
+
+### 13.1 La règle
+
+**Les pages ouvertes pendant la session d'Awa sont les siennes. Quand quelqu'un d'autre se
+connecte, elles s'en vont, toutes. La personne est sur la page qu'elle a ouverte depuis, ou
+à l'Accueil.**
+
+| Qui se connecte | Par-dessus | Arrive |
+|---|---|---|
+| Awa de nouveau | sa page | sur sa page, avec ce qu'elle y avait écrit (décision 213) |
+| **quelqu'un d'autre** | une page ouverte avant la fin de la session d'Awa | **à l'Accueil** |
+| quelqu'un d'autre | une page ouverte **depuis** : la sienne, ouverte sans compte | sur cette page ; « Confirmer », le cœur, « Signaler » continuent (décisions 204 et 205) ; « Retour » mène à l'Accueil, plus à ce qu'Awa avait laissé dessous |
+| n'importe qui | une page ouverte après « Déconnexion », ou sans que personne ait jamais été connecté | sur cette page : « Déconnexion » mène déjà à l'Accueil (décision 208) |
+
+- **Quel que soit le chemin vers la connexion** : ouverte d'elle-même sur un écran du
+  compte, la barre « Votre session a expiré », le « Se connecter » de la page, un cœur.
+- **« Quelqu'un d'autre » est celui du §12.0** (`person`) : quelqu'un entré puis reparti
+  compte aussi. Deux comptes d'une même personne sont deux personnes : l'app ne peut pas
+  le savoir.
+- **La page d'Awa ne se voit pas en passant** : elle s'en va avec la connexion, pas après.
+- **La barre « Votre session a expiré » s'en va dès que quelqu'un se connecte**, Awa
+  comprise : elle parlait de la session d'avant. Restée là, son « Se connecter » ouvrait la
+  connexion par-dessus quelqu'un de connecté, et menait une autre personne sur une page
+  ouverte depuis. Celui d'une réservation refusée (§12.4) n'ouvre plus rien si quelqu'un est
+  connecté.
+- **Pas d'autre phrase** : la personne vient de se connecter, l'Accueil est à elle.
+
+### 13.2 Ce que la personne avait demandé avant de se connecter
+
+Binta, sans compte, touche quelque chose sur une page qu'Awa avait laissée ouverte, puis
+se connecte. Elle arrive à l'Accueil :
+
+- **un cœur est posé quand même**, et dit (« Ajouté aux favoris », décision 205) : il n'a
+  pas besoin de la page, et rien ne montrerait qu'il n'a pas été posé ;
+- « Confirmer » et « Signaler » s'arrêtent là : rien n'est réservé ni signalé, et cela se
+  voit. Elle choisit de nouveau.
+
+### 13.3 Comment
+
+- `SessionEndedNotice` apprend la fin de la session et connaît le routeur : il retient
+  **les pages ouvertes à ce moment-là** (leur clé dans la pile) et de qui elles sont. Une
+  session qui finit sous la connexion (l'étape du numéro) n'en retient aucune : la page du
+  dessous n'est pas à cette personne.
+- La connexion, avant de se fermer, lui demande de les fermer (`closeSomeoneElses`). S'il y
+  en a, la pile est refaite sans elles et sans la connexion : l'Accueil, puis les pages
+  ouvertes depuis, **telles quelles** (`GoRouter.restore`). Sinon, la connexion se ferme
+  comme avant.
+- **Qui l'avait ouverte est répondu à l'image suivante**, ces pages parties : « Confirmer »,
+  « Signaler », « Modifier le profil » demandent déjà si leur page est encore là, et
+  s'arrêtent. Répondu tout de suite, « Confirmer » ouvrait la confirmation par-dessus
+  l'Accueil. Répondu une fois la connexion glissée dehors (≈ 300 ms), la page de la personne
+  attendait, et « Confirmer » touché de nouveau en ouvrait deux.
+- **Les gardes du §12 restent** : pendant l'étape du numéro, la personne suivante est déjà
+  connectée et les pages d'Awa encore dessous.
+
+### 13.4 Hors périmètre
+
+- **La personne suivante qui ne se connecte pas** : « Fermer » mène à l'écran le plus
+  proche qui sait se montrer déconnecté (décision 213), inchangé. Sans compte, elle peut
+  revenir en arrière sur les pages d'Awa, qui se montrent déconnectées.
+- **Une feuille ouverte sur l'Accueil même** (le choix de la commune, une annonce) y reste :
+  elle ne tient rien d'une personne.
+- **MyWeli Pro** : une sortie y remplace déjà toutes les pages.
+- **Le site** : la connexion y est une page à part, à la place de la précédente ; rien
+  n'y reste ouvert dessous. La page où elle revient n'a pas été relue ici.
+
+### 13.5 Les essais
+
+- `sign_in_by_someone_else_test.dart` : les vraies routes de l'app, ses vrais magasins et le
+  vrai écran de connexion, rempli comme une personne le fait, regardé image par image. Chaque
+  sorte de page, pour quelqu'un d'autre et pour Awa ; ce qui reste sous une page ouverte
+  depuis ; la barre ; ce qui avait été demandé avant ; l'étape du numéro ; une notification
+  qui attendait.
+- **Vus rouges contre le code de `main`** (`1a7651e5`) : 22 sur 37. Les autres disent ce que
+  `main` faisait déjà bien (Awa revient sur sa page, la page ouverte depuis est gardée) et
+  que la règle ne devait pas casser.
+- **Les mutations, sur le travail commis** : **26 rouges sur 26**. Les passages précédents en avaient
+  laissé huit vertes : elles ont donné des essais, ou du code en moins.
+- **Une relecture indépendante, en deux passes**, chargée de réfuter, avec ses propres essais.
+  - La première, sur une version qui allait seulement à l'Accueil : « Retour », depuis la
+    page de Binta, menait à la capture du paiement d'Awa, ou à son signalement en cours, que
+    « Signaler » envoyait dans la session de Binta ; la barre restait. D'où la règle
+    d'aujourd'hui : toutes ses pages s'en vont.
+  - La seconde, sur cette règle : « Confirmer » attendait que la connexion ait glissé dehors,
+    et s'ouvrait en double. Corrigé, comme le « Se connecter » d'une réservation refusée.
+- `flutter test` : 5 604 verts (#955 comprise), 115 sautés (les photos, Linux seulement) ; `flutter analyze` : 0.
+- **Non vérifié** : sur un vrai téléphone. Rien n'arrive chez les gens avant la prochaine
+  version de l'app cliente.

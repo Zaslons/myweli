@@ -59,8 +59,7 @@ class AppointmentDetailScreen extends StatefulWidget {
 class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
     with ReloadOnSignIn<AppointmentDetailScreen> {
   /// A session that ended here opens the sign-in over this screen and comes
-  /// back to it (consumer-signin-push.md §2.7): the booking loads again, for
-  /// whoever signed in.
+  /// back to it (consumer-signin-push.md §2.7): the booking loads again.
   @override
   void reloadForSignIn() => context
       .read<AppointmentProvider>()
