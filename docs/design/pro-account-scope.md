@@ -618,10 +618,13 @@ pas contre la page du dessous (§13.3).
 
 ### 13.7 Restes
 
-- **L'app cliente a la même forme** pour « Supprimer mon compte », reproduite aux
+- ~~**L'app cliente a la même forme** pour « Supprimer mon compte », reproduite aux
   deux étages (`AuthProvider.deleteAccount` déconnecte la personne suivante,
   `ApiAuthService.deleteAccount` efface sa session gardée) : une autre app, une
-  autre PR.
+  autre PR.~~ **Fait le 2026-12-03** :
+  [consumer-account-scope.md](consumer-account-scope.md) §12, avec les autres écrans
+  de l'app cliente. Une différence y est écrite, qui n'existe pas ici : là-bas, une
+  page survit à son compte (§12.0).
 - **« Configuration » ouverte depuis un avis de MyWeli sur un autre salon**, dont
   le changement est refusé ou hors ligne : elle va à « Accueil » même si une autre
   page s'est ouverte par-dessus, et cette page part avec elle. Antérieur ;
