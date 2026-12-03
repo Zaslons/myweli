@@ -116,6 +116,11 @@ const _pairs = [
     after: 'asset:assets/images/providers/spa_relax_photo.png',
     caption: 'Coloration',
   ),
+  BeforeAfterPair(
+    before: 'asset:assets/images/providers/spa_relax_photo.png',
+    after: 'asset:assets/images/providers/salon_excellence_photo.png',
+    caption: 'Soin',
+  ),
 ];
 
 class _Pro extends MockProService {
@@ -348,8 +353,8 @@ class _Artists extends MockProArtistService {
 }
 
 class _Clients extends MockProClientsService {
-  /// The card was linked to an account since it was opened.
-  bool linked = false;
+  /// What the server refuses a new number with, at once.
+  String? phoneRefusal;
 
   @override
   Future<ApiResponse<String>> addClient(
@@ -366,7 +371,8 @@ class _Clients extends MockProClientsService {
     String phone,
   ) async {
     await _held.answer(null);
-    if (linked) return ApiResponse.error('Fiche liée', code: 'client_linked');
+    final code = phoneRefusal;
+    if (code != null) return ApiResponse.error('Refusé', code: code);
     return super.updatePhone(providerId, clientId, phone);
   }
 
@@ -1852,8 +1858,8 @@ void main() {
         'the number’s sheet, $how under another page: that one stays, '
         'and the sheet waits under it',
         (tester) async {
-          clients.linked = linked;
-          addTearDown(() => clients.linked = false);
+          clients.phoneRefusal = linked ? 'client_linked' : null;
+          addTearDown(() => clients.phoneRefusal = null);
           await open(tester, const ClientDetailScreen(clientId: 'sc3'));
           await tester.tap(find.widgetWithText(TextButton, 'Modifier'));
           await settleMocks(tester);
@@ -1884,5 +1890,42 @@ void main() {
         },
       );
     }
+
+    testWidgets(
+      'the number’s sheet closed under the save, refused as it slides '
+      'out: nothing is written on it',
+      (tester) async {
+        clients.phoneRefusal = 'invalid_phone';
+        addTearDown(() => clients.phoneRefusal = null);
+        await open(tester, const ClientDetailScreen(clientId: 'sc3'));
+        await tester.tap(find.widgetWithText(TextButton, 'Modifier'));
+        await settleMocks(tester);
+        await tester.enterText(
+          find.descendant(
+            of: find.byType(IntlPhoneField),
+            matching: find.byType(TextFormField),
+          ),
+          '0708091077',
+        );
+        await tester.pump();
+        _held.gate = Completer();
+        await tapText(tester, 'Enregistrer');
+        expect(_held.asked, 1, reason: 'the scenario');
+
+        // Not « retour », which waits for the answer: a pop from code.
+        Navigator.of(tester.element(find.byType(BottomSheet))).pop();
+        await tester.pump();
+        _held.gate!.complete();
+        await tester.pump(const Duration(milliseconds: 30));
+        await tester.pump(const Duration(milliseconds: 30));
+        expect(find.byType(BottomSheet), findsOneWidget, reason: 'sliding out');
+        expect(
+          find.text('Saisissez un numéro de téléphone valide.'),
+          findsNothing,
+        );
+        await settleMocks(tester);
+        expect(find.byType(ClientDetailScreen), findsOneWidget);
+      },
+    );
   });
 }
