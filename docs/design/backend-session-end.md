@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Module** | Backend auth (`backend/lib/src/db/refresh_exchange.dart`, the three auth repositories, new logout routes, the maintenance tick, the front door's IP limit); the four clients' sign-out (MyWeli, MyWeli Pro, the website's two BFFs, the admin console) |
-| **Status** | **Approved 2026-12-01** (§11, decisions 306–313). **The backend is live** (§14): #948 merged 2026-12-02 (`54e860f5`) and deployed the same day (revision `myweli-api-00069-klf`), after the read-only count (§14.1). The Cloudflare rule exempts the three logouts since 2026-12-02 09:34 UTC. **The website is live** (§15): #949 merged 2026-12-02 11:24 UTC (`c958f162`) and read back on myweli.com. **The two apps are merged** (§16): #950, 2026-12-02 (`c86ee454`); they reach people with the next builds. **The admin console is built** on `feat/f3-console-logout` (§17); not merged, and live only at its next deploy. Written 2026-12-01 on the owner's « Start F3 first » (decision 305); read once by an independent security reviewer told to refute it (§13). Next, each on the owner's word: the console's merge and its deploy, the read of the first night's prune |
+| **Status** | **Approved 2026-12-01** (§11, decisions 306–313). **The backend is live** (§14): #948 merged 2026-12-02 (`54e860f5`) and deployed the same day (revision `myweli-api-00069-klf`), after the read-only count (§14.1). The Cloudflare rule exempts the three logouts since 2026-12-02 09:34 UTC. **The website is live** (§15): #949 merged 2026-12-02 11:24 UTC (`c958f162`) and read back on myweli.com. **The two apps are merged** (§16): #950, 2026-12-02 (`c86ee454`); they reach people with the next builds. **The admin console is live** (§17): #951 merged 2026-12-02 (`180eac6f`) and deployed the same day. **The first prune night removed exactly what the count predicted** (§18.2). Written 2026-12-01 on the owner's « Start F3 first » (decision 305); read once by an independent security reviewer told to refute it (§13). Left: the next builds of the two apps, and a real sign-out on a phone |
 | **Owner** | the project owner: the answers, each merge, the production deploy |
-| **Last updated** | 2026-12-02 (§17, the admin console as built) |
+| **Last updated** | 2026-12-03 (§18, read in production after the first night) |
 | **PRD ref / phase** | Security model (BACKEND.md §3.1, threats T4, T17, T71) · V1 |
 | **BACKLOG item** | B0.10, decision 305 (F3 of [consumer-store-packet.md](consumer-store-packet.md) §10) |
 | **ROADMAP entry** | [2026-12-01-session-end-spec.md](../roadmap/entries/2026-12-01-session-end-spec.md) |
@@ -380,11 +380,14 @@ yes), 312 (Q7: from the first night) and 313 (Q8: the backend first).
 
 - [x] Answers recorded as decisions 306–313; this spec → Approved (2026-12-01).
 - [x] The pre-merge count read; no phone-only account with a live session (§14.1).
-- [ ] Backend PR: §6's tests green and each watched red; analyze 0; format; the full suite with
-      Postgres; contract; BACKEND.md §3.1 and §7 — **done on the branch (§14.3)**; reviewed; merged;
-      deployed; read back after the deploy and the first tick.
-- [ ] Web, apps and admin console PRs merged; their reads.
-- [ ] Feature branches and PRs; CI green; no attribution line.
+- [x] Backend PR: §6's tests green and each watched red; analyze 0; format; the full suite with
+      Postgres; contract; BACKEND.md §3.1 and §7 (§14.3); reviewed; merged; deployed; read back after the
+      deploy and the first tick (§18.2).
+- [x] Web, apps and admin console PRs merged (#949, #950, #951); the website and the console read in
+      production.
+- [ ] The two apps read on a real phone, with their next builds: a sign-out, then
+      `auth_logout … outcome=revoked` in the server's log.
+- [x] Feature branches and PRs; CI green; no attribution line.
 
 ## 13. Independent review (2026-12-01)
 
@@ -712,8 +715,8 @@ nothing.
 
 ## 17. As built — the admin console (2026-12-02)
 
-Branch `feat/f3-console-logout`, from `main` `c86ee454`, on the owner's « Yes, build the console ». Nothing
-here is live before `deploy-admin.yml` runs on the owner's word. The last deploy was on 2026-11-13.
+Branch `feat/f3-console-logout`, from `main` `c86ee454`, on the owner's « Yes, build the console ».
+Merged as #951 and live since 2026-12-02 22:54 UTC (§18.1).
 
 ### 17.1 What ships
 
@@ -796,3 +799,58 @@ ran nothing.
   - the refused action's snackbar followed to the login and said the same thing twice; a stored session with
     no token, or one that cannot be read, counted as one.
 - **Stated, not changed:** the typing lost (§17.4).
+
+## 18. Read in production (2026-12-02 and 2026-12-03)
+
+### 18.1 The admin console
+
+- **Deployed 2026-12-02 22:54 UTC** on the owner's « Yes, deploy it » and « Yes, approve it »: run 46988652782,
+  `main` `180eac6f`, Cloudflare deployment `29d3dbd7`. The rollback is `3749e1e1` (2026-11-13), from the Pages
+  dashboard.
+- **From outside:** Cloudflare Access still answers 302 on the three hostnames, for `/`, `/main.dart.js` and
+  `/version.json`. The page itself is the owner's to see.
+- **The owner's own check, read in the API's log (UTC):**
+
+| Time | What the log says |
+|---|---|
+| 23:19:47 | Their session of before: one refresh, `auth_refresh principal=admin outcome=expired`. The first real expiry, and the one §14.1 predicted |
+| 23:20:04 | One sign-in refused (401) |
+| 23:22:56 | Signed in (200) |
+| 23:23:05 | « Déconnexion »: `auth_logout principal=admin outcome=revoked`, the first real one. One `admin.logout` row in `audit_log` at the same second |
+
+### 18.2 The first prune night (§7 step 7)
+
+- **The tick ran on 2026-12-03 at 03:30:01 UTC** on `myweli-api-00069-klf`: 200 in 0.36 s, and no
+  `refresh_tokens_prune_failed` line.
+- **Its answer is logged nowhere.** Only the salon purge writes a summary line, so `refreshTokensPruned` itself
+  was not seen. The tables were counted instead, at 11:24 UTC, by §14.1's method and with its control: a
+  `CREATE TEMP TABLE` was refused.
+
+| | Rows on 2026-12-01 | Predicted to go | Rows left | Gone | Still usable: before → after |
+|---|---|---|---|---|---|
+| Clients | 34 | 11 | 23 | **11** | 15 → **15**, for the same number of accounts (4) |
+| MyWeli Pro | 172 | 80 | 92 | **80** | 46 → **46**, for the same number of accounts (5) |
+| Admin | 34 | 34 | 0 | **34** | 0 → 0 |
+
+- **125 rows, exactly the prediction, and every usable session is still there.** Nothing aged past a limit
+  between the count and the tick. That the tick removed them is INFERRED: between the two counts the log has
+  no account deletion, no ban, no password change and no sign-out but the owner's on the console.
+- **No row past a limit is left.** The three rules, taken at the tick's own instant, match 0 rows in each
+  table. The control, the two idle rules with their limit divided by ten, matches 17 client rows and 83 Pro
+  rows, so the query can see one.
+- **The edges are where they should be.** The oldest usable client token dates from 2026-09-05 (the edge was
+  2026-09-04), the oldest Pro one from 2026-11-03 22:53 (the edge was 03:30 that day).
+- **The log since the deploy,** 2026-12-02 09:16 to 2026-12-03 11:24 UTC: one `expired` and one `revoked`, both
+  the owner's; the rest are probes with made-up tokens. No `reused`, no `suspended`, no 5xx.
+
+### 18.3 Not seen yet
+
+- **A real client's or a real salon's session on this revision.** None came back between the deploy and the
+  read: every refresh of theirs in the log is a probe. Their sessions are intact in the table, and the first
+  renewal will show in the log as a 200 on `/auth/refresh` or `/auth/provider/refresh`.
+- **A real sign-out on the website,** and that it leaves no row of its family.
+- **A real sign-out on a phone,** with the next builds.
+
+Optional, none of them started: one log line with the tick's counts, so that the next night can be read
+without the database; the three refreshes inside `retriedTransaction` (§14.4); the website's « signed out »
+mark (§15.4).

@@ -1,4 +1,4 @@
-- 🟡 **MyWeli (client), B3 : le dossier des stores — la spec, avant tout dossier (documentation · 2026-12-01 — BACKLOG B0.10, décisions 162 et 163 ; écarts 4 et 5 de l’audit).** Branche `docs/b3-store-packet-spec`, depuis `main` `df72a975`. Spec : [consumer-store-packet.md](../../design/consumer-store-packet.md).
+- 🟢 **MyWeli (client), B3 : le dossier des stores — la spec, avant tout dossier (documentation · 2026-12-01 — BACKLOG B0.10, décisions 162 et 163 ; écarts 4 et 5 de l’audit).** Branche `docs/b3-store-packet-spec`, depuis `main` `df72a975`. Spec : [consumer-store-packet.md](../../design/consumer-store-packet.md).
   - **Pourquoi :** l’app client n’a pas de dossier pour les stores. App Store Connect garde une fiche « MyWeli » vide, en « 1.0 », et la section de Play date du 2026-08-28, fausse en quatre endroits connus.
   - **Ce que la spec propose,** chaque réponse avec sa preuve dans le code :
     - la fiche (nom, sous-titre, texte promotionnel, mots-clés, description) et la catégorie ;
@@ -25,4 +25,5 @@
     - la position approximative déclarée, sans lien au compte, avec une phrase de la politique ;
     - les textes de la fiche tels qu’écrits, la catégorie « Style de vie », tous les pays, 18 ans et plus ;
     - quatre des neuf défauts deviennent de petites PR après B3.
-  - **Rien n’est saisi dans une console,** et rien n’est construit. Ensuite, chacun sur le mot du propriétaire : la fusion de cette spec, la spec du numéro (297), celle du compte de revue (301), puis les deux dossiers.
+  - **Rien n’est saisi dans une console,** et rien n’est construit. Ensuite, chacun sur le mot du propriétaire : la spec du numéro (297), celle du compte de revue (301), puis les deux dossiers.
+  - **Fusionnée** (#946, `38269fe9`, 2026-12-01 17:44 UTC) : l’arbre fusionné est celui de la tête testée, aucune ligne d’attribution.

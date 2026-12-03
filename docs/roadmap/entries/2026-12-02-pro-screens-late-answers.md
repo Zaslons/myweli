@@ -1,4 +1,4 @@
-- 🟡 **MyWeli Pro : un écran n’agit sur une réponse que pour la personne, et depuis la page, qui l’ont demandée (sécurité et données · 2026-12-02 — suite de #952).** Branche `fix/pro-screens-late-answers`, depuis `main` `180eac6f`. Spec : [pro-account-scope.md](../../design/pro-account-scope.md) §13, règle dans [SYSTEM.md](../../design/SYSTEM.md) §15. Arrive chez les gens avec la prochaine version de MyWeli Pro.
+- 🟢 **MyWeli Pro : un écran n’agit sur une réponse que pour la personne, et depuis la page, qui l’ont demandée (sécurité et données · 2026-12-02 — suite de #952).** Branche `fix/pro-screens-late-answers`, depuis `main` `180eac6f`. Spec : [pro-account-scope.md](../../design/pro-account-scope.md) §13, règle dans [SYSTEM.md](../../design/SYSTEM.md) §15. Arrive chez les gens avec la prochaine version de MyWeli Pro.
   - **Ce qui n’allait pas,** chaque fois reproduit par un essai rouge avant toute correction :
     - **« Supprimer mon compte »** répondu après une déconnexion déconnectait la personne suivante. La couche du dessous faisait pire, et personne ne l’avait vu : elle effaçait la session gardée de cette personne ;
     - **les photos d’un salon pouvaient être remplacées, avec une seule personne** : ouvrir « Supprimer cette photo ? » ou le choix d’une image, changer de salon par une notification, puis finir le geste. L’app envoyait au premier salon la liste de l’autre, ou une liste vide. « Avant / Après » pareil. Si c’est déjà arrivé à un salon : pas cherché ;
@@ -15,4 +15,5 @@
   - **Vérifié :** 103 essais rouges contre le code de `main`, verts ici ; 95 mutations rouges sur 95 ; la suite entière verte (5 489), `flutter analyze` à 0. Pas lu sur un vrai téléphone.
   - **Relue par un regard indépendant, en deux passes,** chargé de la réfuter : cinq régressions de cette PR et quatre trous plus anciens, tous corrigés. Ce qui reste est écrit.
   - **Restent** (spec §13.7) : l’app cliente a la même forme pour « Supprimer mon compte », reproduite, une autre PR ; des écrans quittés avant la réponse se taisent, un refus compris ; un collaborateur de deux salons qui change depuis « Profil » garde une « Journée » vide.
-  - Rien n’est fusionné.
+  - **Fusionné** (#953, `188242c5`, 2026-12-03 02:34 UTC) sur le « Yes, merge 953 » du propriétaire : l’arbre fusionné est celui de la tête testée, aucune ligne d’attribution.
+  - **Reste :** la prochaine version de MyWeli Pro. Pas encore essayé sur un vrai téléphone.

@@ -1,4 +1,4 @@
-- 🟡 **Serveur, F3 : une session se termine — la PR du serveur (sécurité · 2026-12-01 — BACKLOG B0.10, décisions 306 à 313).** Branche `feat/f3-session-end-backend`, depuis `main` `27d57033`. Spec : [backend-session-end.md](../../design/backend-session-end.md) §14.
+- 🟢 **Serveur, F3 : une session se termine — la PR du serveur (sécurité · 2026-12-01 — BACKLOG B0.10, décisions 306 à 313).** Branche `feat/f3-session-end-backend`, depuis `main` `27d57033`. Spec : [backend-session-end.md](../../design/backend-session-end.md) §14.
   - **Le comptage en lecture seule** fait avant (§7 étape 2, 2026-12-01 21:52 UTC) : aucun compte qui ne pourrait se reconnecter que par téléphone. Au déploiement, 6 sessions client (4 comptes), 16 sessions Pro (1 compte) et les 12 sessions d’administration prennent fin à leur prochain rafraîchissement ; chacun se reconnecte par Google, Apple ou son adresse e-mail.
   - **Ce que la PR fait,** pour les clients, MyWeli Pro et la console d’administration :
     - une durée d’inactivité et une durée maximale par session (90 jours et 1 an ; 30 jours et 1 an ; 30 minutes et 12 heures). Seul un jeton jamais utilisé expire : un jeton déjà utilisé et présenté à nouveau révoque toujours toute la session, quel que soit son âge ;
@@ -11,4 +11,7 @@
     - un bannissement toujours inscrit au journal, même si l’effacement des appareils échoue ;
     - « réactiver » un client qui n’était pas banni ne le déconnecte plus partout ;
     - le changement de mot de passe administrateur efface désormais toutes les sessions, même celle d’un rafraîchissement simultané.
-  - Rien n’est fusionné ni déployé. Ensuite, chacun sur le mot du propriétaire : la fusion, le déploiement, les lectures après le déploiement et après la première nuit ; puis le site, les apps et la console.
+  - **Fusionné** (#948, `54e860f5`, 2026-12-02 01:36 UTC) sur le « Yes, merge #948 » du propriétaire : l’arbre fusionné est celui de la tête testée, aucune ligne d’attribution.
+  - **En production depuis le 2026-12-02 09:16 UTC** (révision `myweli-api-00069-klf`, migration `0054` appliquée ; retour arrière : `00068-h28`), sur « Yes, deploy it » puis « Yes, approve it ». Les trois déconnexions répondent ; un jeton inventé est refusé sans rien révéler.
+  - **La règle de Cloudflare** laisse passer les trois déconnexions depuis 09:34 UTC, sur « Yes, update the rule ».
+  - **La première purge, dans la nuit du 2 au 3 décembre, a fait exactement ce que le comptage annonçait** (spec §18.2) : 11 lignes client, 80 Pro et 34 d’administration. Les 15 sessions client et les 46 Pro encore valables sont toutes là.
