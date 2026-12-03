@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myweli/core/theme/colors.dart';
@@ -25,6 +27,16 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
   }
 
+  /// Time as the person lives it, frame after frame. One long `pump` jumps over
+  /// the timer and draws a single frame, the FIRST of the exit: a bar that left
+  /// at 3 s is then still « up » at 9,9 s.
+  Future<void> live(WidgetTester tester, Duration time) async {
+    const frame = Duration(milliseconds: 50);
+    for (var t = Duration.zero; t < time; t += frame) {
+      await tester.pump(frame);
+    }
+  }
+
   group('the kind is the API (§15)', () {
     for (final (kind, color, icon, seconds)
         in <(SnackKind, Color, IconData, int)>[
@@ -49,20 +61,83 @@ void main() {
     }
   });
 
-  testWidgets('the error really stays 6s — a duration you can measure', (
-    tester,
-  ) async {
-    // The field assertion above proves what we ASKED for; this proves what the
-    // messenger does. They are not the same claim.
-    await pumpHost(tester);
-    AppSnackBar.showOn(key.currentState!, 'Échec', kind: SnackKind.error);
-    await settleIn(tester);
+  group('how long the bar is really on the screen (§15)', () {
+    // The `duration` field is what we ASK for; this is what the person sees.
+    // They are not the same claim: since Flutter 3.38 a bar with an action
+    // stays until it is touched (`SnackBar.persist` defaults to
+    // `action != null`), and every assertion on the field stayed green.
+    SnackAction undo({required bool onlyWayBack}) => SnackAction(
+      label: 'Annuler',
+      onPressed: () {},
+      isOnlyRouteBack: onlyWayBack,
+    );
 
-    await tester.pump(const Duration(milliseconds: 5500));
-    expect(find.text('Échec'), findsOneWidget, reason: 'still up before 6s');
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pump(const Duration(milliseconds: 400)); // the exit
-    expect(find.text('Échec'), findsNothing);
+    for (final (name, kind, action, seconds)
+        in <(String, SnackKind, SnackAction?, int)>[
+          ('success', SnackKind.success, null, 3),
+          ('info', SnackKind.info, null, 3),
+          ('error', SnackKind.error, null, 6),
+          (
+            'success with an action (a heart)',
+            SnackKind.success,
+            undo(onlyWayBack: false),
+            3,
+          ),
+          (
+            'info with an action (« Votre session a expiré »)',
+            SnackKind.info,
+            undo(onlyWayBack: false),
+            3,
+          ),
+          (
+            'error with an action (a refused booking, signed out)',
+            SnackKind.error,
+            undo(onlyWayBack: false),
+            6,
+          ),
+          (
+            'success, the action the only way back (a deleted photo)',
+            SnackKind.success,
+            undo(onlyWayBack: true),
+            10,
+          ),
+          (
+            'error, the action the only way out (« Ouvrir les réglages »)',
+            SnackKind.error,
+            undo(onlyWayBack: true),
+            10,
+          ),
+        ]) {
+      testWidgets('$name: ${seconds}s, then it goes by itself', (tester) async {
+        await pumpHost(tester);
+        SnackBarClosedReason? closed;
+        final bar = AppSnackBar.showOn(
+          key.currentState!,
+          'Message',
+          kind: kind,
+          action: action,
+        );
+        unawaited(bar.closed.then((reason) => closed = reason));
+        // The clock starts when the entrance is over.
+        await settleIn(tester);
+
+        await live(tester, Duration(seconds: seconds, milliseconds: -100));
+        expect(
+          find.text('Message'),
+          findsOneWidget,
+          reason: 'still up just before ${seconds}s',
+        );
+
+        // Past it, the 250ms exit included.
+        await live(tester, const Duration(milliseconds: 500));
+        expect(
+          find.text('Message'),
+          findsNothing,
+          reason: 'gone just after ${seconds}s',
+        );
+        expect(closed, SnackBarClosedReason.timeout);
+      });
+    }
   });
 
   group('the action (§15, as amended by A6)', () {

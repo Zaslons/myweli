@@ -80,6 +80,10 @@ Doctrine changes, written into SYSTEM.md — not silent exceptions:
    screen on every tap. Amended: **10 s when the snackbar is the ONLY route
    back** (a deleted photo); the kind's own duration when the UI itself is the
    undo.
+   **Corrected 2026-12-03:** neither duration held. Flutter (3.38, the version
+   this was built on) keeps a bar with an action until it is touched, and the
+   tests read the `duration` field. SYSTEM.md §15 has the rule and the one
+   exception, a screen reader or a switch.
 
 ## The third finding: a snackbar under a sheet is invisible AND unreachable
 
