@@ -18,9 +18,8 @@ const ITEMS = [
 ] as const;
 
 describe('Tabs', () => {
-  // `tests/setup.ts` loads jest-dom only — there is no auto-cleanup, so without
-  // this every render in this file stacks in the same document and a
-  // `getByRole` that should match one element matches four.
+  // Each test starts from an empty document (tests/setup.ts does it too): with the
+  // renders stacked, a `getByRole` that should match one element matches four.
   afterEach(cleanup);
 
   it('renders every label and marks the selected one', () => {

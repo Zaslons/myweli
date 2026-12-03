@@ -59,8 +59,8 @@ describe('Hours — the wire time renders as a time, never as the wire', () => {
   });
 
   it('an unavailable slot is not an opening hour — its day reads Fermé', () => {
-    // within(container): the file does not auto-cleanup, and even a render
-    // result's own queries read document.body — only the container scopes.
+    // within(container): a render result's own queries read document.body —
+    // only the container scopes.
     const { container } = render(
       <Hours availability={providerFixture.availability} />,
     );
