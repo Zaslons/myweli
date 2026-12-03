@@ -62,6 +62,7 @@ import 'package:myweli/services/mock/mock_push_notification_service.dart';
 import 'package:myweli/services/mock/mock_subscription_service.dart';
 import 'package:myweli/widgets/common/app_button.dart';
 import 'package:myweli/widgets/common/app_snack_bar.dart';
+import 'package:myweli/widgets/provider/salon_picker_sheet.dart';
 import 'package:myweli/widgets/team/pro_invitations_card.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1271,6 +1272,25 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(session.activeSalonId, 'provider2');
       expect(at(), '/pro/dashboard');
+    });
+
+    // The page it leads to is the one under it: going there replaces nothing,
+    // and only the sheet's own closing takes it away.
+    testWidgets('left open over « Accueil » itself: the sheet closes', (
+      tester,
+    ) async {
+      await open(tester, const ProProfileScreen());
+      router.go('/pro/dashboard');
+      await settleMocks(tester, rounds: 2);
+      unawaited(showSalonPicker(tester.element(find.text('ACCUEIL'))));
+      await settleMocks(tester, rounds: 2);
+      await tester.tap(row('Beauté Divine'));
+      await settleMocks(tester, rounds: 4);
+
+      expect(tester.takeException(), isNull);
+      expect(session.activeSalonId, 'provider2');
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.text('ACCUEIL'), findsOneWidget);
     });
 
     testWidgets('left open, the tapped row scrolled away: the sheet closes', (
