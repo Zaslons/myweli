@@ -88,7 +88,10 @@ until `access`). **List and card reads write `provider_audit_log`** (T46/T39).
 
 **Pro appointment payloads** (provider-role `GET /appointments` + detail) gain
 `salonClientId` and `clientNoShowCount` (server-computed) → powers the badge
-and links the detail to the card. Consumer payloads unchanged (no leak).
+and links the detail to the card. Consumer payloads unchanged (no leak). Since
+decision 297 the detail is `GET /appointments/{id}` itself, which also carries the
+number the client gave (`clientContact`, [client-phone-for-salon.md](client-phone-for-salon.md));
+the card keeps its own rule (a proven number, or one the salon typed).
 
 DTOs: `SalonClient{id, userId?, displayName, phone?, tags[], lastVisitAt?,
 linked}` (`linked` = has userId → the « MyWeli » badge) · `SalonClientNote{id,

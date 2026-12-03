@@ -1,4 +1,4 @@
-- 🟡 **Le salon peut joindre le client qui a réservé : la spec, avant tout code (documentation · 2026-12-03 — BACKLOG B0.10, décision 297 ; FR-PAY-005).** Branche `docs/client-phone-for-salon-spec`, depuis `main` `3c3d36f5`, sur le « Yes, write the spec » du propriétaire. Spec : [client-phone-for-salon.md](../../design/client-phone-for-salon.md).
+- 🟢 **Le salon peut joindre le client qui a réservé : la spec, avant tout code (documentation · 2026-12-03 — BACKLOG B0.10, décision 297 ; FR-PAY-005).** Branche `docs/client-phone-for-salon-spec`, depuis `main` `3c3d36f5`, sur le « Yes, write the spec » du propriétaire. Spec : [client-phone-for-salon.md](../../design/client-phone-for-salon.md).
   - **Le problème :** MyWeli exige un numéro de chaque client, « Le salon l’utilise pour vous contacter au sujet de vos rendez-vous », et aucun rendez-vous ne l’a jamais porté jusqu’à un salon.
   - **Ce que la spec décide :**
     - le salon voit ce numéro sur le rendez-vous, avec « Appeler » et « WhatsApp », marqué « Donné par le client, non vérifié » ;
@@ -11,4 +11,4 @@
   - **Trouvé en lisant le code :** quand sa lecture échoue, la page d’un rendez-vous de MyWeli Pro affiche un rendez-vous inventé, « Client », avec « Accepter » et « Rejeter ». Sa correction est dans la spec.
   - **Relue par un regard indépendant** chargé de la réfuter : un bloquant et neuf points à corriger, tous vérifiés dans le code. La première version mettait le numéro dans la liste des rendez-vous ; elle a été redessinée.
   - **Les cinq réponses du propriétaire, le 2026-12-03 : « Approve as recommended »** (décisions 317 à 321) : 30 jours après le rendez-vous ; « Appeler » et « WhatsApp », clients de passage compris ; « Confirmer » montre le numéro et en demande un s’il manque ; les textes tels qu’écrits ; le serveur et le site dans une même PR, puis la mise en production, puis les deux apps.
-  - Rien n’est construit.
+  - **Fusionnée** (#960, `8f43740c`, 2026-12-03 15:20 UTC) sur le « Merge, then build » du propriétaire : l’arbre fusionné est celui de la tête testée, aucune ligne d’attribution. La construction : [2026-12-03-client-phone-server-web.md](2026-12-03-client-phone-server-web.md).

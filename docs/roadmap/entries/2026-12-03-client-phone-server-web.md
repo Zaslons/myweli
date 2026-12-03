@@ -1,0 +1,11 @@
+- 🟡 **Serveur et site : le salon voit le numéro du client sur le rendez-vous qu’il ouvre (2026-12-03 — BACKLOG B0.10, décisions 297 et 317 à 321 ; FR-PAY-005).** Branche `feat/client-phone-for-salon`, depuis `main` `8f43740c`, sur le « Merge, then build » du propriétaire. Spec : [client-phone-for-salon.md](../../design/client-phone-for-salon.md) §16. La fusion redéploie myweli.com ; le serveur attend sa propre mise en production, le même jour.
+  - **Ce qui change pour un salon,** sur le site MyWeli Pro : la page d’un rendez-vous montre le numéro donné par le client, avec « Appeler » et « WhatsApp », et la ligne « Donné par le client, non vérifié ». Le numéro d’un client de passage s’appelle aussi d’un clic. Un Collaborateur ne voit que celui de ses clients du jour.
+  - **Ce que fait le serveur :**
+    - `GET /appointments/{id}` répond aussi au salon du rendez-vous, et c’est la seule réponse qui porte le numéro : aucune liste, aucun journal, aucune fiche, aucun export ;
+    - le numéro est lu dans le compte du client au moment de la demande, jamais copié. Il suit ses changements, disparaît avec le compte, et n’est plus envoyé 30 jours après le rendez-vous ;
+    - chaque lecture est inscrite au journal du salon, avec la personne et le rendez-vous, sans le numéro. Une lecture qui ne peut pas être inscrite n’est pas donnée ;
+    - un salon suspendu par MyWeli n’en reçoit aucun.
+  - **La politique de confidentialité et la page de suppression** le disent dans la même PR (six changements, décision 320), donc avant que le premier numéro ne parte. Un test lit les 30 jours dans le code du serveur.
+  - **Avant la mise en production du serveur,** il refuse encore cette lecture : la page relit alors la liste, comme avant, sans le numéro.
+  - **Trouvé en regardant la page :** avec le texte doublé d’Android sur un écran de 320 px, le numéro est plus large que sa carte. Il se coupe là, une fois, entre deux paires, et nulle part ailleurs.
+  - **Vérifié :** les règles sur les deux magasins de données, en mémoire et Postgres ; 60 mutations, toutes rouges sauf deux qui ne changent rien ; la page regardée à cinq largeurs et trois tailles de texte.
