@@ -1,4 +1,4 @@
-- 🟡 **Apps, F3 : « Déconnexion » termine la session sur le serveur, et seul un refus y met fin (sécurité · 2026-12-02 — BACKLOG B0.10, décisions 306 à 313).** MyWeli et MyWeli Pro. Branche `feat/f3-apps-logout`, depuis `main` `c958f162`. Spec : [backend-session-end.md](../../design/backend-session-end.md) §16. Arrive chez les gens avec les prochaines versions des deux apps.
+- 🟢 **Apps, F3 : « Déconnexion » termine la session sur le serveur, et seul un refus y met fin (sécurité · 2026-12-02 — BACKLOG B0.10, décisions 306 à 313).** MyWeli et MyWeli Pro. Branche `feat/f3-apps-logout`, depuis `main` `c958f162`. Spec : [backend-session-end.md](../../design/backend-session-end.md) §16. Arrive chez les gens avec les prochaines versions des deux apps.
   - **Ce qui n’allait pas :** la déconnexion effaçait le téléphone sans prévenir le serveur, donc une copie du jeton restait valable. Un serveur occupé (429) ou en panne pendant un renouvellement déconnectait la personne. Et un renouvellement encore en route au moment de la déconnexion pouvait remettre la session sur le téléphone.
   - **Ce que fait la PR :**
     - la déconnexion envoie d’abord le jeton au serveur (5 secondes au plus, sans jamais bloquer la sortie), puis oublie la session ; la suppression d’un compte l’oublie seulement ;
@@ -7,4 +7,5 @@
     - le retrait des notifications, qui précède la déconnexion, n’attend plus que 5 secondes au lieu de n’avoir aucune limite, et les quatre commandes de sortie montrent qu’elles travaillent.
   - **Relue par un regard indépendant** chargé de la réfuter : aucun bloquant. Deux défauts de la PR corrigés : le retrait des notifications abandonné au bout de 5 secondes pouvait retirer celles de la personne suivante, et deux onglets de la console d’administration pouvaient se dire déconnectés à tort.
   - **Vérifié :** 56 mutations sur 56 rouges. Pas encore lu sur un vrai téléphone : c’est la vérification des prochaines versions.
-  - Rien n’est fusionné. Ensuite, sur le mot du propriétaire : la console d’administration.
+  - **Fusionné** (#950, `c86ee454`, 2026-12-02 13:38 UTC) sur le « Yes, merge #950 » du propriétaire : l’arbre fusionné est celui de la tête testée, aucune ligne d’attribution.
+  - **Reste :** les prochaines versions des deux apps, puis une vraie déconnexion sur un téléphone, lue dans le journal du serveur.

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Module** | Store release, MyWeli (client) `com.myweli.app`. Docs: a new `app-store-forms-client.md`, [play-store-forms.md](play-store-forms.md) §8 rewritten. Code: the client iOS target drops iPad (decision 162). Tests: guards like Pro's |
-| **Status** | **Approved 2026-12-01: the owner answered §12's nine questions « Approve as recommended », decisions 297–305.** Written the same day on the owner's « Start B3 », with « Spec, then two PRs », « iPhone only » (decision 162) and « 0.0.x, rename the record » (decision 163). Read once by an independent reviewer told to refute it: 2 blockers, 13 should-fix and about 20 nits, all taken in or answered (§14). Nothing built. **Decision 297 (the phone step) and 301 (a client review account) each need their own spec first;** the App Store notes are paste-ready only after 297 |
+| **Status** | **Merged 2026-12-01 (#946, `38269fe9`). Approved 2026-12-01: the owner answered §12's nine questions « Approve as recommended », decisions 297–305.** Written the same day on the owner's « Start B3 », with « Spec, then two PRs », « iPhone only » (decision 162) and « 0.0.x, rename the record » (decision 163). Read once by an independent reviewer told to refute it: 2 blockers, 13 should-fix and about 20 nits, all taken in or answered (§14). Nothing built. **Decision 297 (the phone step) and 301 (a client review account) each need their own spec first;** the App Store notes are paste-ready only after 297 |
 | **Owner** | the project owner: the answers (§12), each merge, and every console entry (later, Track C) |
 | **Last updated** | 2026-12-01 |
 | **PRD ref / phase** | Store release of the V1 client app · V1 |
@@ -620,6 +620,8 @@ these do. The phone step, the largest, is §3.5 and §12 Q1.
     server has no logout route (`backend/routes/auth/`).
   - So a refresh token copied before the logout stays valid until it is used. Rotation and reuse
     detection limit the damage, not the lifetime.
+  - **Fixed since 2026-12-02** ([backend-session-end.md](backend-session-end.md)): the server, the website
+    and the admin console are live; the two apps' sign-out ships with their next builds.
 - **F4. The public review record carries `userId` and `appointmentId`.** That is B2 §10's « Public
   review ids », already filed. Review photo URLs carry the user id too (`be/upload_signing_service.dart:182`).
 - **F5. `USE_BIOMETRIC` / `USE_FINGERPRINT` in the merged manifests of both apps.** The likely source

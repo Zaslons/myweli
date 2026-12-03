@@ -1,4 +1,4 @@
-- 🟡 **MyWeli Pro : la réponse demandée par une personne n’arrive pas chez la suivante (sécurité · 2026-12-02 — suite de F3, B9.14).** Branche `fix/pro-auth-late-answers`, depuis `main` `c86ee454`. Spec : [pro-account-scope.md](../../design/pro-account-scope.md) §12. Arrive chez les gens avec la prochaine version de MyWeli Pro.
+- 🟢 **MyWeli Pro : la réponse demandée par une personne n’arrive pas chez la suivante (sécurité · 2026-12-02 — suite de F3, B9.14).** Branche `fix/pro-auth-late-answers`, depuis `main` `c86ee454`. Spec : [pro-account-scope.md](../../design/pro-account-scope.md) §12. Arrive chez les gens avec la prochaine version de MyWeli Pro.
   - **Ce qui n’allait pas,** trouvé par la relecture de #950 puis reproduit avant toute correction. Les salons partagent leurs téléphones : une personne se déconnecte pendant que l’app lit encore son salon, et une autre se connecte.
     - la seconde prenait le salon, le rôle et l’horloge de la première, à l’écran et dans sa session gardée ;
     - un refus arrivé en retard pour la première déconnectait la seconde ;
@@ -12,4 +12,5 @@
   - **Relue par un regard indépendant** chargé de la réfuter : aucun trou atteignable dans la session. Une régression de la PR, la déconnexion qui échoue et la notification touchée ont été corrigées ; des essais qui ne pouvaient pas échouer ont été refaits.
   - **Vérifié :** 272 essais rouges contre le code de `main`, verts ici ; 66 mutations rouges sur 70, les quatre autres sans effet visible (spec §12.4). Pas lu sur un vrai téléphone.
   - **Restent, antérieurs et dans d’autres écrans** (spec §12.5) : « Supprimer mon compte » répondu après une déconnexion déconnecte la personne suivante ; deux écrans agissent encore après être partis.
-  - Rien n’est fusionné.
+  - **Fusionné** (#952, `83847348`, 2026-12-02 21:14 UTC) sur le « Yes, merge both » du propriétaire : l’arbre fusionné est celui de la tête testée, aucune ligne d’attribution.
+  - **Reste :** la prochaine version de MyWeli Pro. Pas encore essayé sur un vrai téléphone.
