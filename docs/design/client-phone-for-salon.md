@@ -560,6 +560,13 @@ On the owner's « Merge, then the apps ». Branch `feat/apps-client-phone`, from
   - the page no longer reads again after « Client arrivé »: it hears its own change, with the number kept.
 - **The website drops its fallback** (§12 step 2): a 403 is « introuvable », and the list is not asked.
 - **« Payer l'acompte »** refuses without a number too, before the payment opens. §3.5 named « Confirmer » only.
+- **« Confirmer » reads the account again** (`GET /me`), when it opens and when it is pressed with no number. The phone keeps
+  what its last sign-in or edit answered, so it showed a number the website had since changed, or asked for one it had. A
+  read that fails leaves what the phone has.
+- **The list under the page learns what the page read.** The whole-list read did that by the way. The booking takes its row's
+  place, joins the list when it was made since (a notification), or leaves it; « introuvable » removes its row. The client's
+  number is left out: it stays in no store of the app.
+- **A number outside +225** is shown as it is stored, not grouped: the rule of every number in the apps.
 
 ### 17.3 Checked
 
@@ -570,6 +577,7 @@ On the owner's « Merge, then the apps ». Branch `feat/apps-client-phone`, from
 - **@@MUT@@**
 - **Eleven pictures,** looked at: the booking with a client's number, at 200 %, a walk-in's, loading, not loaded, gone;
   « Confirmer » with a number, at 200 %, without, and pressed without.
+- **An independent review before the PR** (§17.5).
 - **Not checked:** a real phone. The call, WhatsApp on a real number, VoiceOver and TalkBack are the next device pass's.
 
 ### 17.4 Found, not fixed here
@@ -577,3 +585,14 @@ On the owner's « Merge, then the apps ». Branch `feat/apps-client-phone`, from
 On this page a refused « Accepter », « Rejeter », « Terminé » or « Absent » says nothing: the button comes back and the booking
 stays as it was. It did before this PR. « Ma journée » and the website both say it.
 
+### 17.5 What the review found, all fixed
+
+| Found | Now |
+|---|---|
+| The page **crashed** when the list's row had no deposit capture and the read brought one; a page that changed booking could keep the first one's capture | One state per booking and per capture |
+| « Confirmer » showed the number this phone remembered, not the account's | It reads the account again. An edit made here meanwhile wins over that read |
+| The « Rendez-vous » list no longer learned what the page read | It does (§17.2) |
+| « En attente » kept a booking just accepted or refused, until the next load | The row leaves the tab its new status is not in. The change also goes by one rule, wherever it was made |
+| « Client arrivé » pressed while the number was on its way: the older answer brought the button back | A change heard during the read is laid over its answer |
+| « Réessayer », on another salon's booking, could be pressed again while the app changed salon | The page shows its skeleton |
+| « Ajouter », in the error, was spoken alone | « Ajouter votre numéro », with the focus on a refused press |
