@@ -680,6 +680,10 @@ const _reviewedProviderIdReads = <String, ({int reads, String why})>{
     reads: 1,
     why: 'the listed row’s own salon, compared with the change’s',
   ),
+  'lib/providers/pro_appointment_provider.dart · read': (
+    reads: 1,
+    why: 'a booking « Détails » read joins the list of its own salon only',
+  ),
   'lib/providers/pro_appointment_provider.dart · row': (
     reads: 1,
     why: 'a change is announced for the salon of the row it changed',

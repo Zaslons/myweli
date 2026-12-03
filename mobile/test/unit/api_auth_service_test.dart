@@ -275,6 +275,34 @@ void main() {
       },
     );
 
+    // « Confirmer » opened, then pressed: two reads, on a bad network.
+    test(
+      'two reads out: the one asked last wins, whichever answers last',
+      () async {
+        for (final firstAnswersFirst in [true, false]) {
+          final held = [Completer<http.Response>(), Completer<http.Response>()];
+          var n = 0;
+          final (service, store, asked) = await signedIn(
+            () => held[n++].future,
+          );
+          final first = service.refreshCurrentUser();
+          await pumpEventQueue();
+          final second = service.refreshCurrentUser();
+          await pumpEventQueue();
+          expect(asked, hasLength(2), reason: 'the scenario: both are out');
+          void answerFirst() => held[0].complete(me(null));
+          if (firstAnswersFirst) answerFirst();
+          await pumpEventQueue();
+          held[1].complete(me(other));
+          expect((await second).data!.phoneNumber, other);
+          if (!firstAnswersFirst) answerFirst();
+          await first;
+          expect((await service.getCurrentUser())!.phoneNumber, other);
+          expect(await storedPhone(store), other);
+        }
+      },
+    );
+
     test('signed out while it was out: it signs nobody back in', () async {
       final held = Completer<http.Response>();
       final (service, store, asked) = await signedIn(() => held.future);

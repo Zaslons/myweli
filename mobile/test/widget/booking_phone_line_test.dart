@@ -364,6 +364,71 @@ void main() {
       },
     );
 
+    const unsent = 'Votre réservation n’a pas été envoyée.';
+
+    testWidgets(
+      'she leaves during that read: nothing is booked, and she is told '
+      '— even when it brought a number',
+      (tester) async {
+        await open(tester, phone: null);
+        account
+          ..onServer = ((u) => u.copyWith(phoneNumber: changed))
+          ..readGate = Completer();
+        await tester.tap(confirm);
+        await tester.pump();
+        router.pop();
+        await settleMocks(tester, rounds: 2);
+        expect(find.text('HUB'), findsOneWidget, reason: 'the scenario');
+        account.readGate!.complete();
+        await settleMocks(tester, rounds: 2);
+        expect(find.text(unsent), findsOneWidget);
+        expect(bookings.notes, isEmpty);
+        await tester.pump(const Duration(seconds: 8));
+      },
+    );
+
+    testWidgets('she leaves, and her session ends on that read: only that is '
+        'said', (tester) async {
+      await open(tester, phone: null);
+      account.readGate = Completer();
+      await tester.tap(confirm);
+      await tester.pump();
+      router.pop();
+      await settleMocks(tester, rounds: 2);
+      await tester.runAsync(auth.logout);
+      account.readGate!.complete();
+      await settleMocks(tester, rounds: 2);
+      expect(find.text(unsent), findsNothing);
+    });
+
+    testWidgets('another page opens over this one during that read: no payment '
+        'over it, she is told, and the button is hers on return', (
+      tester,
+    ) async {
+      await open(tester, at: paid, phone: null);
+      account
+        ..onServer = ((u) => u.copyWith(phoneNumber: changed))
+        ..readGate = Completer();
+      final pay = find.byWidgetPredicate(
+        (w) => w is AppButton && w.text.startsWith('Payer l’acompte'),
+      );
+      await tester.tap(pay);
+      await tester.pump();
+      unawaited(router.push('/profile/edit')); // a notification’s page
+      await settleMocks(tester, rounds: 2);
+      account.readGate!.complete();
+      await settleMocks(tester, rounds: 2);
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.text(unsent), findsOneWidget);
+      await tester.pump(const Duration(seconds: 8));
+      router.pop();
+      await settleMocks(tester, rounds: 2);
+      expect(tester.widget<AppButton>(pay).isLoading, isFalse);
+      await tester.tap(pay);
+      await settleMocks(tester);
+      expect(find.byType(BottomSheet), findsOneWidget);
+    });
+
     testWidgets(
       'someone else signs in during that read: her press asks nothing '
       'of them',

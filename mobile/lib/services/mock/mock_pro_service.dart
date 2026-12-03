@@ -504,7 +504,8 @@ class MockProService implements ProServiceInterface {
           .toList();
     }
 
-    appointments.sort((a, b) => a.appointmentDate.compareTo(b.appointmentDate));
+    // The server's order: the latest first.
+    appointments.sort((a, b) => b.appointmentDate.compareTo(a.appointmentDate));
 
     return ApiResponse.success(appointments);
   }

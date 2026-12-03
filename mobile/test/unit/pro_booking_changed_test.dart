@@ -35,6 +35,9 @@ class _Server extends MockProService {
   /// When set, every status write is refused.
   bool refuseWrites = false;
 
+  /// While set, writes wait for it.
+  Completer<void>? writeGate;
+
   void reset() {
     bookings.clear();
     journalCalls = 0;
@@ -44,6 +47,7 @@ class _Server extends MockProService {
     listFails = false;
     journalFailure = null;
     refuseWrites = false;
+    writeGate = null;
   }
 
   @override
@@ -90,6 +94,7 @@ class _Server extends MockProService {
     String id,
     Appointment Function(Appointment) f,
   ) async {
+    await writeGate?.future;
     if (refuseWrites) {
       return ApiResponse.error('Refusé', code: 'invalid_transition');
     }
@@ -529,6 +534,47 @@ void main() {
           'a2',
           'new',
         ], reason: 'answered elsewhere since');
+      });
+
+      // « Accepter » pressed before the page's own read answers.
+      test('…while one of the page’s buttons is out: it is taken', () async {
+        final p = await loadedList([
+          appt(id: 'a1'),
+        ], status: AppointmentStatus.pending);
+        server
+          ..refuseWrites = true
+          ..writeGate = Completer();
+        final accepting = p.acceptAppointment('a1');
+        expect(p.isLoading, isTrue, reason: 'the scenario');
+        p.bookingRead(appt(id: 'a1', status: 'cancelled'));
+        expect(p.appointments, isEmpty, reason: 'cancelled by the client');
+        server.writeGate!.complete();
+        expect(await accepting, isFalse);
+        expect(p.appointments, isEmpty);
+      });
+
+      test('made since the list loaded, and changed before that read answered: '
+          'it joins changed, where the list would have it', () async {
+        final known = appt(
+          id: 'new',
+          status: 'confirmed',
+          time: '11:00',
+        ).copyWith(clientContact: contact);
+        final all = await loadedList([appt(id: 'a2', time: '12:00')]);
+        server.bookings.add(known);
+        expect(await all.markComplete('new', known: known), isTrue);
+        expect(all.appointments.map((a) => (a.id, a.status, a.clientContact)), [
+          ('a2', AppointmentStatus.pending, null),
+          ('new', AppointmentStatus.completed, null),
+        ]);
+
+        server.reset();
+        final tab = await loadedList([
+          appt(id: 'a2', time: '12:00'),
+        ], status: AppointmentStatus.pending);
+        server.bookings.add(known);
+        expect(await tab.markComplete('new', known: known), isTrue);
+        expect(tab.appointments.map((a) => a.id), ['a2']);
       });
 
       test('there is no such booking: an old row leaves', () async {

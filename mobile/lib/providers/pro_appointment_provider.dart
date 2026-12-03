@@ -34,6 +34,9 @@ class ProAppointmentProvider extends ChangeNotifier
   /// save would read as the list's load error (B9.8).
   String? get loadError => _loadError;
   String? _loadError;
+
+  /// The list itself is on its way: [isLoading] is also every write's here.
+  bool _listLoading = false;
   String? get errorCode => _errorCode;
 
   /// What [_appointments] was last asked for — « En attente » asks for one
@@ -73,6 +76,7 @@ class ProAppointmentProvider extends ChangeNotifier
     _loadedStatus = status;
     _loadedFrom = startDate;
     _loadedTo = endDate;
+    _listLoading = true;
     _isLoading = true;
     _error = null;
     _loadError = null;
@@ -102,6 +106,7 @@ class ProAppointmentProvider extends ChangeNotifier
       _appointments = [];
     } finally {
       if (scope == _scope) {
+        _listLoading = false;
         _isLoading = false;
         notifyListeners();
       }
@@ -355,14 +360,17 @@ class ProAppointmentProvider extends ChangeNotifier
   /// The detail's four writes, once the server accepted them: this list first,
   /// by the rule it follows for everyone else's changes ([bookingChanged] — an
   /// accepted booking leaves « En attente »), then « Ma journée », « Accueil »
-  /// and the client card (docs/design/app-pro-home-journal-fresh.md §2.1).
+  /// and the client card (docs/design/app-pro-home-journal-fresh.md §2.1). A
+  /// booking made since the list loaded has no row there: [known] brings it.
   void _announce(
     String appointmentId,
     BookingChangeKind kind,
     Appointment? known,
   ) {
-    final row =
-        _appointments.where((a) => a.id == appointmentId).firstOrNull ?? known;
+    final listed = _appointments
+        .where((a) => a.id == appointmentId)
+        .firstOrNull;
+    final row = listed ?? known;
     final providerId = row?.providerId ?? _loadedProviderId;
     if (providerId == null) return;
     final change = BookingChange(
@@ -371,7 +379,11 @@ class ProAppointmentProvider extends ChangeNotifier
       kind: kind,
       clientPhone: row?.clientPhone,
     );
-    bookingChanged(change);
+    if (listed == null && known != null) {
+      bookingRead(change.applyTo(known));
+    } else {
+      bookingChanged(change);
+    }
     ProSalonScope.bookingChanged(change, except: this);
   }
 
@@ -420,7 +432,7 @@ class ProAppointmentProvider extends ChangeNotifier
   }
 
   bool get _holdsItsAnswer =>
-      _loadedProviderId != null && !_isLoading && _loadError == null;
+      _loadedProviderId != null && !_listLoading && _loadError == null;
 
   /// A change made here or elsewhere (« Ma journée »): the row follows, with no
   /// reload. A row its new status takes out of a filtered list leaves it.
@@ -450,6 +462,7 @@ class ProAppointmentProvider extends ChangeNotifier
   @override
   void resetForSalonSwitch() {
     _scope++;
+    _listLoading = false;
     _loadError = null;
     _appointments = [];
     _loadedProviderId = null;

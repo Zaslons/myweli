@@ -167,6 +167,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
   Future<void> _handleConfirm(double depositAmount, double balanceDue) async {
     final auth = context.read<AuthProvider>();
     final asked = auth.person;
+    final messenger = ScaffoldMessenger.of(context);
     // No number, no booking: the salon could not reach her. « Modifier le
     // profil » can empty it, so an account can be here without one. The
     // website's form requires it too. A session that ended under this page is
@@ -175,15 +176,24 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
       // Added on the website since this page opened, it is on the account.
       setState(() => _isLoading = true);
       await auth.refreshUser();
-      if (!mounted || auth.someoneElseSince(asked)) return;
-      setState(() => _isLoading = false);
+      if (auth.someoneElseSince(asked)) return;
+      if (mounted) setState(() => _isLoading = false);
       // Her session ended on that very read: it was said, with the way back in.
       if (!auth.isAuthenticated) return;
+      // She left, or a notification opened over this page: her press ends here,
+      // rather than pay or book from somewhere else, and she is told.
+      if (!mounted || !(ModalRoute.isCurrentOf(context) ?? true)) {
+        AppSnackBar.showOn(
+          messenger,
+          'Votre réservation n’a pas été envoyée.',
+          kind: SnackKind.error,
+        );
+        return;
+      }
       if (!_hasNumber(auth)) return _askForNumber();
     }
     final notes = _notesController.text.isEmpty ? null : _notesController.text;
     final router = GoRouter.of(context);
-    final messenger = ScaffoldMessenger.of(context);
     final appointments = context.read<AppointmentProvider>();
 
     final bool made;
