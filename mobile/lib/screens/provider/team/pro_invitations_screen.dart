@@ -92,11 +92,14 @@ class _ProInvitationsScreenState extends State<ProInvitationsScreen> {
     if (_gate) return _acceptOnGate(invitation, team, messenger);
     // Nullable: this screen's own tests mount it without a session.
     final auth = context.read<ProAuthProvider?>();
+    final asked = auth?.account;
     Future<TeamMember?> accept() => team.acceptMyInvitation(invitation.id);
     // Through the session, which reloads « Mes salons » on a join (B7.6).
     final member = await (auth?.acceptInvitation(accept) ?? accept());
-    if (!mounted) return;
-    setState(() => _busyId = null);
+    // This page may be left meanwhile: she is told all the same, as from the
+    // « Accueil » card.
+    if (mounted) setState(() => _busyId = null);
+    if (auth?.someoneElseSince(asked!) ?? false) return;
     AppSnackBar.outcomeOn(
       messenger,
       ok: member != null,
@@ -112,6 +115,7 @@ class _ProInvitationsScreenState extends State<ProInvitationsScreen> {
     ScaffoldMessengerState messenger,
   ) async {
     final auth = context.read<ProAuthProvider>();
+    final asked = auth.account;
     final joined = await auth.acceptRejoin(
       () => team.acceptMyInvitation(invitation.id),
       onAccepted: () {
@@ -121,9 +125,10 @@ class _ProInvitationsScreenState extends State<ProInvitationsScreen> {
     if (joined != null) {
       // In the joined salon — `completeRejoin` went there — unless the
       // session ended while the answer travelled: then the sign-in is on
-      // screen, and « Vous avez rejoint » would contradict it. The root
-      // messenger outlives this page, so the message lands on the new one.
-      if (auth.isAuthenticated && !auth.rejoinPending) {
+      // screen, and « Vous avez rejoint » would contradict it — or someone
+      // else is in by now. The root messenger outlives this page, so the
+      // message lands on the new one.
+      if (auth.account == asked && !auth.rejoinPending) {
         AppSnackBar.showOn(
           messenger,
           'Vous avez rejoint ${salonNameOr(invitation.salonName, kUnnamedSalonInSentence)}',
@@ -145,7 +150,7 @@ class _ProInvitationsScreenState extends State<ProInvitationsScreen> {
     // the root messenger onto the sign-in screen; a card gone because it was
     // accepted elsewhere enters that salon, where « Introuvable » would lie.
     setState(() => _leaving = true);
-    if (!await auth.leaveEmptiedRejoin()) {
+    if (!await auth.leaveEmptiedRejoin() && !auth.someoneElseSince(asked)) {
       AppSnackBar.showOn(messenger, error, kind: SnackKind.error);
     }
   }
@@ -155,13 +160,15 @@ class _ProInvitationsScreenState extends State<ProInvitationsScreen> {
     final team = context.read<ProTeamProvider>();
     // Nullable: this screen's own tests mount it without a session.
     final auth = context.read<ProAuthProvider?>();
+    final asked = auth?.account;
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _busyId = invitationId);
     final ok = await team.declineMyInvitation(invitationId);
-    if (!mounted) return;
+    if (!mounted && (_gate || ok)) return;
     if (!ok) {
       if (_gate && await _leaveIfSignedOut(team, auth!, messenger)) return;
-      setState(() => _busyId = null);
+      if (mounted) setState(() => _busyId = null);
+      if (auth?.someoneElseSince(asked!) ?? false) return;
       AppSnackBar.showOn(
         messenger,
         _actionError(team, invitationDeclineFailedMessage),
@@ -187,6 +194,7 @@ class _ProInvitationsScreenState extends State<ProInvitationsScreen> {
     ScaffoldMessengerState messenger,
   ) async {
     if (team.actionErrorCode != 'unauthorized') return false;
+    final asked = auth.account;
     setState(() => _leaving = true);
     if (!await auth.endExpiredRejoin()) {
       // The session still stands: not signed out (S4) — the card stays and
@@ -203,6 +211,7 @@ class _ProInvitationsScreenState extends State<ProInvitationsScreen> {
       );
       return true;
     }
+    if (auth.someoneElseSince(asked)) return true;
     AppSnackBar.showOn(
       messenger,
       'Veuillez vous reconnecter.',

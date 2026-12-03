@@ -27,6 +27,9 @@ import 'invitation_card.dart';
 ///   rather than the salon id: the id changes BEFORE the reset, and a read
 ///   in between would be wiped by it. The host's pull reads it again too.
 /// - **One answer at a time**: every button waits while one is out.
+/// - **What it came to is said to the person who asked** — the card gone from
+///   the list, or « Accueil » left, changes nothing to that; the next person
+///   signed in on the phone does (docs/design/pro-account-scope.md §13.2).
 /// - « Profil » keeps its row and its count; both read the same list.
 class ProInvitationsCard extends StatefulWidget {
   const ProInvitationsCard({super.key, this.padding = EdgeInsets.zero});
@@ -73,6 +76,7 @@ class _ProInvitationsCardState extends State<ProInvitationsCard> {
     if (_busyId != null) return;
     final team = context.read<ProTeamProvider>();
     final auth = context.read<ProAuthProvider>();
+    final asked = auth.account;
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _busyId = invitation.id);
     // Through the session: a join reloads « Mes salons ».
@@ -80,6 +84,7 @@ class _ProInvitationsCardState extends State<ProInvitationsCard> {
       () => team.acceptMyInvitation(invitation.id),
     );
     if (mounted) setState(() => _busyId = null);
+    if (auth.someoneElseSince(asked)) return;
     // An expired or vanished card is already gone from the list; the
     // sentence says why.
     AppSnackBar.outcomeOn(
@@ -96,11 +101,13 @@ class _ProInvitationsCardState extends State<ProInvitationsCard> {
   Future<void> _decline(TeamInvitation invitation) async {
     if (_busyId != null) return;
     final team = context.read<ProTeamProvider>();
+    final auth = context.read<ProAuthProvider>();
+    final asked = auth.account;
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _busyId = invitation.id);
     final declined = await team.declineMyInvitation(invitation.id);
     if (mounted) setState(() => _busyId = null);
-    if (!declined) {
+    if (!declined && !auth.someoneElseSince(asked)) {
       AppSnackBar.showOn(
         messenger,
         _error(team, invitationDeclineFailedMessage),

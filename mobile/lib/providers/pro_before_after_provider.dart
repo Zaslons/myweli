@@ -29,8 +29,14 @@ class ProBeforeAfterProvider extends ChangeNotifier implements SalonScoped {
   /// What these fields hold is the server's, not the defaults they start
   /// with: a read has answered since the last reset (B9.8). The screen
   /// waits for it — on the first frame it showed the defaults.
-  bool get loaded => _loaded;
-  bool _loaded = false;
+  bool get loaded => _loadedFor != null;
+
+  /// The salon whose list this is, once read. **A save sends the WHOLE list**,
+  /// so one made from another salon's — or from the empty one a switch leaves
+  /// — would replace the list it names. « Annuler » stays
+  /// 10 s on screen and a picker as long as it takes: the salon can change
+  /// meanwhile (docs/design/pro-account-scope.md §13.4).
+  SalonId? _loadedFor;
   bool get isUploading => _isUploading;
   double get uploadProgress => _uploadProgress;
   String? get error => _error;
@@ -47,7 +53,7 @@ class ProBeforeAfterProvider extends ChangeNotifier implements SalonScoped {
       if (scope != _scope) return;
       if (res.success && res.data != null) {
         _pairs = res.data!;
-        _loaded = true;
+        _loadedFor = providerId;
       } else {
         _loadFailed = true;
         _error = res.error ?? kGenericErrorMessage;
@@ -72,6 +78,7 @@ class ProBeforeAfterProvider extends ChangeNotifier implements SalonScoped {
     required String afterSource,
     String? caption,
   }) async {
+    if (_loadedFor != providerId) return false;
     final scope = _scope;
     _isUploading = true;
     _uploadProgress = 0;
@@ -135,12 +142,14 @@ class ProBeforeAfterProvider extends ChangeNotifier implements SalonScoped {
 
   /// A6/§15: put ONE pair back where it was — see [ProGalleryProvider]
   /// for why this re-inserts into the CURRENT list instead of restoring a
-  /// pre-delete snapshot.
+  /// pre-delete snapshot, and why it refuses a list that is not
+  /// [providerId]'s.
   Future<bool> restorePairAt(
     SalonId providerId,
     int index,
     BeforeAfterPair pair,
   ) async {
+    if (_loadedFor != providerId) return false;
     final scope = _scope;
     final next = [..._pairs];
     next.insert(index.clamp(0, next.length), pair);
@@ -158,6 +167,7 @@ class ProBeforeAfterProvider extends ChangeNotifier implements SalonScoped {
   }
 
   Future<bool> removePair(SalonId providerId, int index) async {
+    if (_loadedFor != providerId) return false;
     final scope = _scope;
     if (index < 0 || index >= _pairs.length) return false;
     final next = [..._pairs]..removeAt(index);
@@ -184,7 +194,7 @@ class ProBeforeAfterProvider extends ChangeNotifier implements SalonScoped {
   @override
   void resetForSalonSwitch() {
     _scope++;
-    _loaded = false;
+    _loadedFor = null;
     _isLoading = false;
     _loadFailed = false;
     _isUploading = false;

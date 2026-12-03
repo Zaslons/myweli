@@ -7,7 +7,6 @@ import 'package:provider/provider.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/constants/salon_categories.dart';
 import '../../../core/constants/unnamed_salon.dart';
-import '../../../core/di/dependency_injection.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/text_styles.dart';
@@ -36,15 +35,6 @@ class ProProfileScreen extends StatefulWidget {
 }
 
 class _ProProfileScreenState extends State<ProProfileScreen> {
-  /// R6: open the « Mes salons » switcher, and the
-  /// staff-shell reshape after a switch.
-  Future<void> _openSalonPicker() async {
-    final result = await showSalonPicker(context);
-    if (!mounted || result == null) return;
-    final auth = context.read<ProAuthProvider>();
-    context.go(auth.isStaff ? '/pro/staff' : '/pro/dashboard');
-  }
-
   @override
   void initState() {
     super.initState();
@@ -127,7 +117,7 @@ class _ProProfileScreenState extends State<ProProfileScreen> {
                       overflow: TextOverflow.ellipsis,
                     ),
                     trailing: const Icon(Icons.chevron_right),
-                    onTap: _openSalonPicker,
+                    onTap: () => showSalonPicker(context),
                   ),
                 ),
                 const SizedBox(height: AppTheme.spacingM),
@@ -343,6 +333,7 @@ class _ProProfileScreenState extends State<ProProfileScreen> {
                 AppButton(
                   text: 'Supprimer mon compte',
                   type: AppButtonType.text,
+                  isLoading: authProvider.isDeletingAccount,
                   onPressed: () => _deleteAccount(context, authProvider),
                 ),
               ],
@@ -362,6 +353,9 @@ class _ProProfileScreenState extends State<ProProfileScreen> {
   /// server refuses that one account after the confirmation, and the user
   /// stays signed in — nothing local is cleared on a refusal.
   /// Design: docs/design/demo-account-deletion-lock.md §7.1.
+  ///
+  /// The answer may come once she has left this page: hers all the same. Null:
+  /// nothing to do with it any more ([ProAuthProvider.deleteAccount]).
   Future<void> _deleteAccount(
     BuildContext context,
     ProAuthProvider authProvider,
@@ -388,7 +382,8 @@ class _ProProfileScreenState extends State<ProProfileScreen> {
     );
     if (!confirmed || !context.mounted) return;
 
-    final res = await serviceLocator.proService.deleteProviderAccount();
+    final res = await authProvider.deleteAccount();
+    if (res == null) return;
     if (!res.success) {
       AppSnackBar.showOn(
         messenger,
@@ -405,7 +400,6 @@ class _ProProfileScreenState extends State<ProProfileScreen> {
       );
       return;
     }
-    await authProvider.logout();
     router.go('/pro/login');
   }
 

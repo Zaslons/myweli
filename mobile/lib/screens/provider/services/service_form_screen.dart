@@ -6,6 +6,7 @@ import '../../../core/forms/field_errors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/text_styles.dart';
+import '../../../core/utils/pop_own_route.dart';
 import '../../../core/utils/validators.dart';
 import '../../../models/service.dart';
 import '../../../providers/pro_artist_provider.dart';
@@ -218,7 +219,7 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
 
     if (success) {
       AppSnackBar.show(context, 'Service enregistré', kind: SnackKind.success);
-      Navigator.pop(context);
+      popOwnRoute(context);
     } else {
       AppSnackBar.show(
         context,
@@ -248,7 +249,7 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
 
     if (success) {
       AppSnackBar.show(context, 'Service supprimé', kind: SnackKind.success);
-      Navigator.pop(context);
+      popOwnRoute(context);
     } else {
       AppSnackBar.show(
         context,

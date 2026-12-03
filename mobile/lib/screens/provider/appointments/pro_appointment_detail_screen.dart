@@ -8,6 +8,7 @@ import '../../../core/theme/colors.dart';
 import '../../../core/theme/text_styles.dart';
 import '../../../core/utils/app_clock.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/pop_own_route.dart';
 import '../../../core/utils/salon_id.dart';
 import '../../../core/utils/salon_time.dart';
 import '../../../core/utils/status_colors.dart';
@@ -261,7 +262,7 @@ class _ProAppointmentDetailScreenState
                           'Rendez-vous accepté',
                           kind: SnackKind.success,
                         );
-                        Navigator.pop(context);
+                        popOwnRoute(context);
                       }
                     },
                   ),
@@ -278,7 +279,7 @@ class _ProAppointmentDetailScreenState
                           'Rendez-vous rejeté',
                           kind: SnackKind.success,
                         );
-                        Navigator.pop(context);
+                        popOwnRoute(context);
                       }
                     },
                   ),
@@ -329,7 +330,7 @@ class _ProAppointmentDetailScreenState
                           'Rendez-vous terminé',
                           kind: SnackKind.success,
                         );
-                        Navigator.pop(context);
+                        popOwnRoute(context);
                       }
                     },
                   ),
@@ -361,7 +362,7 @@ class _ProAppointmentDetailScreenState
                             'Marqué comme absent',
                             kind: SnackKind.success,
                           );
-                          Navigator.pop(context);
+                          popOwnRoute(context);
                         }
                       },
                     ),

@@ -9,6 +9,7 @@ import '../../../core/theme/colors.dart';
 import '../../../core/theme/text_styles.dart';
 import '../../../core/utils/blocked_dates.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/pop_own_route.dart';
 import '../../../core/utils/salon_id.dart';
 import '../../../core/utils/salon_time.dart';
 import '../../../models/availability.dart';
@@ -1268,7 +1269,7 @@ class _DayScheduleEditScreenState extends State<_DayScheduleEditScreen> {
         'Horaires copiés sur tous les jours',
         kind: SnackKind.success,
       );
-      Navigator.pop(context);
+      popOwnRoute(context);
     } else {
       AppSnackBar.show(
         context,
@@ -1303,7 +1304,7 @@ class _DayScheduleEditScreenState extends State<_DayScheduleEditScreen> {
           'Horaires enregistrés',
           kind: SnackKind.success,
         );
-        Navigator.pop(context);
+        popOwnRoute(context);
       } else {
         AppSnackBar.show(
           context,

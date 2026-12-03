@@ -352,6 +352,105 @@ void main() {
 
   void salonReset(SalonScoped s) => s.resetForSalonSwitch();
 
+  // §13.4 — a save sends the WHOLE list. « Annuler » and a picker wait for a
+  // person, not for the server: the salon can change before the call is even
+  // made, and then the list on hand is the next one's, or empty.
+  group('a list is saved only to the salon it was read for', () {
+    const here = SalonId('p1');
+    const other = SalonId('p2');
+
+    setUp(() {
+      when(
+        () => pro.getGalleryPhotos(any()),
+      ).thenAnswer((_) async => ApiResponse.success(const ['x', 'y']));
+      when(() => pro.getBeforeAfters(any())).thenAnswer(
+        (_) async => ApiResponse.success(const [
+          BeforeAfterPair(before: 'x', after: 'y'),
+        ]),
+      );
+      when(
+        () => uploads.uploadImage(
+          source: any(named: 'source'),
+          onProgress: any(named: 'onProgress'),
+        ),
+      ).thenAnswer((_) async => ApiResponse.success('https://cdn/z.jpg'));
+      when(() => pro.updateGalleryPhotos(any(), any())).thenAnswer(
+        (i) async =>
+            ApiResponse.success(i.positionalArguments[1] as List<String>),
+      );
+      when(() => pro.updateBeforeAfters(any(), any())).thenAnswer(
+        (i) async => ApiResponse.success(
+          i.positionalArguments[1] as List<BeforeAfterPair>,
+        ),
+      );
+    });
+
+    final gallery = <String, Future<bool> Function(ProGalleryProvider)>{
+      'addPhoto': (s) => s.addPhoto(here, '/tmp/z.jpg'),
+      'restorePhotoAt': (s) => s.restorePhotoAt(here, 0, 'z'),
+      'removePhoto': (s) => s.removePhoto(here, 0),
+      'movePhoto': (s) => s.movePhoto(here, 0, 1),
+      'setCover': (s) => s.setCover(here, 1),
+    };
+    final pairs = <String, Future<bool> Function(ProBeforeAfterProvider)>{
+      'addPair': (s) => s.addPair(here, beforeSource: 'b', afterSource: 'a'),
+      'restorePairAt': (s) => s.restorePairAt(
+        here,
+        0,
+        const BeforeAfterPair(before: 'b', after: 'a'),
+      ),
+      'removePair': (s) => s.removePair(here, 0),
+    };
+
+    void expectNothingSent() {
+      verifyNever(() => pro.updateGalleryPhotos(any(), any()));
+      verifyNever(() => pro.updateBeforeAfters(any(), any()));
+      verifyNever(
+        () => uploads.uploadImage(
+          source: any(named: 'source'),
+          onProgress: any(named: 'onProgress'),
+        ),
+      );
+    }
+
+    for (final MapEntry(key: name, value: run) in gallery.entries) {
+      test('$name: to the salon on hand, yes', () async {
+        final store = ProGalleryProvider();
+        await store.load(here);
+        expect(await run(store), isTrue);
+        verify(() => pro.updateGalleryPhotos(here, any())).called(1);
+      });
+      test('$name: once the salon changed, no — nor once the next one is '
+          'read', () async {
+        final store = ProGalleryProvider();
+        await store.load(here);
+        store.resetForSalonSwitch();
+        expect(await run(store), isFalse);
+        await store.load(other);
+        expect(await run(store), isFalse);
+        expectNothingSent();
+      });
+    }
+    for (final MapEntry(key: name, value: run) in pairs.entries) {
+      test('$name: to the salon on hand, yes', () async {
+        final store = ProBeforeAfterProvider();
+        await store.load(here);
+        expect(await run(store), isTrue);
+        verify(() => pro.updateBeforeAfters(here, any())).called(1);
+      });
+      test('$name: once the salon changed, no — nor once the next one is '
+          'read', () async {
+        final store = ProBeforeAfterProvider();
+        await store.load(here);
+        store.resetForSalonSwitch();
+        expect(await run(store), isFalse);
+        await store.load(other);
+        expect(await run(store), isFalse);
+        expectNothingSent();
+      });
+    }
+  });
+
   // Every case twice: the call answers, or it THROWS — the `catch` blocks
   // write an error too, and need the same guard.
   for (final throwing in [false, true]) {
@@ -598,6 +697,14 @@ void main() {
       });
 
       group('ProBeforeAfterProvider', () {
+        // A save is refused to a store that has not read that salon's list
+        // (pro-account-scope.md §13.4): each case below reads it first.
+        setUp(() {
+          when(
+            () => pro.getBeforeAfters(any()),
+          ).thenAnswer((_) async => ApiResponse.success(const []));
+        });
+
         test('load', () async {
           final held = Completer<ApiResponse<List<BeforeAfterPair>>>();
           when(() => pro.getBeforeAfters(any())).thenAnswer((_) => held.future);
@@ -640,13 +747,22 @@ void main() {
                 'addPair ($point)',
                 ProBeforeAfterProvider(),
                 salonReset,
-                (s) => s.addPair(
-                  const SalonId('p1'),
-                  beforeSource: 'b',
-                  afterSource: 'a',
-                ),
+                (s) async {
+                  await s.load(const SalonId('p1'));
+                  return s.addPair(
+                    const SalonId('p1'),
+                    beforeSource: 'b',
+                    afterSource: 'a',
+                  );
+                },
                 () => held.land(ApiResponse.success('https://cdn/x.jpg')),
               );
+              verify(
+                () => uploads.uploadImage(
+                  source: any(named: 'source'),
+                  onProgress: any(named: 'onProgress'),
+                ),
+              ).called(greaterThan(0));
               verifyNever(() => pro.updateBeforeAfters(any(), any()));
             },
           );
@@ -667,11 +783,14 @@ void main() {
             'addPair (the save)',
             ProBeforeAfterProvider(),
             salonReset,
-            (s) => s.addPair(
-              const SalonId('p1'),
-              beforeSource: 'b',
-              afterSource: 'a',
-            ),
+            (s) async {
+              await s.load(const SalonId('p1'));
+              return s.addPair(
+                const SalonId('p1'),
+                beforeSource: 'b',
+                afterSource: 'a',
+              );
+            },
             () => held.land(refused()),
           );
         });
@@ -693,11 +812,14 @@ void main() {
             'addPair progress',
             ProBeforeAfterProvider(),
             salonReset,
-            (s) => s.addPair(
-              const SalonId('p1'),
-              beforeSource: 'b',
-              afterSource: 'a',
-            ),
+            (s) async {
+              await s.load(const SalonId('p1'));
+              return s.addPair(
+                const SalonId('p1'),
+                beforeSource: 'b',
+                afterSource: 'a',
+              );
+            },
             () {
               progress!(0.5);
               held.land(refused());
@@ -729,11 +851,14 @@ void main() {
               'addPair second progress',
               ProBeforeAfterProvider(),
               salonReset,
-              (s) => s.addPair(
-                const SalonId('p1'),
-                beforeSource: 'b',
-                afterSource: 'a',
-              ),
+              (s) async {
+                await s.load(const SalonId('p1'));
+                return s.addPair(
+                  const SalonId('p1'),
+                  beforeSource: 'b',
+                  afterSource: 'a',
+                );
+              },
               () {
                 progress!(0.5);
                 held.land(refused());
@@ -746,11 +871,14 @@ void main() {
             in <(String, Future<bool> Function(ProBeforeAfterProvider))>[
               (
                 'restorePairAt',
-                (s) => s.restorePairAt(
-                  const SalonId('p1'),
-                  0,
-                  const BeforeAfterPair(before: 'b', after: 'a'),
-                ),
+                (s) async {
+                  await s.load(const SalonId('p1'));
+                  return s.restorePairAt(
+                    const SalonId('p1'),
+                    0,
+                    const BeforeAfterPair(before: 'b', after: 'a'),
+                  );
+                },
               ),
               (
                 'removePair',
@@ -862,6 +990,13 @@ void main() {
       });
 
       group('ProGalleryProvider', () {
+        // As above: the list is read first.
+        setUp(() {
+          when(
+            () => pro.getGalleryPhotos(any()),
+          ).thenAnswer((_) async => ApiResponse.success(const []));
+        });
+
         test('load', () async {
           final held = Completer<ApiResponse<List<String>>>();
           when(
@@ -895,9 +1030,18 @@ void main() {
               'addPhoto (the upload)',
               ProGalleryProvider(),
               salonReset,
-              (s) => s.addPhoto(const SalonId('p1'), '/tmp/x.jpg'),
+              (s) async {
+                await s.load(const SalonId('p1'));
+                return s.addPhoto(const SalonId('p1'), '/tmp/x.jpg');
+              },
               () => held.land(ApiResponse.success('https://cdn/x.jpg')),
             );
+            verify(
+              () => uploads.uploadImage(
+                source: any(named: 'source'),
+                onProgress: any(named: 'onProgress'),
+              ),
+            ).called(greaterThan(0));
             verifyNever(() => pro.updateGalleryPhotos(any(), any()));
           },
         );
@@ -917,7 +1061,10 @@ void main() {
             'addPhoto (the save)',
             ProGalleryProvider(),
             salonReset,
-            (s) => s.addPhoto(const SalonId('p1'), '/tmp/x.jpg'),
+            (s) async {
+              await s.load(const SalonId('p1'));
+              return s.addPhoto(const SalonId('p1'), '/tmp/x.jpg');
+            },
             () => held.land(refused()),
           );
         });
@@ -939,7 +1086,10 @@ void main() {
             'addPhoto progress',
             ProGalleryProvider(),
             salonReset,
-            (s) => s.addPhoto(const SalonId('p1'), '/tmp/x.jpg'),
+            (s) async {
+              await s.load(const SalonId('p1'));
+              return s.addPhoto(const SalonId('p1'), '/tmp/x.jpg');
+            },
             () {
               progress!(0.5);
               held.land(refused());

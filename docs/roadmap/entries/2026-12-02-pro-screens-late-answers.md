@@ -1,0 +1,18 @@
+- 🟡 **MyWeli Pro : un écran n’agit sur une réponse que pour la personne, et depuis la page, qui l’ont demandée (sécurité et données · 2026-12-02 — suite de #952).** Branche `fix/pro-screens-late-answers`, depuis `main` `180eac6f`. Spec : [pro-account-scope.md](../../design/pro-account-scope.md) §13, règle dans [SYSTEM.md](../../design/SYSTEM.md) §15. Arrive chez les gens avec la prochaine version de MyWeli Pro.
+  - **Ce qui n’allait pas,** chaque fois reproduit par un essai rouge avant toute correction :
+    - **« Supprimer mon compte »** répondu après une déconnexion déconnectait la personne suivante. La couche du dessous faisait pire, et personne ne l’avait vu : elle effaçait la session gardée de cette personne ;
+    - **les photos d’un salon pouvaient être remplacées, avec une seule personne** : ouvrir « Supprimer cette photo ? » ou le choix d’une image, changer de salon par une notification, puis finir le geste. L’app envoyait au premier salon la liste de l’autre, ou une liste vide. « Avant / Après » pareil. Si c’est déjà arrivé à un salon : pas cherché ;
+    - **une page fermait celle du dessous** : « Mes salons » et « Équipe » fermés à la main pendant une requête, et neuf pages ou feuilles quittées juste avant la réponse (une réservation, un service, un employé, le profil du salon…) ;
+    - **la personne suivante lisait le résultat demandé par la précédente** : une invitation, « Équipe », les photos, un document de vérification, un avis signalé.
+  - **Ce que fait la PR :**
+    - un résultat se dit à la personne qui l’a demandé, et à personne d’autre. Déconnectée sans personne après elle, elle apprend encore un refus ;
+    - une page ou une feuille ne ferme qu’elle-même (`popOwnRoute`) ;
+    - « Supprimer mon compte » dit qu’il travaille et ne se touche pas deux fois ; « Déconnexion » reste ouverte pendant ce temps ;
+    - « Mes salons » fermé à la main : le changement finit sur l’« Accueil » du nouveau salon, comme quand la feuille reste ouverte ;
+    - chaque enregistrement de « Photos » et d’« Avant / Après » refuse une liste qui n’est pas celle du salon, et « Supprimer » vise la photo demandée, même si la liste a bougé pendant la question ;
+    - « Rejoindre » pendant un changement de salon ne dit plus « impossible » à quelqu’un qui a rejoint.
+  - **Tous les autres écrans Pro ont été lus** pour la même forme : la liste, et pourquoi il n’y a rien à changer, est au §13.5.
+  - **Vérifié :** 103 essais rouges contre le code de `main`, verts ici ; 95 mutations rouges sur 95 ; la suite entière verte (5 489), `flutter analyze` à 0. Pas lu sur un vrai téléphone.
+  - **Relue par un regard indépendant, en deux passes,** chargé de la réfuter : cinq régressions de cette PR et quatre trous plus anciens, tous corrigés. Ce qui reste est écrit.
+  - **Restent** (spec §13.7) : l’app cliente a la même forme pour « Supprimer mon compte », reproduite, une autre PR ; des écrans quittés avant la réponse se taisent, un refus compris ; un collaborateur de deux salons qui change depuis « Profil » garde une « Journée » vide.
+  - Rien n’est fusionné.

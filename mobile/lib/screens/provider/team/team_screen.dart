@@ -5,6 +5,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/text_styles.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/pop_own_route.dart';
 import '../../../core/utils/team_error_messages.dart';
 import '../../../models/pro_membership.dart';
 import '../../../models/team_member.dart';
@@ -63,20 +64,21 @@ class _TeamScreenState extends State<TeamScreen> {
   Future<void> _openInviteSheet() async {
     final providerId = context.read<ProAuthProvider>().activeSalonId;
     if (providerId == null) return;
+    // Read now, not in the builder: the sheet is built again as it leaves with
+    // this page (a sign-out, a `go`), whose context answers no more.
+    final team = context.read<ProTeamProvider>();
+    final artists = context.read<ProArtistProvider>();
+    final subscription = context.read<ProSubscriptionProvider>();
     final invited = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       builder: (_) => MultiProvider(
         providers: [
-          ChangeNotifierProvider.value(value: context.read<ProTeamProvider>()),
-          ChangeNotifierProvider.value(
-            value: context.read<ProArtistProvider>(),
-          ),
+          ChangeNotifierProvider.value(value: team),
+          ChangeNotifierProvider.value(value: artists),
           // The offer state this screen loaded — the sheet reads it to tell
           // a setup salon from an expired one on `offer_required`.
-          ChangeNotifierProvider.value(
-            value: context.read<ProSubscriptionProvider>(),
-          ),
+          ChangeNotifierProvider.value(value: subscription),
         ],
         child: InviteMemberSheet(providerId: providerId),
       ),
@@ -88,10 +90,11 @@ class _TeamScreenState extends State<TeamScreen> {
     // The ACTING salon (R6) — the account's `businessName` is a sign-up copy
     // of its default salon (docs/design/r6-salon-fact-reads.md §2.2).
     final salonName = context.read<ProAuthProvider>().salonName;
+    final team = context.read<ProTeamProvider>(); // now: see above
     await showModalBottomSheet<void>(
       context: context,
       builder: (_) => ChangeNotifierProvider.value(
-        value: context.read<ProTeamProvider>(),
+        value: team,
         child: _MemberActionsSheet(member: member, salonName: salonName),
       ),
     );
@@ -314,6 +317,10 @@ class _MemberRow extends StatelessWidget {
 }
 
 /// Actions on a non-owner member: changer le rôle · renvoyer · révoquer.
+///
+/// The sheet can be closed by hand, or its person signed out, while the server
+/// works: it then closes nothing, and says what it came to only to the person
+/// who asked (docs/design/pro-account-scope.md §13.2, §13.3).
 class _MemberActionsSheet extends StatelessWidget {
   const _MemberActionsSheet({required this.member, required this.salonName});
 
@@ -382,8 +389,9 @@ class _MemberActionsSheet extends StatelessWidget {
 
   Future<void> _changeRole(BuildContext context) async {
     final team = context.read<ProTeamProvider>();
+    final auth = context.read<ProAuthProvider>();
+    final asked = auth.account;
     final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     final role = await showModalBottomSheet<TeamRole>(
       context: context,
       builder: (sheetContext) => SafeArea(
@@ -418,7 +426,8 @@ class _MemberActionsSheet extends StatelessWidget {
     );
     if (role == null || role == member.role) return;
     final ok = await team.changeRole(member.id, role: role);
-    navigator.pop();
+    if (context.mounted) popOwnRoute(context);
+    if (auth.someoneElseSince(asked)) return;
     if (ok) {
       // The row names who, and shows the new role; the snackbar says what
       // happened (app-team-email-seams.md §4 — the website's words).
@@ -439,10 +448,12 @@ class _MemberActionsSheet extends StatelessWidget {
   }
 
   Future<void> _resend(BuildContext context, ProTeamProvider team) async {
+    final auth = context.read<ProAuthProvider>();
+    final asked = auth.account;
     final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     final ok = await team.resend(member.id);
-    navigator.pop();
+    if (context.mounted) popOwnRoute(context);
+    if (auth.someoneElseSince(asked)) return;
     AppSnackBar.outcomeOn(
       messenger,
       ok: ok,
@@ -452,8 +463,9 @@ class _MemberActionsSheet extends StatelessWidget {
   }
 
   Future<void> _revoke(BuildContext context, ProTeamProvider team) async {
+    final auth = context.read<ProAuthProvider>();
+    final asked = auth.account;
     final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     final confirmed = await showConfirmDialog(
       context,
       title: 'Révoquer l’accès ?',
@@ -468,12 +480,13 @@ class _MemberActionsSheet extends StatelessWidget {
       ),
       confirmLabel: 'Révoquer',
     );
-    // No `mounted` here by design: this is a stateless row, and the messenger
-    // and navigator were captured BEFORE the dialog — the census flagged the
-    // old `confirmed != true` as a missing guard, but the capture is the fix.
+    // No `mounted` before the request: the messenger was captured BEFORE the
+    // dialog, and the person confirmed. What follows the answer is said to
+    // her, and closes this sheet if it is still the one on top.
     if (!confirmed) return;
     final ok = await team.revoke(member.id);
-    navigator.pop();
+    if (context.mounted) popOwnRoute(context);
+    if (auth.someoneElseSince(asked)) return;
     AppSnackBar.outcomeOn(
       messenger,
       ok: ok,

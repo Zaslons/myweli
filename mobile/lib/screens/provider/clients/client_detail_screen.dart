@@ -10,6 +10,7 @@ import '../../../core/theme/text_styles.dart';
 import '../../../core/utils/external_link.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/phone_numbering.dart';
+import '../../../core/utils/pop_own_route.dart';
 import '../../../core/utils/salon_id.dart';
 import '../../../core/utils/salon_time.dart';
 import '../../../core/utils/status_labels.dart';
@@ -538,8 +539,9 @@ class _PhoneSheetState extends State<_PhoneSheet> {
 
   /// Whether the sheet is still on the navigator. Closed under a save by a way
   /// its [PopScope] does not see (a pop from code, the router), it stays
-  /// mounted while it animates out — and a pop then would close the next
-  /// route: the client card.
+  /// mounted while it animates out: the answer is said nowhere. Under a page
+  /// opened over it, it is still there: it takes the answer, and closes itself
+  /// only once on top ([popOwnRoute]).
   bool get _open => ModalRoute.of(context)?.isActive ?? false;
 
   Future<void> _save() async {
@@ -567,18 +569,16 @@ class _PhoneSheetState extends State<_PhoneSheet> {
     if (refusal?.code == 'client_linked') {
       // Linked since it was opened: nothing in the field can be saved now,
       // whichever number it holds.
-      Navigator.of(context).pop(const _PhoneLinked());
+      popOwnRoute(context, const _PhoneLinked());
       return;
     }
-    if (_phone != sent) {
-      // The answer is about a number the field no longer holds: it is not
-      // said about the one it does. A change was made all the same — the
-      // card holds [sent] now.
-      if (refusal == null) _onCard = sent;
-      return;
-    }
+    // The card holds [sent] now, whatever the field does: nothing to ask again.
+    if (refusal == null) _onCard = sent;
+    // The answer is about a number the field no longer holds: it is not said
+    // about the one it does.
+    if (_phone != sent) return;
     if (refusal == null) {
-      Navigator.of(context).pop(const _PhoneUpdated());
+      popOwnRoute(context, const _PhoneUpdated());
       return;
     }
     switch (refusal.code) {
@@ -1230,7 +1230,7 @@ class _TagSheetState extends State<_TagSheet> {
       _busy = false;
       if (!ok) _failure = 'Enregistrement impossible. Réessayez.';
     });
-    if (ok) Navigator.of(context).pop();
+    if (ok) popOwnRoute(context);
   }
 
   @override

@@ -63,18 +63,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   /// happens WITHOUT remounting this screen, so a change triggers a reload.
   SalonId? _loadedForSalon;
 
-  /// Open the switcher, and the post-switch reshape
-  /// (a staff membership in the new salon lands on the staff shell).
-  Future<void> _openSalonPicker() async {
-    final result = await showSalonPicker(context);
-    if (!mounted || result == null) return;
-    final auth = context.read<ProAuthProvider>();
-    if (auth.isStaff) {
-      context.go('/pro/staff');
-    }
-    // Same shell: the Consumer below sees the new activeSalonId and reloads.
-  }
-
   @override
   void initState() {
     super.initState();
@@ -251,7 +239,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
             // account has several salons; « Mes salons » lives on the
             // Profil screen too).
             InkWell(
-              onTap: authProvider.hasMultipleSalons ? _openSalonPicker : null,
+              onTap: authProvider.hasMultipleSalons
+                  ? () => showSalonPicker(context)
+                  : null,
               borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
               child: Row(
                 mainAxisSize: MainAxisSize.min,

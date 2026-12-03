@@ -7,6 +7,7 @@ import '../../../core/forms/field_errors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/text_styles.dart';
+import '../../../core/utils/pop_own_route.dart';
 import '../../../core/utils/salon_id.dart';
 import '../../../core/utils/validators.dart';
 import '../../../models/artist.dart';
@@ -146,7 +147,7 @@ class _ArtistFormScreenState extends State<ArtistFormScreen> {
 
     if (success) {
       AppSnackBar.show(context, 'Employé enregistré', kind: SnackKind.success);
-      Navigator.pop(context);
+      popOwnRoute(context);
     } else {
       AppSnackBar.show(
         context,
@@ -178,7 +179,7 @@ class _ArtistFormScreenState extends State<ArtistFormScreen> {
 
     if (success) {
       AppSnackBar.show(context, 'Employé supprimé', kind: SnackKind.success);
-      Navigator.pop(context);
+      popOwnRoute(context);
     } else {
       AppSnackBar.show(
         context,

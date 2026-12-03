@@ -13,6 +13,7 @@ import '../core/di/dependency_injection.dart';
 import '../core/router/pro_router.dart';
 import '../core/utils/salon_go_live.dart';
 import '../core/utils/salon_id.dart';
+import '../models/api_response.dart';
 import '../models/pro_membership.dart';
 import '../models/pro_sign_up_fields.dart';
 import '../models/provider.dart';
@@ -53,7 +54,16 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
   /// navigation, no question under the next person's name. Salons share
   /// phones, so one person signing in right after another is the normal case
   /// (docs/design/pro-account-scope.md §12).
+  int get account => _account;
   int _account = 0;
+
+  /// Whether someone else came in since [asked] — [account], read before an
+  /// `await`. **What a screen says once the server answered is for the person
+  /// who asked**: signed in, wherever she is; or signed out with nobody after
+  /// her — then she is the one looking at the sign-in, and must not believe
+  /// done what was refused (docs/design/pro-account-scope.md §13.2).
+  bool someoneElseSince(int asked) =>
+      _account != asked && (_provider != null || _account != asked + 1);
 
   // ---- Membership (team access R4b) ----------------------------------------
 
@@ -880,6 +890,7 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
     _probing = false;
     _revokedCheck = null;
     _accepting = false;
+    _deletingAccount = false;
     _sessionEndedNotice = false;
     ProSalonScope.resetAll();
     AccountScope.resetAll();
@@ -1331,6 +1342,43 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
   Future<void> logout() =>
       _logout ??= _signOut().whenComplete(() => _logout = null);
   Future<void>? _logout;
+
+  /// « Supprimer mon compte » is under way: its button says so and is not
+  /// tapped twice — here rather than on « Profil », which may be closed and
+  /// opened again meanwhile. « Déconnexion » stays open all along: a slow
+  /// request holds nobody in.
+  bool get isDeletingAccount => _deletingAccount;
+  bool _deletingAccount = false;
+
+  /// Deletes the signed-in account, then signs it out. The server's answer —
+  /// a refusal leaves the person signed in, for the screen to say why — or
+  /// null when there is nothing to do with it any more: someone else is
+  /// signed in, who asked for nothing and is neither signed out nor spoken to;
+  /// or she had already left, and it is done. Left and REFUSED, she is told:
+  /// her account is still there (docs/design/pro-account-scope.md §13.1).
+  Future<ApiResponse<void>?> deleteAccount() async {
+    if (_provider == null || _deletingAccount) return null;
+    final account = _account;
+    _deletingAccount = true;
+    notifyListeners();
+    try {
+      final answer = await serviceLocator.proService.deleteProviderAccount();
+      if (someoneElseSince(account)) return null;
+      if (!answer.success) return answer;
+      if (account != _account) return null;
+      await logout();
+      return answer;
+    } catch (_) {
+      return someoneElseSince(account)
+          ? null
+          : ApiResponse.error(kGenericErrorMessage);
+    } finally {
+      if (account == _account) {
+        _deletingAccount = false;
+        notifyListeners();
+      }
+    }
+  }
 
   Future<void> _signOut() async {
     _isLoading = true;

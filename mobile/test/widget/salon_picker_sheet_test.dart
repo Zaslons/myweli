@@ -294,6 +294,14 @@ void main() {
       expect(find.text('Mes salons'), findsOneWidget);
       expect(auth.activeSalonId, 'provider1');
       await drain(tester);
+
+      // Chosen again, it is asked again.
+      pro.fault = null;
+      await tester.tap(find.text('Beauté Divine'));
+      await drain(tester);
+      await drain(tester);
+      expect(auth.activeSalonId, 'provider2');
+      expect(find.text('Mes salons'), findsNothing);
     });
   }
 

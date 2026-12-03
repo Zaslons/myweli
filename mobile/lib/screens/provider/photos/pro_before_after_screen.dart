@@ -46,8 +46,13 @@ class _ProBeforeAfterScreenState extends State<ProBeforeAfterScreen> {
       ? showImagePicker(context)
       : showMockImagePicker(context);
 
+  // What a write came to is said wherever the person who asked is by then, and
+  // to nobody else (docs/design/pro-account-scope.md §13.2).
+
   Future<void> _addPair(SalonId providerId, ProBeforeAfterProvider p) async {
     final messenger = ScaffoldMessenger.of(context);
+    final auth = context.read<ProAuthProvider>();
+    final asked = auth.account;
     final before = await _pick();
     if (before == null || !mounted) return;
     final after = await _pick();
@@ -60,7 +65,7 @@ class _ProBeforeAfterScreenState extends State<ProBeforeAfterScreen> {
       afterSource: after,
       caption: caption,
     );
-    if (!ok) {
+    if (!ok && !auth.someoneElseSince(asked)) {
       AppSnackBar.showOn(
         messenger,
         p.error ?? 'Échec de l’envoi',
@@ -91,6 +96,9 @@ class _ProBeforeAfterScreenState extends State<ProBeforeAfterScreen> {
     ProBeforeAfterProvider p,
     int index,
   ) async {
+    // Read before the question, and found again after it: the list can change
+    // under the dialog — see `pro_photos_screen.dart`.
+    final removed = p.pairs[index];
     final confirmed = await showConfirmDialog(
       context,
       title: 'Supprimer cette paire ?',
@@ -99,8 +107,11 @@ class _ProBeforeAfterScreenState extends State<ProBeforeAfterScreen> {
     );
     if (!confirmed || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
-    final removed = p.pairs[index];
-    final ok = await p.removePair(providerId, index);
+    final auth = context.read<ProAuthProvider>();
+    final asked = auth.account;
+    final at = p.pairs.indexOf(removed);
+    final ok = await p.removePair(providerId, at);
+    if (auth.someoneElseSince(asked)) return;
     if (!ok) {
       AppSnackBar.showOn(
         messenger,
@@ -115,9 +126,11 @@ class _ProBeforeAfterScreenState extends State<ProBeforeAfterScreen> {
       kind: SnackKind.success,
       action: SnackAction(
         label: 'Annuler',
+        // The bar outlives this page — see `pro_photos_screen.dart`.
         onPressed: () async {
-          final restored = await p.restorePairAt(providerId, index, removed);
-          if (!restored) {
+          if (auth.someoneElseSince(asked)) return;
+          final restored = await p.restorePairAt(providerId, at, removed);
+          if (!restored && !auth.someoneElseSince(asked)) {
             AppSnackBar.showOn(
               messenger,
               p.error ?? 'Restauration impossible.',
