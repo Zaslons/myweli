@@ -600,7 +600,7 @@ the most commonly half-kept.
 |---|---|
 | **Loading** | Never a blank screen. **Skeleton** if the shape of the result is known (a list, a card) — it reduces perceived latency and prevents layout jump. **Spinner** (`LoadingIndicator`) only when the shape is *not* known, or the wait is < ~300ms. Never both. |
 | **Empty** | `EmptyState` with an icon, a French title, a description that says *why* it's empty, and — wherever an action can fix it — a button. "Aucun résultat" alone is a dead end. |
-| **Error** | A human French message + **a way out**. An error state without one is a crash with better manners. Never show a raw exception, HTTP code or stack trace. **The way out is a retry only when retrying can succeed.** This was written as « a retry control » flatly, and A14 found the flat version wrong twice: a booking past the salon's horizon is not full and not broken, so « Réessayer » invites the user to retry a date that can never be accepted (`mobile-a14-pickers.md` §24, register rows 48 and 76); and a salon that is not published or was suspended will refuse identically for as long as it stays that way (row 82). Both offer a way out that *leads somewhere* instead — the salon's own next bookable day, or another salon — and both are gated on it: `bookingErrorCta` returns `null` for every code whose answer really is « try again here », in `mobile/lib/core/utils/booking_error_cta.dart` and `web/lib/booking/window.ts`, with the two halves pinned against each other. A retry control that cannot succeed is not a way out; it is the dead end with a button on it. |
+| **Error** | A human French message + **a way out**. An error state without one is a crash with better manners. Never show a raw exception, HTTP code or stack trace. **The way out is a retry only when retrying can succeed.** This was written as « a retry control » flatly, and A14 found the flat version wrong twice: a booking past the salon's horizon is not full and not broken, so « Réessayer » invites the user to retry a date that can never be accepted (`mobile-a14-pickers.md` §24, register rows 48 and 76); and a salon that is not published or was suspended will refuse identically for as long as it stays that way (row 82). Both offer a way out that *leads somewhere* instead — the salon's own next bookable day, or another salon — and both are gated on it: `bookingErrorCta` returns `null` for every code whose answer really is « try again here », in `mobile/lib/core/utils/booking_error_cta.dart` and `web/lib/booking/window.ts`, with the two halves pinned against each other. A retry control that cannot succeed is not a way out; it is the dead end with a button on it. **And its page is one the app has** (2026-12-03): the twins share the words and the place, never the path. « Découvrir des salons » is Accueil, `/` on the website and `/home` in the app; the app's was `/` too, so the way out was go_router's « Page Not Found » ([salon-state-and-refusals.md](salon-state-and-refusals.md) §10). `route_literals_test` asks each app's router for every path its code holds, wherever it is written. |
 | **Success** | The content. |
 
 Plus the states that aren't about data: **offline**, **permission-denied**
@@ -614,7 +614,11 @@ signed-out page (`EmptyState`, why, and « Se connecter ») instead of sending
 the person away, and every way into the sign-in goes through `openSignIn`,
 which opens it OVER the current screen, with « Fermer » back to it
 ([consumer-signin-push.md](consumer-signin-push.md) §2.1, §2.5). `returnTo`
-serves only a sign-in with nothing beneath it.
+serves only a sign-in with nothing beneath it. And **a page that does not
+exist**: « Page introuvable » (`MissingPageScreen`), over where the person was,
+in the client app and in MyWeli Pro — never go_router's own page, which is in
+English and lets nothing be opened over it
+([salon-state-and-refusals.md](salon-state-and-refusals.md) §10.5).
 
 ### 12.1 The shared pieces (B9.8, 2026-10-25)
 

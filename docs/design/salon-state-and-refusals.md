@@ -414,7 +414,8 @@ draft of this table minted a phrase that does not exist; the shipped one is in
 `web/components/account/AccountClient.tsx`'s two empty states, pointing at `/`.
 §17 says the product has one way to say a thing, so both surfaces reuse it —
 `bookingErrorCta` on web and in `mobile/lib/core/utils/booking_error_cta.dart`,
-each pinned against the other's label and destination.
+with the same label and the same place: Accueil, which is `/` on the website and
+`/home` in the app (§10).
 
 **The action is deliberately absent from every other refusal.** §12 as amended
 by this slice says the way out must *lead somewhere*: for `slot_unavailable` it
@@ -611,3 +612,152 @@ Each is real, each is separable, none is row 82:
   read; no preview path exists today (`by-slug` already excluded draft). A « see
   how your salon looks before publishing » feature is worth having and is not
   this spec.
+
+## 10. Where « Découvrir des salons » goes (2026-12-03)
+
+### 10.1 What was wrong
+
+The button went to `/`. That is the website's home, copied with the rest of
+`bookingErrorCta` from `web/lib/booking/window.ts`. The client app has no `/`.
+So the way out of a salon that is gone was go_router's own page, in English:
+« Page Not Found », `GoException: no routes for location: /`, and a « Home »
+button that goes to `/`, the same page again. Nothing is left under « Retour »
+after a `go`: the person has to close the app. Since row 82's PR2 (2026-08-03);
+the client app is not public yet.
+
+| where | reached by |
+|---|---|
+| a salon's page, its reviews, the booking, the confirmation | `SalonUnavailableView`, on `not_found` |
+| the slots of a booking, and those of « Reporter » | `SlotPicker`, on the three codes of `bookingErrorCta` |
+| the bar of a refused booking | `BookingConfirmationScreen`, on the same three |
+
+**Why nothing saw it.**
+
+- Two unit tests asked for `'/'` itself: they compared the two twins, and not the
+  app with its own pages.
+- The widget tests that drew the button stopped at `find.text`. Nobody tapped it.
+- A tap might have passed all the same. A test writes its own routes, and 14 test
+  files have a `/` among them: seven of those draw one of these screens.
+- `route_literals_test` read the paths written inside a `push` or a `go`. This
+  call is `context.go(cta.href)`; the path is a constant in another folder.
+
+### 10.2 Accueil, and not the list
+
+The same words, and the same place, as on the website: its `/` is its Accueil,
+and the app's is `/home`. Each candidate was opened on the app's own routes, from
+the page of a salon that is gone:
+
+| | what she has there | « Retour » |
+|---|---|---|
+| `go('/home')` — **kept** | the search, the trades, « À la une », « Près de vous », the tabs | leaves the app, as from Accueil always |
+| `go('/providers')` | the list, and no tab bar, no back arrow: nothing but the list | leaves the app |
+| `push('/providers')` | the list, with its back arrow | the salon that is gone |
+
+« Découvrir » is what Accueil does, and the list is one tap from it. The website
+had already settled that the two are one thing: its 404 page said « Retour à
+l'accueil », and took these words because the place was the same
+(`web/app/not-found.tsx`). It is also the only page this app opens with `go`
+from a tab: the bottom of the stack.
+
+Not changed: Accueil is not read again on the way. A salon that left since the
+last read is still among its cards until it is pulled, as it is after « Retour ».
+
+### 10.3 MyWeli Pro
+
+Pro draws the client's salon page (« Aperçu ») and so holds this button in its
+code, but never shows it. The « Aperçu » reads its salon from `/me/provider`,
+says its own failure with « Réessayer », and opens the client's page only with
+the salon in hand. Held on Pro's own routes, for `not_found`,
+`provider_not_found` and `network`.
+
+### 10.4 The same shape elsewhere
+
+`route_literals_test` reads a path where it is **written** now: a constant, an
+enum, a `switch` arm, a `return`, in every file an app reaches, against that
+app's real routes. Under `lib/services/` a path is the server's, except a
+`route:`. A path that ends with `/` (the prefixes a push may open) must begin a
+page's.
+
+The paths that are in no file of the app are the server's: the routes of its
+notifications. They are read from the three backend files that write them.
+
+Over the four entry points (client, Pro, Pro on Android, console) it found:
+
+- `booking_error_cta.dart · /`, this one;
+- **MyWeli Pro's demo feed.** With the mocks, « Notifications » was the client's
+  list, and each row opened `/bookings`, which Pro does not have. A demo build
+  only: a store build asks the server. Pro has its own rows now, in the words
+  `SalonNotifier` writes.
+
+Everything else resolves. What stays out of its sight is a path put together at
+run time, and a route that a later server sends to an older app: « Page
+introuvable » is for that one (§10.5).
+
+### 10.5 « Page introuvable » (decision 316)
+
+**Asked in #957, answered the same day: « Yes, build it ».** The question: no
+button in either app is known to lead to a missing page any more, and one way is
+left. A notification written by a newer server, opened by a phone that has not
+updated: « Notifications » opens a row's route as it came, and a tapped push
+checks the beginning of it only. The person got go_router's page: English, a
+technical sentence, a « Home » that led back to it.
+
+| | the client app | MyWeli Pro |
+|---|---|---|
+| the bar | « Page introuvable », and « Retour » when a page is beneath | the same |
+| the sentence, the website's | « Cette page n'existe pas (ou plus). » | the same |
+| the button | « Découvrir des salons » → Accueil | « Retour à l'accueil » → each person's own (`proLandingRoute`), the sign-in when nobody is in |
+
+- **It opens over where the person was,** whether she was pushed or sent there,
+  and « Retour » goes back. With nothing beneath, the button is the way out. A
+  second missing page while there changes nothing.
+- **A page like any other,** at `/introuvable` in both routers
+  (`MissingPageScreen`), which go_router's `onException` opens
+  (`core/router/missing_page.dart`). Not its `errorBuilder`: that only redraws
+  go_router's own page, which is alone in the stack and lets nothing be opened
+  over it (§10.8). A notification tapped while there, and the sign-in, open on
+  top.
+- **`openSignIn` lost the case it had for go_router's page:** the two apps have no
+  such page any more. What it does for a sign-in that could not be shown stays.
+- **No four states:** it reads nothing, and it can always be drawn, offline too.
+- **The admin console keeps go_router's page.** It is a website for the team, and
+  the question was about the two apps.
+
+### 10.6 Gates
+
+- `test/widget/discover_salons_test.dart`: the app's own routes and stores, the
+  tap, then Accueil alone in the stack, its tabs and its salons. The four pages,
+  a page with nothing beneath, and for each of the three codes the slots of a
+  booking, those of « Reporter » and the bar. 14 red on `main`, each on « Page
+  Not Found ». And Pro's « Aperçu ».
+- `test/unit/route_literals_test.dart`: §10.4, with a control for each shape it
+  reads and each it leaves out.
+- `booking_error_cta_test.dart` asks for the Accueil tab's own route, not for a
+  string.
+- `test/widget/sign_in_from_a_missing_page_test.dart` (§10.8): the app's own
+  router, stores and root widgets. Red without « Page introuvable », and the last
+  one without `openSignIn`'s own answer.
+- `test/widget/missing_page_test.dart` (§10.5): each app's own router, built as
+  the app builds it. Where it opens and what is beneath, each button for each
+  person, a feed row and a tapped push of a newer server, and a page opened on
+  top. `layout_test.dart` holds it at three widths and twice the text size;
+  three pictures.
+
+### 10.7 Left
+
+- **The deposit sheet has no way out.** A salon that asks for a deposit is booked
+  from the sheet, and refuses there: the sentence, and no « Découvrir des
+  salons » (`deposit_payment_sheet.dart`). §6 gives cells 1 and 2 that action,
+  and the website's funnel shows it. Older than this change, read in the code.
+- Not tried on a phone.
+
+### 10.8 The error page shut the sign-in too
+
+An independent review of another change found it, from that page. The server ends
+the session while she is there; « Votre session a expiré · Se connecter » shows;
+its « Se connecter » drew nothing, and no sign-in could open any more, nor any
+tapped notification, until the app restarted. After a `go` to a page that does
+not exist, go_router draws its error page alone: what is pushed over it is never
+on the screen. The apps have no such page any more (§10.5), and `openSignIn`
+answers for a sign-in that could not be shown, from whatever page it is asked:
+[consumer-signin-push.md](consumer-signin-push.md) §2.1.

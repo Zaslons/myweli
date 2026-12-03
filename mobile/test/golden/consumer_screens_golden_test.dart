@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,6 +7,8 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:myweli/core/auth/open_sign_in.dart';
 import 'package:myweli/core/di/dependency_injection.dart';
+import 'package:myweli/core/router/app_router.dart';
+import 'package:myweli/core/router/pro_router.dart';
 import 'package:myweli/core/utils/app_clock.dart';
 import 'package:myweli/core/utils/salon_id.dart';
 import 'package:myweli/models/api_response.dart';
@@ -19,6 +23,7 @@ import 'package:myweli/screens/appointments/my_bookings_screen.dart';
 import 'package:myweli/screens/auth/login_screen.dart';
 import 'package:myweli/screens/booking/booking_hub_screen.dart';
 import 'package:myweli/screens/home/home_screen.dart';
+import 'package:myweli/screens/missing/missing_page_screen.dart';
 import 'package:myweli/screens/notifications/notifications_screen.dart';
 import 'package:myweli/screens/profile/notification_preferences_screen.dart';
 import 'package:myweli/screens/providers/provider_detail_screen.dart';
@@ -383,7 +388,62 @@ void main() {
       expect(find.text('Impossible d’afficher la suite.'), findsOneWidget);
       await expectGolden(tester, 'consumer_salon_reviews_more_failed');
     });
+
+    // ---- « Page introuvable » (salon-state-and-refusals.md §10.5) ---------
+    //
+    // On each app's own router, opened over the page it starts on: the bar's
+    // arrow and the button are the router's doing.
+
+    for (final (name, build, button) in [
+      ('consumer', AppRouter.build, 'Découvrir des salons'),
+      ('pro', () => ProRouter.build(null), 'Retour à l’accueil'),
+    ]) {
+      testWidgets('« Page introuvable », $name', (tester) async {
+        await _pumpMissingPage(tester, build());
+        expect(find.text(button), findsOneWidget);
+        await expectGolden(tester, '${name}_missing_page');
+      });
+    }
+
+    testWidgets('« Page introuvable » at the floor, at 200% text', (
+      tester,
+    ) async {
+      await _pumpMissingPage(
+        tester,
+        AppRouter.build(),
+        size: const Size(360, 640),
+        scale: 2,
+      );
+      await expectGolden(tester, 'consumer_missing_page_w360_x2');
+    });
   }, skip: kGoldensSkip);
+}
+
+/// The page [router] opens over « À propos » — in both apps, and it reads no
+/// store — for a path it does not have.
+Future<void> _pumpMissingPage(
+  WidgetTester tester,
+  GoRouter router, {
+  Size size = kGoldenPhone,
+  double scale = 1.0,
+}) async {
+  goldenSurface(tester, size: size, scale: scale);
+  addTearDown(router.dispose);
+  router.go('/a-propos');
+  await tester.pumpWidget(
+    MaterialApp.router(
+      debugShowCheckedModeBanner: false,
+      theme: goldenTheme(),
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      supportedLocales: const [Locale('fr', 'FR')],
+      locale: const Locale('fr', 'FR'),
+      routerConfig: router,
+    ),
+  );
+  await tester.pump();
+  unawaited(router.push('/nowhere'));
+  await settleMocks(tester, rounds: 2);
+  expect(find.byType(MissingPageScreen), findsOneWidget);
 }
 
 /// Every consumer screen sits under the same four ChangeNotifiers and a router

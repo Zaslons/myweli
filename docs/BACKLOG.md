@@ -567,6 +567,10 @@ Each question has a recommendation. Answers unblock the item named in brackets.
 314. How long does « Votre session a expiré · Se connecter » stay in the client app, now that a bar with an action leaves by itself (#955)? — ✅ **Answered (2026-12-03): « 10 seconds »,** the recommendation, over « Keep 3 seconds », what its code asked for. It comes without a tap, so it is easily missed ([SYSTEM.md](design/SYSTEM.md) §15).
 315. The client app: the server ended a person's session under the page they were on, and someone else signs in over it. Back to that page, or Accueil? [decision 213, #954] — ✅ **Answered (2026-12-03): « Yes, go to Accueil »**, as recommended: what was still open there (a payment's picture) was shown to them. The same person still comes back to their page ([consumer-account-scope.md](design/consumer-account-scope.md) §13). Not chosen: leave it as is.
 
+**A page that does not exist** — asked on 2026-12-03 in #957.
+
+316. Our own « Page introuvable », in French, in the client app and in MyWeli Pro, instead of go_router's « Page Not Found »? — ✅ **Answered (2026-12-03): « Yes, build it »,** the recommendation, with the website's words ([salon-state-and-refusals.md](design/salon-state-and-refusals.md) §10.5).
+
 ---
 
 ## 3. The batches

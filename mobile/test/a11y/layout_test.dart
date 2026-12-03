@@ -28,6 +28,7 @@ import 'package:myweli/screens/auth/otp_verify_screen.dart';
 import 'package:myweli/screens/booking/booking_confirmation_screen.dart';
 import 'package:myweli/screens/booking/booking_hub_screen.dart';
 import 'package:myweli/screens/home/home_screen.dart';
+import 'package:myweli/screens/missing/missing_page_screen.dart';
 import 'package:myweli/screens/notifications/notifications_screen.dart';
 import 'package:myweli/screens/provider/appointments/appointment_calendar_view.dart';
 import 'package:myweli/screens/provider/appointments/appointment_list_screen.dart';
@@ -877,6 +878,30 @@ void main() {
         expectAppBarTitleWhole(tester, at: 'reviews at $at');
         expect(tester.takeException(), isNull, reason: 'A: $at');
       });
+
+      // ---- « Page introuvable », the client's and Pro's ------------------
+      //
+      // salon-state-and-refusals.md §10.5: the two buttons the two routers
+      // give it.
+      for (final button in ['Découvrir des salons', 'Retour à l’accueil']) {
+        testWidgets('« Page introuvable · $button » fits $at', (tester) async {
+          await pumpPushedAtWidth(
+            tester,
+            width: width,
+            scale: scale,
+            // pushed the way the product enters it — `openMissingPage`.
+            subject: MissingPageScreen(actionText: button, onAction: () {}),
+          );
+          final context = '« Page introuvable · $button » at $at';
+          expect(find.text(button), findsOneWidget);
+          expectNoUndeclaredTruncation(tester, context: context);
+          expectNoLegibilityCrush(tester, context: context);
+          expectNoVerticalClip(tester, context: context);
+          expectNoGluedTokenBreaks(tester, context: context);
+          expectAppBarTitleWhole(tester, at: context);
+          expect(tester.takeException(), isNull, reason: 'A: $at');
+        });
+      }
 
       // ---- the pro reviews ----------------------------------------------
       //
