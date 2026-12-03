@@ -380,10 +380,9 @@ void _scan(
           if (out.hasMatch(e.value)) e.key: out.allMatches(e.value).length,
       };
       expect(calls, {
-        'lib/core/utils/external_link.dart': 4, // the helpers themselves
+        'lib/core/utils/external_link.dart': 5, // the helpers themselves
         'lib/core/utils/helpers.dart': 2, // map apps
         'lib/screens/profile/about_screen.dart': 4, // the four legal pages
-        'lib/screens/provider/clients/client_detail_screen.dart': 1, // wa.me
         'lib/screens/provider/profile/pro_profile_screen.dart': 1, // support
         'lib/screens/providers/provider_detail_screen.dart': 1, // wa.me
         'lib/screens/update/update_required_app.dart': 1, // the store
@@ -407,7 +406,6 @@ void _scan(
       expect(importers, [
         'lib/core/utils/external_link.dart',
         'lib/core/utils/helpers.dart',
-        'lib/screens/provider/clients/client_detail_screen.dart',
         'lib/screens/providers/provider_detail_screen.dart',
       ]);
     });

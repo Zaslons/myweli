@@ -18,6 +18,7 @@ import 'package:myweli/providers/pro_appointment_provider.dart';
 import 'package:myweli/providers/pro_auth_provider.dart';
 import 'package:myweli/providers/pro_availability_provider.dart';
 import 'package:myweli/providers/pro_dashboard_provider.dart';
+import 'package:myweli/providers/pro_journal_provider.dart';
 import 'package:myweli/providers/pro_revenue_provider.dart';
 import 'package:myweli/providers/pro_reviews_provider.dart';
 import 'package:myweli/providers/pro_service_provider.dart';
@@ -32,6 +33,7 @@ import 'package:myweli/screens/missing/missing_page_screen.dart';
 import 'package:myweli/screens/notifications/notifications_screen.dart';
 import 'package:myweli/screens/provider/appointments/appointment_calendar_view.dart';
 import 'package:myweli/screens/provider/appointments/appointment_list_screen.dart';
+import 'package:myweli/screens/provider/appointments/pro_appointment_detail_screen.dart';
 import 'package:myweli/screens/provider/appointments/pro_manual_booking_screen.dart';
 import 'package:myweli/screens/provider/availability/availability_screen.dart';
 import 'package:myweli/screens/provider/dashboard/dashboard_screen.dart';
@@ -1199,6 +1201,45 @@ void main() {
         expectNoVerticalClip(tester, context: 'notifications at $at');
         expectNoGluedTokenBreaks(tester, context: 'notifications at $at');
         expectAppBarTitleWhole(tester, at: 'notifications at $at');
+        expect(tester.takeException(), isNull, reason: 'A: $at');
+      });
+
+      // ---- a booking in MyWeli Pro, with its client's number -------------
+      //
+      // Never measured before it carried one (client-phone-for-salon.md §3.5).
+      // `appointment1` is an app client's booking: the mock reads the number
+      // from their account, as the server does.
+      testWidgets('a pro booking, with its client’s number, fits $at', (
+        tester,
+      ) async {
+        final auth = await signInPro(tester);
+        await pumpPushedAtWidth(
+          tester,
+          width: width,
+          scale: scale,
+          providers: [
+            ChangeNotifierProvider<ProAuthProvider>.value(value: auth),
+            ChangeNotifierProvider(create: (_) => ProAppointmentProvider()),
+            ChangeNotifierProvider(create: (_) => ProJournalProvider()),
+          ],
+          // pushed the way the product enters it — pro_journal_screen.dart:330.
+          subject: const ProAppointmentDetailScreen(
+            appointmentId: 'appointment1',
+          ),
+        );
+        expect(
+          find.text('Donné par le client, non vérifié'),
+          findsOneWidget,
+          reason: 'C: the number is the subject, and only the read brings it',
+        );
+        for (final label in ['Appeler', 'WhatsApp']) {
+          expectNoMidWordBreak(tester, label, 'a pro booking at $at');
+        }
+        expectNoUndeclaredTruncation(tester, context: 'a pro booking at $at');
+        expectNoLegibilityCrush(tester, context: 'a pro booking at $at');
+        expectNoVerticalClip(tester, context: 'a pro booking at $at');
+        expectNoGluedTokenBreaks(tester, context: 'a pro booking at $at');
+        expectAppBarTitleWhole(tester, at: 'a pro booking at $at');
         expect(tester.takeException(), isNull, reason: 'A: $at');
       });
 

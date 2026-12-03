@@ -380,6 +380,20 @@ void main() {
     });
   });
 
+  // « Rendez-vous » puts a booking that joins it in the server's order
+  // (client-phone-for-salon.md §17.2).
+  test('the salon\'s bookings come the latest first', () async {
+    await signIn('jean@salon-excellence.test');
+    final r = await MockProService().getProviderAppointments(
+      SalonId('provider1'),
+    );
+    final dates = [for (final a in r.data!) a.appointmentDate];
+    expect(dates.toSet().length, greaterThan(1), reason: 'the scenario');
+    for (var i = 1; i < dates.length; i++) {
+      expect(dates[i].isAfter(dates[i - 1]), isFalse);
+    }
+  });
+
   group('one store: what the Pro writes is what the client reads', () {
     test('a service written shows on the salon, and the reset restores the '
         'seed', () async {

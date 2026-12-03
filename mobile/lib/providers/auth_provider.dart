@@ -451,6 +451,24 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  /// The account as the server has it now, for a screen about to show it back
+  /// (« Confirmer », decision 319). **Quiet:** a failure leaves what the phone
+  /// has and says nothing, and no button elsewhere is busy for it. An answer for
+  /// an account that has changed meanwhile is nobody's.
+  Future<void> refreshUser() async {
+    if (_user == null) return;
+    final account = _account;
+    try {
+      final response = await _authService.refreshCurrentUser();
+      final user = response.data;
+      if (!response.success || user == null || account != _account) return;
+      _setUser(user);
+      notifyListeners();
+    } catch (_) {
+      // What the phone has is what it shows.
+    }
+  }
+
   Future<bool> updateUser({
     String? name,
     String? avatarUrl,

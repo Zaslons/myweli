@@ -1,0 +1,15 @@
+- 🟡 **MyWeli Pro et MyWeli : le numéro du client sur son rendez-vous, et sur « Confirmer » (2026-12-03 — BACKLOG B0.10, décisions 297 et 317 à 321 ; FR-PAY-005).** Branche `feat/apps-client-phone`, depuis `main` `bca64078`, sur le « Merge, then the apps » du propriétaire. Spec : [client-phone-for-salon.md](../../design/client-phone-for-salon.md) §17. La fusion redéploie myweli.com ; les apps le reçoivent avec leurs prochaines versions.
+  - **MyWeli Pro, la page d’un rendez-vous :**
+    - un bloc « Téléphone » avec « Appeler » et « WhatsApp », pour un client de l’app comme pour un client de passage, et la ligne « Donné par le client, non vérifié » quand rien ne l’a prouvé ;
+    - la page lit le seul rendez-vous, plus toute la liste du salon. Ouverte depuis la liste ou « Ma journée », elle s’affiche tout de suite, et le numéro arrive ensuite ;
+    - quand la lecture échoue, elle le dit, avec « Réessayer ». Elle inventait un rendez-vous, « Client », « En attente », avec « Accepter » et « Rejeter ».
+  - **MyWeli, « Confirmer » :** la cliente voit le numéro que le salon aura, avec « Modifier ». Sans numéro, la page en demande un, et « Confirmer » comme « Payer l’acompte » répondent par cette demande au lieu de réserver. La page relit le compte à l’ouverture : un numéro changé sur le site y est.
+  - **Le site :** la relecture de la liste, gardée le temps de la mise en production du serveur, est retirée.
+  - **Corrigé au passage, dans MyWeli Pro :**
+    - ouvrir un rendez-vous depuis « En attente » remplissait cet onglet de tous les rendez-vous ;
+    - un rendez-vous accepté ou refusé restait dans « En attente » jusqu’à la prochaine lecture ;
+    - créer un rendez-vous retournait la liste, le plus ancien en premier ;
+    - le « WhatsApp » de la fiche client ne disait rien quand rien ne s’ouvrait.
+  - **Deux relectures indépendantes** avant la PR ont trouvé onze défauts, dont un plantage sur la capture d’un acompte. Tous corrigés (spec §17.5).
+  - **Trouvé, pas corrigé ici :** sur cette page, un « Accepter » refusé par le serveur ne dit rien.
+  - **Pas vu sur un vrai téléphone :** l’appel, WhatsApp, VoiceOver et TalkBack attendent les prochaines versions.

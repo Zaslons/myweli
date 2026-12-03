@@ -15,9 +15,7 @@ import type { ProAppointment } from '../lib/pro/today';
 /// client who booked, on the booking its salon opens.
 ///
 /// The page used to read the salon's WHOLE list to show one row, and no list
-/// carries the number: it reads the one booking now. Until the server's deploy
-/// the API refuses that read to every salon (§12), so a 403 falls back to the
-/// list, and the page is the one it was.
+/// carries the number: it reads the one booking, and nothing else.
 
 const NUMBER = '+2250700000101';
 const READ = '+225 07 00 00 01 01';
@@ -53,16 +51,14 @@ const one = (over: Partial<ProAppointment> = {}): Answer => ({
   status: 200,
   body: { ...BOOKING, providerId: 'p1', ...over },
 });
-const listOf = (...items: ProAppointment[]): Answer => ({ status: 200, body: { items } });
-const REFUSED: Answer = { status: 403, body: { error: 'forbidden' } };
 
 /// Every request but `/me`, in order.
 const asked: string[] = [];
 
 /// `booking`: what each successive read of the booking answers (the last
-/// repeats). The list is a 500 unless given, so a page that asks for it when it
-/// should not fails.
-function mockFetch(booking: Answer[], list: Answer = { status: 500 }) {
+/// repeats). The list would give it without its number: a page that asks for it
+/// shows the booking, and [asked] says so.
+function mockFetch(booking: Answer[]) {
   asked.length = 0;
   let reads = 0;
   const answer = (a: Answer) => {
@@ -79,14 +75,13 @@ function mockFetch(booking: Answer[], list: Answer = { status: 500 }) {
       if (u === '/api/pro/appointments/a1') {
         return answer(booking[Math.min(reads++, booking.length - 1)]);
       }
-      if (u === '/api/pro/appointments') return answer(list);
+      if (u === '/api/pro/appointments') return answer({ status: 200, body: { items: [BOOKING] } });
       return new Response('{}', { status: 404 });
     }),
   );
 }
 
 const ONE_READ = 'GET /api/pro/appointments/a1';
-const LIST_READ = 'GET /api/pro/appointments';
 
 afterEach(() => {
   cleanup();
@@ -158,42 +153,22 @@ describe('the booking page — the client’s number', () => {
   });
 });
 
-describe('the booking page — before the server’s deploy, a 403 reads the list (§12)', () => {
-  it('an app client’s booking shows as it did, without a number', async () => {
-    mockFetch([REFUSED], listOf({ ...BOOKING, id: 'other', clientDisplayName: 'Koffi' }, BOOKING));
-    await open();
-    expect(screen.getByText('Aminata')).toBeInTheDocument();
-    expect(phoneBlock()).toBeNull();
-    expect(asked).toEqual([ONE_READ, LIST_READ]);
-  });
-
-  it('a walk-in’s keeps its number', async () => {
-    mockFetch([REFUSED], listOf({ ...BOOKING, clientPhone: NUMBER }));
-    await open();
-    expect(within(phoneBlock()!).getByText(READ)).toBeInTheDocument();
-  });
-
-  it('a booking of no salon of theirs: « introuvable »', async () => {
-    mockFetch([REFUSED], listOf({ ...BOOKING, id: 'other' }));
-    render(<ProAppointmentDetailClient id="a1" />);
-    expect(await screen.findByText('Rendez-vous introuvable.')).toBeInTheDocument();
-  });
-
-  it('a list that fails is a failure, never « introuvable »', async () => {
-    mockFetch([REFUSED], 'throw');
-    render(<ProAppointmentDetailClient id="a1" />);
-    expect(await screen.findByText(NO_CONNECTION_MESSAGE)).toBeInTheDocument();
-    expect(screen.queryByText('Rendez-vous introuvable.')).toBeNull();
-  });
-});
-
 describe('the booking page — any other answer is its own state, with no list', () => {
-  it('404: « introuvable »', async () => {
-    mockFetch([{ status: 404, body: { error: 'not_found' } }]);
-    render(<ProAppointmentDetailClient id="a1" />);
-    expect(await screen.findByText('Rendez-vous introuvable.')).toBeInTheDocument();
-    expect(asked).toEqual([ONE_READ]);
-  });
+  // Until the server's deploy of 2026-12-03 a 403 was every salon's answer, and
+  // was asked again of the list. Now it is another salon's booking, or a
+  // colleague's: the same state as an unknown id, and nothing more is asked.
+  for (const [status, error] of [
+    [404, 'not_found'],
+    [403, 'forbidden'],
+  ] as const) {
+    it(`${status}: « introuvable »`, async () => {
+      mockFetch([{ status, body: { error } }]);
+      render(<ProAppointmentDetailClient id="a1" />);
+      expect(await screen.findByText('Rendez-vous introuvable.')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull();
+      expect(asked).toEqual([ONE_READ]);
+    });
+  }
 
   it('401: the sign-in', async () => {
     mockFetch([{ status: 401, body: { error: 'unauthorized' } }]);

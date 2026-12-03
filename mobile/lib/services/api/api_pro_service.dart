@@ -142,6 +142,26 @@ class ApiProService implements ProServiceInterface {
   }
 
   @override
+  Future<ApiResponse<Appointment>> getAppointment(String appointmentId) async {
+    if (await _authed.accessToken() == null) {
+      return ApiResponse.error('Non connecté');
+    }
+    // The open salon only narrows here: another one's booking is a 403.
+    final uri = await _salonScopedUri(
+      '/appointments/${Uri.encodeComponent(appointmentId)}',
+    );
+    final res = await _authed.send(
+      (token) => _client.get(uri, headers: _bearer(token)),
+    );
+    if (res == null) return networkError();
+    if (res.statusCode != 200) return _refused(res);
+    return readOrUnreadable(
+      res,
+      (json) => Appointment.fromJson(json as Map<String, dynamic>),
+    );
+  }
+
+  @override
   Future<ApiResponse<bool>> acceptAppointment(String appointmentId) =>
       _transition(appointmentId, 'accept', 'Rendez-vous confirmé');
 

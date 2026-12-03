@@ -30,6 +30,7 @@ import '../a11y/_a11y.dart';
 import '../a11y/_fixtures.dart' show kLargeAmount;
 import '../support/fonts.dart';
 import '../support/pump_app.dart';
+import '../support/url_launcher.dart';
 
 /// Toggleable mock: the educational empty state needs a salon with no
 /// clients, the rest uses the seeded base.
@@ -623,6 +624,32 @@ void main() {
       expect(find.text('+225 07 00 00 00 01'), findsOneWidget);
       expect(find.text('+2250700000001'), findsNothing);
     });
+
+    // « WhatsApp » opened it without looking at the answer: on a phone with
+    // nothing to open it, the tap did nothing, without a word
+    // (docs/design/client-phone-for-salon.md §3.5).
+    testWidgets(
+      '« Appeler » and « WhatsApp » use the stored number, and say so '
+      'when nothing opens',
+      (tester) async {
+        await tester.pumpWidget(app(initial: '/pro/clients/sc1'));
+        await settle(tester);
+        final opened = stubUrlLauncher();
+        await tester.tap(find.byTooltip('Appeler'));
+        await tester.tap(find.byTooltip('WhatsApp'));
+        await tester.pump();
+        expect(opened, [
+          'launch tel:+2250700000001',
+          'launch https://wa.me/2250700000001',
+        ]);
+        stubUrlLauncher(opens: false);
+        await tester.tap(find.byTooltip('WhatsApp'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('Impossible d’ouvrir l’application.'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 8));
+      },
+    );
 
     // docs/design/amounts-that-fit.md §11 Q3 (owner: yes) — a phone number
     // never wraps: when it does not fit beside « Appeler » and « WhatsApp »,

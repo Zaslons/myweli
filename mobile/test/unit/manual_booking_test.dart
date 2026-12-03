@@ -131,6 +131,7 @@ void main() {
       AppointmentStatus? status,
       DateTime? from,
       DateTime? to,
+      List<Appointment> holding = const [],
     }) async {
       when(
         () => service.getProviderAppointments(
@@ -139,7 +140,7 @@ void main() {
           startDate: any(named: 'startDate'),
           endDate: any(named: 'endDate'),
         ),
-      ).thenAnswer((_) async => ApiResponse.success(<Appointment>[]));
+      ).thenAnswer((_) async => ApiResponse.success([...holding]));
       when(
         () => service.createManualBooking(
           providerId: any(named: 'providerId'),
@@ -174,6 +175,28 @@ void main() {
       final p = await loadedThenCreated();
       expect(p.appointments.single.id, 'm1');
     });
+
+    // It used to turn the whole list over, the oldest first, until the next load.
+    test(
+      'it takes its place in the server’s order, the latest first',
+      () async {
+        final p = await loadedThenCreated(
+          holding: [
+            for (final (id, day) in [('late', 3), ('next', 2), ('early', 30)])
+              created().copyWith(
+                id: id,
+                appointmentDate: DateTime.utc(2026, day == 30 ? 6 : 7, day, 10),
+              ),
+          ],
+        );
+        expect(p.appointments.map((a) => a.id), [
+          'late',
+          'next',
+          'm1',
+          'early',
+        ]);
+      },
+    );
 
     test('« En attente »: a « Confirmé » booking does NOT join', () async {
       final p = await loadedThenCreated(status: AppointmentStatus.pending);

@@ -121,6 +121,88 @@ ApiProService _service(MockClient client, {String? refresh = 'r1'}) {
 }
 
 void main() {
+  // The one read that carries a client's own number
+  // (docs/design/client-phone-for-salon.md §3.1).
+  group('getAppointment', () {
+    test(
+      'GETs that booking for the open salon, and reads its contact',
+      () async {
+        final store = InMemorySessionStore();
+        await store.save(
+          jsonEncode({
+            'token': 'tok',
+            'refreshToken': 'r1',
+            'provider': {
+              'id': 'acc1',
+              'phoneNumber': '',
+              'businessName': 'Salon',
+              'businessType': 'salon',
+              'createdAt': '2026-01-01T00:00:00.000Z',
+            },
+            'selectedSalonId': 'provider2',
+          }),
+        );
+        final service = ApiProService(
+          baseUrl: 'http://x',
+          providerSessionStore: store,
+          client: MockClient((req) async {
+            expect(req.method, 'GET');
+            expect(req.url.path, '/appointments/a1');
+            expect(req.url.queryParameters, {'salonId': 'provider2'});
+            expect(
+              req.headers['Authorization'] ?? req.headers['authorization'],
+              'Bearer tok',
+            );
+            return http.Response(
+              jsonEncode({
+                ..._apptJson(),
+                'clientContact': {'phone': '+2250700000101', 'verified': false},
+              }),
+              200,
+            );
+          }),
+        );
+        final r = await service.getAppointment('a1');
+        expect(r.success, isTrue, reason: r.error);
+        expect(
+          r.data!.clientContact,
+          const ClientContact(phone: '+2250700000101', verified: false),
+        );
+      },
+    );
+
+    test('an id stays in its place in the path', () async {
+      final service = _service(
+        MockClient((req) async {
+          expect(req.url.toString(), 'http://x/appointments/..%2Fme');
+          return http.Response(jsonEncode({'error': 'not_found'}), 404);
+        }),
+      );
+      expect((await service.getAppointment('../me')).code, 'not_found');
+    });
+
+    test('a refusal keeps its code; a page or a cut body is « unreadable »; no '
+        'answer is « network »', () async {
+      for (final (res, code) in [
+        (http.Response(jsonEncode({'error': 'forbidden'}), 403), 'forbidden'),
+        (http.Response(jsonEncode({'error': 'not_found'}), 404), 'not_found'),
+        (http.Response('<html>', 200), 'unreadable'),
+        (http.Response('{}', 200), 'unreadable'),
+        (http.Response('[]', 200), 'unreadable'),
+      ]) {
+        final r = await _service(
+          MockClient((_) async => res),
+        ).getAppointment('a1');
+        expect((r.success, r.code), (false, code), reason: res.body);
+        expect(r.data, isNull);
+      }
+      final cut = await _service(
+        MockClient((_) async => throw http.ClientException('offline')),
+      ).getAppointment('a1');
+      expect(cut.code, 'network');
+    });
+  });
+
   test(
     'getProviderAppointments GETs /appointments with bearer + status',
     () async {
