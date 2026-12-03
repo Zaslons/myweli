@@ -164,7 +164,8 @@ review: a grace exchange that moves `rotated_at`; a family `DELETE` run once).
   rotated rows (they accumulate forever today); a ban revokes the user's
   families and refresh checks `users.status` / `admins.status`; a logout
   endpoint that revokes the family (BACKEND.md §3.1 promises one); an alert on
-  `outcome=reused`.
+  `outcome=reused`. **The first three shipped as F3 on 2026-12-02**
+  ([backend-session-end.md](backend-session-end.md)); the alert is still open.
 
 ## 10. As built (2026-10-12)
 

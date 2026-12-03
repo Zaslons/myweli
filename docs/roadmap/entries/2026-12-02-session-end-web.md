@@ -1,4 +1,4 @@
-- 🟡 **Site, F3 : « Se déconnecter » termine la session sur le serveur (sécurité · 2026-12-02 — BACKLOG B0.10, décisions 306 à 313).** Branche `feat/f3-web-logout`, depuis `main` `54e860f5`. Spec : [backend-session-end.md](../../design/backend-session-end.md) §15. La fusion redéploie myweli.com.
+- 🟢 **Site, F3 : « Se déconnecter » termine la session sur le serveur (sécurité · 2026-12-02 — BACKLOG B0.10, décisions 306 à 313).** Branche `feat/f3-web-logout`, depuis `main` `54e860f5`. Spec : [backend-session-end.md](../../design/backend-session-end.md) §15. La fusion redéploie myweli.com.
   - **Ce qui n’allait pas :** le bouton effaçait les cookies sans prévenir le serveur, donc une copie du jeton restait valable. Une session refusée par le serveur laissait ses cookies, renvoyés à chaque appel pendant trente jours. Et un formulaire posté depuis un autre site pouvait déconnecter quelqu’un.
   - **Ce que fait la PR,** pour les clients et pour MyWeli Pro :
     - la déconnexion envoie d’abord le jeton au serveur (5 secondes au plus, sans bloquer la déconnexion), puis efface les cookies ;
@@ -7,4 +7,5 @@
   - **Trouvé en chemin et corrigé :** « Voir la capture » d’un acompte perdait les jetons renouvelés à ce moment-là, ce qui déconnectait le client au clic suivant, passé trente secondes.
   - **Vérifié :** 118 tests sur les routes et 12 dans un vrai navigateur, dont une page piège sur une autre origine du même site et une sur un autre site. Sur le code de `main`, les 12 échouent. 43 mutations sur 43 rouges, et 7 sur 7 dans le navigateur.
   - **Relue par un regard indépendant** chargé de la réfuter : aucun bloquant. Une vraie erreur corrigée : quand le serveur était trop occupé, le formulaire de réservation redemandait aussitôt, puis affichait « Pas de connexion » à quelqu’un qui en avait une. Il reste une course rare, écrite dans la spec (§15.4) : une requête en train de renouveler la session pendant la déconnexion peut remettre les cookies.
-  - Rien n’est fusionné. Ensuite, chacun sur le mot du propriétaire : les deux apps et la console d’administration.
+  - **Fusionné** (#949, `c958f162`, 2026-12-02 11:24 UTC) sur le « Yes, merge #949 » du propriétaire : l’arbre fusionné est celui de la tête testée, aucune ligne d’attribution.
+  - **En ligne sur myweli.com depuis 11:27 UTC, et relu :** une demande du site même répond, celle d’un autre site est refusée et ne touche pas aux cookies. Pas encore vu : la déconnexion d’une vraie personne sur le site.

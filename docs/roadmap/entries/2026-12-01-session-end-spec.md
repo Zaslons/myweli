@@ -1,4 +1,4 @@
-- 🟡 **Serveur, F3 : une session se termine — la spec, avant tout code (sécurité · 2026-12-01 — BACKLOG B0.10, décision 305).** Branche `docs/f3-session-end-spec`, depuis `main` `38269fe9`. Spec : [backend-session-end.md](../../design/backend-session-end.md).
+- 🟢 **Serveur, F3 : une session se termine — la spec, avant tout code (sécurité · 2026-12-01 — BACKLOG B0.10, décision 305).** Branche `docs/f3-session-end-spec`, depuis `main` `38269fe9`. Spec : [backend-session-end.md](../../design/backend-session-end.md).
   - **Pourquoi :** aujourd’hui, une session MyWeli ne se termine jamais, sauf à la suppression du compte :
     - les jetons de session n’expirent pas, et les anciens ne sont jamais effacés ;
     - « Déconnexion » vide le téléphone ou les cookies, mais ne prévient pas le serveur : un jeton copié avant reste valable ;
@@ -17,4 +17,4 @@
     - la déconnexion hors de la limite par adresse IP ;
     - la purge dès la première nuit ;
     - le serveur d’abord.
-  - Rien n’est construit. Ensuite, chacun sur le mot du propriétaire : la fusion de cette spec, le comptage en lecture seule (qui s’arrête si un compte ne peut se reconnecter que par téléphone), la PR du serveur et son déploiement, puis le site, les apps et la console.
+  - **Fusionnée** (#947, `27d57033`, 2026-12-01 21:26 UTC) sur le « Yes, merge #947 » du propriétaire : l’arbre fusionné est celui de la tête testée, aucune ligne d’attribution. Tout ce qu’elle prévoit est construit depuis, sauf la lecture des apps sur un vrai téléphone, avec les prochaines versions.

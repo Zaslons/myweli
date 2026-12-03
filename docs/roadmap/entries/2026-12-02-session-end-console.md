@@ -1,4 +1,4 @@
-- 🟡 **Console d’administration, F3 : « Déconnexion » termine la session sur le serveur, et une session finie ramène à la connexion (sécurité · 2026-12-02 — BACKLOG B0.10, décisions 306 à 313).** Branche `feat/f3-console-logout`, depuis `main` `c86ee454`. Spec : [backend-session-end.md](../../design/backend-session-end.md) §17. En ligne seulement au prochain déploiement de la console, sur le mot du propriétaire.
+- 🟢 **Console d’administration, F3 : « Déconnexion » termine la session sur le serveur, et une session finie ramène à la connexion (sécurité · 2026-12-02 — BACKLOG B0.10, décisions 306 à 313).** Branche `feat/f3-console-logout`, depuis `main` `c86ee454`. Spec : [backend-session-end.md](../../design/backend-session-end.md) §17. En ligne seulement au prochain déploiement de la console, sur le mot du propriétaire.
   - **Ce qui n’allait pas :** la déconnexion effaçait le navigateur sans prévenir le serveur. Une session finie (15 à 30 minutes sans rien faire, 12 heures, ou fermée dans un autre onglet) laissait la console ouverte, où chaque action répondait « Session expirée ou hors ligne », sans rien qui ramène à la connexion. Et une déconnexion faite pendant un renouvellement pouvait être annulée : le navigateur écrivait la session juste après l’avoir effacée.
   - **Ce que fait la PR :**
     - « Déconnexion » prévient d’abord le serveur (5 secondes au plus) et montre qu’elle travaille ;
@@ -9,4 +9,6 @@
     - le stockage du navigateur fait une opération à la fois, dans l’ordre.
   - **Relue par un regard indépendant** chargé de la réfuter : aucun bloquant. Corrigé : après la connexion, une demande ouverte depuis la liste ramenait à la liste.
   - **Vérifié :** 41 mutations sur 41 rouges, et la console compilée comme pour la production, conduite dans Chromium. Sans le correctif du stockage, la session déconnectée y revient bel et bien.
-  - Rien n’est fusionné ni déployé. C’est la dernière pièce de F3.
+  - **Fusionné** (#951, `180eac6f`, 2026-12-02 21:47 UTC) sur le « Yes, merge both » du propriétaire, après #952 : l’arbre fusionné est celui de la tête testée, aucune ligne d’attribution. C’est la dernière pièce de F3.
+  - **En ligne depuis le 2026-12-02 22:54 UTC** (déploiement Cloudflare `29d3dbd7` ; retour arrière : `3749e1e1`), sur « Yes, deploy it » puis « Yes, approve it ».
+  - **Lu avec le propriétaire** (spec §18.1) : sa session d’avant, refusée car expirée, l’a ramené à la connexion ; sa « Déconnexion » de 23:23 UTC a terminé la session sur le serveur et figure au Journal.
