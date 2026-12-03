@@ -858,7 +858,7 @@ export interface paths {
                 };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
-                /** @description `forbidden` (not a consumer token) · `account_suspended` · `demo_account_locked` (T90: the store-review account keeps its address, and that address is nobody else's to ask for) */
+                /** @description `forbidden` (not a consumer token) · `account_suspended` · `demo_account_locked` (T90: the store-review account keeps its address) */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -933,7 +933,7 @@ export interface paths {
                 };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
-                /** @description `forbidden` (not a consumer token) · `account_suspended` · `demo_account_locked` (T90: the store-review account keeps its address, and that address is nobody else's to ask for) */
+                /** @description `forbidden` (not a consumer token) · `account_suspended` · `demo_account_locked` (T90: the store-review account keeps its address) */
                 403: {
                     headers: {
                         [name: string]: unknown;

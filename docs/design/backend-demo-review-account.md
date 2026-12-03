@@ -388,8 +388,12 @@ from the code.
    would otherwise impose ([app-store-forms.md](app-store-forms.md) §13
    point 3).
 4. Paste the credentials into both consoles' review forms.
-5. After store approval, the code MAY be rotated or unset between review
-   cycles; the account data stays.
+5. ~~After store approval, the code MAY be rotated or unset between review
+   cycles; the account data stays.~~ **Corrected 2026-12-03:** the code stays
+   set. Google asks for sign-in details that work at all times, and re-reviews
+   apps on its own calendar
+   ([client-review-account.md](client-review-account.md) §1.1, §6). Unset it
+   only to close an abused account.
 
 **Ops note:** ~~the trial expires after 90 days … a periodic admin `markPaid`
 keeps the demo clean~~ — superseded by §6.2: the weekly reset extends the

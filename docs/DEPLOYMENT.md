@@ -148,7 +148,9 @@ apps); what's left is console work. Specs:
    place-change summaries that are due (`placeChangeSummaries` in its answer;
    [design/salon-go-live-approval.md](design/salon-go-live-approval.md) §5.1)
    — no job of its own. They run even when the reminders fail (the tick still
-   fails). If the job stops, a salon's next save sends its summary once it is
+   fails). So does the step that cancels what the client app's review account
+   left at real salons (`demoClientBookingsCancelled`, T90;
+   [design/client-review-account.md](design/client-review-account.md) §5.6). If the job stops, a salon's next save sends its summary once it is
    30 minutes overdue (`place_notice … outcome=summary_overdue` in the log);
    a salon that saves nothing more waits for the job. **No alert watches the
    summaries yet** (`step=place_change_summaries outcome=failed`,

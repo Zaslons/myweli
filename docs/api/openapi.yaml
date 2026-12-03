@@ -729,7 +729,7 @@ paths:
           description: >-
             `forbidden` (not a consumer token) · `account_suspended` ·
             `demo_account_locked` (T90: the store-review account keeps its
-            address, and that address is nobody else's to ask for)
+            address)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -788,7 +788,7 @@ paths:
           description: >-
             `forbidden` (not a consumer token) · `account_suspended` ·
             `demo_account_locked` (T90: the store-review account keeps its
-            address, and that address is nobody else's to ask for)
+            address)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
