@@ -10,6 +10,6 @@
     - un rendez-vous accepté ou refusé restait dans « En attente » jusqu’à la prochaine lecture ;
     - créer un rendez-vous retournait la liste, le plus ancien en premier ;
     - le « WhatsApp » de la fiche client ne disait rien quand rien ne s’ouvrait.
-  - **Une relecture indépendante** a trouvé sept défauts avant la PR, dont un plantage sur la capture d’un acompte. Tous corrigés (spec §17.5).
+  - **Deux relectures indépendantes** avant la PR ont trouvé onze défauts, dont un plantage sur la capture d’un acompte. Tous corrigés (spec §17.5).
   - **Trouvé, pas corrigé ici :** sur cette page, un « Accepter » refusé par le serveur ne dit rien.
   - **Pas vu sur un vrai téléphone :** l’appel, WhatsApp, VoiceOver et TalkBack attendent les prochaines versions.

@@ -562,7 +562,8 @@ On the owner's « Merge, then the apps ». Branch `feat/apps-client-phone`, from
 - **« Payer l'acompte »** refuses without a number too, before the payment opens. §3.5 named « Confirmer » only.
 - **« Confirmer » reads the account again** (`GET /me`), when it opens and when it is pressed with no number. The phone keeps
   what its last sign-in or edit answered, so it showed a number the website had since changed, or asked for one it had. A
-  read that fails leaves what the phone has.
+  read that fails leaves what the phone has. If she leaves during the second read, nothing is booked and she is told
+  « Votre réservation n’a pas été envoyée. »
 - **The list under the page learns what the page read.** The whole-list read did that by the way. The booking takes its row's
   place, joins the list when it was made since (a notification), or leaves it; « introuvable » removes its row. The client's
   number is left out: it stays in no store of the app. A booking the salon creates now joins the same way, in the server's
@@ -575,10 +576,13 @@ On the owner's « Merge, then the apps ». Branch `feat/apps-client-phone`, from
   Both pages are in the size gate, at every width and scale it measures.
 - **Each row of §3.5's two tables,** opened from the list, from « Ma journée », cold, and from a notification about another
   salon, each with a read that fails and a retry that works.
-- **@@MUT@@**
+- **103 behaviours removed one at a time, each caught by a test** (the booking, its store, the page, the list, the account,
+  « Confirmer »), from committed code, in a copy of the branch. Three passed unseen at first: two got a test, one was a line
+  that did nothing and is gone.
 - **Eleven pictures,** looked at: the booking with a client's number, at 200 %, a walk-in's, loading, not loaded, gone;
-  « Confirmer » with a number, at 200 %, without, and pressed without.
-- **An independent review before the PR** (§17.5).
+  « Confirmer » with a number, at 200 %, without, and pressed without. One changed: « Rendez-vous », now latest first.
+- **The suites:** the app's 5,767 tests, the website's 3,860, and the 274 browser tests of the Pro pages.
+- **Two independent reviews before the PR** (§17.5).
 - **Not checked:** a real phone. The call, WhatsApp on a real number, VoiceOver and TalkBack are the next device pass's.
 
 ### 17.4 Found, not fixed here
@@ -586,9 +590,11 @@ On the owner's « Merge, then the apps ». Branch `feat/apps-client-phone`, from
 On this page a refused « Accepter », « Rejeter », « Terminé » or « Absent » says nothing: the button comes back and the booking
 stays as it was. It did before this PR. « Ma journée » and the website both say it.
 
-### 17.5 What the review found, all fixed
+### 17.5 What the two reviews found, all fixed
 
-| Found | Now |
+The first read PR B, the second read the first one's fixes.
+
+| Found by the first | Now |
 |---|---|
 | The page **crashed** when the list's row had no deposit capture and the read brought one; a page that changed booking could keep the first one's capture | One state per booking and per capture |
 | « Confirmer » showed the number this phone remembered, not the account's | It reads the account again. An edit made here meanwhile wins over that read |
@@ -597,3 +603,10 @@ stays as it was. It did before this PR. « Ma journée » and the website both s
 | « Client arrivé » pressed while the number was on its way: the older answer brought the button back | A change heard during the read is laid over its answer |
 | « Réessayer », on another salon's booking, could be pressed again while the app changed salon | The page shows its skeleton |
 | « Ajouter », in the error, was spoken alone | « Ajouter votre numéro », with the focus on a refused press |
+
+| Found by the second | Now |
+|---|---|
+| A read answered while « Accepter » was out never reached the list: a booking its client had cancelled stayed « En attente » | Only the list's own load holds a read back. A booking with no row joins with its change |
+| With two reads of the account out, the first answer won, even when it was the older | The read asked last wins, and an edit answered here wins over both |
+| On « Confirmer », leaving while the account was read again dropped the press without a word; a page opened over it would have had the payment over it | The press ends there, and she is told |
+| The mock gave a salon's bookings oldest first, the server gives them latest first | The same order |
