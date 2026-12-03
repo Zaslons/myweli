@@ -93,6 +93,13 @@ class _EditProfileScreenState extends State<EditProfileScreen>
     super.dispose();
   }
 
+  /// Whether this page is still for the person who asked. It outlives its
+  /// account (consumer-account-scope.md §12.3): it can be the next person's —
+  /// or nobody's, the session ended under the request, and the bar that says
+  /// so holds the way back in: nothing is said over it.
+  bool _stillHers(AuthProvider auth, int asked) =>
+      auth.isAuthenticated && !auth.someoneElseSince(asked);
+
   Future<void> _pickAvatar(AuthProvider authProvider) async {
     // The MOCK picker was called unconditionally, alone among every upload
     // surface in the app — review photos, salon photos, the deposit proof and
@@ -107,9 +114,9 @@ class _EditProfileScreenState extends State<EditProfileScreen>
       source = await showMockImagePicker(context);
     }
     if (source == null || !mounted) return;
-    final asked = authProvider.account;
+    final asked = authProvider.person;
     final ok = await authProvider.uploadAvatar(source);
-    if (!mounted || authProvider.account != asked) return;
+    if (!mounted || !_stillHers(authProvider, asked)) return;
     if (!ok) {
       AppSnackBar.show(
         context,
@@ -135,16 +142,13 @@ class _EditProfileScreenState extends State<EditProfileScreen>
     // No address: it changes only by a code, on its own screen (B16.3,
     // decision 261) — `PATCH /me` refuses any other address than the stored
     // one, and this screen used to send its field's text on every save.
-    final asked = authProvider.account;
+    final asked = authProvider.person;
     final success = await authProvider.updateUser(
       name: _nameController.text.trim(),
       phone: _phone,
     );
 
-    // This page outlives its account (consumer-account-scope.md §12.3): it is
-    // the next person's — or the server ended the session under this save,
-    // and the bar that says so holds the way back in.
-    if (!mounted || authProvider.account != asked) return;
+    if (!mounted || !_stillHers(authProvider, asked)) return;
 
     if (success) {
       popOwnRoute(context);

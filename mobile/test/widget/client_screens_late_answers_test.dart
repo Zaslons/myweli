@@ -253,8 +253,8 @@ class _Upload extends MockImageUploadService {
   }
 }
 
-/// This phone's registration, held when asked to: the server's round trip a
-/// booking waits for before it leaves the confirmation.
+/// This phone's registration, held when asked to: a round trip with the
+/// server, which nothing limits.
 class _Devices extends MockDeviceRegistrationService {
   Completer<void>? gate;
 
@@ -262,6 +262,20 @@ class _Devices extends MockDeviceRegistrationService {
   Future<ApiResponse<bool>> register(String token, String platform) async {
     await gate?.future;
     return super.register(token, platform);
+  }
+}
+
+/// What the phone says of its notifications, held when asked to: between the
+/// answer to a booking and the page that goes.
+class _Push extends MockPushNotificationService {
+  _Push() : super(initial: PushPermissionStatus.granted);
+
+  Completer<void>? gate;
+
+  @override
+  Future<PushPermissionStatus> permissionStatus() async {
+    await gate?.future;
+    return super.permissionStatus();
   }
 }
 
@@ -304,16 +318,15 @@ Appointment _booking(
 ///
 /// One thing is this app's own: **a page can outlive its account.** When the
 /// server ends a session, the sign-in opens over the page and comes back to it
-/// — for whoever signed in. `mounted` is true there, for the next person.
+/// — for whoever signed in. `mounted` is true there, for the next person. And
+/// for the same one, who is the ordinary case: what she asked is still hers.
 ///
 /// The app's real stores, two real accounts of the mock, one held answer.
 void main() {
   final auth = _Auth();
   final appointments = _Appointments();
   final favorites = _Favorites();
-  final push = MockPushNotificationService(
-    initial: PushPermissionStatus.granted,
-  );
+  final push = _Push();
   final devices = _Devices();
   final upload = _Upload();
 
@@ -358,6 +371,9 @@ void main() {
       ..bookingKeys.clear();
     favorites.salons = const [];
     devices.gate = null;
+    push
+      ..gate = null
+      ..setStatus(PushPermissionStatus.granted);
     auth
       ..signOuts = 0
       ..signOutHold = null
@@ -465,15 +481,24 @@ void main() {
     await settleMocks(tester, rounds: 2);
   }
 
-  /// The session ends on the server, and the next person signs in over the
-  /// page, which stays (consumer-signin-push.md §2.7).
-  Future<void> theNextPersonSignsInOverThePage(WidgetTester tester) async {
+  /// The session ends on the server; the sign-in opens over the page, which
+  /// stays, and [email] signs in there (consumer-signin-push.md §2.7).
+  Future<void> signInOverThePage(WidgetTester tester, String email) async {
     await auth.expireSession();
     await tester.pump();
     expect(session.isAuthenticated, isFalse, reason: 'the scenario');
-    await signIn(tester, _binta);
+    unawaited(router.push('/login'));
+    await settleMocks(tester, rounds: 2);
+    await signIn(tester, email);
+    router.pop();
     await settleMocks(tester, rounds: 2);
   }
+
+  Future<void> theNextPersonSignsInOverThePage(WidgetTester tester) =>
+      signInOverThePage(tester, _binta);
+
+  Future<void> sheSignsInAgainOverThePage(WidgetTester tester) =>
+      signInOverThePage(tester, _awa);
 
   Future<void> answerNow(WidgetTester tester) async {
     final gate = _held.gate!;
@@ -615,6 +640,18 @@ void main() {
           await answerNow(tester);
           expectUntouched(tester, where: '/screen');
         });
+
+        testWidgets('${site.name}, $how after she signed in again over the '
+            'page: she is told', (tester) async {
+          await ask(tester);
+          await sheSignsInAgainOverThePage(tester);
+          await answerNow(tester);
+          final bar = tester.widget<SnackBar>(find.byType(SnackBar));
+          expect(
+            bar.backgroundColor,
+            (refuse ? SnackKind.error : SnackKind.success).color,
+          );
+        });
       }
 
       // Signed out, and nobody after her: she is the one looking, and must not
@@ -693,6 +730,31 @@ void main() {
     await settleMocks(tester, rounds: 2);
     expect(_held.asked, 2);
     expect(find.byIcon(Icons.favorite_border), findsOneWidget);
+  });
+
+  testWidgets('« Annuler » left on screen, and the next person signed in over '
+      'it: it takes nothing out of THEIR favourites', (tester) async {
+    await open(tester, salonCard(isGrid: true));
+    await tester.tap(find.byIcon(Icons.favorite_border));
+    await settleMocks(tester, rounds: 2);
+    final undo = tester
+        .widget<SnackBar>(find.byType(SnackBar))
+        .action!
+        .onPressed;
+    await theNextPersonSignsInOverThePage(tester);
+    undo();
+    await settleMocks(tester);
+    expect(_held.asked, 1);
+  });
+
+  // The toggle reads the favourites first when they were not read yet.
+  testWidgets('an empty heart on a salon that was a favourite: what is said is '
+      'what was done', (tester) async {
+    favorites.salons = [MockData.providers.first];
+    await open(tester, salonCard(isGrid: true));
+    await tester.tap(find.byIcon(Icons.favorite_border));
+    await settleMocks(tester, rounds: 2);
+    expect(find.widgetWithText(SnackBar, 'Retiré des favoris'), findsOneWidget);
   });
 
   // ---- A heart tapped by a guest, applied after the sign-in ----------------
@@ -993,17 +1055,33 @@ void main() {
       expect(at(), '/home');
     });
 
-    testWidgets('the same person signed in again: the new session is another '
-        'one, and stays', (tester) async {
-      await ask(tester);
-      await signOut(tester);
-      router.go('/home');
-      await settleMocks(tester);
-      await signIn(tester, _awa);
-      await answerNow(tester);
-      expect(session.user?.email, _awa);
-      expect(at(), '/home');
-    });
+    // The server ends every session of an account it deletes: the one she
+    // opened meanwhile too.
+    for (final refuse in [false, true]) {
+      testWidgets('${refuse ? 'refused' : 'done'} once she signed in again: '
+          '${refuse ? 'she stays in' : 'she is signed out'}, and is told', (
+        tester,
+      ) async {
+        await ask(tester);
+        _held.refuse = refuse;
+        await signOut(tester);
+        router.go('/elsewhere');
+        await settleMocks(tester);
+        await signIn(tester, _awa);
+        await answerNow(tester);
+        await settleMocks(tester, rounds: 2);
+        expect(session.user?.email, refuse ? _awa : null);
+        expect(auth.signOuts, refuse ? 1 : 2, reason: 'the phone forgets it');
+        expect(at(), refuse ? '/elsewhere' : '/home');
+        expect(
+          find.widgetWithText(
+            SnackBar,
+            refuse ? 'Refusé par le serveur' : 'Compte supprimé',
+          ),
+          findsOneWidget,
+        );
+      });
+    }
 
     testWidgets('the sign-in of the next person is not freed by the late '
         'answer', (tester) async {
@@ -1043,7 +1121,8 @@ void main() {
       expectUntouched(tester, where: '/screen');
     });
 
-    // Its own request is the one the server refuses to renew.
+    // Heard by another of her requests first (her own answers before it ends
+    // the session).
     testWidgets('refused because the session ended: the account leaves the '
         'screen, and she is told it was not done', (tester) async {
       await ask(tester, notice: true);
@@ -1172,6 +1251,23 @@ void main() {
         expectUntouched(tester, where: '/screen');
       });
 
+      testWidgets('${page.name}, $how after she signed in again over the page: '
+          'she is told, as if she had never left', (tester) async {
+        await ask(tester, refuse: refuse);
+        await sheSignsInAgainOverThePage(tester);
+        await answerNow(tester);
+        expect(tester.takeException(), isNull);
+        expect(at(), page.closes && !refuse ? '/home' : '/screen');
+        final said = refuse ? page.refused : page.done;
+        expect(
+          find.byType(SnackBar),
+          said == null ? findsNothing : findsOneWidget,
+        );
+        if (page.name.endsWith('la photo') && !refuse) {
+          expect(_held.asked, 2, reason: 'sent, and saved on her profile');
+        }
+      });
+
       testWidgets('${page.name}, $how: the control, she is told', (
         tester,
       ) async {
@@ -1216,8 +1312,22 @@ void main() {
     });
   }
 
-  // The save's own request is the one refused: the server ended the session,
-  // and the root said so, with « Se connecter ».
+  testWidgets('Un rendez-vous › Annuler, done under another page: back on it, '
+      'it is cancelled', (tester) async {
+    await open(tester, pages[0].screen());
+    _held.gate = Completer();
+    await pages[0].ask(tester);
+    unawaited(router.push('/elsewhere'));
+    await settleMocks(tester, rounds: 2);
+    await answerNow(tester);
+    router.pop();
+    await settleMocks(tester, rounds: 2);
+    expect(at(), '/screen');
+    expect(button('Annuler le rendez-vous'), findsNothing);
+  });
+
+  // Another of her requests heard the server end the session first, and the
+  // root said so, with « Se connecter ».
   testWidgets('Modifier le profil, the session ended under the save: the way '
       'back in is not covered by a failure', (tester) async {
     await open(tester, const EditProfileScreen(), notice: true);
@@ -1317,6 +1427,27 @@ void main() {
       expect(at(), '/home');
       expect(find.byType(SnackBar), findsOneWidget);
     });
+
+    testWidgets('after she signed in again over it: it was done, and is not '
+        'said to have failed', (tester) async {
+      await ask(tester);
+      await sheSignsInAgainOverThePage(tester);
+      await answerNow(tester);
+      expect(find.text(kGenericErrorMessage), findsNothing);
+      expect(at(), '/home');
+      expect(
+        tester.widget<SnackBar>(find.byType(SnackBar)).backgroundColor,
+        SnackKind.success.color,
+      );
+    });
+
+    testWidgets('after the next person signed in over it: not a word, and the '
+        'page is theirs', (tester) async {
+      await ask(tester);
+      await theNextPersonSignsInOverThePage(tester);
+      await answerNow(tester);
+      expectUntouched(tester, where: '/screen');
+    });
   });
 
   // ---- The sheets ----------------------------------------------------------
@@ -1400,6 +1531,34 @@ void main() {
         });
       }
 
+      testWidgets('${sheet.name}, done under a page opened over it: that page '
+          'stays, it is said, and she does not come back to the sheet', (
+        tester,
+      ) async {
+        await ask(tester);
+        unawaited(router.push('/elsewhere'));
+        await settleMocks(tester, rounds: 2);
+        await answerNow(tester);
+        expect(tester.takeException(), isNull);
+        expect(at(), '/elsewhere');
+        expect(find.widgetWithText(SnackBar, sheet.said), findsOneWidget);
+        router.pop();
+        await settleMocks(tester, rounds: 2);
+        expect(at(), '/screen');
+        expect(find.byType(BottomSheet), findsNothing);
+      });
+
+      testWidgets('${sheet.name}, done after she signed in again over it: the '
+          'sheet closes itself, and it is said', (tester) async {
+        await ask(tester);
+        await sheSignsInAgainOverThePage(tester);
+        expect(find.byType(BottomSheet), findsOneWidget);
+        await answerNow(tester);
+        expect(at(), '/screen');
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(find.widgetWithText(SnackBar, sheet.said), findsOneWidget);
+      });
+
       testWidgets('${sheet.name}, refused: the sheet stays, with the reason', (
         tester,
       ) async {
@@ -1424,6 +1583,33 @@ void main() {
         expect(find.widgetWithText(SnackBar, sheet.said), findsOneWidget);
       });
     }
+  });
+
+  group('a sheet with nothing asked yet', () {
+    Future<void> write(WidgetTester tester) async {
+      await open(tester, const AppointmentDetailScreen(appointmentId: _done));
+      await tester.tap(button('Donner mon avis'));
+      await settleMocks(tester);
+      await tester.enterText(find.byType(TextField), 'Ce qu’Awa a écrit');
+      await tester.pump();
+    }
+
+    testWidgets('goes when someone else signs in over it: what she wrote is '
+        'not theirs to read', (tester) async {
+      await write(tester);
+      await theNextPersonSignsInOverThePage(tester);
+      expect(find.text('Ce qu’Awa a écrit'), findsNothing);
+      expect(find.byType(BottomSheet), findsNothing);
+      expectUntouched(tester, where: '/screen');
+    });
+
+    testWidgets('stays when she signs in again: nothing she wrote is lost', (
+      tester,
+    ) async {
+      await write(tester);
+      await sheSignsInAgainOverThePage(tester);
+      expect(find.text('Ce qu’Awa a écrit'), findsOneWidget);
+    });
   });
 
   // ---- « Voir ma capture » -------------------------------------------------
@@ -1476,20 +1662,44 @@ void main() {
   // ---- « Confirmer » a booking ---------------------------------------------
 
   group('Confirmer une réservation', () {
-    final salon = MockData.providers.firstWhere((p) => !p.depositRequired);
+    final free = MockData.providers.firstWhere((p) => !p.depositRequired);
+    final paid = MockData.providers.firstWhere((p) => p.depositRequired);
+    const sent = 'Réservation envoyée · en attente de confirmation du salon';
+    const sentPaid = 'Acompte envoyé · en attente de confirmation du salon';
+
+    Future<void> openFor(WidgetTester tester, models.Provider salon) => open(
+      tester,
+      BookingConfirmationScreen(
+        providerId: salon.id,
+        serviceIds: [salon.services.first.id],
+        appointmentDateTime: AppClock.now().add(const Duration(days: 3)),
+      ),
+    );
+
+    final pay = find.byWidgetPredicate(
+      (w) => w is AppButton && w.text.startsWith('Payer l’acompte'),
+    );
+
+    bool busy(WidgetTester tester, Finder button) =>
+        tester.widget<AppButton>(button).isLoading;
+
+    final confirmButton = button('Confirmer la réservation');
 
     Future<void> ask(WidgetTester tester) async {
-      await open(
-        tester,
-        BookingConfirmationScreen(
-          providerId: salon.id,
-          serviceIds: [salon.services.first.id],
-          appointmentDateTime: AppClock.now().add(const Duration(days: 3)),
-        ),
-      );
+      await openFor(tester, free);
       _held.gate = Completer();
-      await tester.tap(button('Confirmer la réservation'));
+      await tester.tap(confirmButton);
       await settleMocks(tester);
+      expect(_held.asked, 1, reason: 'the scenario: asked, not answered');
+    }
+
+    Future<void> askPaid(WidgetTester tester) async {
+      await openFor(tester, paid);
+      _held.gate = Completer();
+      await tester.tap(pay);
+      await settleMocks(tester);
+      await tester.tap(button('J’ai payé l’acompte'));
+      await tester.pump();
       expect(_held.asked, 1, reason: 'the scenario: asked, not answered');
     }
 
@@ -1501,23 +1711,104 @@ void main() {
         await theNextPersonSignsInOverThePage(tester);
         await answerNow(tester);
         expectUntouched(tester, where: '/screen');
-        expect(
-          tester
-              .widget<AppButton>(button('Confirmer la réservation'))
-              .isLoading,
-          isFalse,
-        );
+        expect(busy(tester, confirmButton), isFalse);
+      });
+
+      testWidgets('its deposit, ${refuse ? 'refused' : 'made'} after the next '
+          'person signed in over the sheet: nothing of it reaches them', (
+        tester,
+      ) async {
+        await askPaid(tester);
+        _held.refuse = refuse;
+        await theNextPersonSignsInOverThePage(tester);
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(busy(tester, pay), isFalse, reason: 'their button is free');
+        await answerNow(tester);
+        expectUntouched(tester, where: '/screen');
+        expect(busy(tester, pay), isFalse);
       });
     }
 
-    testWidgets('made: one booking for two taps, while the phone registers '
-        'for its notifications', (tester) async {
-      await ask(tester);
-      devices.gate = Completer();
-      await answerNow(tester);
-      expect(at(), '/screen', reason: 'the scenario: the phone registers');
+    // The ordinary case: the page is still hers, and so is the booking.
+    for (final (name, go, said) in [
+      ('', ask, sent),
+      (' with its deposit', askPaid, sentPaid),
+    ]) {
+      testWidgets('made$name after she signed in again over the page: one '
+          'booking, and she is told', (tester) async {
+        await go(tester);
+        await sheSignsInAgainOverThePage(tester);
+        await answerNow(tester);
+        await settleMocks(tester);
+        expect(at(), '/bookings');
+        expect(find.widgetWithText(SnackBar, said), findsOneWidget);
+        expect(appointments.bookingKeys, hasLength(1));
+      });
 
-      await tester.tap(button('Confirmer la réservation'), warnIfMissed: false);
+      testWidgets('made$name while she is at the sign-in: it is not taken from '
+          'under her, and she is told once she is back', (tester) async {
+        await go(tester);
+        await auth.expireSession();
+        await tester.pump();
+        unawaited(openSignIn(router));
+        await settleMocks(tester, rounds: 2);
+        await answerNow(tester);
+        expect(at(), startsWith('/login'));
+        expect(find.byType(SnackBar), findsNothing);
+        await signIn(tester, _awa);
+        router.pop();
+        SignInGate.answer(true);
+        await settleMocks(tester, rounds: 4);
+        expect(at(), '/bookings');
+        expect(find.widgetWithText(SnackBar, said), findsOneWidget);
+      });
+
+      testWidgets('made$name, and she closes the sign-in: she is told, and not '
+          'taken to a page that asks her to sign in', (tester) async {
+        await go(tester);
+        await auth.expireSession();
+        await tester.pump();
+        unawaited(openSignIn(router));
+        await settleMocks(tester, rounds: 2);
+        await answerNow(tester);
+        router.pop();
+        SignInGate.answer(false);
+        await settleMocks(tester, rounds: 4);
+        expect(at(), '/screen');
+        expect(find.widgetWithText(SnackBar, said), findsOneWidget);
+      });
+
+      // Silent, she would believe nothing was booked, and book again.
+      for (final refuse in [false, true]) {
+        testWidgets('${refuse ? 'refused' : 'made'}$name once she is elsewhere '
+            'in the app: she is told', (tester) async {
+          await go(tester);
+          _held.refuse = refuse;
+          router.go('/elsewhere');
+          await settleMocks(tester, rounds: 2);
+          await answerNow(tester);
+          expect(tester.takeException(), isNull);
+          expect(at(), '/elsewhere');
+          expect(
+            find.widgetWithText(
+              SnackBar,
+              refuse ? 'Refusé par le serveur' : said,
+            ),
+            findsOneWidget,
+          );
+        });
+      }
+    }
+
+    testWidgets('made: one booking for two taps, until the page goes', (
+      tester,
+    ) async {
+      await ask(tester);
+      push.gate = Completer();
+      await answerNow(tester);
+      expect(at(), '/screen', reason: 'the scenario: the phone is asked');
+
+      await tester.tap(confirmButton, warnIfMissed: false);
       await settleMocks(tester);
       expect(
         appointments.bookingKeys,
@@ -1525,55 +1816,108 @@ void main() {
         reason: 'a second booking, under a key of its own',
       );
 
-      devices.gate!.complete();
+      push.gate!.complete();
       await settleMocks(tester, rounds: 3);
       expect(at(), '/bookings');
-      expect(find.byType(SnackBar), findsOneWidget);
+      expect(find.widgetWithText(SnackBar, sent), findsOneWidget);
     });
 
-    testWidgets('made, and the next person signed in over the page while the '
-        'phone registers: they stay there', (tester) async {
-      await ask(tester);
-      devices.gate = Completer();
+    testWidgets('its deposit paid: the same', (tester) async {
+      await askPaid(tester);
+      push.gate = Completer();
       await answerNow(tester);
-      await theNextPersonSignsInOverThePage(tester);
-      devices.gate!.complete();
-      await settleMocks(tester, rounds: 2);
-      expectUntouched(tester, where: '/screen');
-      expect(
-        tester.widget<AppButton>(button('Confirmer la réservation')).isLoading,
-        isFalse,
-      );
-    });
-
-    testWidgets('its deposit paid: not a second time either, while the phone '
-        'registers', (tester) async {
-      final paid = MockData.providers.firstWhere((p) => p.depositRequired);
-      await open(
-        tester,
-        BookingConfirmationScreen(
-          providerId: paid.id,
-          serviceIds: [paid.services.first.id],
-          appointmentDateTime: AppClock.now().add(const Duration(days: 3)),
-        ),
-      );
-      devices.gate = Completer();
-      final pay = find.byWidgetPredicate(
-        (w) => w is AppButton && w.text.startsWith('Payer l’acompte'),
-      );
-      await tester.tap(pay);
-      await settleMocks(tester);
-      await tester.tap(button('J’ai payé l’acompte'));
-      await settleMocks(tester, rounds: 2);
-      expect(appointments.bookingKeys, hasLength(1), reason: 'the scenario');
-      expect(at(), '/screen', reason: 'the scenario: the phone registers');
+      expect(find.byType(BottomSheet), findsNothing, reason: 'the scenario');
+      expect(at(), '/screen', reason: 'the scenario: the phone is asked');
 
       await tester.tap(pay, warnIfMissed: false);
       await settleMocks(tester);
       expect(find.byType(BottomSheet), findsNothing);
 
-      devices.gate!.complete();
+      push.gate!.complete();
+      await settleMocks(tester, rounds: 3);
+      expect(at(), '/bookings');
+    });
+
+    testWidgets('a registration the server never answers holds nobody', (
+      tester,
+    ) async {
+      await ask(tester);
+      devices.gate = Completer();
+      await answerNow(tester);
+      await settleMocks(tester);
+      expect(at(), '/bookings');
+    });
+
+    // The booking is still being made; « Payer l’acompte » is not for another.
+    for (final refuse in [false, true]) {
+      testWidgets(
+        'the sheet closed by hand while it is out, then '
+        '${refuse ? 'refused: she is told, and can ask again' : 'made: one booking, and she is told'}',
+        (tester) async {
+          await askPaid(tester);
+          _held.refuse = refuse;
+          await tester.tapAt(const Offset(400, 20));
+          await settleMocks(tester, rounds: 2);
+          expect(
+            find.byType(BottomSheet),
+            findsNothing,
+            reason: 'the scenario',
+          );
+          expect(busy(tester, pay), isTrue);
+          await tester.tap(pay, warnIfMissed: false);
+          await settleMocks(tester);
+          expect(find.byType(BottomSheet), findsNothing);
+
+          await answerNow(tester);
+          await settleMocks(tester);
+          expect(appointments.bookingKeys, hasLength(1));
+          expect(at(), refuse ? '/screen' : '/bookings');
+          expect(
+            find.widgetWithText(
+              SnackBar,
+              refuse ? 'Refusé par le serveur' : sentPaid,
+            ),
+            findsOneWidget,
+          );
+          if (refuse) expect(busy(tester, pay), isFalse);
+        },
+      );
+    }
+
+    testWidgets('refused in the sheet, then closed by hand: it was said there, '
+        'and not again', (tester) async {
+      await askPaid(tester);
+      _held.refuse = true;
+      await answerNow(tester);
+      expect(find.text('Refusé par le serveur'), findsOneWidget);
+      await tester.tapAt(const Offset(400, 20));
       await settleMocks(tester, rounds: 2);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(busy(tester, pay), isFalse);
+      expect(at(), '/screen');
+    });
+
+    testWidgets('the offer of notifications opens over this page only', (
+      tester,
+    ) async {
+      push.setStatus(PushPermissionStatus.notDetermined);
+      await ask(tester);
+      unawaited(router.push('/elsewhere'));
+      await settleMocks(tester, rounds: 2);
+      await answerNow(tester);
+      await settleMocks(tester);
+      expect(find.text('Activer les notifications'), findsNothing);
+      expect(at(), '/bookings');
+    });
+
+    testWidgets('…and the control: over this page, it does', (tester) async {
+      push.setStatus(PushPermissionStatus.notDetermined);
+      await ask(tester);
+      await answerNow(tester);
+      expect(find.text('Activer les notifications'), findsOneWidget);
+      expect(at(), '/screen');
+      await tester.tap(find.text('Plus tard'));
+      await settleMocks(tester, rounds: 3);
       expect(at(), '/bookings');
     });
 
@@ -1585,7 +1929,7 @@ void main() {
         find.widgetWithText(SnackBar, 'Refusé par le serveur'),
         findsOneWidget,
       );
-      await tester.tap(button('Confirmer la réservation'));
+      await tester.tap(confirmButton);
       await settleMocks(tester);
       expect(_held.asked, 2);
     });
@@ -1611,4 +1955,23 @@ void main() {
     expect(find.textContaining(_awa), findsNothing);
     expect(find.textContaining(_binta), findsWidgets);
   });
+
+  testWidgets(
+    'Mes données, the session ended under the read, another page over '
+    'it: back on it, there is a way out of the wait',
+    (tester) async {
+      appointments.holdList = true;
+      _held.gate = Completer();
+      await open(tester, const DataExportScreen());
+      unawaited(router.push('/elsewhere'));
+      await settleMocks(tester, rounds: 2);
+      await auth.expireSession();
+      await tester.pump();
+      await answerNow(tester);
+      router.pop();
+      await settleMocks(tester, rounds: 2);
+      expect(find.textContaining(_awa), findsNothing);
+      expect(find.text('Réessayer'), findsOneWidget);
+    },
+  );
 }

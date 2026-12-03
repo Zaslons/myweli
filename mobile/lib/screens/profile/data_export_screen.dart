@@ -90,10 +90,20 @@ class _DataExportScreenState extends State<DataExportScreen>
         favorites.loadFavorites(user.id, force: true),
       ]);
 
-      // The stores are the next account's by now, and so is this page, which
-      // reads again for them ([reloadForSignIn]): never one's name on another's
-      // bookings (consumer-account-scope.md §12.5).
-      if (!mounted || auth.account != asked) return;
+      if (!mounted) return;
+      if (auth.account != asked) {
+        // What the stores hold is no longer what was asked for: never one's
+        // name on another's bookings, nor on none (consumer-account-scope.md
+        // §12.5). Someone signed in: this page reads again for them
+        // ([reloadForSignIn]). Nobody: as when it opens signed out.
+        if (auth.user == null) {
+          setState(() {
+            _loading = false;
+            _failed = const [DataExportSection.profile];
+          });
+        }
+        return;
+      }
 
       final failed = [
         if (appointments.error != null) DataExportSection.appointments,

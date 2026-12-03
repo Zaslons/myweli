@@ -113,44 +113,37 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
 
   /// After a successful booking, offer to enable push notifications: up to
   /// three offers, at least 7 days apart — « Plus tard » now means later
-  /// (consumer-signin-push.md §2.10, decision 210). Best-effort — never
-  /// blocks navigation.
+  /// (consumer-signin-push.md §2.10, decision 210). Over this page only, never
+  /// over one she opened since. Best-effort.
   Future<void> _maybeAskPush() async {
-    if (!mounted) return;
+    if (!(ModalRoute.isCurrentOf(context) ?? true)) return;
     await serviceLocator.pushRegistration.maybeOfferAfterBooking(
       () => showPushPermissionSheet(context),
     );
   }
 
-  /// The booking is made: the offer of notifications, then « Rendez-vous ».
+  /// « Confirmer », or « Payer l’acompte »: one booking, however it ends
+  /// (docs/design/consumer-account-scope.md §12.4).
   ///
-  /// **The button stays busy until the page goes.** Where notifications are
-  /// allowed, the offer is this phone registering on the server: a second tap
-  /// during it was a second booking, under a key of its own
-  /// (consumer-account-scope.md §12.4).
-  Future<void> _leaveBooked(int asked, String said) async {
-    final auth = context.read<AuthProvider>();
-    await _maybeAskPush();
-    if (!mounted) return;
-    if (auth.someoneElseSince(asked)) {
-      setState(() => _isLoading = false);
-      return;
-    }
-    context.go('/bookings');
-    AppSnackBar.show(context, said, kind: SnackKind.success);
-  }
-
+  /// - **The button stays busy until the page goes**, not until the answer: a
+  ///   second tap after it is a second booking, under a key of its own.
+  /// - **What it came to is said to the person who asked, wherever she is** —
+  ///   this page left, she would believe nothing was booked, and book again.
+  ///   Not to the next person, who can be signed in on this very page (§12.3).
   Future<void> _handleConfirm(double depositAmount, double balanceDue) async {
     final notes = _notesController.text.isEmpty ? null : _notesController.text;
-    // This page outlives its account (consumer-account-scope.md §12.3): what
-    // the booking came to is for the person who made it.
     final auth = context.read<AuthProvider>();
-    final asked = auth.account;
+    final asked = auth.person;
+    final router = GoRouter.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final appointments = context.read<AppointmentProvider>();
 
-    // Deposit required → collect it via the Mobile Money sheet, which also
-    // creates the booking on success.
+    final bool made;
     if (depositAmount > 0) {
+      // Deposit required → collect it via the Mobile Money sheet, which also
+      // creates the booking on success.
       final p = context.read<ProviderProvider>().selectedProvider;
+      Future<bool>? out;
       final paid = await showDepositPaymentSheet(
         context,
         depositAmount: depositAmount,
@@ -166,62 +159,71 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
         currency: p?.currency,
         artistId: widget.artistId,
         notes: notes,
+        onAsked: (booking) {
+          out = booking;
+          unawaited(booking.whenComplete(() => out = null));
+        },
       );
-      if (!mounted || paid != true) return;
+      // Closed by hand with nothing out: she did not book. With a booking
+      // still out, it is being made, and is waited for here.
+      final booking = out;
+      if (paid != true && booking == null) return;
+      if (auth.someoneElseSince(asked)) return;
+      if (mounted) setState(() => _isLoading = true);
+      made = paid == true || await booking!;
+    } else {
+      // No deposit required → book directly (provider will confirm).
       setState(() => _isLoading = true);
-      return _leaveBooked(
-        asked,
-        'Acompte envoyé · en attente de confirmation du salon',
+      made = await appointments.bookAppointment(
+        providerId: widget.providerId,
+        serviceIds: widget.serviceIds,
+        appointmentDateTime: widget.appointmentDateTime,
+        artistId: widget.artistId,
+        notes: notes,
       );
+      if (made && mounted && !auth.someoneElseSince(asked)) {
+        _fireBookingConfirmation(depositAmount);
+      }
     }
 
-    // No deposit required → book directly (provider will confirm).
-    setState(() => _isLoading = true);
-    final appointmentProvider = Provider.of<AppointmentProvider>(
-      context,
-      listen: false,
-    );
-    final success = await appointmentProvider.bookAppointment(
-      providerId: widget.providerId,
-      serviceIds: widget.serviceIds,
-      appointmentDateTime: widget.appointmentDateTime,
-      artistId: widget.artistId,
-      notes: notes,
-    );
+    if (made && mounted) {
+      // Her session may have ended meanwhile: the sign-in over this page is
+      // not taken from under her.
+      await SignInGate.whenClosed();
+      if (mounted && !auth.someoneElseSince(asked)) await _maybeAskPush();
+    }
+    final someoneElse = auth.someoneElseSince(asked);
+    final leaves = made && !someoneElse && auth.isAuthenticated;
+    if (mounted) leaves ? router.go('/bookings') : _free();
+    if (someoneElse) return;
 
-    if (!mounted) return;
-    if (auth.someoneElseSince(asked)) {
-      setState(() => _isLoading = false);
+    if (made) {
+      AppSnackBar.showOn(
+        messenger,
+        depositAmount > 0
+            ? 'Acompte envoyé · en attente de confirmation du salon'
+            : 'Réservation envoyée · en attente de confirmation du salon',
+        kind: SnackKind.success,
+      );
       return;
     }
-
-    if (success) {
-      _fireBookingConfirmation(depositAmount);
-      return _leaveBooked(
-        asked,
-        'Réservation envoyée · en attente de confirmation du salon',
-      );
-    } else {
-      setState(() => _isLoading = false);
-      // §12: an error state without a way out is a crash with better manners.
-      // For a salon that is not live, the way out is a DIFFERENT salon — and
-      // only for those two codes: a taken slot is fixed by another time here,
-      // so sending that client away would be wrong. `bookingErrorCta`'s null
-      // arm is the same guard on web.
-      final cta = bookingErrorCta(appointmentProvider.errorCode);
-      AppSnackBar.show(
-        context,
-        appointmentProvider.error ?? 'Erreur lors de la réservation',
-        kind: SnackKind.error,
-        action: cta == null
-            ? null
-            : SnackAction(
-                label: cta.label,
-                onPressed: () => context.go(cta.href),
-              ),
-      );
-    }
+    // §12: an error state without a way out is a crash with better manners.
+    // For a salon that is not live, the way out is a DIFFERENT salon — and
+    // only for those two codes: a taken slot is fixed by another time here,
+    // so sending that client away would be wrong. `bookingErrorCta`'s null
+    // arm is the same guard on web.
+    final cta = bookingErrorCta(appointments.errorCode);
+    AppSnackBar.showOn(
+      messenger,
+      appointments.error ?? 'Erreur lors de la réservation',
+      kind: SnackKind.error,
+      action: cta == null
+          ? null
+          : SnackAction(label: cta.label, onPressed: () => router.go(cta.href)),
+    );
   }
+
+  void _free() => setState(() => _isLoading = false);
 
   @override
   Widget build(BuildContext context) {

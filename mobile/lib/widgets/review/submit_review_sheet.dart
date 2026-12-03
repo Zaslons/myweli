@@ -3,6 +3,7 @@ import 'package:myweli/widgets/common/brand_loader.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/auth/reload_on_sign_in.dart';
 import '../../core/config/app_config.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/colors.dart';
@@ -55,7 +56,10 @@ class SubmitReviewSheet extends StatefulWidget {
   State<SubmitReviewSheet> createState() => _SubmitReviewSheetState();
 }
 
-class _SubmitReviewSheetState extends State<SubmitReviewSheet> {
+class _SubmitReviewSheetState extends State<SubmitReviewSheet>
+    with
+        ReloadOnSignIn<SubmitReviewSheet>,
+        CloseForSomeoneElse<SubmitReviewSheet> {
   int _selectedRating = 0;
   final _textController = TextEditingController();
   final List<String> _photoUrls = [];
@@ -142,7 +146,6 @@ class _SubmitReviewSheetState extends State<SubmitReviewSheet> {
     // before the await (the re-read that follows « Publier » outlives the
     // sheet), and nullable: the sheet asks for nothing a tree may not have.
     final favorites = context.read<FavoritesProvider?>();
-    final asked = authProvider.account;
 
     setState(() {
       _submitting = true;
@@ -153,17 +156,11 @@ class _SubmitReviewSheetState extends State<SubmitReviewSheet> {
       alsoPatch: favorites?.patchSalonFigures,
     );
     if (!mounted) return;
-    if (authProvider.someoneElseSince(asked)) {
-      // The sheet outlived its account (consumer-account-scope.md §12.3): it
-      // goes, with what the previous person wrote, and without a word.
-      popOwnRoute(context);
-      return;
-    }
     setState(() => _submitting = false);
 
     if (ok) {
       widget.onSubmitted?.call();
-      popOwnRoute(context);
+      closeOwnSheet(context);
       // A live region — announcing here as well double-spoke it on iOS and
       // cleared TalkBack's queue on Android.
       AppSnackBar.show(

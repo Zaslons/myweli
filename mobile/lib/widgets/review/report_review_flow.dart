@@ -49,7 +49,7 @@ Future<void> reportReviewFlow(
   );
   if (reason == null || !context.mounted) return;
   final messenger = ScaffoldMessenger.of(context);
-  final asked = auth.account;
+  final asked = auth.person;
   final ok = await reviews.reportReview(reviewId, reason: reason);
   // Said wherever she is by then, and to nobody else
   // (docs/design/consumer-account-scope.md §12.2).

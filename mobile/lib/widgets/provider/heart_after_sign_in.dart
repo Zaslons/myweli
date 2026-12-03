@@ -30,37 +30,48 @@ Future<void> tapHeart(
       salonId: salonId,
     );
   }
-  final asked = auth.account;
+  final asked = auth.person;
+  final session = auth.account;
   final wasFavorite = favorites.isFavorite(salonId);
   // The toggle can fail. Announcing success either way is a lie, and
   // « Annuler » on a failed toggle would PERFORM the action instead of undoing
   // it.
   final ok = await favorites.toggleFavorite(userId, salonId);
   if (auth.someoneElseSince(asked)) return;
+  // What it came to, not what the heart showed: the toggle reads the
+  // favourites first when they were not read yet, and may take out a salon
+  // drawn with an empty heart. Her session over, the store is empty.
+  final isFavorite = auth.account == session
+      ? favorites.isFavorite(salonId)
+      : !wasFavorite;
   AppSnackBar.outcomeOn(
     messenger,
     ok: ok,
-    success: wasFavorite ? 'Retiré des favoris' : 'Ajouté aux favoris',
+    success: isFavorite ? 'Ajouté aux favoris' : 'Retiré des favoris',
     error: favorites.error ?? kGenericErrorMessage,
-    action: ok ? _undo(auth, asked, favorites, userId, salonId) : null,
+    action: ok ? _undo(auth, favorites, userId, salonId) : null,
   );
 }
 
-/// « Annuler », for as long as the account that tapped is signed in: the
-/// server takes a heart for whoever is signed in THEN.
+/// « Annuler », while the account that tapped is signed in — when it is shown,
+/// and when it is tapped: the server takes a heart for whoever is signed in
+/// THEN.
 SnackAction? _undo(
   AuthProvider auth,
-  int asked,
   FavoritesProvider favorites,
   String userId,
   SalonId salonId,
-) => auth.account != asked
+) => auth.user?.id != userId
     ? null
     : SnackAction(
         label: 'Annuler',
-        onPressed: () => favorites.toggleFavorite(userId, salonId),
+        onPressed: () {
+          if (auth.user?.id == userId) {
+            favorites.toggleFavorite(userId, salonId);
+          }
+        },
         // §15 as amended by A6: the heart itself is a one-tap undo, so this
-        // keeps the kind's 3s instead of occluding the screen for 10.
+        // asks for the kind's 3s instead of occluding the screen for 10.
         isOnlyRouteBack: false,
       );
 
@@ -83,7 +94,7 @@ Future<void> heartAfterSignIn({
   final signedIn = await openSignIn(router, reason: SignInReason.heart);
   final userId = auth.user?.id;
   if (!signedIn || userId == null) return;
-  final asked = auth.account;
+  final asked = auth.person;
   final outcome = await favorites.addIfMissing(userId, salonId);
   if (auth.someoneElseSince(asked)) return;
   switch (outcome) {
@@ -92,7 +103,7 @@ Future<void> heartAfterSignIn({
         messenger,
         'Ajouté aux favoris',
         kind: SnackKind.success,
-        action: _undo(auth, asked, favorites, userId, salonId),
+        action: _undo(auth, favorites, userId, salonId),
       );
     case FavoriteAddOutcome.alreadyThere:
       AppSnackBar.showOn(messenger, 'Déjà dans vos favoris');

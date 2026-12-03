@@ -143,7 +143,7 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
     if (!confirmed || !mounted) return;
 
     final auth = context.read<AuthProvider>();
-    final asked = auth.account;
+    final asked = auth.person;
     final success = await provider.cancelAppointment(widget.appointmentId);
 
     // `mounted` does not tell who is here: this page outlives its account
@@ -178,7 +178,7 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
 
     final provider = Provider.of<AppointmentProvider>(context, listen: false);
     final auth = context.read<AuthProvider>();
-    final asked = auth.account;
+    final asked = auth.person;
     final success = await provider.rescheduleAppointment(
       id: appointment.id,
       newDateTime: newDateTime,
@@ -227,7 +227,7 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
   Future<void> _viewMyProof(Appointment appointment) async {
     final messenger = ScaffoldMessenger.of(context);
     final auth = context.read<AuthProvider>();
-    final asked = auth.account;
+    final asked = auth.person;
     final res = await serviceLocator.appointmentService.depositScreenshotUrl(
       appointmentId: appointment.id,
     );

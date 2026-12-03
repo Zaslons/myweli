@@ -137,7 +137,7 @@ class _NotificationPreferencesScreenState
     final messenger = ScaffoldMessenger.of(context);
     final provider = context.read<NotificationPreferencesProvider>();
     final auth = context.read<AuthProvider>();
-    final asked = auth.account;
+    final asked = auth.person;
     final ok = await action();
     // This page outlives its account (consumer-account-scope.md §12.3).
     if (!ok && mounted && !auth.someoneElseSince(asked)) {

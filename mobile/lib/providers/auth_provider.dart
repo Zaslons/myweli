@@ -47,21 +47,27 @@ class AuthProvider extends ChangeNotifier {
   String? get updateErrorCode => _updateErrorCode;
   bool get isAuthenticated => _user != null;
 
-  /// The account's number: it moves at every change of WHO is signed in
-  /// ([_setUser]) — a sign-out, a sign-in, the same person in again. Read it
-  /// before an `await` on the server, compare it after: a request outlives a
-  /// sign-out, and a page can outlive its account
-  /// (docs/design/consumer-account-scope.md §12).
+  /// The session's number: it moves at every change of WHO is signed in
+  /// ([_setUser]) — a sign-out, a sign-in, the same person in again. Read
+  /// before an `await`, compared after: is what the stores hold still what was
+  /// asked for?
   int get account => _account;
   int _account = 0;
 
-  /// Whether someone else came in since [asked] — [account], read before an
-  /// `await`. **What a screen says once the server answered is for the person
-  /// who asked**: signed in, wherever she is; or signed out with nobody after
-  /// her — then she is the one looking, and must not believe done what was
-  /// refused. The rule of `ProAuthProvider.someoneElseSince`.
-  bool someoneElseSince(int asked) =>
-      _account != asked && (_user != null || _account != asked + 1);
+  /// The person's number: it moves when somebody ELSE signs in than the last
+  /// person who was. Not at a sign-out: she is still the one looking. **And
+  /// not when she signs in again**: the server can end her session under the
+  /// page she is on, and she comes back to that page — where what she asked
+  /// for before is still hers (docs/design/consumer-account-scope.md §12.0).
+  int get person => _person;
+  int _person = 0;
+  String? _lastIn;
+
+  /// Whether someone else came in since [asked] — [person], read before an
+  /// `await` on the server. **What a screen does with an answer is for the
+  /// person who asked**: signed in, wherever she is; or signed out with nobody
+  /// after her — then she must not believe done what was refused.
+  bool someoneElseSince(int asked) => _person != asked;
 
   /// Moves once per sign-in the person made here (Google, Apple, a code) —
   /// never for the session restored at launch. What listens to it reloads the
@@ -94,6 +100,10 @@ class AuthProvider extends ChangeNotifier {
     _user = next;
     if (!changed) return;
     _account++;
+    if (next != null && next.id != _lastIn) {
+      _lastIn = next.id;
+      _person++;
+    }
     // What was out under the previous account is no longer anybody's: its
     // end changes none of these ([_account]), so they start afresh here.
     _isLoading = false;
@@ -360,6 +370,8 @@ class AuthProvider extends ChangeNotifier {
   Future<AccountDeletion?> deleteAccount() async {
     if (_deletingAccount) return null;
     final account = _account;
+    final asked = _person;
+    final id = _user?.id;
     _deletingAccount = true;
     notifyListeners();
 
@@ -374,8 +386,8 @@ class AuthProvider extends ChangeNotifier {
     // word is then about the account, not about the sign-out.
     await _logout;
 
-    final here = account == _account;
-    if (here) {
+    final stillIn = id != null && _user?.id == id;
+    if (account == _account) {
       _deletingAccount = false;
       if (answer.success) {
         _setUser(null);
@@ -383,13 +395,17 @@ class AuthProvider extends ChangeNotifier {
       }
       _doneLeaving();
       notifyListeners();
+    } else if (answer.success && stillIn) {
+      // She signed in again before the server deleted the account: that
+      // session went with it too.
+      await logout();
     }
-    if (someoneElseSince(account)) return null;
+    if (someoneElseSince(asked)) return null;
     return (
       refusal: answer.success
           ? null
           : answer.error ?? 'Erreur lors de la suppression',
-      signedOut: here && answer.success,
+      signedOut: answer.success && stillIn,
     );
   }
 
@@ -397,6 +413,7 @@ class AuthProvider extends ChangeNotifier {
   /// user. Returns true on success.
   Future<bool> uploadAvatar(String source) async {
     final account = _account;
+    final id = _user?.id;
     _isUploadingAvatar = true;
     _avatarProgress = 0;
     _error = null;
@@ -411,8 +428,9 @@ class AuthProvider extends ChangeNotifier {
         },
       );
       // Signed out — or another account in — while the file went up: the
-      // photo was A's, and saving it now would put it on B's profile (§1).
-      if (account != _account) return false;
+      // photo was A's, and saving it now would put it on B's profile (§1). A
+      // signed in again: it is still theirs.
+      if (_user?.id != id) return false;
       if (!res.success || res.data == null) {
         _error = res.error ?? 'Échec de l’envoi';
         return false;
@@ -435,6 +453,7 @@ class AuthProvider extends ChangeNotifier {
     String? phone,
   }) async {
     final account = _account;
+    final id = _user?.id;
     _isLoading = true;
     _error = null;
     _updateErrorCode = null;
@@ -448,7 +467,7 @@ class AuthProvider extends ChangeNotifier {
       );
       // The account changed while the edit was out: its answer is the
       // previous account's — taking it would sign A back in under B.
-      if (account != _account) return false;
+      if (_user?.id != id) return false;
       if (response.success && response.data != null) {
         _setUser(response.data);
         _error = null;
@@ -512,7 +531,8 @@ class AuthProvider extends ChangeNotifier {
     Future<ApiResponse<T>> Function() run,
     void Function(T data) adopt,
   ) async {
-    if (_user == null) return false;
+    final id = _user?.id;
+    if (id == null) return false;
     final account = _account;
     _isLoading = true;
     _error = null;
@@ -523,7 +543,7 @@ class AuthProvider extends ChangeNotifier {
       // The account changed while the request was out: its answer is the
       // previous account's — taking it would put A's address on B, or sign A
       // back in under B (the guard of [updateUser]).
-      if (account != _account) return false;
+      if (_user?.id != id) return false;
       final data = response.data;
       if (response.success && data != null) {
         adopt(data);

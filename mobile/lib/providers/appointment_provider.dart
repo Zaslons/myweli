@@ -303,6 +303,13 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
           status: AppointmentStatus.cancelled,
         );
       }
+      // Its page may still be there, under another: not with « Annuler le
+      // rendez-vous » on it.
+      if (_selectedAppointment?.id == id) {
+        _selectedAppointment = _selectedAppointment?.copyWith(
+          status: AppointmentStatus.cancelled,
+        );
+      }
       _error = null;
     } else {
       _error = response == null

@@ -205,7 +205,7 @@ class ProfileScreen extends StatelessWidget {
   ) async {
     final router = GoRouter.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final asked = authProvider.account;
+    final asked = authProvider.person;
     final confirmed = await _confirmDeletion(context);
     // The question can outlive its account: the next person, handed it, would
     // delete theirs.
