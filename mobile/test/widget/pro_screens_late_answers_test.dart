@@ -376,6 +376,21 @@ class _Clients extends MockProClientsService {
   }
 }
 
+class _Auth extends MockAuthService {
+  int signOuts = 0;
+
+  /// The phone's storage refuses: the account stays, the sign-in is on screen
+  /// all the same (§12.2).
+  bool signOutFails = false;
+
+  @override
+  Future<void> logoutProvider() {
+    signOuts++;
+    if (signOutFails) throw StateError('the storage refuses');
+    return super.logoutProvider();
+  }
+}
+
 class _Kyc extends MockProKycService {
   @override
   Future<ApiResponse<String>> uploadDocument({
@@ -421,7 +436,7 @@ Appointment _booking(String id, AppointmentStatus status) => Appointment(
 ///
 /// The app's real stores, two real accounts of the mock, one held answer.
 void main() {
-  final auth = MockAuthService();
+  final auth = _Auth();
   final pro = _Pro();
   final subscriptions = MockSubscriptionService();
   final team = _Team(subscriptions: subscriptions);
@@ -471,7 +486,9 @@ void main() {
         expiresAt: DateTime.utc(2027),
       ),
     ];
+    auth.signOutFails = false;
     await auth.logoutProvider();
+    auth.signOuts = 0;
   });
 
   late ProAuthProvider session;
@@ -907,6 +924,31 @@ void main() {
       await answerNow(tester);
       expect(tester.takeException(), isNull);
       expect(find.byType(SnackBar), findsNothing);
+      expect(
+        auth.signOuts,
+        1,
+        reason: 'a second sign-out would take whoever signs in meanwhile',
+      );
+    });
+
+    testWidgets('« Déconnexion » fails, and the next person signs in all the '
+        'same: she keeps her session', (tester) async {
+      await ask(tester);
+      auth.signOutFails = true;
+      await tester.runAsync(session.logout);
+      router.go('/pro/login');
+      await settleMocks(tester, rounds: 2);
+      expect(
+        session.provider?.email,
+        _owner,
+        reason: 'the scenario: it failed',
+      );
+      auth.signOutFails = false;
+      await signIn(tester, _reception);
+      router.go('/pro/dashboard');
+      await settleMocks(tester, rounds: 2);
+      await answerNow(tester);
+      expectUntouched(tester);
     });
 
     testWidgets('the next person’s own button is hers: free at once, and not '

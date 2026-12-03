@@ -1139,11 +1139,12 @@ claimed the opposite.)*
 share phones, and a person does not wait for the server
 ([pro-account-scope.md](pro-account-scope.md) §13).
 
-- **What it came to is said to the person who asked, wherever she is in the app
-  — and to nobody else.** The messenger outlives the page, so `mounted` is the
-  wrong guard both ways: it silences a person who only went back, and says
-  nothing about who is signed in. In MyWeli Pro, read `ProAuthProvider.account`
-  before the `await` and compare it after.
+- **What it came to is said to the person who asked, and to nobody else.** The
+  messenger outlives the page, so `mounted` is the wrong guard both ways: it
+  silences a person who only went back, and says nothing about who is signed in.
+  In MyWeli Pro, read `ProAuthProvider.account` before the `await` and ask
+  `someoneElseSince` after it. *Not yet true of six forms left by « Retour »
+  mid-save, which stay silent (§13.7 there).*
 - **A page or a sheet that closes itself uses `popOwnRoute(context)`**
   (`core/utils/pop_own_route.dart`), never `Navigator.pop`, which closes
   whatever is on top. Left by « Retour » or closed by hand, a page stays
@@ -1182,9 +1183,10 @@ rewind — and everything the user did during the 10-second window is destroyed
 by the button whose entire promise is that nothing was lost (a reorder
 reverted, a photo uploaded in the meantime deleted for good). Re-insert the one
 removed item into the **current** collection instead — **and only while it is still the
-collection the item left**: the salon or the account can change during the 10
-seconds, and a whole-list save made from the next salon's list, or from the empty
-one a switch leaves, replaced a gallery by the one photo (2026-12-02,
+collection the item left**: the salon can change during the 10 seconds, and a
+whole-list save made from the next salon's list, or from the empty one a switch
+leaves, replaces what it names. The same for a confirm dialog and an image
+picker, which wait for a person too (2026-12-02,
 [pro-account-scope.md](pro-account-scope.md) §13.4). And an undo that fails
 must say so: the restore's result is feedback, never a discarded `Future`.
 
