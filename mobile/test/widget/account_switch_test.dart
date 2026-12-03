@@ -380,6 +380,31 @@ void main() {
       expect(router.canPop(), isTrue, reason: 'Accueil is still beneath');
     });
 
+    testWidgets('the bar has its 10 s — nobody touched anything, and Accueil '
+        'has no « Se connecter » of its own (SYSTEM.md §15) — then goes', (
+      tester,
+    ) async {
+      final (_, router) = await signedInAt(tester, '/home');
+      await mockAuth.expireSession();
+      await tester.pump();
+
+      // Frame after frame: one long `pump` draws only the first image of the
+      // exit, and a bar that left would still be found.
+      Future<void> live(Duration time) async {
+        const frame = Duration(milliseconds: 50);
+        for (var t = Duration.zero; t < time; t += frame) {
+          await tester.pump(frame);
+        }
+      }
+
+      await live(const Duration(milliseconds: 9900));
+      expect(find.text(kSessionEndedMessage), findsOneWidget);
+      // Its entrance (250ms), the end of its 10 s, its exit (250ms).
+      await live(const Duration(milliseconds: 1000));
+      expect(find.text(kSessionEndedMessage), findsNothing);
+      expect(location(router), '/home', reason: 'she stays where she is');
+    });
+
     testWidgets('« Rendez-vous », opened with `push` as the bar opens it, '
         'draws its signed-out page — the notice only says so', (tester) async {
       final (auth, router) = await signedInAt(tester, '/home');
