@@ -571,6 +571,14 @@ Each question has a recommendation. Answers unblock the item named in brackets.
 
 316. Our own « Page introuvable », in French, in the client app and in MyWeli Pro, instead of go_router's « Page Not Found »? — ✅ **Answered (2026-12-03): « Yes, build it »,** the recommendation, with the website's words ([salon-state-and-refusals.md](design/salon-state-and-refusals.md) §10.5).
 
+**A salon can reach the client who booked (decision 297's spec)** — asked on 2026-12-03 with [client-phone-for-salon.md](design/client-phone-for-salon.md) §11 (#960).
+
+317. How long does the salon see its client's number on a booking? [B0.10, B3] — ✅ **Answered (2026-12-03): « Approve as recommended »**, (a): from the booking until 30 days after the appointment's date, bookings already made included. Not chosen: the end of the appointment's day; as long as the booking exists.
+318. « Appeler » and « WhatsApp » on the booking, in MyWeli Pro and on its website, walk-ins included? [B0.10, B3] — ✅ **Answered (2026-12-03): « Approve as recommended »**: **yes**.
+319. The client app's « Confirmer » shows the number back with « Modifier », and asks for one when it is missing? [B0.10, B3] — ✅ **Answered (2026-12-03): « Approve as recommended »**: **yes**. Nothing verifies a number before SMS.
+320. The words: « Donné par le client, non vérifié », the lines on « Confirmer », and the six changes to the policy and to `/suppression-compte`? [B0.10, B3] — ✅ **Answered (2026-12-03): « Approve as recommended »**: as written (spec §3.5, §3.6).
+321. The order? [B0.10, B3] — ✅ **Answered (2026-12-03): « Approve as recommended »**: the server and the website in one PR, then the server's deploy, then the two apps. No number can leave before the policy says so.
+
 ---
 
 ## 3. The batches
@@ -773,6 +781,8 @@ Each question has a recommendation. Answers unblock the item named in brackets.
     - **2026-12-01 — F3's eight questions answered** (decisions 306–313, « Approve as recommended »): the client app 90 days idle and 1 year at most; MyWeli Pro 30 days and 1 year; the admin console 30 minutes and 12 hours; a ban ends sessions and devices, and refresh refuses a banned client and a disabled admin; logout outside the per-IP limit; the prune from the first night; the backend first. Next, each on your word: the merge of the spec (#947), the read-only count, then the backend PR.
     - **2026-12-02 — F3 built and live, each step on your word:** the server (#948, deployed as `myweli-api-00069-klf`), the Cloudflare rule, the website (#949), the two apps (#950, with their next builds) and the admin console (#951, deployed). Follow-ups found on the way: a late answer no longer reaches the next person on a shared phone, in MyWeli Pro (#952, #953) and in the client app (#954), each with the next build.
     - **2026-12-03 — F3 read after its first night** ([backend-session-end.md](design/backend-session-end.md) §18): the prune removed 125 dead rows, exactly the count's prediction (11 client, 80 Pro, 34 admin); the 15 client and 46 Pro sessions still valid are all there. Left for F3: a real sign-out on a phone, with the next builds.
+    - **2026-12-03 — decision 297's spec written** ([client-phone-for-salon.md](design/client-phone-for-salon.md)) on your « Yes, write the spec ». The salon sees its client's number on the booking, marked not verified: read one booking at a time, each read recorded, never in a list, gone 30 days after the appointment and with the account. An independent reviewer found one blocker and nine points; the design changed. Found on the way: MyWeli Pro's booking page draws an invented booking when its read fails, with « Accepter » and « Rejeter ». Five questions were put to you (§11).
+    - **2026-12-03 — its five questions answered** (decisions 317–321, « Approve as recommended »): 30 days after the appointment; « Appeler » and « WhatsApp », walk-ins included; « Confirmer » shows the number and asks for a missing one; the words as written; the server and the website in one PR, then the deploy, then the apps. Next, each on your word: the merge of the spec (#960), then that PR.
   - **Order:** Android is last (LAUNCH §3).
 - **B0.15 Search text kept 30 days in Google Cloud's request logs (P2 · S · decision 55, open).**
   - **What:** found by B0.10 on 2026-10-28. Cloud Run's own request logs keep the full URL, query string included (read in Cloud Logging: `…/providers?page=1&pageSize=20`), for 30 days. Two requests put personal text there: the Pro client search (`?query=`, a client's name or part of a number) and the public salon search (`?q=`).

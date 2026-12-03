@@ -172,7 +172,8 @@ rest on.
     for the company's registration.
 - **So the reason shown is false today,** and so is any « we collect only what your bookings need ».
   Under 5.1.1, required data must serve the app's function. A reviewer who asks why the number is
-  required has no true answer. §12 Q1 decides; the notes and labels below describe the app as it is,
+  required has no true answer. §12 Q1 decides (its spec: [client-phone-for-salon.md](client-phone-for-salon.md),
+  approved 2026-12-03, decisions 317–321); the notes and labels below describe the app as it is,
   and PR 1 does not merge its notes before Q1 is settled.
 
 ## 4. The App Store packet — `app-store-forms-client.md`
