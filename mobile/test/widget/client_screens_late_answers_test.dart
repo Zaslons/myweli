@@ -830,9 +830,11 @@ void main() {
       await open(tester, const ProfileScreen());
       _held.gate = Completer();
       final first = session.deleteAccount();
-      expect(await session.deleteAccount(), isNull);
+      final second = <Object?>[];
+      unawaited(session.deleteAccount().then(second.add));
       await tester.pump();
       expect(_held.asked, 1);
+      expect(second, [null], reason: 'answered at once, with nothing to say');
       await answerNow(tester);
       expect(await first, (refusal: null, signedOut: true));
     });
