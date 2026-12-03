@@ -133,11 +133,12 @@ class RefreshingHttpClient {
   ///
   /// [since], read before a deletion was asked: the session it was asked under
   /// may have ended by the time the server answers, and the one stored now is
-  /// then the next person's. Nothing is forgotten.
-  Future<void> forget({int? since}) async {
-    if (since != null && serial != since) return;
+  /// then the next person's. Nothing is forgotten, and the answer is false.
+  Future<bool> forget({int? since}) async {
+    if (since != null && serial != since) return false;
     _countEnd();
     await _store.clear();
+    return true;
   }
 
   /// Rewrites the stored session JSON with [change], without disturbing the

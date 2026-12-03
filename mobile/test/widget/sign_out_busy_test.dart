@@ -223,6 +223,21 @@ void main() {
     expect(find.text('CONNEXION'), findsOneWidget);
   });
 
+  // A second one would run on once the first is done, and end the session of
+  // whoever signed in between (consumer-account-scope.md §12.1).
+  testWidgets('two sign-outs asked at once are one', (tester) async {
+    final provider = await signInConsumer(tester);
+    auth.hold = Completer();
+    final both = [provider.logout(), provider.logout()];
+    await tester.pump(const Duration(seconds: 1));
+    expect(auth.signOuts, 1);
+    auth.hold.complete();
+    await settleMocks(tester, rounds: 3);
+    await Future.wait(both);
+    expect(provider.isAuthenticated, isFalse);
+    expect(provider.isSigningOut, isFalse);
+  });
+
   testWidgets('two sign-outs asked at once are one (Pro)', (tester) async {
     final provider = await signInPro(tester);
     auth.hold = Completer();

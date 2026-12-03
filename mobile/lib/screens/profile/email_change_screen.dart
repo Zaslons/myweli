@@ -13,6 +13,7 @@ import '../../core/forms/sign_in_refusal.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/colors.dart';
 import '../../core/theme/text_styles.dart';
+import '../../core/utils/pop_own_route.dart';
 import '../../core/utils/validators.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/common/app_button.dart';
@@ -224,7 +225,6 @@ class _EmailChangeScreenState extends State<EmailChangeScreen>
     }
     final account = auth.user?.id;
     final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     setState(() {
       _confirming = true;
       _formMessage = null;
@@ -240,7 +240,7 @@ class _EmailChangeScreenState extends State<EmailChangeScreen>
     if (auth.user?.id != account) return;
     if (ok) {
       final proved = _sentTo.toLowerCase() == _openedWith;
-      navigator.pop();
+      popOwnRoute(context);
       AppSnackBar.showOn(
         messenger,
         proved

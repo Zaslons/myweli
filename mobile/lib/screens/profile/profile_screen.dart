@@ -139,6 +139,7 @@ class ProfileScreen extends StatelessWidget {
                     icon: Icons.delete_outline,
                     title: 'Supprimer mon compte',
                     danger: true,
+                    isLoading: authProvider.isDeletingAccount,
                     onTap: () => _handleDelete(context, authProvider),
                   ),
                 ],
@@ -195,28 +196,32 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
+  /// The answer may come once she has left this page, or signed out: hers all
+  /// the same, wherever she is. Null: it is nobody's any more
+  /// ([AuthProvider.deleteAccount]; consumer-account-scope.md §12.1).
   Future<void> _handleDelete(
     BuildContext context,
     AuthProvider authProvider,
   ) async {
+    final router = GoRouter.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final asked = authProvider.account;
     final confirmed = await _confirmDeletion(context);
-    if (!confirmed || !context.mounted) return;
+    // The question can outlive its account: the next person, handed it, would
+    // delete theirs.
+    if (!confirmed || authProvider.someoneElseSince(asked)) return;
 
     // The account's stores are reset by the deletion itself (AccountScope).
-    final success = await authProvider.deleteAccount();
-    if (!context.mounted) return;
-
-    if (success) {
-      // Accueil, as after a sign-out (decision 208).
-      context.go('/home');
-      AppSnackBar.show(context, 'Compte supprimé', kind: SnackKind.success);
-    } else {
-      AppSnackBar.show(
-        context,
-        authProvider.error ?? 'Erreur lors de la suppression',
-        kind: SnackKind.error,
-      );
+    final answer = await authProvider.deleteAccount();
+    if (answer == null) return;
+    if (answer.refusal case final refusal?) {
+      AppSnackBar.showOn(messenger, refusal, kind: SnackKind.error);
+      return;
     }
+    // Accueil, as after a sign-out (decision 208). Signed out before the
+    // answer, she is already where she went since.
+    if (answer.signedOut) router.go('/home');
+    AppSnackBar.showOn(messenger, 'Compte supprimé', kind: SnackKind.success);
   }
 
   /// A6: the hand-rolled StatefulBuilder + gating + its own controller became

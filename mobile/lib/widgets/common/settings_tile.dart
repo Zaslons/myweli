@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/colors.dart';
 import '../../core/theme/text_styles.dart';
+import 'brand_loader.dart';
 
 /// A row in a settings list.
 ///
@@ -22,6 +23,7 @@ class SettingsTile extends StatelessWidget {
     this.trailing,
     this.onTap,
     this.danger = false,
+    this.isLoading = false,
   });
 
   final IconData icon;
@@ -34,6 +36,10 @@ class SettingsTile extends StatelessWidget {
   final Widget? trailing;
   final VoidCallback? onTap;
   final bool danger;
+
+  /// What the row asked for is under way: the loader takes the chevron's
+  /// place, and the row is not tapped twice.
+  final bool isLoading;
 
   @override
   Widget build(BuildContext context) {
@@ -49,10 +55,16 @@ class SettingsTile extends StatelessWidget {
                 color: AppColors.textSecondary,
               ),
             ),
-      trailing:
-          trailing ??
-          const Icon(Icons.chevron_right, color: AppColors.textTertiary),
-      onTap: onTap,
+      trailing: isLoading
+          // In the chevron's own box: the loader centres itself in all the width
+          // it is given, and a `ListTile` gives its trailing the whole row.
+          ? const SizedBox.square(
+              dimension: AppTheme.iconM,
+              child: BrandLoader(size: AppTheme.iconS, fast: true),
+            )
+          : trailing ??
+                const Icon(Icons.chevron_right, color: AppColors.textTertiary),
+      onTap: isLoading ? null : onTap,
       contentPadding: const EdgeInsets.symmetric(
         horizontal: AppTheme.spacingM,
         vertical: AppTheme.spacingS,

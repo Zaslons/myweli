@@ -9,6 +9,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/colors.dart';
 import '../../core/theme/text_styles.dart';
 import '../../models/notification_preferences.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/notification_preferences_provider.dart';
 import '../../services/interfaces/push_notification_service_interface.dart';
 import '../../widgets/common/app_async_view.dart';
@@ -135,8 +136,11 @@ class _NotificationPreferencesScreenState
   Future<void> _toggle(Future<bool> Function() action) async {
     final messenger = ScaffoldMessenger.of(context);
     final provider = context.read<NotificationPreferencesProvider>();
+    final auth = context.read<AuthProvider>();
+    final asked = auth.account;
     final ok = await action();
-    if (!ok && mounted) {
+    // This page outlives its account (consumer-account-scope.md §12.3).
+    if (!ok && mounted && !auth.someoneElseSince(asked)) {
       AppSnackBar.showOn(
         messenger,
         provider.error ?? 'Impossible d’enregistrer. Réessayez.',

@@ -122,8 +122,30 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
     );
   }
 
+  /// The booking is made: the offer of notifications, then « Rendez-vous ».
+  ///
+  /// **The button stays busy until the page goes.** Where notifications are
+  /// allowed, the offer is this phone registering on the server: a second tap
+  /// during it was a second booking, under a key of its own
+  /// (consumer-account-scope.md §12.4).
+  Future<void> _leaveBooked(int asked, String said) async {
+    final auth = context.read<AuthProvider>();
+    await _maybeAskPush();
+    if (!mounted) return;
+    if (auth.someoneElseSince(asked)) {
+      setState(() => _isLoading = false);
+      return;
+    }
+    context.go('/bookings');
+    AppSnackBar.show(context, said, kind: SnackKind.success);
+  }
+
   Future<void> _handleConfirm(double depositAmount, double balanceDue) async {
     final notes = _notesController.text.isEmpty ? null : _notesController.text;
+    // This page outlives its account (consumer-account-scope.md §12.3): what
+    // the booking came to is for the person who made it.
+    final auth = context.read<AuthProvider>();
+    final asked = auth.account;
 
     // Deposit required → collect it via the Mobile Money sheet, which also
     // creates the booking on success.
@@ -146,15 +168,11 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
         notes: notes,
       );
       if (!mounted || paid != true) return;
-      await _maybeAskPush();
-      if (!mounted) return;
-      context.go('/bookings');
-      AppSnackBar.show(
-        context,
+      setState(() => _isLoading = true);
+      return _leaveBooked(
+        asked,
         'Acompte envoyé · en attente de confirmation du salon',
-        kind: SnackKind.success,
       );
-      return;
     }
 
     // No deposit required → book directly (provider will confirm).
@@ -172,19 +190,19 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
     );
 
     if (!mounted) return;
-    setState(() => _isLoading = false);
+    if (auth.someoneElseSince(asked)) {
+      setState(() => _isLoading = false);
+      return;
+    }
 
     if (success) {
       _fireBookingConfirmation(depositAmount);
-      await _maybeAskPush();
-      if (!mounted) return;
-      context.go('/bookings');
-      AppSnackBar.show(
-        context,
+      return _leaveBooked(
+        asked,
         'Réservation envoyée · en attente de confirmation du salon',
-        kind: SnackKind.success,
       );
     } else {
+      setState(() => _isLoading = false);
       // §12: an error state without a way out is a crash with better manners.
       // For a salon that is not live, the way out is a DIFFERENT salon — and
       // only for those two codes: a taken slot is fixed by another time here,

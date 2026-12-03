@@ -12,6 +12,7 @@ import '../../core/theme/colors.dart';
 import '../../core/theme/text_styles.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/phone_numbering.dart';
+import '../../core/utils/pop_own_route.dart';
 import '../../core/utils/validators.dart';
 import '../../models/user.dart';
 import '../../providers/auth_provider.dart';
@@ -106,8 +107,9 @@ class _EditProfileScreenState extends State<EditProfileScreen>
       source = await showMockImagePicker(context);
     }
     if (source == null || !mounted) return;
+    final asked = authProvider.account;
     final ok = await authProvider.uploadAvatar(source);
-    if (!mounted) return;
+    if (!mounted || authProvider.account != asked) return;
     if (!ok) {
       AppSnackBar.show(
         context,
@@ -133,15 +135,19 @@ class _EditProfileScreenState extends State<EditProfileScreen>
     // No address: it changes only by a code, on its own screen (B16.3,
     // decision 261) — `PATCH /me` refuses any other address than the stored
     // one, and this screen used to send its field's text on every save.
+    final asked = authProvider.account;
     final success = await authProvider.updateUser(
       name: _nameController.text.trim(),
       phone: _phone,
     );
 
-    if (!mounted) return;
+    // This page outlives its account (consumer-account-scope.md §12.3): it is
+    // the next person's — or the server ended the session under this save,
+    // and the bar that says so holds the way back in.
+    if (!mounted || authProvider.account != asked) return;
 
     if (success) {
-      context.pop();
+      popOwnRoute(context);
       AppSnackBar.show(context, 'Profil mis à jour', kind: SnackKind.success);
     } else if (authProvider.updateErrorCode == 'invalid_phone') {
       // The server's verdict on the NUMBER is the field's fault (§14 rules 1

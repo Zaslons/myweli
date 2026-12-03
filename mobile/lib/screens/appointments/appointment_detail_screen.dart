@@ -19,11 +19,13 @@ import '../../core/utils/deposit_state.dart';
 import '../../core/utils/external_link.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/helpers.dart';
+import '../../core/utils/pop_own_route.dart';
 import '../../core/utils/rebook.dart';
 import '../../core/utils/salon_place.dart';
 import '../../core/utils/salon_time.dart';
 import '../../models/appointment.dart';
 import '../../providers/appointment_provider.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/locality_provider.dart';
 import '../../widgets/booking/cancellation_notice_box.dart';
 import '../../widgets/booking/deposit_payment_sheet.dart';
@@ -140,12 +142,16 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
     );
     if (!confirmed || !mounted) return;
 
+    final auth = context.read<AuthProvider>();
+    final asked = auth.account;
     final success = await provider.cancelAppointment(widget.appointmentId);
 
-    if (!mounted) return;
+    // `mounted` does not tell who is here: this page outlives its account
+    // (consumer-account-scope.md §12.3).
+    if (!mounted || auth.someoneElseSince(asked)) return;
 
     if (success) {
-      context.pop();
+      popOwnRoute(context);
       AppSnackBar.show(context, 'Rendez-vous annulé', kind: SnackKind.success);
     } else {
       AppSnackBar.show(
@@ -171,12 +177,14 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
     if (newDateTime == null || !mounted) return;
 
     final provider = Provider.of<AppointmentProvider>(context, listen: false);
+    final auth = context.read<AuthProvider>();
+    final asked = auth.account;
     final success = await provider.rescheduleAppointment(
       id: appointment.id,
       newDateTime: newDateTime,
     );
 
-    if (!mounted) return;
+    if (!mounted || auth.someoneElseSince(asked)) return;
 
     AppSnackBar.outcome(
       context,
@@ -214,14 +222,18 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
     );
   }
 
-  /// View the screenshot the consumer already submitted (signed URL).
+  /// View the screenshot the consumer already submitted (signed URL): theirs
+  /// alone to see, and over this page only.
   Future<void> _viewMyProof(Appointment appointment) async {
     final messenger = ScaffoldMessenger.of(context);
+    final auth = context.read<AuthProvider>();
+    final asked = auth.account;
     final res = await serviceLocator.appointmentService.depositScreenshotUrl(
       appointmentId: appointment.id,
     );
-    if (!mounted) return;
+    if (!mounted || auth.someoneElseSince(asked)) return;
     if (res.success && res.data != null) {
+      if (!(ModalRoute.isCurrentOf(context) ?? true)) return;
       await showDialog<void>(
         context: context,
         builder: (_) => Dialog(

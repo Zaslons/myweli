@@ -68,7 +68,9 @@ class _DataExportScreenState extends State<DataExportScreen>
     });
 
     try {
-      final user = context.read<AuthProvider>().user;
+      final auth = context.read<AuthProvider>();
+      final asked = auth.account;
+      final user = auth.user;
       if (user == null) {
         setState(() {
           _loading = false;
@@ -88,7 +90,10 @@ class _DataExportScreenState extends State<DataExportScreen>
         favorites.loadFavorites(user.id, force: true),
       ]);
 
-      if (!mounted) return;
+      // The stores are the next account's by now, and so is this page, which
+      // reads again for them ([reloadForSignIn]): never one's name on another's
+      // bookings (consumer-account-scope.md §12.5).
+      if (!mounted || auth.account != asked) return;
 
       final failed = [
         if (appointments.error != null) DataExportSection.appointments,

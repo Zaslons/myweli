@@ -13,9 +13,11 @@ import '../../core/theme/colors.dart';
 import '../../core/theme/text_styles.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/mobile_money.dart';
+import '../../core/utils/pop_own_route.dart';
 import '../../core/utils/salon_id.dart';
 import '../../models/locality.dart';
 import '../../providers/appointment_provider.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/locality_provider.dart';
 import '../common/app_button.dart';
 import '../common/app_snack_bar.dart';
@@ -238,6 +240,8 @@ class _DepositPaymentSheetState extends State<_DepositPaymentSheet> {
       _error = null;
     });
     final provider = context.read<AppointmentProvider>();
+    final auth = context.read<AuthProvider>();
+    final asked = auth.account;
     final bool ok;
     if (widget.isSubmitMode) {
       ok = await provider.submitDeposit(
@@ -256,8 +260,12 @@ class _DepositPaymentSheetState extends State<_DepositPaymentSheet> {
       );
     }
     if (!mounted) return;
-    if (ok) {
-      Navigator.of(context).pop(true);
+    if (auth.someoneElseSince(asked)) {
+      // The sheet outlived its account (consumer-account-scope.md §12.3): it
+      // goes, with the previous person's payment, and answers nothing.
+      popOwnRoute(context);
+    } else if (ok) {
+      popOwnRoute(context, true);
     } else {
       setState(() {
         _booking = false;

@@ -156,13 +156,16 @@ void main() {
           code: 'future_bookings',
         ),
       );
-      expect(await provider.deleteAccount(), isFalse);
+      expect(await provider.deleteAccount(), (
+        refusal: 'Rendez-vous à venir',
+        signedOut: false,
+      ));
       expect(store.resets, before, reason: 'a refused deletion is no way out');
 
       when(
         () => auth.deleteAccount(),
       ).thenAnswer((_) async => ApiResponse.success(null));
-      expect(await provider.deleteAccount(), isTrue);
+      expect(await provider.deleteAccount(), (refusal: null, signedOut: true));
       expect(store.resets, before + 1);
     });
 
@@ -285,7 +288,10 @@ void main() {
           ),
         );
 
-        expect(await deleting, isFalse);
+        expect(await deleting, (
+          refusal: 'Veuillez vous reconnecter.',
+          signedOut: false,
+        ));
         expect(provider.isAuthenticated, isFalse);
         expect(store.resets, before + 1);
         expect(provider.consumeSessionEndedNotice(), isTrue);

@@ -197,7 +197,10 @@ class FavoritesProvider extends ChangeNotifier implements AccountScoped {
       response = null;
     }
     final done = response != null && response.success;
-    if (account != _account) return FavoriteAddOutcome.failed;
+    // Added to the previous account's favourites — not to the next one's.
+    if (account != _account) {
+      return done ? FavoriteAddOutcome.added : FavoriteAddOutcome.failed;
+    }
     if (done) {
       if (!_favoriteProviderIds.contains(providerId)) {
         _favoriteProviderIds.add(providerId);

@@ -8,6 +8,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/colors.dart';
 import '../../core/theme/text_styles.dart';
 import '../../core/utils/app_clock.dart';
+import '../../core/utils/pop_own_route.dart';
 import '../../core/utils/salon_id.dart';
 import '../../models/review.dart';
 import '../../providers/auth_provider.dart';
@@ -141,6 +142,7 @@ class _SubmitReviewSheetState extends State<SubmitReviewSheet> {
     // before the await (the re-read that follows « Publier » outlives the
     // sheet), and nullable: the sheet asks for nothing a tree may not have.
     final favorites = context.read<FavoritesProvider?>();
+    final asked = authProvider.account;
 
     setState(() {
       _submitting = true;
@@ -151,13 +153,19 @@ class _SubmitReviewSheetState extends State<SubmitReviewSheet> {
       alsoPatch: favorites?.patchSalonFigures,
     );
     if (!mounted) return;
+    if (authProvider.someoneElseSince(asked)) {
+      // The sheet outlived its account (consumer-account-scope.md §12.3): it
+      // goes, with what the previous person wrote, and without a word.
+      popOwnRoute(context);
+      return;
+    }
     setState(() => _submitting = false);
 
     if (ok) {
       widget.onSubmitted?.call();
-      // The snackbar below is a live region — announcing here as well
-      // double-spoke it on iOS and cleared TalkBack's queue on Android.
-      Navigator.pop(context);
+      popOwnRoute(context);
+      // A live region — announcing here as well double-spoke it on iOS and
+      // cleared TalkBack's queue on Android.
       AppSnackBar.show(
         context,
         'Merci pour votre avis',
