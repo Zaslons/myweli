@@ -582,7 +582,32 @@ pas contre la page du dessous (§13.3).
 
 ### 13.6 Les essais
 
-@@TESTS@@
+- `pro_screens_late_answers_test.dart` — 149 essais, avec les vrais magasins de
+  l'app, deux vrais comptes des doublures et une réponse retenue. **Quinze
+  gestes**, chacun accepté et refusé, dans trois suites : la personne suivante est
+  entrée ; la personne est ailleurs dans l'app ; elle est sortie et personne n'est
+  entré. Puis le bouton qui travaille, la feuille fermée à la main, la page
+  quittée, « Mes salons », « Annuler ».
+- `pro_rejoin_gate_test.dart` (la porte), `session_sign_out_test.dart` (la session
+  gardée), `pro_late_answers_test.dart` (les huit enregistrements ; ses essais
+  existants lisent maintenant la liste avant d'enregistrer, et vérifient que
+  l'envoi a bien été tenté).
+- **Vus rouges contre le code de `main`** (`180eac6f`), chacun lancé seul : 99. Les
+  autres décrivent ce que `main` faisait déjà bien — la même personne entend, la
+  page se ferme.
+- **Les mutations, sur le travail commis** : chaque garde, chaque condition, chaque
+  fermeture ramenée à `Navigator.pop` — **86 rouges sur 86**. Le premier passage en
+  laissait vertes : chacune a donné un essai (« Renvoyer l'invitation », une
+  déconnexion qui échoue, une seconde déconnexion, « Annuler » touché sur la liste
+  même) ou du code en moins.
+- **Une relecture indépendante**, chargée de la réfuter, avec ses propres essais :
+  huit trouvailles. **Trois régressions de cette PR** — un refus tu après
+  « Déconnexion », une page restée sur son squelette après « Mes salons », une
+  longue liste qui gardait la feuille ouverte. Trois trous restants — supprimer une
+  photo, la feuille « Numéro », la coque après deux choix. Une phrase fausse : la
+  galerie remplacée par « Annuler », que le serveur refuse (§13.4). Tout est
+  corrigé sauf « Configuration », écrite au §13.7.
+- `flutter test` : 5 483 verts ; `flutter analyze` : 0.
 
 ### 13.7 Restes
 

@@ -12,7 +12,7 @@
     - chaque enregistrement de « Photos » et d’« Avant / Après » refuse une liste qui n’est pas celle du salon ;
     - « Rejoindre » pendant un changement de salon ne dit plus « impossible » à quelqu’un qui a rejoint.
   - **Tous les autres écrans Pro ont été lus** pour la même forme : la liste, et pourquoi il n’y a rien à changer, est au §13.5.
-  - **Vérifié :** @@VERIFIED@@ Pas lu sur un vrai téléphone.
-  - **Relue par un regard indépendant** chargé de la réfuter : huit trouvailles, dont trois régressions de cette PR (un refus tu après « Déconnexion », une page restée sur son squelette, une longue liste qui gardait la feuille ouverte). Six corrigées, une écrite au §13.7, une phrase fausse de la spec réécrite.
+  - **Vérifié :** 99 essais rouges contre le code de `main`, verts ici ; 86 mutations rouges sur 86 ; la suite entière verte (5 483), `flutter analyze` à 0. Pas lu sur un vrai téléphone.
+  - **Relue par un regard indépendant** chargé de la réfuter : huit trouvailles, dont trois régressions de cette PR (un refus tu après « Déconnexion », une page restée sur son squelette, une longue liste qui gardait la feuille ouverte). Toutes corrigées, sauf une plus ancienne, écrite au §13.7.
   - **Restent** (spec §13.7) : l’app cliente a la même forme pour « Supprimer mon compte », reproduite, une autre PR ; « Configuration » refusée sous une autre page ; six formulaires quittés avant la réponse se taisent.
   - Rien n’est fusionné.
