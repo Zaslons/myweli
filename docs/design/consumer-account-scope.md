@@ -826,6 +826,6 @@ se connecte. Elle arrive à l'Accueil :
     d'aujourd'hui : toutes ses pages s'en vont.
   - La seconde, sur cette règle : « Confirmer » attendait que la connexion ait glissé dehors,
     et s'ouvrait en double. Corrigé, comme le « Se connecter » d'une réservation refusée.
-- `flutter test` : 5 589 verts, 115 sautés (les photos, Linux seulement) ; `flutter analyze` : 0.
+- `flutter test` : 5 604 verts (#955 comprise), 115 sautés (les photos, Linux seulement) ; `flutter analyze` : 0.
 - **Non vérifié** : sur un vrai téléphone. Rien n'arrive chez les gens avant la prochaine
   version de l'app cliente.
