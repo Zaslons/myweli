@@ -151,8 +151,8 @@ class _SessionEndedNoticeState extends State<SessionEndedNotice> {
         label: 'Se connecter',
         onPressed: () =>
             openSignIn(widget.router, reason: SignInReason.sessionEnded),
-        // The screen's own « Se connecter » is another way there.
-        isOnlyRouteBack: false,
+        // Its 10 s (decision 314): nobody touched anything, so it is easily
+        // missed, and Accueil or a salon has no « Se connecter » of its own.
       ),
     );
     _bar = bar;

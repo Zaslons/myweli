@@ -543,7 +543,8 @@ Le `ScaffoldMessenger` est celui de l'app entière : la page partie, il parle en
 | Le cœur d'une personne non connectée, posé après sa connexion | « Une erreur est survenue », **alors que le salon avait été ajouté** |
 
 « Annuler » n'est offert qu'au compte qui a touché, et **se vérifie encore au moment
-où on le touche** : la barre peut rester à l'écran (§12.8).
+où on le touche** : quand un lecteur d'écran est allumé, la barre attend qu'on la touche,
+et peut survivre au compte ([SYSTEM.md](SYSTEM.md) §15).
 
 Les trois cœurs étaient trois copies ; ils appellent maintenant `tapHeart`
 (`heart_after_sign_in.dart`), qui dit **ce qui a été fait** : un cœur dessiné vide avant
@@ -723,11 +724,11 @@ Tous les écrans de `screens/` hors `provider/` et `admin/`, et les widgets que
   s'en va d'en dessous ; ce qu'on y choisit ne va nulle part.
 - **« Changer d'adresse e-mail » recouverte par une autre page** au moment où elle
   réussit : c'est dit, mais en y revenant on retrouve le code déjà utilisé.
-- **Une barre avec une action ne s'en va plus toute seule, dans les deux apps**
-  (« Annuler », « Se connecter ») : depuis une version récente de Flutter, une action la
-  fait rester jusqu'à ce qu'on la touche, et `AppSnackBar` ne dit pas le contraire. Les
-  3 s et 10 s de SYSTEM.md §15 ne sont plus vrais. Lu dans le code de Flutter et vu dans
-  un essai par la relecture ; une PR à part.
+- ~~**Une barre avec une action ne s'en va plus toute seule, dans les deux apps**
+  (« Annuler », « Se connecter »).~~ **Fait le 2026-12-03** : elle tient les 3, 6 ou 10 s
+  de SYSTEM.md §15, et attend la personne quand un lecteur d'écran ou un contacteur est
+  allumé. Ce n'était pas une version récente de Flutter : la règle de §15 a été écrite sur
+  une version (3.38.6) qui faisait déjà rester ces barres. Elle n'avait jamais été vraie.
 - **« Signaler » ou un cœur refusé parce qu'une autre requête a vu la session finir** :
   leur échec remplace « Votre session a expiré · Se connecter ». Y retoucher ouvre la
   connexion.

@@ -561,7 +561,12 @@ Each question has a recommendation. Answers unblock the item named in brackets.
 311. F3 — the three logout routes outside the per-IP limit (the website's visitors share one bucket; a guess is a 256-bit token, the answer is 204 either way)? [B0.10, F3] — ✅ **Answered (2026-12-01): « Approve as recommended »**: **yes**, at the server's front door and the Cloudflare edge rule.
 312. F3 — the first prune night: delete from the first night, on the deploy's yes and the pre-merge count, or one count-only night first? [B0.10, F3] — ✅ **Answered (2026-12-01): « Approve as recommended »**: **from the first night** (dead tokens, not people's data; the count is read before the merge).
 313. F3 — the order of the PRs? [B0.10, F3] — ✅ **Answered (2026-12-01): « Approve as recommended »**: the backend first (the read-only count, then the deploy), then the website, then the apps and the admin console in their next builds.
+
+**The client app's messages, and who comes back to a page** — asked on 2026-12-03, in #955 (314) and after #954 (315).
+
+314. How long does « Votre session a expiré · Se connecter » stay in the client app, now that a bar with an action leaves by itself (#955)? — ✅ **Answered (2026-12-03): « 10 seconds »,** the recommendation, over « Keep 3 seconds », what its code asked for. It comes without a tap, so it is easily missed ([SYSTEM.md](design/SYSTEM.md) §15).
 315. The client app: the server ended a person's session under the page they were on, and someone else signs in over it. Back to that page, or Accueil? [decision 213, #954] — ✅ **Answered (2026-12-03): « Yes, go to Accueil »**, as recommended: what was still open there (a payment's picture) was shown to them. The same person still comes back to their page ([consumer-account-scope.md](design/consumer-account-scope.md) §13). Not chosen: leave it as is.
+
 ---
 
 ## 3. The batches
