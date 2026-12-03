@@ -1,0 +1,13 @@
+- 🟡 **CI : l’essai du budget des « Revenus » compte la vitesse de la machine (essais · 2026-12-03).** Branche `fix/revenue-budget-runner-speed`, depuis `main` `abeeecae`. Spec : [pro-revenue-analytics.md](../../design/pro-revenue-analytics.md) §11 et §20.3. Un fichier d’essais et la spec. Rien ne change dans le serveur, le site ou les apps.
+  - **Ce qui n’allait pas :** cet essai vérifie que « Année » avec l’année d’avant répond en moins de 500 ms pour un salon de 40 rendez-vous par jour. Il a été rouge à 533 ms sur la PR #966, qui ne touche pas au serveur. Rouge au hasard, il oblige à relancer toute la CI.
+  - **Ce que c’était :** la machine, pas le code. Sur 154 passages, la même lecture a pris de 228 à 533 ms. GitHub prête des processeurs différents, et un autre fichier d’essais Postgres tourne en même temps. Ce ne sont pas quelques appels lents : toute la machine l’est, y compris pour l’étape d’analyse du code, juste avant.
+  - **Ce que fait la PR :** après chaque appel, l’essai chronomètre un petit travail fixe de Postgres, qui n’a rien à voir avec les « Revenus ». Sur une machine de vitesse ordinaire, la limite reste 500 ms, comme dans la spec. Sur une machine plus lente, elle s’allonge d’autant, jamais au-delà du double. Les budgets (500, 200 et 200 ms) n’ont pas changé, et rien n’est sauté ni relancé.
+  - **Les deux autres budgets du fichier** (« Mois » et une page du détail, 200 ms) sont loin de leur limite : au pire 41 et 53 ms. Ils suivent la même règle.
+  - **Vérifié sur des machines de GitHub** (branche jetable, supprimée depuis) :
+    - le faux rouge provoqué en ralentissant la machine : 32 rouges sur 48 avec l’essai de `main`, 1 sur 48 avec celui-ci, sous la charge la plus lourde ;
+    - le service tel qu’il est, dans la suite entière : 14 verts sur 14 ;
+    - le service remis dans son premier état, environ deux fois plus lent : 10 rouges sur 14, contre 11 avec l’essai de `main`. Sur les machines rapides il tombe juste autour de 500 ms ;
+    - un service ralenti sur une machine ralentie : 12 rouges sur 12. Une machine lente n’excuse pas un service lent.
+  - **Sept mutations** de l’essai et du service, sept rouges.
+  - **Ce que l’essai ne voit pas,** et ne voyait pas avant : sur une machine rapide, un ralentissement de moins du double reste sous 500 ms.
+  - Rien n’est fusionné.
