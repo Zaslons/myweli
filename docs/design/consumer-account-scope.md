@@ -805,3 +805,26 @@ se connecte. Elle arrive à l'Accueil :
 - **MyWeli Pro** : une sortie y remplace déjà toutes les pages.
 - **Le site** : la connexion y est une page à part, à la place de la précédente ; rien
   n'y reste ouvert dessous. La page où elle revient n'a pas été relue ici.
+
+### 13.5 Les essais
+
+- `sign_in_by_someone_else_test.dart` : les vraies routes de l'app, ses vrais magasins et le
+  vrai écran de connexion, rempli comme une personne le fait, regardé image par image. Chaque
+  sorte de page, pour quelqu'un d'autre et pour Awa ; ce qui reste sous une page ouverte
+  depuis ; la barre ; ce qui avait été demandé avant ; l'étape du numéro ; une notification
+  qui attendait.
+- **Vus rouges contre le code de `main`** (`1a7651e5`) : 22 sur 37. Les autres disent ce que
+  `main` faisait déjà bien (Awa revient sur sa page, la page ouverte depuis est gardée) et
+  que la règle ne devait pas casser.
+- **Les mutations, sur le travail commis** : **26 rouges sur 26**. Les passages précédents en avaient
+  laissé huit vertes : elles ont donné des essais, ou du code en moins.
+- **Une relecture indépendante, en deux passes**, chargée de réfuter, avec ses propres essais.
+  - La première, sur une version qui allait seulement à l'Accueil : « Retour », depuis la
+    page de Binta, menait à la capture du paiement d'Awa, ou à son signalement en cours, que
+    « Signaler » envoyait dans la session de Binta ; la barre restait. D'où la règle
+    d'aujourd'hui : toutes ses pages s'en vont.
+  - La seconde, sur cette règle : « Confirmer » attendait que la connexion ait glissé dehors,
+    et s'ouvrait en double. Corrigé, comme le « Se connecter » d'une réservation refusée.
+- `flutter test` : 5 589 verts, 115 sautés (les photos, Linux seulement) ; `flutter analyze` : 0.
+- **Non vérifié** : sur un vrai téléphone. Rien n'arrive chez les gens avant la prochaine
+  version de l'app cliente.
