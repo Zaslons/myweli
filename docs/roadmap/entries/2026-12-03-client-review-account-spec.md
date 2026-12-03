@@ -9,5 +9,5 @@
   - **Rien à préparer ni à remettre en état,** au contraire du compte de revue de MyWeli Pro, qui a un salon, une copie et une remise à zéro chaque semaine.
   - **Relue par un regard indépendant** chargé de la réfuter dans le code : deux bloquants et sept points à corriger. L’annulation de nuit manquait le cas le plus probable, un rendez-vous pris l’après-midi pour le lendemain matin ; et supprimer le compte lui rendait ses dix réservations de l’heure. La spec a été redessinée.
   - **Trouvé en la lisant, hors de cette spec :** une personne bannie garde son dernier jeton jusqu’à 15 minutes, et peut supprimer son compte puis se réinscrire.
-  - **Six questions attendent le propriétaire** (§11). Rien n’est construit.
+  - **Les six réponses du propriétaire, le 2026-12-03 : « Approve as recommended »** (décisions 322 à 327) : le compte se supprime pour de vrai ; les salons voient « Test MyWeli » et un numéro de fiction ; un rendez-vous oublié est annulé 3 heures après, entre 7 h et 21 h ; il réserve dans tout salon public ; il ne publie pas d’avis ; son code est à lui. Rien n’est construit.
   - **Les notes des deux fusions du jour** (#965 et #964) sont dans la même PR.

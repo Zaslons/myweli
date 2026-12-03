@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Draft, 2026-12-03.** Written on the owner's « Yes, write the spec », then read against the code by an independent reviewer told to refute it, and redesigned (§14). It waits for the answers of §11. Nothing is built |
+| **Status** | **Approved 2026-12-03** (§11, decisions 322–327: « Approve as recommended »). Written the same day on the owner's « Yes, write the spec », then read against the code by an independent reviewer told to refute it, and redesigned (§14). Nothing is built. Next, each on the owner's word: the merge, then the build (§9.1) |
 | **Owner** | the project owner: the answers, the build's go, the merge, the secret, the deploy and the console entries, each on the owner's word |
 | **Last updated** | 2026-12-03 |
 | **PRD ref / phase** | store submission of the client app (B3) · V1 |
@@ -305,7 +305,7 @@ Each guard is watched red on the committed code.
 
 ### 9.1 The order
 
-1. The owner's answers (§11); this spec merged.
+1. The owner's answers (§11, given 2026-12-03); this spec merged.
 2. **One PR:** the server, the sentence in the app and on the website, the contract, T90, BACKEND.md.
 3. **The secret, before the deploy,** on the owner's word: `DEMO_CLIENT_CODE` made from six random digits, piped into Secret
    Manager without being shown, and readable by the server's service account. Without it the deploy fails, because the manifest
@@ -351,7 +351,7 @@ The packets' tests hold their labels to the app's code and weigh them (B3 §9), 
 
 ## 10. Definition of done
 
-- [ ] The owner's answers, recorded as decisions 322 to 327; this spec → Approved.
+- [x] The owner's answers, recorded as decisions 322 to 327; this spec → Approved (2026-12-03).
 - [ ] The PR: format and analyze 0, the full backend, app and website suites, each guard watched red, an independent review.
 - [ ] Contract, T90, BACKEND.md and `.env.example` in the same PR; the Pro spec's « MAY be unset » corrected.
 - [ ] The secret, the merge and the deploy, each on the owner's word; §9.1's reads done and dated here.
@@ -359,6 +359,9 @@ The packets' tests hold their labels to the app's code and weigh them (B3 §9), 
 - [ ] Feature branch and PR; CI green; no attribution line.
 
 ## 11. Questions for the owner (each with a recommendation)
+
+**Answered 2026-12-03: « Approve as recommended »** — decisions 322 (Q1, (a)), 323 (Q2, (a)), 324 (Q3, (a)), 325 (Q4, (a)), 326 (Q5, (a)), 327
+(Q6, (a)).
 
 1. **Can the review account be deleted?**
    - **(a)** Yes, for real. The next sign-in makes it again. The reviewer can test what Apple requires, to the end.
