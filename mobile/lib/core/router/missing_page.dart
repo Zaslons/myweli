@@ -14,18 +14,14 @@ const kMissingPagePath = '/introuvable';
 /// « Retour », and nothing pushed over it is ever on the screen, the sign-in and
 /// a tapped notification among them.
 ///
-/// Over where the person was, so « Retour » goes back there; nothing beneath
-/// (the app opened on that path), it is the first page. Already there, it stays:
-/// a second one would only be a second « Retour ».
+/// Over where the person was, so « Retour » goes back there. Already there, it
+/// stays: a second one would only be a second « Retour ».
 void openMissingPage(
   BuildContext context,
   GoRouterState state,
   GoRouter router,
 ) {
-  final pages = router.routerDelegate.currentConfiguration.matches;
-  if (pages.isEmpty) {
-    router.go(kMissingPagePath);
-  } else if (pages.last.matchedLocation != kMissingPagePath) {
-    unawaited(router.push<void>(kMissingPagePath));
-  }
+  final here = router.routerDelegate.currentConfiguration.lastOrNull;
+  if (here?.matchedLocation == kMissingPagePath) return;
+  unawaited(router.push<void>(kMissingPagePath));
 }
