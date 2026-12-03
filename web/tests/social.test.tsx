@@ -11,8 +11,7 @@ import { SOCIAL_PROFILES } from '../lib/social';
 /// picks up a share token. Both are silent: a `?igsi=` in `sameAs` still
 /// validates as JSON-LD, and a footer link to last month's URL still renders.
 ///
-/// `globals` is off in `vitest.config.ts`, so RTL's auto-cleanup never runs and
-/// renders stack in one document (see `legal.test.tsx`).
+/// Each test starts from an empty document (tests/setup.ts does it too).
 afterEach(cleanup);
 
 describe('social profiles', () => {
