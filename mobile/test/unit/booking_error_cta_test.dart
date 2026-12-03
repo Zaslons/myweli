@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myweli/core/utils/booking_error_cta.dart';
+import 'package:myweli/widgets/common/consumer_bottom_nav.dart';
 
 /// The way out, offered only where it leads somewhere (§12, §21 row 82).
 ///
@@ -13,7 +14,10 @@ import 'package:myweli/core/utils/booking_error_cta.dart';
 /// Its twin is `bookingErrorCta` in `web/lib/booking/window.ts`. The two must
 /// answer identically or the same refusal offers a different escape depending
 /// on which surface the client happened to open — `booking-refusal.test.ts`
-/// holds the other half.
+/// holds the other half. The same words and the same place, Accueil: `/` on the
+/// website, `/home` here. This file asked for `/` here too, for a page the app
+/// does not have; `discover_salons_test.dart` taps the button on the app's own
+/// routes.
 void main() {
   group('a salon that is not live sends you to another salon', () {
     test('both provider codes carry the same label and destination', () {
@@ -21,7 +25,7 @@ void main() {
         final cta = bookingErrorCta(code);
         expect(cta, isNotNull, reason: '$code must offer a way out');
         expect(cta!.label, 'Découvrir des salons');
-        expect(cta.href, '/');
+        expect(cta.href, ConsumerTab.accueil.route);
       }
     });
 

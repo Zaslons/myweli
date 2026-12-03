@@ -147,7 +147,7 @@ class ServiceLocator {
             sessionStore: SecureSessionStore(key: 'myweli_provider_session'),
             refreshPath: '/auth/provider/refresh',
           )
-        : MockNotificationService();
+        : MockNotificationService.salon();
     // Pro appointment surface (list + accept/reject/complete/no-show) on the
     // real backend with provider silent refresh; the rest delegates to mock.
     proService = AppConfig.useApiBackend

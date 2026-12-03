@@ -6,7 +6,15 @@ import '../../models/notification_preferences.dart';
 import '../interfaces/notification_service_interface.dart';
 
 class MockNotificationService implements NotificationServiceInterface {
-  final List<AppNotification> _items = _seed();
+  /// A client's feed.
+  MockNotificationService() : _items = _seed();
+
+  /// A salon's, for MyWeli Pro: what `SalonNotifier` writes, and where. Pro was
+  /// handed the client's, whose rows open `/bookings` — not a page of Pro's, so
+  /// « Page Not Found » (docs/design/salon-state-and-refusals.md §10.4).
+  MockNotificationService.salon() : _items = _salonSeed();
+
+  final List<AppNotification> _items;
   NotificationPreferences _prefs = const NotificationPreferences();
 
   static List<AppNotification> _seed() {
@@ -45,6 +53,40 @@ class MockNotificationService implements NotificationServiceInterface {
         createdAt: now.subtract(const Duration(days: 3)),
         read: true,
         route: '/bookings',
+      ),
+    ];
+  }
+
+  static List<AppNotification> _salonSeed() {
+    final now = AppClock.now();
+    final day = '${_dayLabel(now)}/${now.add(const Duration(days: 2)).year}';
+    return [
+      AppNotification(
+        id: 'salon-notif1',
+        type: AppNotificationType.general,
+        title: 'Nouvelle réservation',
+        body: 'Nouvelle demande de réservation le $day à 10:00.',
+        createdAt: now.subtract(const Duration(hours: 2)),
+        route: '/pro/appointments',
+      ),
+      AppNotification(
+        id: 'salon-notif2',
+        type: AppNotificationType.depositReceived,
+        title: 'Justificatif d’acompte reçu',
+        body:
+            'Un justificatif d’acompte a été envoyé pour le rendez-vous du '
+            '$day à 10:00.',
+        createdAt: now.subtract(const Duration(hours: 2, minutes: 1)),
+        route: '/pro/appointments',
+      ),
+      AppNotification(
+        id: 'salon-notif3',
+        type: AppNotificationType.cancellation,
+        title: 'Réservation annulée',
+        body: 'Le client a annulé le rendez-vous du $day à 14:30.',
+        createdAt: now.subtract(const Duration(days: 1)),
+        read: true,
+        route: '/pro/appointments',
       ),
     ];
   }

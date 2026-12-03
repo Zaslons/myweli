@@ -4,13 +4,17 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:myweli/core/di/dependency_injection.dart';
 import 'package:myweli/core/router/admin_router.dart';
 import 'package:myweli/core/router/app_router.dart';
 import 'package:myweli/core/router/pro_router.dart';
+import 'package:myweli/core/utils/booking_error_cta.dart';
 import 'package:myweli/providers/admin/admin_auth_provider.dart';
 import 'package:myweli/screens/provider/android/pro_android_extensions.dart';
+import 'package:myweli/services/mock/mock_notification_service.dart';
 
 import '../support/dart_source.dart';
+import '../support/secure_storage.dart';
 
 /// Every route a screen pushes exists in the router of every app that can
 /// reach that screen (docs/design/salon-location-map.md §8).
@@ -31,11 +35,22 @@ import '../support/dart_source.dart';
 /// interpolation. The path is the text before `?`; an interpolation is a
 /// wildcard segment that only a `:param` can match.
 ///
+/// **And every other path literal, wherever it is written ([scanPaths]).**
+/// Until 2026-12-03 that was all it read, and « Découvrir des salons » went to
+/// `/` — the website's home, copied with its twin — for four months: the call
+/// was `context.go(cta.href)`, with no literal in it, and the path was a
+/// constant three folders away (docs/design/salon-state-and-refusals.md §10).
+/// So a path is read where it is WRITTEN — a constant, an enum, a `switch` arm,
+/// a `return` —, in every file the app reaches. Under `lib/services/` a path is
+/// the server's, except a `route:`.
+///
 /// **Against what.** The REAL routers (`AppRouter.router`, `ProRouter.router`,
 /// `createAdminRouter`), walked — nested routes composed — not re-parsed. An
 /// app reaches a file when its entry point imports it, transitively.
 ///
-/// **What it cannot see** is a runtime branch: `ProviderDetailScreen` is
+/// **What it cannot see.** A path put together at run time, or sent by the
+/// server: the notifications' are read from the backend that writes them, below.
+/// And a runtime branch: `ProviderDetailScreen` is
 /// imported by the pro app for the owner « Aperçu », where every consumer
 /// navigation is behind `widget.preview`. Those are [_exempt], one by one,
 /// each with its reason, and an exemption that no longer matches anything
@@ -83,16 +98,20 @@ void main() {
   final navs = {
     for (final e in source.entries) e.key: scanNavigations(e.value),
   };
+  final paths = {
+    for (final e in source.entries)
+      e.key: scanPaths(e.value, service: e.key.startsWith('lib/services/')),
+  };
 
-  /// `app · file · path` for every navigation that does not resolve and is
-  /// not exempt; [used] collects the exemptions that matched.
-  List<String> offenders(Set<String> used) {
-    final out = <String>[];
+  /// `app · file · path` for every path that does not resolve and is not
+  /// exempt; [used] collects the exemptions that matched.
+  Set<String> offenders(Set<String> used) {
+    final out = <String>{};
     for (final app in entries.keys) {
       final templates = routeTemplates(routers[app]!);
       final names = routeNames(routers[app]!);
       for (final file in reach[app]!.toList()..sort()) {
-        for (final nav in navs[file]!) {
+        for (final nav in [...navs[file]!, ...paths[file]!]) {
           final ok = nav.isName
               ? names.contains(nav.target)
               : resolves(nav.target, templates);
@@ -194,6 +213,82 @@ final u = _uri('/providers').replace(queryParameters: {'page': '1'});
     });
   });
 
+  group('a path away from its navigation (positive controls)', () {
+    List<String> read(String code, {bool service = false}) => [
+      for (final n in scanPaths(blankComments(code), service: service)) n.shown,
+    ];
+
+    test('the constant « Découvrir des salons » read, and the call that went '
+        'there', () {
+      const cta = '''
+const kDiscoverSalonsCta = BookingErrorCta(
+  label: 'Découvrir des salons',
+  href: '/',
+);
+''';
+      const call = 'onAction: () => context.go(gone.cta.href),';
+      expect(read(cta), ['/']);
+      expect(
+        [...scanNavigations(cta), ...scanNavigations(call)],
+        isEmpty,
+        reason: 'the blind spot: neither half is a call with a path in it',
+      );
+      for (final app in entries.keys) {
+        expect(
+          resolves('/', routeTemplates(routers[app]!)),
+          isFalse,
+          reason: '$app has no « / »',
+        );
+      }
+    });
+
+    test('an enum, a switch arm, a return, a map, a default', () {
+      expect(
+        read(r'''
+enum Tab { a(Icons.home, 'Accueil', '/home'); }
+String to(Axis x) => switch (x) { Axis.a => '/pro/x/$id', _ => '/pro/y?q=1' };
+String f() { return '/bookings'; }
+const m = {'key': '/carte'};
+String g([String at = '/providers']) => at;
+'''),
+        ['/home', '/pro/x/{}', '/pro/y', '/bookings', '/carte', '/providers'],
+      );
+    });
+
+    test('a question about a path is not a destination, nor is a comment, the '
+        'rest of a URL, or the server’s', () {
+      expect(
+        read(r'''
+if (here.startsWith('/login') || r.contains('/x') || r.endsWith('/y')) {}
+final name = source.split('/').last; final i = loc.lastIndexOf('/');
+/// Was `href: '/'`.
+final tiles = 'https://tiles.example/$style'
+    '/{z}/{x}/{y}.png';
+final api = Uri(scheme: 'https', host: 'x', path: '/v1');
+final c = RefreshingHttpClient(refreshPath: '/auth/refresh');
+'''),
+        isEmpty,
+      );
+    });
+
+    test('in a service a path is the server’s, except a `route:`', () {
+      const code = '''
+final res = await _client.get(_uri('/me/favorites'));
+final n = AppNotification(route: '/bookings');
+''';
+      expect(read(code, service: true), ['/bookings']);
+      expect(read(code), ['/me/favorites', '/bookings']);
+    });
+
+    test('a path ending with « / » is the beginning of a page’s', () {
+      final t = routeTemplates(AppRouter.router);
+      expect(resolves('/appointment/', t), isTrue);
+      expect(resolves('/appointments/', t), isFalse);
+      expect(resolves('/pro/', t), isFalse);
+      expect(resolves('/', t), isFalse, reason: 'the beginning of them all');
+    });
+  });
+
   group('the corpus is real', () {
     test('each app reaches its screens and pushes routes', () {
       expect(source.length, greaterThan(100));
@@ -208,6 +303,26 @@ final u = _uri('/providers').replace(queryParameters: {'page': '1'});
       expect(count('pro'), greaterThan(55));
       expect(count('pro_android'), greaterThanOrEqualTo(count('pro')));
       expect(count('admin'), greaterThan(5));
+      // …and the paths written away from a call: the tab bar's four, the
+      // console's menu, the « Configuration » steps, the way out of a salon
+      // that is gone.
+      for (final (file, path) in [
+        ('lib/widgets/common/consumer_bottom_nav.dart', '/home'),
+        ('lib/core/utils/booking_error_cta.dart', kDiscoverSalonsCta.href),
+        (
+          'lib/screens/provider/onboarding/pro_onboarding_screen.dart',
+          '/pro/photos',
+        ),
+        ('lib/screens/admin/widgets/admin_scaffold.dart', '/admin/disputes'),
+        ('lib/services/mock/mock_notification_service.dart', '/bookings'),
+      ]) {
+        expect(paths[file]!.map((n) => n.shown), contains(path), reason: file);
+        expect(
+          navs[file]!.map((n) => n.shown),
+          isNot(contains(path)),
+          reason: 'CONTROL: only the second reading sees it in $file',
+        );
+      }
       expect(reach['consumer'], contains('lib/screens/map/map_screen.dart'));
       expect(reach['pro'], isNot(contains('lib/screens/map/map_screen.dart')));
       expect(
@@ -292,16 +407,74 @@ final u = _uri('/providers').replace(queryParameters: {'page': '1'});
     expect(resolves('${link.group(1)}\u0000', admin), isTrue);
   });
 
+  // A notification's route is the server's: the feed opens it as it came
+  // (`NotificationsList`), a tapped push when its prefix is allowed. No path of
+  // `lib/` is involved, so the backend's own are read where it writes them.
+  test('the pages the server’s notifications open exist in the app that '
+      'receives them', () {
+    for (final (file, app, routes) in [
+      (
+        'messaging/booking_notifier.dart',
+        'consumer',
+        {'/appointment/{}', '/bookings'},
+      ),
+      (
+        'messaging/salon_notifier.dart',
+        'pro',
+        {'/pro/appointment/{}', '/pro/appointments'},
+      ),
+      ('validation/salon_decision_notifier.dart', 'pro', {'/pro/onboarding'}),
+    ]) {
+      final written = scanPaths(
+        blankComments(File('../backend/lib/src/$file').readAsStringSync()),
+        service: false,
+      );
+      expect({for (final n in written) n.shown}, routes, reason: file);
+      for (final n in written) {
+        expect(
+          resolves(n.target, routeTemplates(routers[app]!)),
+          isTrue,
+          reason: '$file sends ${n.shown}, which the $app app does not have',
+        );
+      }
+    }
+  });
+
+  // …and the demo's, which no server writes: MyWeli Pro's was the client's
+  // feed, and every row of it opened `/bookings`.
+  test(
+    'the demo’s notifications open a page of the app that shows them',
+    () async {
+      stubSecureStorage();
+      setupDependencyInjection(); // the mocks, wired as a demo build wires them
+      for (final (app, feed) in [
+        ('consumer', serviceLocator.notificationService),
+        ('pro', serviceLocator.proNotificationService),
+      ]) {
+        expect(feed, isA<MockNotificationService>(), reason: 'the scenario');
+        final rows = (await feed.getNotifications()).data!;
+        expect(rows, isNotEmpty);
+        for (final row in rows) {
+          expect(
+            resolves(row.route!, routeTemplates(routers[app]!)),
+            isTrue,
+            reason: '« ${row.title} » opens ${row.route}, not a page of $app',
+          );
+        }
+      }
+    },
+  );
+
   test('every pushed route exists in every app that can push it', () {
     final used = <String>{};
     expect(
       offenders(used),
       isEmpty,
       reason:
-          'a screen pushes a route its app does not register — go_router '
-          'shows « Page Not Found ». Register the route, fix the path, or — '
-          'only for a branch the app can never take — add it to _exempt '
-          'with the reason.',
+          'the app reaches a path it does not register — go_router shows '
+          '« Page Not Found ». Register the route, fix the path, or — only '
+          'for a branch the app can never take — add it to _exempt with the '
+          'reason.',
     );
   });
 
@@ -321,7 +494,35 @@ final u = _uri('/providers').replace(queryParameters: {'page': '1'});
 /// takes — `app → file → shown path → why`. Keep it short; every line is a
 /// promise this test cannot check by itself.
 const _exempt = <String, Map<String, Map<String, String>>>{
+  'consumer': {
+    'lib/core/push/push_message_handler.dart': {
+      '/pro/': 'kProRoutePrefixes — MyWeli Pro’s list, in the file both share',
+    },
+    'lib/services/mock/mock_notification_service.dart': {
+      '/pro/appointments':
+          'the salon’s demo feed, MyWeli Pro’s; held below, « the demo’s '
+          'notifications open »',
+    },
+  },
   'pro': {
+    'lib/core/push/push_message_handler.dart': {
+      '/appointment/': 'kConsumerRoutePrefixes — the client app’s list',
+      '/bookings': 'the same',
+      '/notifications': 'the same',
+    },
+    'lib/services/mock/mock_notification_service.dart': {
+      '/bookings':
+          'the client’s demo feed; held below, « the demo’s notifications '
+          'open »',
+    },
+    // The way out of a salon that is gone, for a client. Pro reaches it through
+    // the salon page, whose « Aperçu » is seeded from /me/provider and never
+    // without its salon.
+    'lib/core/utils/booking_error_cta.dart': {
+      '/home':
+          '« Découvrir des salons » — held by discover_salons_test.dart, on '
+          'Pro’s own routes',
+    },
     // The owner « Aperçu » (/pro/apercu → ProviderDetailScreen(preview: true)).
     'lib/screens/providers/provider_detail_screen.dart': {
       '/bookings':
@@ -348,6 +549,7 @@ const _exempt = <String, Map<String, Map<String, String>>>{
           'the favourite heart — `if (!widget.preview) _favoriteAction()` — '
           'and a guest\'s « Signaler » (`report_review_flow.dart`), whose '
           '`onReport` is null in the preview (salon-team-and-reviews.md §2.6)',
+      '/home': '`safeReturnTo`, which only the client’s sign-in asks',
     },
     // ProSplashScreen reads one constant, `SplashScreen.animationWidth`; the
     // consumer splash itself is never built in the pro app.
@@ -409,7 +611,14 @@ Set<String> routeNames(GoRouter router) {
 /// A `:param` takes any non-empty segment; an interpolated segment matches a
 /// `:param` only — `/profile/$x` is not `/profile/edit` just because it
 /// might be.
+///
+/// A path ending with `/` is the beginning of one (`/appointment/`, the routes
+/// a push may open): some template must continue it. `/` alone is not — it
+/// begins them all, and is the page go_router's own error page sends to.
 bool resolves(String path, Iterable<String> templates) {
+  if (path.length > 1 && path.endsWith('/')) {
+    return templates.any((t) => t.startsWith(path));
+  }
   final segments = path.split('/');
   for (final t in templates) {
     final ts = t.split('/');
@@ -508,6 +717,50 @@ List<Nav> scanNavigations(String code) {
   }
   return out;
 }
+
+final _askedOf = RegExp(
+  r'\.(?:startsWith|endsWith|contains|split|indexOf|lastIndexOf)\s*\(\s*$',
+);
+final _refreshPath = RegExp(r'\brefreshPath\s*[:=]\s*$', caseSensitive: false);
+final _afterALiteral = RegExp(r'''['"]\s*$''');
+final _routeValue = RegExp(r'\broute\s*:\s*$');
+
+/// Every path literal of [code] (comment-blanked), wherever it is written.
+///
+/// Not a path to a page: what a string method is asked about
+/// (`here.startsWith('/login')`), the rest of a literal begun just before, the
+/// `path:` of a Uri with a host, the server's session path (`refreshPath`). In
+/// a [service] a path is the server's, unless it is a `route:`.
+List<Nav> scanPaths(String code, {required bool service}) {
+  // The arguments of every Uri that names a host.
+  final elsewhere = [
+    for (final m in _relativeUri.allMatches(code))
+      if ((m.end, _closeParen(code, m.end - 1)) case (final from, final to)
+          when RegExp(
+            r'\b(?:scheme|host)\s*:',
+          ).hasMatch(code.substring(from, to)))
+        (from, to),
+  ];
+  final found = <(int, String)>[];
+  _DartWalker(
+    code,
+    onString: (start, text) => found.add((start, text)),
+  ).code(0);
+  found.sort((a, b) => a.$1.compareTo(b.$1));
+  return [
+    for (final (at, text) in found)
+      if (text.startsWith('/') &&
+          _isAPage(code.substring(max(0, at - 80), at), service: service) &&
+          !elsewhere.any((u) => u.$1 <= at && at < u.$2))
+        Nav(_pathOf(text)),
+  ];
+}
+
+bool _isAPage(String before, {required bool service}) => service
+    ? _routeValue.hasMatch(before)
+    : !_askedOf.hasMatch(before) &&
+          !_refreshPath.hasMatch(before) &&
+          !_afterALiteral.hasMatch(before);
 
 String _pathOf(String literal) {
   final cut = literal.indexOf(RegExp(r'[?#]'));
