@@ -26,7 +26,8 @@ class MissingPageScreen extends StatelessWidget {
     appBar: AppBar(title: const ScreenTitle('Page introuvable')),
     body: EmptyState(
       icon: Icons.explore_off_outlined,
-      title: 'Cette page n’existe pas (ou plus).',
+      // « (ou plus) » stays in one piece: it broke inside at 390.
+      title: 'Cette page n’existe pas (ou\u00A0plus).',
       actionText: actionText,
       onAction: onAction,
     ),

@@ -92,7 +92,10 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byType(MissingPageScreen), findsOneWidget);
     expect(find.widgetWithText(AppBar, 'Page introuvable'), findsOneWidget);
-    expect(find.text('Cette page n’existe pas (ou plus).'), findsOneWidget);
+    expect(
+      find.text('Cette page n’existe pas (ou\u00A0plus).'),
+      findsOneWidget,
+    );
     expect(find.widgetWithText(AppButton, button), findsOneWidget);
     expect(find.text('Page Not Found'), findsNothing);
     expect(find.textContaining('GoException'), findsNothing);
