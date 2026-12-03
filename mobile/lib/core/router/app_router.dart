@@ -7,6 +7,7 @@ import '../../screens/booking/booking_confirmation_screen.dart';
 import '../../screens/booking/booking_hub_screen.dart';
 import '../../screens/home/home_screen.dart';
 import '../../screens/map/map_screen.dart';
+import '../../screens/missing/missing_page_screen.dart';
 import '../../screens/notifications/notifications_screen.dart';
 import '../../screens/profile/about_screen.dart';
 import '../../screens/profile/data_export_screen.dart';
@@ -19,11 +20,17 @@ import '../../screens/providers/provider_list_screen.dart';
 import '../../screens/providers/salon_reviews_screen.dart';
 import '../../screens/splash/splash_screen.dart';
 import '../auth/open_sign_in.dart';
+import '../utils/booking_error_cta.dart';
 import '../utils/salon_id.dart';
+import 'missing_page.dart';
 
 class AppRouter {
-  static final GoRouter router = GoRouter(
+  /// The app's router. Tests that need one of their own ask [build].
+  static final GoRouter router = build();
+
+  static GoRouter build() => GoRouter(
     initialLocation: '/splash',
+    onException: openMissingPage,
     routes: [
       GoRoute(
         path: '/splash',
@@ -185,6 +192,15 @@ class AppRouter {
         path: '/a-propos',
         name: 'about',
         builder: (context, state) => const AboutScreen(),
+      ),
+      // A path the app does not have ([openMissingPage]).
+      GoRoute(
+        path: kMissingPagePath,
+        name: 'missing',
+        builder: (context, state) => MissingPageScreen(
+          actionText: kDiscoverSalonsCta.label,
+          onAction: () => context.go(kDiscoverSalonsCta.href),
+        ),
       ),
       // **Named for what it builds.** This was `path: '/favorites'` building
       // `MapScreen`, which is PRD FR-FAV-001's « favorites map view » — correct

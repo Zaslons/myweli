@@ -44,18 +44,11 @@ void main() {
     ]);
   });
 
-  test('the helper pushes; it goes only on go_router’s error page, which left '
-      'no stack to keep and lets nothing be drawn over it', () {
+  test('the helper pushes; it never goes', () {
     final helper = clientSources()['lib/core/auth/open_sign_in.dart']!;
+    expect(helper, contains('router'));
     expect(helper, contains('.push<Object?>('));
-    expect(RegExp(r'\.go\(').allMatches(helper), hasLength(1));
-    expect(
-      RegExp(
-        r'if \(router\.routerDelegate\.currentConfiguration\.isError\) \{\s*'
-        r'router\.go\(location\);\s*\} else \{',
-      ).hasMatch(helper),
-      isTrue,
-    );
+    expect(RegExp(r'\.go\(').hasMatch(helper), isFalse);
   });
 
   test('the account-only screens are exactly the four of §2.7 — the ones '

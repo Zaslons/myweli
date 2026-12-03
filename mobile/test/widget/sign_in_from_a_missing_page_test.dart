@@ -11,10 +11,11 @@ import 'package:myweli/core/di/dependency_injection.dart';
 import 'package:myweli/core/push/push_message_handler.dart';
 import 'package:myweli/core/push/push_registration.dart';
 import 'package:myweli/core/router/app_router.dart';
+import 'package:myweli/core/router/missing_page.dart';
 import 'package:myweli/main.dart';
 import 'package:myweli/providers/auth_provider.dart';
 import 'package:myweli/screens/auth/login_screen.dart';
-import 'package:myweli/screens/home/home_screen.dart';
+import 'package:myweli/screens/missing/missing_page_screen.dart';
 import 'package:myweli/services/mock/mock_appointment_service.dart';
 import 'package:myweli/services/mock/mock_auth_service.dart';
 import 'package:myweli/services/mock/mock_device_registration_service.dart';
@@ -38,13 +39,14 @@ import '../support/surface.dart';
 /// A sign-in always answers, and frees [SignInGate], wherever it was asked from
 /// (docs/design/consumer-signin-push.md §2.1).
 ///
-/// After a `go` to a page that does not exist, go_router draws its error page
-/// and nothing else: whatever is pushed over it is in the stack and never on the
+/// On a page that does not exist, go_router used to draw its own error page and
+/// nothing else: whatever was pushed over it was in the stack and never on the
 /// screen. The sign-in was one of those. Its screen was never built, so nobody
 /// answered, and the gate stayed shut until the app restarted: no other sign-in,
-/// and no tapped notification.
+/// and no tapped notification. « Page introuvable » is a page like any other
+/// (`missing_page_test.dart`), and the sign-in opens over it.
 ///
-/// The app's own routes, stores and root widgets.
+/// The app's own router, stores and root widgets.
 void main() {
   final auth = MockAuthService();
 
@@ -100,10 +102,8 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 400));
     expect(await signedIn, isTrue, reason: 'the scenario');
-    router = GoRouter(
-      initialLocation: '/home',
-      routes: AppRouter.router.configuration.routes,
-    );
+    router = AppRouter.build()..go('/home');
+    addTearDown(router.dispose);
     await tester.pumpWidget(
       wrapApp(
         routerConfig: router,
@@ -119,11 +119,11 @@ void main() {
 
   /// The server ends the session on a page the app does not have, and
   /// « Se connecter » is touched on the bar that says so.
-  Future<void> signInFromTheErrorPage(WidgetTester tester) async {
+  Future<void> signInFromTheMissingPage(WidgetTester tester) async {
     await launch(tester);
     router.go('/nowhere');
     await settle(tester);
-    expect(find.text('Page Not Found'), findsOneWidget, reason: 'the scenario');
+    expect(stack(), ['/home', kMissingPagePath], reason: 'the scenario');
     await auth.expireSession();
     await settle(tester);
     expect(session.isAuthenticated, isFalse, reason: 'the scenario');
@@ -134,21 +134,22 @@ void main() {
 
   testWidgets('from a page that does not exist, the sign-in is on the screen, '
       'with its reason', (tester) async {
-    await signInFromTheErrorPage(tester);
+    await signInFromTheMissingPage(tester);
     expect(tester.takeException(), isNull);
     expect(find.byType(LoginScreen), findsOneWidget);
     expect(find.text(SignInReason.sessionEnded.line), findsOneWidget);
+    expect(stack(), ['/home', kMissingPagePath, '/login']);
     expect(SignInGate.isOpen.value, isTrue);
   });
 
-  testWidgets('…« Fermer » leads to Accueil, and the next sign-in opens', (
+  testWidgets('…« Fermer » goes back to it, and the next sign-in opens', (
     tester,
   ) async {
-    await signInFromTheErrorPage(tester);
+    await signInFromTheMissingPage(tester);
     await tester.tap(find.byTooltip('Fermer'));
     await settle(tester);
-    expect(stack(), ['/home']);
-    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(stack(), ['/home', kMissingPagePath]);
+    expect(find.byType(MissingPageScreen), findsOneWidget);
     expect(SignInGate.isOpen.value, isFalse);
 
     unawaited(router.push('/bookings'));
@@ -158,9 +159,10 @@ void main() {
     expect(find.byType(LoginScreen), findsOneWidget);
   });
 
-  testWidgets('…signed in, she is on Accueil, and the notification she had '
-      'tapped opens over it', (tester) async {
-    await signInFromTheErrorPage(tester);
+  testWidgets('…signed in, the notification she had tapped opens', (
+    tester,
+  ) async {
+    await signInFromTheMissingPage(tester);
     // main.dart's wiring, without Firebase.
     final handler = PushMessageHandler(
       navigate: (route) async => router.push<Object?>(route),
@@ -182,30 +184,13 @@ void main() {
     await settle(tester);
     // A new account gives its number; the sign-in is still open meanwhile.
     expect(session.isAuthenticated, isTrue, reason: 'the scenario');
-    expect(stack(), ['/login']);
+    expect(stack().last, '/login');
     await tester.enterText(field().first, '0700000001');
     await tester.tap(find.widgetWithText(AppButton, 'Continuer'));
     await settle(tester);
     expect(SignInGate.isOpen.value, isFalse);
-    expect(stack(), ['/home', '/bookings']);
+    expect(stack(), ['/home', kMissingPagePath, '/bookings']);
     await settle(tester);
-  });
-
-  testWidgets('an error page that was PUSHED: the sign-in opens over it, and '
-      '« Fermer » returns there', (tester) async {
-    await launch(tester);
-    unawaited(router.push('/nowhere'));
-    await settle(tester);
-    expect(find.text('Page Not Found'), findsOneWidget, reason: 'the scenario');
-    bool? answer;
-    unawaited(openSignIn(router).then((a) => answer = a));
-    await settle(tester);
-    expect(find.byType(LoginScreen), findsOneWidget);
-    await tester.tap(find.byTooltip('Fermer'));
-    await settle(tester);
-    expect(find.text('Page Not Found'), findsOneWidget);
-    expect(answer, isFalse);
-    expect(SignInGate.isOpen.value, isFalse);
   });
 
   testWidgets('taken out of the stack before it was drawn, it answers all the '

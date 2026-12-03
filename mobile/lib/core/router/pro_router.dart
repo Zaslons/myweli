@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../models/revenue_analytics.dart';
 import '../../providers/pro_auth_provider.dart';
+import '../../screens/missing/missing_page_screen.dart';
 import '../../screens/profile/about_screen.dart';
 import '../../screens/provider/appointments/appointment_list_screen.dart';
 import '../../screens/provider/appointments/pro_appointment_detail_screen.dart';
@@ -38,6 +39,8 @@ import '../../screens/provider/team/pro_invitations_screen.dart';
 import '../../screens/provider/team/team_screen.dart';
 import '../pro_app_extensions.dart';
 import '../utils/salon_id.dart';
+import 'missing_page.dart';
+import 'pro_landing.dart';
 
 class ProRouter {
   /// The screens that hand over with a `go` — the splash, and sign-in
@@ -96,6 +99,7 @@ class ProRouter {
   /// without installing it.
   static GoRouter build(ProAppExtensions? extensions) => GoRouter(
     initialLocation: '/pro/splash',
+    onException: openMissingPage,
     routes: [
       GoRoute(
         path: '/pro/splash',
@@ -346,6 +350,22 @@ class ProRouter {
         path: '/a-propos',
         name: 'pro-about',
         builder: (context, state) => const AboutScreen(),
+      ),
+      // A path the app does not have ([openMissingPage]) — the client app's page
+      // at the same path, with Pro's way out: each person's own « Accueil », the
+      // sign-in when nobody is in.
+      GoRoute(
+        path: kMissingPagePath,
+        name: 'pro-missing',
+        builder: (context, state) => MissingPageScreen(
+          actionText: 'Retour à l’accueil',
+          onAction: () {
+            final auth = context.read<ProAuthProvider>();
+            context.go(
+              auth.isAuthenticated ? proLandingRoute(auth, null) : '/pro/login',
+            );
+          },
+        ),
       ),
       GoRoute(
         path: '/pro/photos',
