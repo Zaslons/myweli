@@ -7,9 +7,11 @@ import 'package:myweli/core/utils/salon_id.dart';
 import 'package:myweli/models/api_response.dart';
 import 'package:myweli/models/appointment.dart';
 import 'package:myweli/providers/appointment_provider.dart';
+import 'package:myweli/providers/auth_provider.dart';
 import 'package:myweli/providers/locality_provider.dart';
 import 'package:myweli/screens/appointments/appointment_detail_screen.dart';
 import 'package:myweli/services/interfaces/appointment_service_interface.dart';
+import 'package:myweli/services/mock/mock_auth_service.dart';
 import 'package:myweli/services/mock/mock_locality_service.dart';
 import 'package:provider/provider.dart';
 
@@ -28,6 +30,7 @@ void main() {
   setUpAll(() async {
     await initializeDateFormatting('fr_FR', null);
     serviceLocator.appointmentService = appointments;
+    serviceLocator.authService = MockAuthService();
     serviceLocator.localityService = MockLocalityService();
   });
 
@@ -106,6 +109,8 @@ void main() {
       await tester.pumpWidget(
         wrapApp(
           providers: [
+            // Who is asked « Annuler le rendez-vous ? ».
+            ChangeNotifierProvider(create: (_) => AuthProvider()),
             ChangeNotifierProvider(create: (_) => AppointmentProvider()),
             ChangeNotifierProvider(create: (_) => LocalityProvider()),
           ],
