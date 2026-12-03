@@ -77,6 +77,10 @@ class _Salon extends MockProService {
   }) async => ApiResponse.success(List.of(bookings));
 
   @override
+  Future<ApiResponse<Appointment>> getAppointment(String appointmentId) async =>
+      ApiResponse.success(bookings.firstWhere((a) => a.id == appointmentId));
+
+  @override
   Future<ApiResponse<DashboardStats>> getDashboardStats(
     String providerId,
   ) async {

@@ -684,6 +684,13 @@ const _reviewedProviderIdReads = <String, ({int reads, String why})>{
     reads: 1,
     why: 'a change is announced for the salon of the row it changed',
   ),
+  'lib/screens/provider/appointments/pro_appointment_detail_screen.dart · '
+      'appointment': (
+    reads: 1,
+    why:
+        'an arrival is announced for the booking’s own salon: the page can '
+        'open before « Ma journée » knows one',
+  ),
   'lib/core/utils/data_export.dart · a': (
     reads: 1,
     why: 'a booking’s salon in the consumer « Mes données » export',

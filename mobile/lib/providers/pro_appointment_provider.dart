@@ -108,7 +108,14 @@ class ProAppointmentProvider extends ChangeNotifier
     }
   }
 
-  Future<bool> acceptAppointment(String appointmentId) async {
+  /// [known]: the booking as the page that asks shows it. « Détails » opens
+  /// without this list since it reads its one booking
+  /// (docs/design/client-phone-for-salon.md §3.5), and the change must still
+  /// name its salon to reach « Ma journée », « Accueil » and the client card.
+  Future<bool> acceptAppointment(
+    String appointmentId, {
+    Appointment? known,
+  }) async {
     final scope = _scope;
     _isLoading = true;
     notifyListeners();
@@ -126,7 +133,7 @@ class ProAppointmentProvider extends ChangeNotifier
         }
         _error = null;
         notifyListeners();
-        _announce(appointmentId, BookingChangeKind.accepted);
+        _announce(appointmentId, BookingChangeKind.accepted, known);
         return true;
       } else {
         _error = response.error ?? 'Erreur lors de l’acceptation';
@@ -146,7 +153,11 @@ class ProAppointmentProvider extends ChangeNotifier
     }
   }
 
-  Future<bool> rejectAppointment(String appointmentId, String? reason) async {
+  Future<bool> rejectAppointment(
+    String appointmentId,
+    String? reason, {
+    Appointment? known,
+  }) async {
     final scope = _scope;
     _isLoading = true;
     notifyListeners();
@@ -166,7 +177,7 @@ class ProAppointmentProvider extends ChangeNotifier
         }
         _error = null;
         notifyListeners();
-        _announce(appointmentId, BookingChangeKind.rejected);
+        _announce(appointmentId, BookingChangeKind.rejected, known);
         return true;
       } else {
         _error = response.error ?? 'Erreur lors du rejet';
@@ -186,7 +197,7 @@ class ProAppointmentProvider extends ChangeNotifier
     }
   }
 
-  Future<bool> markComplete(String appointmentId) async {
+  Future<bool> markComplete(String appointmentId, {Appointment? known}) async {
     final scope = _scope;
     _isLoading = true;
     notifyListeners();
@@ -203,7 +214,7 @@ class ProAppointmentProvider extends ChangeNotifier
         }
         _error = null;
         notifyListeners();
-        _announce(appointmentId, BookingChangeKind.completed);
+        _announce(appointmentId, BookingChangeKind.completed, known);
         return true;
       } else {
         _error = response.error ?? 'Erreur lors de la mise à jour';
@@ -223,7 +234,7 @@ class ProAppointmentProvider extends ChangeNotifier
     }
   }
 
-  Future<bool> markNoShow(String appointmentId) async {
+  Future<bool> markNoShow(String appointmentId, {Appointment? known}) async {
     final scope = _scope;
     _isLoading = true;
     notifyListeners();
@@ -240,7 +251,7 @@ class ProAppointmentProvider extends ChangeNotifier
         }
         _error = null;
         notifyListeners();
-        _announce(appointmentId, BookingChangeKind.noShow);
+        _announce(appointmentId, BookingChangeKind.noShow, known);
         return true;
       } else {
         _error = response.error ?? 'Erreur lors de la mise à jour';
@@ -376,8 +387,13 @@ class ProAppointmentProvider extends ChangeNotifier
   /// « Ma journée », « Accueil » and the client card follow at once
   /// (docs/design/app-pro-home-journal-fresh.md §2.1). This list already
   /// carries the change; it is not told again.
-  void _announce(String appointmentId, BookingChangeKind kind) {
-    final row = _appointments.where((a) => a.id == appointmentId).firstOrNull;
+  void _announce(
+    String appointmentId,
+    BookingChangeKind kind,
+    Appointment? known,
+  ) {
+    final row =
+        _appointments.where((a) => a.id == appointmentId).firstOrNull ?? known;
     final providerId = row?.providerId ?? _loadedProviderId;
     if (providerId == null) return;
     ProSalonScope.bookingChanged(

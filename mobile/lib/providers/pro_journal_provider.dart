@@ -205,12 +205,16 @@ class ProJournalProvider extends ChangeNotifier implements ShowsSalonBookings {
   );
   Future<bool> noShow(String id) =>
       _act(id, BookingChangeKind.noShow, () => _service.markNoShow(id));
-  Future<bool> arrive(String id) => _act(
+
+  /// [salonId]: the booking's, from a page that can open before this day ever
+  /// loaded (« Détails », from a notification).
+  Future<bool> arrive(String id, {SalonId? salonId}) => _act(
     id,
     BookingChangeKind.arrived,
     () => _service.markArrived(id),
     // The server's own time replaces it with the quiet read.
     arrivedAt: AppClock.now(),
+    salonId: salonId,
   );
 
   Future<bool> reschedule(String id, DateTime newDateTime) => _act(
@@ -226,6 +230,7 @@ class ProJournalProvider extends ChangeNotifier implements ShowsSalonBookings {
     Future<ApiResponse<bool>> Function() run, {
     DateTime? newDate,
     DateTime? arrivedAt,
+    SalonId? salonId,
   }) async {
     final scope = _scope;
     try {
@@ -240,7 +245,7 @@ class ProJournalProvider extends ChangeNotifier implements ShowsSalonBookings {
       final row = _day?.appointments.where((a) => a.id == id).firstOrNull;
       final change = BookingChange(
         appointmentId: id,
-        providerId: _providerId,
+        providerId: salonId ?? _providerId,
         kind: kind,
         newDate: newDate,
         arrivedAt: arrivedAt,

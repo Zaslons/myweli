@@ -74,6 +74,18 @@ Future<void> callPhone(BuildContext context, String number) => openExternalUrl(
   failureMessage: 'Impossible d’ouvrir l’application.',
 );
 
+/// Write to the person at [number] on WhatsApp, with nothing prefilled — the
+/// twin of [callPhone] for a salon reaching its client: the client card and a
+/// booking (docs/design/client-phone-for-salon.md §3.5). The card's button
+/// opened it without looking at the answer, so a phone without WhatsApp or a
+/// browser did nothing, without a word. `wa.me` takes digits only.
+Future<void> chatOnWhatsApp(BuildContext context, String number) =>
+    openExternalUrl(
+      context,
+      'https://wa.me/${number.replaceAll(RegExp(r'[^0-9]'), '')}',
+      failureMessage: 'Impossible d’ouvrir l’application.',
+    );
+
 /// Open a WhatsApp conversation with [number] (E.164 without `+`), prefilled
 /// with [message].
 ///

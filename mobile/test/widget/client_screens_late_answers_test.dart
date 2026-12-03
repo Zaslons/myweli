@@ -88,6 +88,18 @@ class _Held {
 final _held = _Held();
 
 class _Auth extends MockAuthService {
+  /// With a number, as everyone has past the sign-in's phone step: without one
+  /// « Confirmer » asks for it and books nothing
+  /// (docs/design/client-phone-for-salon.md §3.5).
+  @override
+  Future<ApiResponse<User>> verifyEmailOtp(String email, String code) async {
+    final r = await super.verifyEmailOtp(email, code);
+    final user = r.data;
+    return user == null
+        ? r
+        : ApiResponse.success(user.copyWith(phoneNumber: '+2250700000909'));
+  }
+
   int signOuts = 0;
 
   /// « Déconnexion » waits for the server (F3): this holds it.

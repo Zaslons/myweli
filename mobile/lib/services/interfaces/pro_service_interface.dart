@@ -251,6 +251,13 @@ abstract class ProServiceInterface {
     DateTime? startDate,
     DateTime? endDate,
   });
+
+  /// One booking of the salon that is open, with the number its client gave
+  /// ([Appointment.clientContact]) — the only read that carries it, and each
+  /// one is recorded on the server (docs/design/client-phone-for-salon.md
+  /// §3.1). Codes: `not_found`, and `forbidden` for another salon's booking or,
+  /// for a Collaborateur, a colleague's.
+  Future<ApiResponse<Appointment>> getAppointment(String appointmentId);
   Future<ApiResponse<bool>> acceptAppointment(String appointmentId);
   Future<ApiResponse<bool>> rejectAppointment(
     String appointmentId,

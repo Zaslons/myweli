@@ -22,6 +22,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/locality_provider.dart';
 import '../../providers/messaging_provider.dart';
 import '../../providers/provider_provider.dart';
+import '../../widgets/booking/booking_phone_line.dart';
 import '../../widgets/booking/deposit_payment_sheet.dart';
 import '../../widgets/common/app_button.dart';
 import '../../widgets/common/app_card.dart';
@@ -61,6 +62,11 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
   final _notesController = TextEditingController();
   bool _isLoading = false;
 
+  /// « Confirmer » was pressed with no number on the account: the line above
+  /// the notes is the form's error until there is one (decision 319).
+  bool _numberMissing = false;
+  final _phoneLine = GlobalKey();
+
   /// Whose confirmation this is. The server can end a session under this page,
   /// and the sign-in opens over it (consumer-account-scope.md §12.3). Hers
   /// again, nothing changes: her note is there, and her booking may be out.
@@ -74,7 +80,10 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
     if (!auth.someoneElseSince(_hers)) return;
     _hers = auth.person;
     _notesController.clear();
-    setState(() => _isLoading = false);
+    setState(() {
+      _isLoading = false;
+      _numberMissing = false;
+    });
   }
 
   @override
@@ -152,6 +161,20 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
   Future<void> _handleConfirm(double depositAmount, double balanceDue) async {
     final notes = _notesController.text.isEmpty ? null : _notesController.text;
     final auth = context.read<AuthProvider>();
+    // No number, no booking: the salon could not reach her. « Modifier le
+    // profil » can empty it, so an account can be here without one. The
+    // website's form requires it too. A session that ended under this page is
+    // not this: the server says so, with the way back in.
+    if (auth.isAuthenticated && (auth.user?.phoneNumber ?? '').isEmpty) {
+      setState(() => _numberMissing = true);
+      // At each press: at 200 % the line is above the fold, and a button that
+      // only moved the first time would look dead the second.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final line = _phoneLine.currentContext;
+        if (line != null) unawaited(Scrollable.ensureVisible(line));
+      });
+      return;
+    }
     final asked = auth.person;
     final router = GoRouter.of(context);
     final messenger = ScaffoldMessenger.of(context);
@@ -507,6 +530,25 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
                   ),
                 ),
                 const SizedBox(height: AppTheme.spacingL),
+                // The number the salon will see (decision 319). Signed out
+                // there is none: the sign-in « Confirmer » asks for brings it.
+                Consumer<AuthProvider>(
+                  key: _phoneLine,
+                  builder: (context, auth, _) => !auth.isAuthenticated
+                      ? const SizedBox.shrink()
+                      : Padding(
+                          padding: const EdgeInsets.only(
+                            bottom: AppTheme.spacingL,
+                          ),
+                          child: BookingPhoneLine(
+                            phone: auth.user?.phoneNumber ?? '',
+                            missing: _numberMissing,
+                            onEdit: _isLoading
+                                ? null
+                                : () => context.push('/profile/edit'),
+                          ),
+                        ),
+                ),
                 // Notes
                 AppTextField(
                   label: 'Notes (optionnel)',
