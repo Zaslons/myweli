@@ -119,6 +119,11 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
 
   Future<void> _handleCancel(Appointment appointment) async {
     final provider = Provider.of<AppointmentProvider>(context, listen: false);
+    // Before the question: it waits for a person, and this page outlives its
+    // account (consumer-account-scope.md §12.3) — `mounted` does not tell who
+    // answers it, nor who is here when the server does.
+    final auth = context.read<AuthProvider>();
+    final asked = auth.person;
     // The salon's rule, the web's words (consumer-app-truth.md §2.2).
     final notice = cancellationNotice(appointment, AppClock.now());
     final confirmed = await showConfirmDialog(
@@ -140,14 +145,10 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
       confirmLabel: 'Annuler le rendez-vous',
       cancelLabel: 'Garder',
     );
-    if (!confirmed || !mounted) return;
+    if (!confirmed || !mounted || auth.someoneElseSince(asked)) return;
 
-    final auth = context.read<AuthProvider>();
-    final asked = auth.person;
     final success = await provider.cancelAppointment(widget.appointmentId);
 
-    // `mounted` does not tell who is here: this page outlives its account
-    // (consumer-account-scope.md §12.3).
     if (!mounted || auth.someoneElseSince(asked)) return;
 
     if (success) {
@@ -170,15 +171,16 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
     // the booking and stamps the window on the payload, so the facts arrive
     // with the appointment and « Impossible de charger le salon » — a message
     // about a fetch that no longer happens — goes with them.
+    final auth = context.read<AuthProvider>();
+    final asked = auth.person;
     final newDateTime = await showRescheduleScreen(
       context: context,
       appointment: appointment,
     );
     if (newDateTime == null || !mounted) return;
+    if (auth.someoneElseSince(asked)) return;
 
     final provider = Provider.of<AppointmentProvider>(context, listen: false);
-    final auth = context.read<AuthProvider>();
-    final asked = auth.person;
     final success = await provider.rescheduleAppointment(
       id: appointment.id,
       newDateTime: newDateTime,

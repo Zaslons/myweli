@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/auth/open_sign_in.dart';
+import '../../core/auth/reload_on_sign_in.dart';
 import '../../core/constants/unnamed_salon.dart';
 import '../../core/di/dependency_injection.dart';
 import '../../core/theme/app_theme.dart';
@@ -55,13 +56,31 @@ class BookingConfirmationScreen extends StatefulWidget {
       _BookingConfirmationScreenState();
 }
 
-class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
+class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
+    with ReloadOnSignIn<BookingConfirmationScreen> {
   final _notesController = TextEditingController();
   bool _isLoading = false;
+
+  /// Whose confirmation this is. The server can end a session under this page,
+  /// and the sign-in opens over it (consumer-account-scope.md §12.3). Hers
+  /// again, nothing changes: her note is there, and her booking may be out.
+  /// Someone else's: the note was not theirs — it would have gone to the salon
+  /// with THEIR booking — and neither is the wait.
+  late int _hers;
+
+  @override
+  void reloadForSignIn() {
+    final auth = context.read<AuthProvider>();
+    if (!auth.someoneElseSince(_hers)) return;
+    _hers = auth.person;
+    _notesController.clear();
+    setState(() => _isLoading = false);
+  }
 
   @override
   void initState() {
     super.initState();
+    _hers = context.read<AuthProvider>().person;
     // Frame 1 belongs to the loader, not the error state. Hoisted out of the
     // authenticated branch below: it must run before the first BUILD, and that
     // branch runs post-frame.
@@ -144,6 +163,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
       // creates the booking on success.
       final p = context.read<ProviderProvider>().selectedProvider;
       Future<bool>? out;
+      var refused = false;
       final paid = await showDepositPaymentSheet(
         context,
         depositAmount: depositAmount,
@@ -161,16 +181,25 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
         notes: notes,
         onAsked: (booking) {
           out = booking;
-          unawaited(booking.whenComplete(() => out = null));
+          unawaited(
+            booking.then((made) {
+              out = null;
+              refused = !made;
+            }),
+          );
         },
       );
-      // Closed by hand with nothing out: she did not book. With a booking
-      // still out, it is being made, and is waited for here.
-      final booking = out;
-      if (paid != true && booking == null) return;
       if (auth.someoneElseSince(asked)) return;
+      // Closed by hand with a booking still out: it is being made, and is
+      // waited for here. With nothing out, she did not book — or was refused,
+      // and read it in the sheet: unless the sign-in opened over it, and she
+      // closed both.
+      final booking = out;
+      if (paid != true && booking == null) {
+        if (!refused || auth.isAuthenticated) return;
+      }
       if (mounted) setState(() => _isLoading = true);
-      made = paid == true || await booking!;
+      made = paid == true || (booking != null && await booking);
     } else {
       // No deposit required → book directly (provider will confirm).
       setState(() => _isLoading = true);
@@ -192,10 +221,13 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
       await SignInGate.whenClosed();
       if (mounted && !auth.someoneElseSince(asked)) await _maybeAskPush();
     }
-    final someoneElse = auth.someoneElseSince(asked);
-    final leaves = made && !someoneElse && auth.isAuthenticated;
-    if (mounted) leaves ? router.go('/bookings') : _free();
-    if (someoneElse) return;
+    // Theirs by now: [reloadForSignIn] gave them the page as new.
+    if (auth.someoneElseSince(asked)) return;
+    if (mounted) {
+      made && auth.isAuthenticated
+          ? router.go('/bookings')
+          : setState(() => _isLoading = false);
+    }
 
     if (made) {
       AppSnackBar.showOn(
@@ -217,13 +249,19 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
       messenger,
       appointments.error ?? 'Erreur lors de la réservation',
       kind: SnackKind.error,
-      action: cta == null
+      action: cta != null
+          ? SnackAction(label: cta.label, onPressed: () => router.go(cta.href))
+          // Her session ended meanwhile: this takes the place of the bar that
+          // said so, and keeps its way back in.
+          : auth.isAuthenticated || SignInGate.isOpen.value
           ? null
-          : SnackAction(label: cta.label, onPressed: () => router.go(cta.href)),
+          : SnackAction(
+              label: 'Se connecter',
+              onPressed: () => openSignIn(router, reason: SignInReason.booking),
+              isOnlyRouteBack: false,
+            ),
     );
   }
-
-  void _free() => setState(() => _isLoading = false);
 
   @override
   Widget build(BuildContext context) {

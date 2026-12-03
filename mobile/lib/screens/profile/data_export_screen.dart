@@ -39,8 +39,14 @@ class _DataExportScreenState extends State<DataExportScreen>
 
   /// A session that ended here opens the sign-in over this screen and comes
   /// back to it (consumer-signin-push.md §2.7): the export is read again.
+  ///
+  /// The file on screen goes first: it stays through a reload, and the one who
+  /// signed in may not be who it is about (consumer-account-scope.md §12.5).
   @override
-  void reloadForSignIn() => _load();
+  void reloadForSignIn() {
+    _export = null;
+    _load();
+  }
 
   /// The reads that failed on the last attempt. Not empty → the refusal, and
   /// nothing to copy: a section emptied by its failure reads as « you have

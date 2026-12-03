@@ -24,7 +24,7 @@ void popOwnRoute<T extends Object?>(BuildContext context, [T? result]) {
 /// under another.
 void closeOwnSheet<T extends Object?>(BuildContext context, [T? result]) {
   final route = ModalRoute.of(context);
-  if (route == null || !route.isActive) return;
+  if (route == null) return;
   final navigator = Navigator.of(context);
   route.isCurrent
       ? navigator.pop(result)

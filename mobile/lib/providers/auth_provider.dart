@@ -397,8 +397,12 @@ class AuthProvider extends ChangeNotifier {
       notifyListeners();
     } else if (answer.success && stillIn) {
       // She signed in again before the server deleted the account: that
-      // session went with it too.
+      // session went with it too — whatever the phone's storage says.
       await logout();
+      if (_user?.id == id) {
+        _setUser(null);
+        notifyListeners();
+      }
     }
     if (someoneElseSince(asked)) return null;
     return (
