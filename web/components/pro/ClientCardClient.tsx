@@ -34,22 +34,21 @@ import {
   formatDateFr,
   formatDateTimeFr,
   formatFcfa,
-  formatPhoneNumber,
 } from '../../lib/format';
 import type { ProAppointment } from '../../lib/pro/today';
 import {
+  ACCOUNT_NUMBER,
   MAX_NOTE_LENGTH,
   PRESET_TAGS,
   type SalonClientCard,
-  telHref,
   toggleTag,
-  waHref,
 } from '../../lib/pro/clients';
 import { Button } from '../Button';
 import { Modal } from '../Modal';
 import { PhoneField } from '../PhoneField';
 import { SkeletonRows } from '../Skeleton';
 import { TextField } from '../TextField';
+import { ClientPhoneRow } from './ClientPhoneRow';
 import { ManualBookingDialog } from './ManualBookingDialog';
 
 /// Module `clients` C1b — the client card at /pro/clients/[id]
@@ -260,42 +259,10 @@ export function ClientCardClient({ clientId }: { clientId: string }) {
                   ) : null}
                 </h1>
                 {card.phone ? (
-                  // The number is READ grouped (« +225 07 00 00 01 01 », the
-                  // app's rule — `formatPhoneNumber`) and DIALLED as stored:
-                  // both links take `card.phone`, never the grouped text.
-                  //
-                  // Grouped, it has five places a line could break, and a
-                  // phone number may not break (SYSTEM.md §13.3). So the
-                  // number is `whitespace-nowrap` and it is the ROW that wraps
-                  // (WEB-SYSTEM §9 rule 1): on a narrow card the two actions
-                  // drop below the number — together, which is why they share
-                  // a wrapper; as three loose items « WhatsApp » dropped alone
-                  // at 375px. `gap-y-sm` is the 12px each 48px link reaches
-                  // above its own line (`-my-sm`), so a dropped action starts
-                  // where the number's line ends instead of lying over it.
-                  <p className="mt-xs flex flex-wrap items-center gap-x-s gap-y-sm text-bodyMedium text-textSecondary">
-                    <span className="whitespace-nowrap">
-                      {formatPhoneNumber(card.phone)}
-                    </span>
-                    <span className="flex gap-s">
-                      <a
-                        href={telHref(card.phone)}
-                        className="-my-sm inline-flex min-h-12 items-center underline"
-                        aria-label="Appeler"
-                      >
-                        Appeler
-                      </a>
-                      <a
-                        href={waHref(card.phone)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="-my-sm inline-flex min-h-12 items-center underline"
-                        aria-label="WhatsApp"
-                      >
-                        WhatsApp
-                      </a>
-                    </span>
-                  </p>
+                  <ClientPhoneRow
+                    phone={card.phone}
+                    className="mt-xs text-textSecondary"
+                  />
                 ) : null}
                 {/* §8: what the number below the row says — editable on a
                     guest card, the account's own on a linked one. Its own
@@ -326,7 +293,7 @@ export function ClientCardClient({ clientId }: { clientId: string }) {
                 ) : null}
                 {card.phone && card.linked ? (
                   <p className="mt-sm text-bodySmall text-textTertiary">
-                    Numéro du compte client
+                    {ACCOUNT_NUMBER}
                   </p>
                 ) : null}
               </div>

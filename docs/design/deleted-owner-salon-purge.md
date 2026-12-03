@@ -97,6 +97,8 @@ migration). « On delete » is what a `DELETE FROM providers` would do to it.
 
 `provider_audit_log`'s actions, all written by the salon's own team:
 - `clients.list` (with `query`, `tag` and `page`), `clients.view`, `client.phone_changed` (`clients_service.dart:99`, `:181`, `:372`);
+- `appointments.contact`, since 2026-12-03: a member read an app client's number on a booking
+  ([client-phone-for-salon.md](client-phone-for-salon.md) §3.4). The booking's id, never the number;
 - `members.invite`, `.role_change`, `.revoke`, `.resend`, `.accept`, `.decline` (`access/team_service.dart:222-430`).
 
 Its only reader, `entriesFor`, has no route (grep: no caller outside the repository). The log is written,

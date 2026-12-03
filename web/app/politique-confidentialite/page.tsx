@@ -129,7 +129,8 @@ export default function Page() {
         Si vous la changez, nous effaçons l’ancienne, au mieux&nbsp;: si notre
         stockage est indisponible à cet instant, elle peut subsister jusqu’à la
         suppression de votre compte. Ces informations servent à créer et
-        sécuriser votre compte.
+        sécuriser votre compte, et votre numéro à permettre aux salons où vous
+        réservez de vous joindre.
       </P>
       <P>
         <strong>Votre connexion</strong> — l’identifiant technique fourni par
@@ -143,7 +144,10 @@ export default function Page() {
       </P>
       <P>
         <strong>Vos rendez-vous</strong> — date, salon, prestations, montants, et
-        les notes que vous ajoutez à la réservation.
+        les notes que vous ajoutez à la réservation. Le salon où vous réservez
+        voit, sur ce rendez-vous, votre nom et le numéro enregistré sur votre
+        compte, pour vous contacter. Le numéro n’apparaît plus sur le rendez-vous
+        30&nbsp;jours après sa date, ni après la suppression de votre compte.
       </P>
       <P>
         <strong>Votre acompte</strong> — la capture d’écran que vous transmettez
@@ -161,9 +165,10 @@ export default function Page() {
         que vous indiquez, pour l’examiner.
       </P>
       <P>
-        <strong>Votre fiche chez le salon</strong> — nom, téléphone, historique de
-        visites, ainsi que les étiquettes et les notes que le salon rédige à votre
-        sujet pour vous suivre d’une visite à l’autre.
+        <strong>Votre fiche chez le salon</strong> — nom, historique de visites,
+        ainsi que les étiquettes et les notes que le salon rédige à votre sujet
+        pour vous suivre d’une visite à l’autre. Elle peut aussi contenir votre
+        numéro, s’il était vérifié ou si le salon l’a saisi lui-même.
       </P>
       <P>
         <strong>Vos notifications</strong> — l’identifiant technique de votre
@@ -238,7 +243,11 @@ export default function Page() {
 
       <H2>Qui d’autre les reçoit</H2>
       <P>
-        Uniquement des prestataires techniques, chacun pour une fonction
+        Les salons où vous réservez, pour ce que décrivent «&nbsp;Vos
+        rendez-vous&nbsp;», «&nbsp;Votre acompte&nbsp;» et «&nbsp;Votre fiche
+        chez le salon&nbsp;». Un salon peut vous appeler ou vous écrire, par
+        exemple sur WhatsApp, avec sa propre application. À part eux, uniquement
+        des prestataires techniques, chacun pour une fonction
         précise&nbsp;: Cloudflare (le passage de chaque appel à notre API, et le
         stockage des fichiers), Firebase Cloud Messaging (notifications), Resend
         (e-mails, hébergé aux États-Unis), Google et Apple (connexion), Sentry
@@ -254,8 +263,8 @@ export default function Page() {
       </P>
       <P>
         <strong>Aucun SMS ni message WhatsApp n’est envoyé aujourd’hui.</strong>{' '}
-        L’envoi est désactivé au niveau du serveur&nbsp;; aucun numéro de
-        téléphone ne part chez un opérateur de messagerie. Lorsque ce service
+        L’envoi est désactivé au niveau du serveur&nbsp;; nous ne transmettons
+        aucun numéro de téléphone à un opérateur de messagerie. Lorsque ce service
         sera activé — après notre immatriculation — le prestataire sera{' '}
         <strong>Termii</strong>, et cette page sera mise à jour avant le premier
         message, pas après.

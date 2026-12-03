@@ -17,7 +17,13 @@ export type ProAppointment = {
   /// Absent on off-day bookings for an own-scope Collaborateur (masked with
   /// `clientPhone`).
   clientDisplayName?: string | null;
+  /// The number the SALON typed, on a booking it entered itself. Null for every
+  /// booking made by a client; [clientContact] is theirs.
   clientPhone?: string | null;
+  /// The number the client gave on their account, on the ONE booking a salon
+  /// opens (`getProAppointment`): no list carries it. Absent when there is none
+  /// to give (docs/design/client-phone-for-salon.md §3.2).
+  clientContact?: { phone: string; verified: boolean };
   totalPrice?: number;
   depositAmount?: number;
   /// The currency the booking was made in, stamped and stored by the server

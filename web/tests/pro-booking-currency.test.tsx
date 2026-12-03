@@ -159,8 +159,8 @@ describe('the espace pro: one booking, its own currency', () => {
       vi.fn(async (url: string) => {
         const u = String(url);
         if (u === '/api/pro/me') return new Response(JSON.stringify(ME), { status: 200 });
-        if (u === '/api/pro/appointments') {
-          return new Response(JSON.stringify({ items: [STAMPED] }), { status: 200 });
+        if (u === '/api/pro/appointments/a_eur') {
+          return new Response(JSON.stringify({ ...STAMPED, providerId: 'p1' }), { status: 200 });
         }
         return new Response('{}', { status: 404 });
       }),

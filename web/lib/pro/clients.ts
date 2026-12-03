@@ -82,6 +82,28 @@ export function noShowLabel(count: number): string {
   return count === 1 ? '1 absence' : `${count} absences`;
 }
 
+/// Under a number that is the client's own, proven by a code.
+export const ACCOUNT_NUMBER = 'Numéro du compte client';
+/// Under one the client typed and nothing has checked: the salon knows to ask
+/// who it is speaking to (docs/design/client-phone-for-salon.md §3.5).
+export const UNVERIFIED_NUMBER = 'Donné par le client, non vérifié';
+
+/// The number to reach the client of a booking, and the line under it: the one
+/// on the client's account when the server sends it, else the one the salon
+/// typed for a walk-in, which needs no line. `null`: nothing to call.
+export function bookingPhone(a: {
+  clientContact?: { phone: string; verified: boolean };
+  clientPhone?: string | null;
+}): { phone: string; note?: string } | null {
+  if (a.clientContact?.phone) {
+    return {
+      phone: a.clientContact.phone,
+      note: a.clientContact.verified === true ? ACCOUNT_NUMBER : UNVERIFIED_NUMBER,
+    };
+  }
+  return a.clientPhone ? { phone: a.clientPhone } : null;
+}
+
 export function telHref(phone: string): string {
   return `tel:${phone}`;
 }

@@ -291,6 +291,8 @@ test('pro routes are axe-clean', async ({ page }) => {
     ['/pro/revenus', 'Revenus'],
     ['/pro/revenus/collaborateurs/a1', 'Awa'],
     ['/pro/revenus/rendez-vous', 'Rendez-vous'],
+    // A booking's page, with its client's number (client-phone-for-salon.md).
+    ['/pro/rendez-vous/pappt1', 'Détails du rendez-vous'],
     // The client CARD (docs/design/amounts-that-fit.md §8.5) — the page behind
     // every row of the list above, never scanned until now. Its `<h1>` is the
     // client's NAME, which only the loaded card renders: the error state

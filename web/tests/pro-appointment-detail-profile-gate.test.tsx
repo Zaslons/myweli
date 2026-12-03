@@ -45,13 +45,13 @@ const LIBREVILLE_ME = {
 type Answer = { status: number; body: unknown };
 
 const meReads: string[] = [];
-const listReads: string[] = [];
+const bookingReads: string[] = [];
 const rescheduled: Record<string, unknown>[] = [];
 
 /// `me`: what each successive `GET /api/pro/me` answers (the last repeats).
 function mockFetch(me: Answer[]) {
   meReads.length = 0;
-  listReads.length = 0;
+  bookingReads.length = 0;
   rescheduled.length = 0;
   vi.stubGlobal(
     'fetch',
@@ -62,9 +62,9 @@ function mockFetch(me: Answer[]) {
         meReads.push(u);
         return new Response(JSON.stringify(a.body), { status: a.status });
       }
-      if (u === '/api/pro/appointments') {
-        listReads.push(u);
-        return new Response(JSON.stringify({ items: [APPT] }), { status: 200 });
+      if (u === `/api/pro/appointments/${APPT.id}`) {
+        bookingReads.push(u);
+        return new Response(JSON.stringify({ ...APPT, providerId: 'p1' }), { status: 200 });
       }
       if (u === `/api/pro/appointments/${APPT.id}/reschedule` && init?.method === 'POST') {
         rescheduled.push(JSON.parse(String(init.body ?? '{}')));
@@ -103,9 +103,9 @@ async function expectErrorState(
   expect(rescheduled).toHaveLength(0);
   expect(replace).not.toHaveBeenCalled();
   // The gate is in load(), not only in the render: a salon the page could
-  // not load has no appointments fetched for it (the ClientCard order). The
+  // not load has no booking fetched for it (the ClientCard order). The
   // render guard alone would hide the page too — this pins which line holds.
-  expect(listReads).toHaveLength(0);
+  expect(bookingReads).toHaveLength(0);
 }
 
 describe('ProAppointmentDetailClient — no salon, no page', () => {

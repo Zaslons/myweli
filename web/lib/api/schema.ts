@@ -4785,10 +4785,22 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One of the caller's appointments (B-appt) */
+        /**
+         * One appointment, read by its client or by its salon (B-appt)
+         * @description By the caller's role, as `GET /appointments` is.
+         *
+         *     **The client who booked it** (`role=user`): their own booking, with the salon's facts (the `provider*` fields). Anyone else's is a 403.
+         *
+         *     **Its salon** (`role=provider`, decision 297 — docs/design/client-phone-for-salon.md §3.1): the row `GET /appointments` gives the salon, with `salonClientId`, `clientDisplayName` and `clientNoShowCount`, plus `clientContact`, which no other answer carries. The caller's access is resolved in the **booking's** salon, so no `salonId` is needed; one that is sent only narrows (another salon's booking is then a 403). A Collaborateur reads their own bookings only, and off-day their client's contact is left out (T40). Not a member of that salon, or a colleague's booking: 403. Each answer that carries `clientContact` is recorded in the salon's audit trail (`appointments.contact`), without the number.
+         *
+         *     An administrator: 403.
+         */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description A salon's read only: the salon open on the caller's screen. A booking of another one, even of theirs, is a 403. Absent → any booking of a salon they belong to. */
+                    salonId?: string;
+                };
                 header?: never;
                 path: {
                     id: string;
@@ -4797,9 +4809,10 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description The appointment */
+                /** @description The appointment. A salon's answer is sent with `Cache-Control private, no-store`. */
                 200: {
                     headers: {
+                        "Cache-Control"?: "private, no-store";
                         [name: string]: unknown;
                     };
                     content: {
@@ -8029,7 +8042,15 @@ export interface components {
             clientName?: string | null;
             /** @description Who the booking is for, as the salon should see it — resolved from the salon's own client record (`salon_clients.display_name`), which is written at booking time and anonymised to « Client » when the user erases their account. Provider-facing reads only. **Masked together with `clientPhone` on off-day bookings for an own-scope Collaborateur** (BACKEND.md T40/R4a), so a restricted member cannot reconstruct the client base by browsing dates. */
             clientDisplayName?: string | null;
+            /** @description The number the SALON typed, on a manually-created booking. NULL for every booking made by a client: it is the key of a guest's card, so a client's own number never enters it (T49). `clientContact` is theirs. */
             clientPhone?: string | null;
+            /** @description A SALON'S READ OF ONE BOOKING ONLY (`GET /appointments/{id}`, decision 297 — docs/design/client-phone-for-salon.md §3.2): the number the client gave on their account, to be reached about this booking. Read live from the account, never copied. **Absent**, never null, when the salon entered the booking itself, when the account is gone or has no number, more than 30 days after the appointment, when MyWeli suspended the salon, and off-day for a Collaborateur. No list, journal, client card, revenue page or write answer carries it. */
+            clientContact?: {
+                /** @description E.164 */
+                phone: string;
+                /** @description Whether the client proved the number with a code. While SMS is off nothing new can be proven; a number proven before stays so until it is changed. */
+                verified: boolean;
+            };
             notes?: string | null;
             depositScreenshotUrl?: string | null;
             /** Format: date-time */

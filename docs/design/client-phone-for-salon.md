@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Module** | `journal` and `clients` ([MODULES.md](../MODULES.md)). Backend (`GET /appointments/{id}` for a salon, the contract); MyWeli Pro and its website (the booking page); MyWeli, client (« Confirmer »); the privacy policy |
-| **Status** | **Approved 2026-12-03** (§11, decisions 317–321). Written the same day on the owner's « Yes, write the spec », read by an independent reviewer told to refute it, then redesigned (§15). Nothing is built: PR A is next, then the deploy, then PR B (§12) |
+| **Status** | **Approved 2026-12-03** (§11, decisions 317–321). Written the same day on the owner's « Yes, write the spec », read by an independent reviewer told to refute it, then redesigned (§15). Merged 2026-12-03 (#960, `8f43740c`). **PR A, the server and the website, is built** (§16) and waits for its merge, then the server's deploy the same day; PR B, the two apps, comes after (§12) |
 | **Owner** | the project owner: the answers, each merge, the production deploy |
 | **Last updated** | 2026-12-03 |
 | **PRD ref / phase** | FR-PAY-005 (refunds are between the salon and the client: « Myweli surfaces the policy **and the contact** »), FR-PRO-BOOK-001, FR-PRO-BOOK-004 · V1 |
@@ -413,7 +413,7 @@ the apps).
 - [ ] The deploy, and the read of §12 step 4.
 - [ ] PR B: the two apps' tests, the goldens looked at, SYSTEM §11's row; a real call from a real phone with the
       next Pro build.
-- [ ] [consumer-store-packet.md](consumer-store-packet.md) §3.5 and F2 closed.
+- [ ] [consumer-store-packet.md](consumer-store-packet.md) §2's phone row, §3.5 and F2 closed.
 
 ## 15. Independent review (2026-12-03)
 
@@ -444,3 +444,62 @@ was checked in the code again, then taken in:
 **Tried and not refuted:** no path gives the field to a client; replays, the dashboard, salon pushes and e-mails,
 both exports, Sentry and erasure do not carry it; installed apps ignore an unknown object; not filling
 `clientPhone` is right; « any status » is right for refunds and absences.
+
+## 16. PR A as built (2026-12-03) — the server and the website
+
+On the owner's « Merge, then build ». Branch `feat/client-phone-for-salon`, from `main` `8f43740c`.
+
+### 16.1 Where it is
+
+| Part | Where |
+|---|---|
+| The read by its salon: scope, row, contact, mask, trail, in that order | `JournalService.booking` (`backend/lib/src/appointments/journal_service.dart`) |
+| The contact and its window, and the line in the trail | `ClientsService.contactOf`, `kClientContactWindow`, `recordContactRead` (`backend/lib/src/clients/clients_service.dart`) |
+| The route, by role; `Cache-Control` | `backend/routes/appointments/[id]/index.dart`. The header was the revenue pages' own: it is `kPrivateNoStore` in `responses.dart` now, and they use it |
+| The website's read and its fallback | `getProAppointment` (`web/lib/api/pro.ts`), `web/app/api/pro/appointments/[id]/route.ts` |
+| The number with its two actions, one component for the card and the booking | `web/components/pro/ClientPhoneRow.tsx`; what to show: `bookingPhone` (`web/lib/pro/clients.ts`) |
+| The six sentences and the date (2026-12-03, moved again if the merge is later) | the two public pages, `web/lib/legal.ts`, `infra/legal/registration-manifest.json` |
+
+### 16.2 What differs from §3, and why
+
+- **The number can break, when nothing else is left.** §3.5 says it stays on one line. At doubled text on a 320 px
+  phone it takes 261 px and its card holds 238: it ran out of the card. It now breaks there, once, between two
+  pairs; at 360 px and everywhere else it is on one line. The two actions do the same, one under the other.
+  The client card draws the same row, so it changes there too, at doubled text only.
+- **The salon open on the screen narrows the read.** §3.1 reads no `salonId`, and a member of two salons is answered
+  for both. But this page's clock, services and role are the open salon's, so it says « introuvable » for the
+  other's booking, as before: a number was sent, and recorded as read, for a page that did not show it. An optional
+  `salonId`, which the website already sends, now makes that a 403. It never grants anything. A notification still
+  switches salon first.
+- **The website's own answer carries `private, no-store`** too. The spec only asked it of the server.
+- **« Écrivez-nous »** on `/suppression-compte` is a link to « Aide & Support ». The words are the approved ones.
+
+### 16.3 Checked
+
+- **Server:** 16 rules run on both stores, the in-memory one and a real Postgres (on a database of its own), then
+  the route. Thirteen of a salon's other answers are called, and none carries the number. For the rest (the
+  dashboard, the administrator's pages, an answer written later) a test reads the source: which files name the
+  field, which one asks for it, and which files read any account's number at all. The whole suite passes.
+- **35 server mutations, all red but two.** Those change nothing: no account is called « manual », and an
+  administrator is a member of no salon, so the scope refuses them without the role check.
+- **Website:** 25 unit mutations, all red. Six layout mutations in a real browser, all red, with a control that
+  stays green.
+- **Looked at,** at 320, 360, 375, 768 and 1280 px, with normal text, Android's doubled text and a 200 % browser font.
+
+### 16.4 Independent review of the code (2026-12-03)
+
+One reviewer, told to refute the change, with the spec, the code and both stores at hand. No blocker, and no path
+that gives a number to the wrong person. Two should-fix and three nits, all taken:
+
+- **Nothing tested that a Collaborateur's « today » is the salon's own day** on this read. Both test salons are in
+  Abidjan, so passing no time zone left every test green. → A salon moved to Libreville, at 23:30 UTC, on both stores.
+- **Four documents had become false** (clients-c1, web-m7-2, web-m7, the purge's list of audit actions) and the store
+  packet will at the deploy. → Corrected, or dated.
+- **A number recorded for a page that said « introuvable ».** → The optional `salonId` (§16.2).
+- **The contract said « false for every account while SMS is off ».** A number proven before stays proven. → Reworded.
+- **« The thirteen other answers » read as all of them.** → §16.3 says which, and the source test covers more.
+
+### 16.5 Found, not fixed here
+
+`/pro/clients/[id]` is 375 px wide on a 320 px phone at Android's doubled text, for its figures' tiles
+(WEB-SYSTEM §15 row 38). It was 383 before this PR, for its number.

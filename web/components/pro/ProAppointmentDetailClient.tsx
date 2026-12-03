@@ -8,7 +8,7 @@ import { StatusChip } from "../StatusChip";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { statusLabelFr } from "../../lib/account/appointments";
-import { noShowBadge, noShowLabel } from "../../lib/pro/clients";
+import { bookingPhone, noShowBadge, noShowLabel } from "../../lib/pro/clients";
 import {
   type ProProfile,
   getMyProvider,
@@ -43,6 +43,7 @@ import { Loading } from "../Loading";
 import { conflictMessage } from "../../lib/booking/window";
 import { useOptionalProMembership } from "./ProMembershipContext";
 import { agendaParams } from "../../lib/pro/agenda-url";
+import { ClientPhoneRow } from "./ClientPhoneRow";
 import { NoShowAction } from "./NoShowAction";
 import { ProDepositProof } from "./ProDepositProof";
 
@@ -124,13 +125,13 @@ export function ProAppointmentDetailClient({
       switchedFor.delete(key);
     }
     setProfile(me.profile);
-    const r = await getProAppointment(id);
+    const r = await getProAppointment(id, me.profile.provider.id);
     if (r.status === 401) {
       router.replace("/pro/connexion");
       return;
     }
     if (r.status !== 200 || !r.appt) {
-      // The API wrapper DISTINGUISHES: 404 = a loaded list without this id
+      // The API wrapper DISTINGUISHES: 404 = not a booking of this salon
       // (terminal); anything else is a transient failure — the review proved
       // a stub restart told the pro their appointment "n'existe pas".
       if (r.status === 404) setNotFound(true);
@@ -261,6 +262,7 @@ export function ProAppointmentDetailClient({
   // The screenshot is signed for the whole-journal roles only
   // (deposit_service.dart) — a Collaborateur sees the amount alone.
   const canViewDeposit = hasCap(membership, "journal.view.all");
+  const phone = bookingPhone(appt);
 
   return (
     <div>
@@ -313,9 +315,7 @@ export function ProAppointmentDetailClient({
             label="Date"
             value={formatDateTimeFr(appt.appointmentDate, tz)}
           />
-          {appt.clientPhone ? (
-            <Row label="Téléphone" value={appt.clientPhone} />
-          ) : null}
+          {phone ? <PhoneRow {...phone} /> : null}
           <Row label="Prestations" value={services} />
           {typeof appt.totalPrice === "number" ? (
             <Row
@@ -473,6 +473,26 @@ export function ProAppointmentDetailClient({
           </div>
         ) : null}
       </Card>
+    </div>
+  );
+}
+
+/// « Téléphone », with the two ways to use it (docs/design/
+/// client-phone-for-salon.md §3.5). Not a [Row]: the value is a number and two
+/// controls, about three times a value's width, so on a phone it drops under its
+/// label as one piece, still against the right edge where the other values are
+/// read. `py-s`, with the list's 4px, is the 12px each 48px link reaches past
+/// its own line: nothing else is under a finger there.
+function PhoneRow({ phone, note }: { phone: string; note?: string }) {
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-x-m gap-y-xs py-s">
+      <dt className="text-textTertiary">Téléphone</dt>
+      <dd className="ml-auto text-right text-textPrimary">
+        <ClientPhoneRow phone={phone} end />
+        {note ? (
+          <p className="mt-sm text-bodySmall text-textTertiary">{note}</p>
+        ) : null}
+      </dd>
     </div>
   );
 }

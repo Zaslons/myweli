@@ -176,9 +176,20 @@ export function legalRoute(slug: string): LegalRoute {
 /// **This date is the merge day**: if the PR merges later, `iso`, `label` and
 /// the manifest's `legalUpdatedAtWhenPending` are set again, together, in its
 /// last commit.
+///
+/// **Bumped 2026-12-03** (BACKLOG B0.10, decisions 297 and 317–321,
+/// docs/design/client-phone-for-salon.md §3.6): the policy says that the salon
+/// a client books sees their name and the number on their account, on that
+/// booking, until 30 days after it; what a client card may hold; that salons are
+/// among those who receive data. `/suppression-compte` says that what a salon
+/// typed itself stays with it. **The server sends the number only from an image
+/// built on this commit or later**, so the policy is online before the first
+/// one leaves. **This date is the merge day**: if the PR merges later, `iso`,
+/// `label` and the manifest's `legalUpdatedAtWhenPending` are set again,
+/// together, in its last commit.
 export const LEGAL_UPDATED_AT = {
-  iso: '2026-12-01',
-  label: '1er décembre 2026',
+  iso: '2026-12-03',
+  label: '3 décembre 2026',
 } as const;
 
 export const COMPANY = {

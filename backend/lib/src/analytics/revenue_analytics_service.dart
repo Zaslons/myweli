@@ -35,12 +35,6 @@ class RevenueQuery {
 /// replay an old « À clôturer » list.
 const Duration kRevenueAsOfWindow = Duration(hours: 24);
 
-/// The revenue endpoints' answers are one owner's money: never stored by a
-/// cache, shared or not (§7.1).
-const Map<String, String> kRevenueNoStore = {
-  'Cache-Control': 'private, no-store',
-};
-
 /// The largest ledger page (§7.2).
 const int kRevenueLedgerMaxPageSize = 50;
 

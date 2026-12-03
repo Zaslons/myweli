@@ -46,7 +46,8 @@ account, and there's no endpoint to read "my own salon". Add **`GET /me/provider
   pro list (no backend change). Sidebar's separate "Agenda" dropped (the app has
   none). 5 unit + 1 e2e. Spec: [web-m7-1-agenda.md](web-m7-1-agenda.md).
 - **M7.2 — Manage bookings (✅ done):** `/pro/rendez-vous/[id]` detail (derived
-  from the provider list — `GET /appointments/{id}` is consumer-scoped) +
+  from the provider list — `GET /appointments/{id}` was consumer-scoped until
+  decision 297, 2026-12-03, and is what the page reads now) +
   **Accepter / Refuser / Terminé / Absent** (confirm on absent) + deposit
   justificatif (signed URL). No provider-cancel (mirrors the app). Status-string
   fix: `noShow`/« Absent ». 3 unit + 1 e2e. Spec: [web-m7-2-manage.md](web-m7-2-manage.md).
