@@ -274,6 +274,7 @@ void main() {
         baseUrl: 'http://x',
         sessionStore: store,
       );
+      expect((await auth.getCurrentUser())?.id, 'u1', reason: 'remembered');
 
       expect((await auth.deleteAccount()).success, isTrue);
 

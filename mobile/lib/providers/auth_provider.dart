@@ -143,10 +143,9 @@ class AuthProvider extends ChangeNotifier {
 
   /// The end of a « Déconnexion » or a deletion, whatever it answered: one
   /// that left the account signed in while the server ended its session
-  /// ends it now, with the notice — unless the other one is still out. The
-  /// caller notifies.
+  /// ends it now, with the notice. The caller notifies.
   void _doneLeaving() {
-    if (_leaving || !_endedWhileLeaving) return;
+    if (!_endedWhileLeaving) return;
     _setUser(null);
     _sessionEndedNotice = true;
   }

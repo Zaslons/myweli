@@ -379,6 +379,8 @@ void main() {
     unawaited(session.verifyEmailOtp(email, MockAuthService.demoOtp));
     await settleMocks(tester, rounds: 2);
     expect(session.user?.email, email, reason: 'the scenario');
+    // What the server answers to an edit of theirs.
+    auth.edited = session.user!.copyWith(name: 'Nom modifié');
   }
 
   Future<void> signOut(WidgetTester tester) async {
@@ -436,7 +438,6 @@ void main() {
     session = AuthProvider();
     await settleMocks(tester);
     await signIn(tester, _awa);
-    auth.edited = session.user!.copyWith(name: 'Awa Koné');
     await tester.pumpWidget(
       wrapApp(
         routerConfig: router,
@@ -663,6 +664,13 @@ void main() {
           find.widgetWithText(SnackBar, refuse ? site.refused : site.done),
           findsOneWidget,
         );
+        expect(
+          find.byType(SnackBarAction),
+          site.name.contains('le cœur') && !refuse
+              ? findsOneWidget
+              : findsNothing,
+          reason: '« Annuler » takes a heart back, not a refusal',
+        );
         if (site.name.startsWith('Profil') && !refuse) {
           expect(session.isAuthenticated, isFalse);
           expect(at(), '/home', reason: 'decision 208');
@@ -802,6 +810,31 @@ void main() {
       await tester.tap(tile);
       await settleMocks(tester);
       expect(find.text('Supprimer définitivement'), findsOneWidget);
+    });
+
+    testWidgets('the question closed without an answer: nothing is asked', (
+      tester,
+    ) async {
+      await open(tester, const ProfileScreen());
+      await tester.tap(tile);
+      await settleMocks(tester);
+      await confirm(tester, 'Annuler');
+      expect(find.text('Supprimer définitivement'), findsNothing);
+      expect(_held.asked, 0);
+      expect(session.user?.email, _awa);
+    });
+
+    testWidgets('two asked at once are one; the second has nothing to say', (
+      tester,
+    ) async {
+      await open(tester, const ProfileScreen());
+      _held.gate = Completer();
+      final first = session.deleteAccount();
+      expect(await session.deleteAccount(), isNull);
+      await tester.pump();
+      expect(_held.asked, 1);
+      await answerNow(tester);
+      expect(await first, (refusal: null, signedOut: true));
     });
 
     testWidgets('« Profil » closed and opened again: it still says so', (

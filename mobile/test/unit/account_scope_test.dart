@@ -298,6 +298,41 @@ void main() {
       });
     });
 
+    // What a screen asks after an `await` (consumer-account-scope.md §12.1):
+    // is what the server answered still for the person who asked?
+    test('someoneElseSince: whoever asked, until somebody comes in', () async {
+      final provider = await signedInAs('a');
+      final asked = provider.account;
+      Future<void> signIn(String id) async {
+        when(
+          () => auth.verifyEmailOtp(any(), any()),
+        ).thenAnswer((_) async => ApiResponse.success(_user(id)));
+        await provider.verifyEmailOtp('$id@myweli.test', '123456');
+      }
+
+      expect(provider.someoneElseSince(asked), isFalse, reason: 'still in');
+      await provider.logout();
+      expect(provider.someoneElseSince(asked), isFalse, reason: 'left, alone');
+      await signIn('b');
+      expect(provider.someoneElseSince(asked), isTrue, reason: 'B is in');
+      await provider.logout();
+      expect(provider.someoneElseSince(asked), isTrue, reason: 'B came, left');
+
+      await signIn('a');
+      expect(
+        provider.someoneElseSince(asked),
+        isTrue,
+        reason: 'A again: another session',
+      );
+      final again = provider.account;
+      await signIn('b');
+      expect(
+        provider.someoneElseSince(again),
+        isTrue,
+        reason: 'B straight over A',
+      );
+    });
+
     group('an answer that comes back after the account changed', () {
       // §1: the photo A sent, finished after B signed in, was saved on B.
       test(
