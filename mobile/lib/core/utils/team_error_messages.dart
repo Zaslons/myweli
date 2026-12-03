@@ -98,6 +98,10 @@ const String salonSwitchRefusedMessage =
 /// included — is in `backend/lib/src/auth/demo_seam.dart`. The review notes
 /// quote this sentence word for word (docs/design/app-store-forms.md §8),
 /// and `test/infra/app_review_notes_test.dart` holds them to it.
+///
+/// The CLIENT app's review account is refused two actions with the same words,
+/// its address change and its reviews
+/// (`backend/lib/src/auth/demo_client_seam.dart`).
 const String demoAccountLockedMessage =
     'Compte de démonstration — cette action est désactivée.';
 

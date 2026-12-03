@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:myweli/core/constants/failure_messages.dart';
+import 'package:myweli/core/utils/team_error_messages.dart';
 import 'package:myweli/models/email_change_request.dart';
 import 'package:myweli/services/api/api_auth_service.dart';
 import 'package:myweli/services/interfaces/session_store.dart';
@@ -241,6 +242,8 @@ void main() {
             'un nouveau code.',
       ),
       ('rate_limited', 'Trop de tentatives. Réessayez plus tard.'),
+      // The stores' review account (client-review-account.md §5.4).
+      ('demo_account_locked', demoAccountLockedMessage),
     ]) {
       test('`$code` keeps its code and says « $words »', () async {
         final s = await service([], (_) => refusal(code, 400));
@@ -249,6 +252,16 @@ void main() {
         expect(res.error, words);
       });
     }
+
+    test(
+      'the review account is told at the FIRST step, before any code',
+      () async {
+        final s = await service([], (_) => refusal('demo_account_locked', 403));
+        final res = await s.requestEmailChange('n@exemple.ci');
+        expect(res.code, 'demo_account_locked');
+        expect(res.error, demoAccountLockedMessage);
+      },
+    );
   });
 
   test(

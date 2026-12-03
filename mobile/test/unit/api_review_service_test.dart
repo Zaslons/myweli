@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:myweli/core/constants/failure_messages.dart';
 import 'package:myweli/core/utils/salon_id.dart';
+import 'package:myweli/core/utils/team_error_messages.dart';
 import 'package:myweli/models/review.dart';
 import 'package:myweli/services/api/api_review_service.dart';
 import 'package:myweli/services/interfaces/session_store.dart';
@@ -83,6 +85,19 @@ void main() {
     final res = await _service(client).submitReview(_review());
     expect(res.success, isFalse);
     expect(res.code, 'not_completed');
+    expect(res.error, kGenericErrorMessage);
+  });
+
+  // docs/design/client-review-account.md §5.4.
+  test('submitReview, the stores’ review account: the sentence its notes '
+      'quote', () async {
+    final client = MockClient(
+      (req) async =>
+          http.Response(jsonEncode({'error': 'demo_account_locked'}), 403),
+    );
+    final res = await _service(client).submitReview(_review());
+    expect(res.code, 'demo_account_locked');
+    expect(res.error, demoAccountLockedMessage);
   });
 
   test(

@@ -10,6 +10,7 @@ import {
   uploadReviewPhoto,
 } from '../../lib/account/review-photos';
 import { submitReview } from '../../lib/api/account';
+import { DEMO_ACCOUNT_LOCKED_MESSAGE } from '../../lib/demo-account';
 import { Button } from '../Button';
 import { TextField } from '../TextField';
 
@@ -53,7 +54,11 @@ export function ReviewForm({ appointmentId }: { appointmentId: string }) {
     });
     setBusy(false);
     if (!r.ok) {
-      setError('L’envoi a échoué. Réessayez.');
+      setError(
+        r.error === 'demo_account_locked'
+          ? DEMO_ACCOUNT_LOCKED_MESSAGE
+          : 'L’envoi a échoué. Réessayez.',
+      );
       return;
     }
     setDone(true);
