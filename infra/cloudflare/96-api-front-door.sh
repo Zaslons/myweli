@@ -323,25 +323,25 @@ echo "==> 5/5  Edge rate-limit rule (http_ratelimit phase)"
 # counters are per data centre and imprecise; the origin's Postgres limiter
 # (10/minute per IP) is the authoritative one (spec §5.4).
 #
-# UNVERIFIED in the docs: whether the Free plan accepts a function or an `or`
-# in the expression. This PUT is the proof; if the API refuses it, cf() prints
-# the refusal and the script stops here — the fallbacks are in spec §11 item 1
-# (a `matches "^/(admin/)?auth/"` regex, then `/auth/` alone at the edge).
+# The docs do not say whether the Free plan accepts a function, an `or` or a
+# `ne` in the expression; the PUT is the proof, and it accepted all three (read
+# back 2026-12-02). Should the API refuse one later, cf() prints the refusal and
+# the script stops here — the fallbacks are in spec §11 item 1 (a
+# `matches "^/(admin/)?auth/"` regex, then `/auth/` alone at the edge).
 #
 # `/me/email/` joined on 2026-11-26 (B16.3, docs/design/account-email-change.md
 # §2.7, §3.1): its request route mails a code to an address the caller types,
 # as `/auth/email/otp/request` does, so it shares that route's limits. The
-# server's `isIpLimitedPath` carries the same three prefixes; until this script
-# is re-run, the edge does not, and the origin's limiter holds alone.
+# server's `isIpLimitedPath` carries the same three prefixes. The live rule has
+# had it since that day.
 #
 # The three logout paths are OUT since F3 (docs/design/backend-session-end.md
 # §3.6, decision 311), matched exactly, as `kIpUnlimitedLogoutPaths` is: the
 # website's visitors share Vercel's egress address, a logout spending from
 # that bucket makes a neighbour's refresh likelier to be refused, and a logout
 # refused 429 silently revokes nothing. `ne` rather than a set, the plainest
-# operator — UNVERIFIED on the Free plan until this PUT runs, like the rest.
-# Until the script is re-run the edge still counts them; the edge's 10 per
-# 10 s is looser than the origin's 10 per minute, which already exempts them.
+# operator. The live rule has carried the three since 2026-12-02 (spec
+# backend-session-end.md §14.2).
 RULE_BODY=$(jq -n --arg d "$RULE_DESCRIPTION" '{
   rules: [{
     description: $d,
