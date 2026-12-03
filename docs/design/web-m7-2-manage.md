@@ -28,6 +28,11 @@ screenshot exists, **« Voir le justificatif »** (loads the short-lived **signe
 URL via `GET /appointments/{id}/deposit-screenshot`, the salon-side private view).
 
 ## 4. Data (no backend change)
+
+**Since 2026-12-03 the detail reads `GET /appointments/{id}`**, which answers the booking's salon too and
+carries the number its client gave ([client-phone-for-salon.md](client-phone-for-salon.md), decision 297). What
+follows is how it was built.
+
 - **Detail read:** `GET /appointments/{id}` is **consumer-scoped** (403 for a
   provider), so the detail is **derived from the provider list** (`GET /appointments`
   → `listForProvider`, already provider-scoped) — the BFF finds the id in the

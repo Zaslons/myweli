@@ -17,6 +17,13 @@ Response jsonError(
   body: {'error': error, if (message != null) 'message': message},
 );
 
+/// An answer that belongs to one account, or to one salon's team: a salon's
+/// revenue, the number of a client who booked it. Never stored by a cache,
+/// shared or not.
+const Map<String, String> kPrivateNoStore = {
+  'Cache-Control': 'private, no-store',
+};
+
 /// **Storage could not be reached** — the one upload failure that is ours, not
 /// the caller's.
 ///

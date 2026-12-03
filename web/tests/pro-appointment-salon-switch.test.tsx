@@ -82,11 +82,9 @@ beforeEach(() => {
         active = 'p2';
         return new Response(JSON.stringify(me('p2', 'Institut Libreville')), { status: 200 });
       }
-      if (u === '/api/pro/appointments') {
-        // The session's salon decides what the list holds.
-        return new Response(JSON.stringify({ items: active === 'p2' ? [APPT_P2] : [] }), {
-          status: 200,
-        });
+      if (u === '/api/pro/appointments/a2') {
+        // The server answers in the BOOKING's salon, whichever is open here.
+        return new Response(JSON.stringify({ ...APPT_P2, providerId: 'p2' }), { status: 200 });
       }
       return new Response('{}', { status: 404 });
     }),
@@ -118,6 +116,15 @@ describe('the detail opens a notification under ITS salon', () => {
     active = 'p2';
     host('p2');
     expect(await screen.findByText('Aya')).toBeInTheDocument();
+    expect(selects).toEqual([]);
+  });
+
+  // A member of both salons is answered for both, and this page's clock,
+  // services and role are the open salon's: the other one's booking is not its.
+  it('another salon’s booking opened without a switch is « introuvable », never shown under this one', async () => {
+    host();
+    expect(await screen.findByText('Rendez-vous introuvable.')).toBeInTheDocument();
+    expect(screen.queryByText('Aya')).toBeNull();
     expect(selects).toEqual([]);
   });
 

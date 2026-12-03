@@ -1742,8 +1742,8 @@ createServer(async (req, res) => {
         // or may not be « En attente » depending on the order they run in.
         // 15:30 sits clear of the quick-create click (y 300 → 14:00 at
         // 1px/min) and of the 12:30 break. NOT in the owner list
-        // (`/appointments`), whose counts other specs assert — its page is
-        // 404 here; the RTL suite owns the booking page.
+        // (`/appointments`), whose counts other specs assert, and its page is
+        // a 404 here: pro.spec reads « Rendez-vous introuvable. » on it.
         {
           ...proAppt('pj2'),
           appointmentDate: `${date}T15:30:00.000Z`,
@@ -2781,7 +2781,22 @@ createServer(async (req, res) => {
       });
     }
     if (!sub) {
-      // GET /appointments/{id} — consumer detail (provider uses the list).
+      // GET /appointments/{id}, by role as the server answers it (decision
+      // 297): a salon's carries the number the client gave, which no list
+      // does, and a Collaborateur reads their own bookings only. The bookings
+      // of the lists, no more: `pj2`'s page stays a 404 (see the journal).
+      if (isPro(req)) {
+        if (roleOf(req) === 'staff' && id !== 'pstaff1') {
+          return json(res, 403, { error: 'forbidden' });
+        }
+        if (!['pappt1', 'pstaff1', 'pfresh'].includes(id)) {
+          return json(res, 404, { error: 'not_found' });
+        }
+        return json(res, 200, {
+          ...(id === 'pfresh' ? freshAppt() : proAppt(id)),
+          clientContact: { phone: '+2250700000101', verified: false },
+        });
+      }
       return json(res, 200, consumerAppt(id));
     }
     if (sub === 'cancel') {

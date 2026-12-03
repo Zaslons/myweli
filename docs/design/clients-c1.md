@@ -88,7 +88,10 @@ until `access`). **List and card reads write `provider_audit_log`** (T46/T39).
 
 **Pro appointment payloads** (provider-role `GET /appointments` + detail) gain
 `salonClientId` and `clientNoShowCount` (server-computed) → powers the badge
-and links the detail to the card. Consumer payloads unchanged (no leak).
+and links the detail to the card. Consumer payloads unchanged (no leak). Since
+decision 297 the detail is `GET /appointments/{id}` itself, which also carries the
+number the client gave (`clientContact`, [client-phone-for-salon.md](client-phone-for-salon.md));
+the card keeps its own rule (a proven number, or one the salon typed).
 
 DTOs: `SalonClient{id, userId?, displayName, phone?, tags[], lastVisitAt?,
 linked}` (`linked` = has userId → the « MyWeli » badge) · `SalonClientNote{id,
@@ -185,11 +188,15 @@ Mirrors the app flow, desktop-adapted (sidebar nav entry « Clients »):
     becomes `clientPhone` in the POST. The last is the one the server refuses
     when it is wrong — a grouped number is not E.164, and the backend answers
     400 `invalid_phone` — so it is pinned by reading the body that leaves (§9).
-  - **The number never wraps; the row does.** Grouped, the number has five
-    places a line could break, and a phone number may not break
-    ([SYSTEM.md §13.3](SYSTEM.md#133-text-scaling--up-to-200)). It sits in a
-    `whitespace-nowrap` span (CSS, not no-break spaces — a copied number
-    pastes with ordinary ones) and the row is `flex-wrap`: when the row does
+  - **The row wraps before the number does.** Grouped, the number has five
+    places a line could break, and a phone number stays on one line while the
+    screen can give it one
+    ([SYSTEM.md §13.3](SYSTEM.md#133-text-scaling--up-to-200)). (It sat in a
+    `whitespace-nowrap` span until 2026-12-03. The row alone keeps it whole, and
+    lets it break between two pairs when it is wider than its card, at doubled
+    text: [client-phone-for-salon.md](client-phone-for-salon.md) §16.2. No
+    no-break spaces: a copied number pastes with ordinary ones.) The row is
+    `flex-wrap`: when it does
     not fit, « Appeler » and « WhatsApp » drop below the number, **together**
     (they share a wrapper), and the avatar beside them keeps its width
     (`shrink-0`).

@@ -471,18 +471,18 @@ async function clientCardStatsShape(page: Page) {
   }
 }
 
-async function clientCardPhoneRow(page: Page) {
-  const at = `${page.viewportSize()?.width}px`;
-
-  const number = await page.evaluate((shown) => {
+/// The line a phone number is drawn on, found by what it says: the tops of its
+/// line boxes, and the box of the line. `null`: the page does not show it.
+async function numberLine(page: Page, shown: string) {
+  return page.evaluate((text) => {
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    let text: Node | null = null;
-    while ((text = walker.nextNode())) {
-      if ((text.nodeValue ?? '').trim() === shown) break;
+    let node: Node | null = null;
+    while ((node = walker.nextNode())) {
+      if ((node.nodeValue ?? '').trim() === text) break;
     }
-    if (!text) return null;
+    if (!node) return null;
     const range = document.createRange();
-    range.selectNodeContents(text);
+    range.selectNodeContents(node);
     // One client rect per line box the text occupies.
     const lineTops = Array.from(
       new Set(Array.from(range.getClientRects(), (r) => Math.round(r.top))),
@@ -490,13 +490,25 @@ async function clientCardPhoneRow(page: Page) {
     // The number's LINE is the box of the element that holds it and nothing
     // else (a flex item: its box is its line). A bare text node has no box of
     // its own, so its glyphs' box stands in.
-    const holder = text.parentElement!;
+    const holder = node.parentElement!;
     const b =
       holder.childNodes.length === 1
         ? holder.getBoundingClientRect()
         : range.getBoundingClientRect();
-    return { lineTops, left: b.left, top: b.top, right: b.right, bottom: b.bottom };
-  }, CARD_NUMBER);
+    // What it takes on one line, whatever the room it was given.
+    const alone = holder.cloneNode(false) as HTMLElement;
+    alone.textContent = text;
+    alone.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap';
+    holder.after(alone);
+    const oneLine = alone.getBoundingClientRect().width;
+    alone.remove();
+    return { lineTops, oneLine, left: b.left, top: b.top, right: b.right, bottom: b.bottom };
+  }, shown);
+}
+
+async function clientCardPhoneRow(page: Page) {
+  const at = `${page.viewportSize()?.width}px`;
+  const number = await numberLine(page, CARD_NUMBER);
   expect(
     number,
     `« ${CARD_NUMBER} » is not on the card — nothing below would be measured`,
@@ -544,6 +556,66 @@ async function clientCardPhoneRow(page: Page) {
       expect(
         gap,
         `« ${a} » and « ${b} » are ${gap.toFixed(1)}px apart at ${at} — adjacent targets need ${ADJACENT}px (SYSTEM.md §13.2)`,
+      ).toBeGreaterThanOrEqual(ADJACENT - HAIR);
+    }
+  }
+}
+
+/// The number the stub's client gave, as a booking's page prints it.
+const BOOKING_NUMBER = '+225 07 00 00 01 01';
+
+/// The « Téléphone » block of a booking's page (docs/design/
+/// client-phone-for-salon.md §3.5), at any width and text size: the number on
+/// one line whenever its card can hold it, and broken once when it cannot; each
+/// action beside it or wholly below it, never over it; the whole block inside
+/// its card; 8px between every two targets around it.
+async function bookingPhoneBlock(page: Page) {
+  const at = `${page.viewportSize()?.width}px`;
+  const number = await numberLine(page, BOOKING_NUMBER);
+  expect(number, `« ${BOOKING_NUMBER} » is not on the page — nothing below would be measured`).not.toBeNull();
+  const card = await page.evaluate(() => {
+    const section = document.querySelector('a[href^="tel:"]')!.closest('section')!;
+    const r = section.getBoundingClientRect();
+    const s = getComputedStyle(section);
+    return {
+      left: r.left + parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft),
+      right: r.right - parseFloat(s.borderRightWidth) - parseFloat(s.paddingRight),
+    };
+  });
+  const fits = number!.oneLine <= card.right - card.left;
+  expect(
+    number!.lineTops,
+    `the number takes ${number!.oneLine.toFixed(0)}px of its card's ${(card.right - card.left).toFixed(0)} at ${at}, and is on ${number!.lineTops.length} lines (SYSTEM.md §13.3)`,
+  ).toHaveLength(fits ? 1 : 2);
+
+  const targets: [name: string, box: Box][] = [];
+  for (const [name, locator] of [
+    ['Appeler', page.getByRole('link', { name: 'Appeler' })],
+    ['WhatsApp', page.getByRole('link', { name: 'WhatsApp' })],
+    ['Voir la fiche', page.getByRole('link', { name: 'Voir la fiche' })],
+    ['Reprogrammer', page.getByRole('button', { name: 'Reprogrammer' })],
+  ] as const) {
+    const b = await locator.boundingBox();
+    expect(b, `« ${name} » has no box at ${at}`).not.toBeNull();
+    targets.push([name, { left: b!.x, top: b!.y, right: b!.x + b!.width, bottom: b!.y + b!.height }]);
+  }
+  for (const [name, box] of targets.slice(0, 2)) {
+    expect(box.bottom - box.top, `« ${name} » is under 48px high at ${at}`).toBeGreaterThanOrEqual(48 - HAIR);
+    expect(
+      box.left >= number!.right - HAIR || box.top >= number!.bottom - HAIR,
+      `« ${name} » lies over the number at ${at}`,
+    ).toBe(true);
+  }
+  for (const [name, box] of [['the number', number!], ...targets.slice(0, 2)] as [string, Box][]) {
+    expect(box.left, `${name} runs past its card's left edge at ${at}`).toBeGreaterThanOrEqual(card.left - HAIR);
+    expect(box.right, `${name} runs past its card's right edge at ${at}`).toBeLessThanOrEqual(card.right + HAIR);
+  }
+  for (let i = 0; i < targets.length; i += 1) {
+    for (let j = i + 1; j < targets.length; j += 1) {
+      const gap = apart(targets[i][1], targets[j][1]);
+      expect(
+        gap,
+        `« ${targets[i][0]} » and « ${targets[j][0]} » are ${gap.toFixed(1)}px apart at ${at} (SYSTEM.md §13.2)`,
       ).toBeGreaterThanOrEqual(ADJACENT - HAIR);
     }
   }
@@ -916,6 +988,16 @@ const AUTHED_ROUTES: Route[] = [
     auth: 'pro',
     ready: (page) => page.getByRole('link', { name: 'Appeler' }),
     measure: clientCardPhoneRow,
+  },
+  {
+    // A booking's page, never rendered here before it carried a number.
+    // « Appeler » exists only on the loaded page of a client with one.
+    name: 'a booking — its client’s number and its two actions',
+    url: '/pro/rendez-vous/pappt1',
+    anchor: 'Détails du rendez-vous',
+    auth: 'pro',
+    ready: (page) => page.getByRole('link', { name: 'Appeler' }),
+    measure: bookingPhoneBlock,
   },
   {
     // Not the phone row: the stat tiles, with their longest values. `ready`
@@ -2660,5 +2742,39 @@ test.describe('the dialogs, the toast and /mon-compte at doubled text (web-dialo
         await expectScreenSize(page, PHONE_320);
       });
     });
+  }
+});
+
+/// A phone number at doubled text (docs/design/client-phone-for-salon.md §3.5):
+/// the widest thing on these pages that may not break while the screen can give
+/// it a line, with two controls beside it. At 360 the booking's card can; at 320
+/// in the Android mode it cannot, and the number breaks between two pairs. Not
+/// the client card, which draws the same row: its page is 375px wide there for
+/// its stat tiles (WEB-SYSTEM §15 row 38).
+test.describe('a client’s number at doubled text (client-phone-for-salon)', () => {
+  for (const mode of DOUBLED_TEXT) {
+    for (const vp of [PHONE_320, { width: 360, height: 640 }]) {
+      test.describe(`${mode.name} at ${vp.width}`, () => {
+        test.use({ viewport: vp, ...mode.use });
+        const android = 'isMobile' in mode.use;
+
+        test(`${mode.name} at ${vp.width} — a booking: the number and its actions inside the card, the page at the screen's size`, async ({ page }) => {
+          await inMode(page, mode.css);
+          await signInPro(page);
+          await page.goto('/pro/rendez-vous/pappt1');
+          const number = page.getByText(BOOKING_NUMBER, { exact: true });
+          await expect(number).toBeVisible();
+          expect(
+            await number.evaluate((e) => parseFloat(getComputedStyle(e).fontSize)),
+            'the number is not at this mode’s size — the mode did not apply',
+          ).toBe(android ? 28 : 14);
+          await bookingPhoneBlock(page);
+          // The vacuity guard of « breaks only when it must »: both happen here.
+          const line = await numberLine(page, BOOKING_NUMBER);
+          expect(line!.lineTops).toHaveLength(android && vp.width === 320 ? 2 : 1);
+          await expectScreenSize(page, vp);
+        });
+      });
+    }
   }
 });

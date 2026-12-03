@@ -81,8 +81,16 @@ test('pro detail: open a pending booking → Accepter → Confirmé', async ({
   ).toBeVisible();
   await expect(page.getByText('En attente')).toBeVisible();
 
+  // The number its client gave, through the real BFF (decision 297 —
+  // docs/design/client-phone-for-salon.md): it is on this answer alone, so the
+  // page read the one booking and not the list.
+  await expect(page.getByText('+225 07 00 00 01 01', { exact: true })).toBeVisible();
+  await expect(page.getByText('Donné par le client, non vérifié')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Appeler' })).toHaveAttribute('href', 'tel:+2250700000101');
+
   await page.getByRole('button', { name: 'Accepter' }).click();
   await expect(page.getByText('Confirmé')).toBeVisible();
+  await expect(page.getByText('+225 07 00 00 01 01', { exact: true })).toBeVisible();
 
   // « Reprogrammer » (parity 1.9): cross-day date + time. 10:00 is the
   // stub's taken slot → 409 copy; 11:00 succeeds and closes the editor.
@@ -568,8 +576,8 @@ test('agenda in the address: a reload, Back and « ← Rendez-vous » keep the d
   await page.reload();
   await expect(page.getByLabel('Date')).toHaveValue(day);
 
-  // To a booking and Back. pj2 is on every stub day; it is not in the owner
-  // list, so its page says « Rendez-vous introuvable. » — whose own
+  // To a booking and Back. pj2 is on every stub day; the stub has no page for
+  // it, so it says « Rendez-vous introuvable. » — whose own
   // « ← Rendez-vous » must still carry the day.
   await page.getByRole('button', { name: /Aminata/ }).click();
   await page.getByRole('link', { name: 'Voir le rendez-vous' }).click();

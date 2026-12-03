@@ -38,5 +38,5 @@ Future<Response> onRequest(RequestContext context, String id) async {
     asOf: ledger.asOf,
   );
   if (!r.ok) return resultResponse(ok: false, error: r.error, body: null);
-  return Response.json(body: r.data, headers: kRevenueNoStore);
+  return Response.json(body: r.data, headers: kPrivateNoStore);
 }

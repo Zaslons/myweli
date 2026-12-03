@@ -398,15 +398,38 @@ export async function listProviderReviews(
   };
 }
 
-/// Detail = find it in the provider list (GET /appointments/{id} is consumer-
-/// scoped, so the salon's own list is the provider-scoped source).
+/// One booking of the salon open here, with the number its client gave
+/// (decision 297 — docs/design/client-phone-for-salon.md §3.1). 404 = not one
+/// of this salon's bookings.
+///
+/// [salonId] is the salon open here: this page's clock, services and role are
+/// its own, so another salon's booking is « introuvable » even to a member of
+/// both. The server refuses it already when a salon was picked (the BFF sends
+/// the choice), and so sends no number for a page that would not show it; the
+/// comparison below is for a session that never picked one.
+///
+/// **A 403 is asked again of the salon's list.** The website is live on merge
+/// and the server by a manual deploy (§12): until then the API refuses every
+/// salon here, and the page shows what it showed before, without the number.
+/// Once deployed a 403 is a real one, and the list answers 404. **This goes
+/// with the two apps' PR, and a 403 must then be a 404 here.**
 export async function getProAppointment(
   id: string,
+  salonId: string,
 ): Promise<{ status: number; appt?: ProAppointment }> {
-  const r = await listProAppointments();
-  if (r.status !== 200) return { status: r.status };
-  const appt = r.items.find((a) => a.id === id);
-  return appt ? { status: 200, appt } : { status: 404 };
+  const res = await send(`/api/pro/appointments/${encodeURIComponent(id)}`);
+  if (res.status === 403) {
+    const r = await listProAppointments();
+    if (r.status !== 200) return { status: r.status };
+    const appt = r.items.find((a) => a.id === id);
+    return appt ? { status: 200, appt } : { status: 404 };
+  }
+  if (!res.ok) return { status: res.status };
+  const appt = await readJson<ProAppointment & { providerId?: string }>(res);
+  // A 200 without its booking is a failed read.
+  if (!appt?.id) return { status: 0 };
+  if (appt.providerId && appt.providerId !== salonId) return { status: 404 };
+  return { status: 200, appt };
 }
 
 export async function proAction(
