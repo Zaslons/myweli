@@ -49,8 +49,10 @@ mixin ReloadOnSignIn<T extends StatefulWidget> on State<T> {
 /// A sheet that holds what ONE person wrote or paid goes when someone else
 /// signs in over it. The server can end a session under a sheet, and the
 /// sign-in opens over both: hers again, it is still there; another's, it goes
-/// — from under the sign-in, before they come back to it
-/// (docs/design/consumer-account-scope.md §12.3).
+/// as they sign in (docs/design/consumer-account-scope.md §12.3).
+///
+/// The page under it goes too, but only once the sign-in ends (§13): a new
+/// account gives its number first, signed in already.
 mixin CloseForSomeoneElse<T extends StatefulWidget> on ReloadOnSignIn<T> {
   int? _openedBy;
 

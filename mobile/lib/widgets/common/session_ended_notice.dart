@@ -33,6 +33,10 @@ bool isAccountOnlyRoute(String location) =>
 /// an account screen, the sign-in opens over it and comes back to it
 /// (consumer-signin-push.md §2.7, decision 213).
 ///
+/// **For the same person.** The pages she had open are hers: when someone else
+/// signs in, they go ([closeSomeoneElses]; consumer-account-scope.md §13,
+/// decision 315).
+///
 /// One listener at the app's root (`MaterialApp.builder`, under its
 /// `ScaffoldMessenger`), rather than one per screen. [router] is passed in:
 /// the builder sits ABOVE the Router, where `GoRouter.of` finds nothing.
@@ -46,12 +50,50 @@ class SessionEndedNotice extends StatefulWidget {
   final GoRouter router;
   final Widget child;
 
+  /// Called by the sign-in as it ends, the person signed in. If pages are still
+  /// open from when the server ended the session of somebody ELSE, they go, and
+  /// the sign-in with them: the person is on the page they opened since, or on
+  /// Accueil. False: there is none, and the sign-in closes itself.
+  static bool closeSomeoneElses(BuildContext context) =>
+      context
+          .findAncestorStateOfType<_SessionEndedNoticeState>()
+          ?._closeSomeoneElses() ??
+      false;
+
   @override
   State<SessionEndedNotice> createState() => _SessionEndedNoticeState();
 }
 
 class _SessionEndedNoticeState extends State<SessionEndedNotice> {
   AuthProvider? _auth;
+
+  /// The last session the server ended: whose it was ([AuthProvider.person])
+  /// and the pages then open, by their key in the router's stack — a page
+  /// keeps its own.
+  int? _endedFor;
+  Set<Key> _openThen = const {};
+
+  bool _closeSomeoneElses() {
+    final endedFor = _endedFor;
+    final auth = _auth;
+    if (endedFor == null || auth == null) return false;
+    if (!auth.someoneElseSince(endedFor)) return false;
+    final router = widget.router;
+    final pages = router.routerDelegate.currentConfiguration.matches;
+    if (!pages.any((page) => _openThen.contains(page.pageKey))) return false;
+    // Hers are the oldest, the bottom of the stack included: Accueil takes
+    // their place, under the pages opened since. The last one is the sign-in.
+    var left = router.configuration.findMatch(Uri(path: '/home'));
+    for (final page
+        in pages.take(pages.length - 1).whereType<ImperativeRouteMatch>()) {
+      if (!_openThen.contains(page.pageKey)) left = left.push(page);
+    }
+    router.restore(left);
+    return true;
+  }
+
+  /// « Votre session a expiré », while it is shown.
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _bar;
 
   @override
   void didChangeDependencies() {
@@ -82,16 +124,27 @@ class _SessionEndedNoticeState extends State<SessionEndedNotice> {
   }
 
   void _onAuth() {
-    if (!(_auth?.consumeSessionEndedNotice() ?? false)) return;
+    final auth = _auth;
+    if (auth == null) return;
+    // Someone signed in: the bar was about the session before. Left there, its
+    // « Se connecter » opened the sign-in over whoever is in.
+    if (auth.isAuthenticated) _bar?.close();
+    if (!auth.consumeSessionEndedNotice()) return;
     final here = _here();
     // The sign-in is already the way back.
     if (here.startsWith('/login')) return;
+    _endedFor = auth.person;
+    _openThen = {
+      for (final page
+          in widget.router.routerDelegate.currentConfiguration.matches)
+        page.pageKey,
+    };
     if (isAccountOnlyRoute(here)) {
       // Its reason line says « Votre session a expiré. Reconnectez-vous. ».
       unawaited(_signInOverAccountScreen());
       return;
     }
-    AppSnackBar.showOn(
+    final bar = AppSnackBar.showOn(
       ScaffoldMessenger.of(context),
       kSessionEndedMessage,
       action: SnackAction(
@@ -102,13 +155,19 @@ class _SessionEndedNoticeState extends State<SessionEndedNotice> {
         // missed, and Accueil or a salon has no « Se connecter » of its own.
       ),
     );
+    _bar = bar;
+    // Gone, or replaced by another message: closing it would close that one.
+    bar.closed.then((_) {
+      if (identical(_bar, bar)) _bar = null;
+    });
   }
 
   /// The sign-in opens over the account screen (decision 213, refining
   /// Q1 = a: the session ends where the person is, and comes back there).
-  /// Signed in: the screen loads again by itself (`ReloadOnSignIn`).
-  /// « Fermer »: back to the nearest screen that can show itself signed out,
-  /// Accueil if there is none — from the confirmation, that is the hub.
+  /// Signed in: the screen loads again by itself (`ReloadOnSignIn`) — someone
+  /// else's sign-in closed it ([_closeSomeoneElses]). « Fermer »: back to the
+  /// nearest screen that can show itself signed out, Accueil if there is none —
+  /// from the confirmation, that is the hub.
   Future<void> _signInOverAccountScreen() async {
     final router = widget.router;
     final signedIn = await openSignIn(

@@ -1188,11 +1188,13 @@ share phones, and a person does not wait for the server
   app. *Not yet true everywhere: §13.7 and §12.8 there list the screens that stay
   silent once left.*
 - **In the client app a page outlives its account**: a session the server ended
-  leaves the page in place, and the sign-in opens over it. `mounted` is then true
-  for the next person, so every page that acts on an answer asks, whether or not
-  it speaks on the messenger — what it opens (a picture, a sheet) included. **And
-  the ordinary case is the same person coming back**: what she asked before is
-  still hers.
+  leaves the page in place, and the sign-in opens over it. The same person comes
+  back to it. Someone else's sign-in closes it (decision 315, §13 there), but only
+  as it ends: at the step that asks a new account for its number they are signed
+  in already, and `mounted` is true for the next person. So every page that acts
+  on an answer asks, whether or not it speaks on the messenger — what it opens (a
+  picture, a sheet) included. **And the ordinary case is the same person coming
+  back**: what she asked before is still hers.
 - **A page or a sheet that closes itself uses `popOwnRoute(context)`**
   (`core/utils/pop_own_route.dart`), never `Navigator.pop`, which closes
   whatever is on top. Left by « Retour » or closed by hand, a page stays
