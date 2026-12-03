@@ -133,10 +133,17 @@ class _LoginScreenState extends State<LoginScreen> {
   /// [LoginScreen.returnTo] once signed in.
   ///
   /// Signed in over somebody else's pages: they go WITH this screen, not after
-  /// it — theirs would be seen on the way. The opener hears from [dispose],
-  /// once they are gone: answered here, it would carry on from one.
+  /// it — theirs would be seen on the way. The opener hears on the next frame,
+  /// when they are gone: now, it would carry on from one. Not from [dispose],
+  /// once this screen has slid out: the person's own page takes taps meanwhile,
+  /// and « Confirmer », touched again, opened two confirmations.
   void _leave({required bool signedIn}) {
-    if (signedIn && SessionEndedNotice.closeSomeoneElses(context)) return;
+    if (signedIn && SessionEndedNotice.closeSomeoneElses(context)) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _ticket?.answer(true),
+      );
+      return;
+    }
     // Flutter's own navigator: the screen also works without a router
     // above it (the layout tests build it alone).
     final navigator = Navigator.of(context);

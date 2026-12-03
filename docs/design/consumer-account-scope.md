@@ -763,7 +763,8 @@ connecte, elles s'en vont, toutes. La personne est sur la page qu'elle a ouverte
 - **La barre « Votre session a expiré » s'en va dès que quelqu'un se connecte**, Awa
   comprise : elle parlait de la session d'avant. Restée là, son « Se connecter » ouvrait la
   connexion par-dessus quelqu'un de connecté, et menait une autre personne sur une page
-  ouverte depuis.
+  ouverte depuis. Celui d'une réservation refusée (§12.4) n'ouvre plus rien si quelqu'un est
+  connecté.
 - **Pas d'autre phrase** : la personne vient de se connecter, l'Accueil est à elle.
 
 ### 13.2 Ce que la personne avait demandé avant de se connecter
@@ -786,10 +787,11 @@ se connecte. Elle arrive à l'Accueil :
   en a, la pile est refaite sans elles et sans la connexion : l'Accueil, puis les pages
   ouvertes depuis, **telles quelles** (`GoRouter.restore`). Sinon, la connexion se ferme
   comme avant.
-- **Qui l'avait ouverte n'est répondu qu'une fois ces pages parties** (`dispose` de la
-  connexion) : « Confirmer », « Signaler », « Modifier le profil » demandent déjà si leur
-  page est encore là, et s'arrêtent. Répondu plus tôt, « Confirmer » ouvrait la confirmation
-  par-dessus l'Accueil.
+- **Qui l'avait ouverte est répondu à l'image suivante**, ces pages parties : « Confirmer »,
+  « Signaler », « Modifier le profil » demandent déjà si leur page est encore là, et
+  s'arrêtent. Répondu tout de suite, « Confirmer » ouvrait la confirmation par-dessus
+  l'Accueil. Répondu une fois la connexion glissée dehors (≈ 300 ms), la page de la personne
+  attendait, et « Confirmer » touché de nouveau en ouvrait deux.
 - **Les gardes du §12 restent** : pendant l'étape du numéro, la personne suivante est déjà
   connectée et les pages d'Awa encore dessous.
 

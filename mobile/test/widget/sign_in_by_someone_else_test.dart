@@ -60,6 +60,24 @@ const _visit = 'visit-awa';
 const _salon = SalonId('provider1');
 
 class _Appointments extends MockAppointmentService {
+  /// A booking waits on this, then is refused: its session had ended.
+  Completer<void>? refusal;
+
+  @override
+  Future<ApiResponse<Appointment>> bookAppointment({
+    required SalonId providerId,
+    required List<String> serviceIds,
+    required DateTime appointmentDateTime,
+    String? artistId,
+    String? notes,
+    double depositAmount = 0,
+    String? depositScreenshotUrl,
+    String? idempotencyKey,
+  }) async {
+    await refusal?.future;
+    return ApiResponse.error(kSessionEndedMessage, code: 'unauthorized');
+  }
+
   @override
   Future<ApiResponse<List<Appointment>>> getUserAppointments({
     AppointmentStatus? status,
@@ -105,6 +123,7 @@ class _Favorites extends MockFavoritesService {
 /// sign-in here is typed on the screen, as a person does it.
 void main() {
   final auth = MockAuthService();
+  final appointments = _Appointments();
   final favorites = _Favorites();
 
   setUpAll(() async {
@@ -120,7 +139,7 @@ void main() {
     final push = MockPushNotificationService();
     serviceLocator
       ..authService = auth
-      ..appointmentService = _Appointments()
+      ..appointmentService = appointments
       ..favoritesService = favorites
       ..reviewService = MockReviewService()
       ..notificationService = MockNotificationService()
@@ -163,6 +182,7 @@ void main() {
       );
     }
     favorites.added.clear();
+    appointments.refusal = null;
   });
   tearDown(SignInGate.reset);
 
@@ -300,6 +320,18 @@ void main() {
     await tester.tap(find.text('Confirmer'));
     await settle(tester);
     expect(find.byType(LoginScreen), findsOneWidget, reason: 'the scenario');
+  }
+
+  /// « Signaler » on the salon page's first review.
+  Future<void> tapReport(WidgetTester tester) async {
+    final report = find.text('Signaler').first;
+    await tester.scrollUntilVisible(
+      report,
+      400,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(report);
+    await settle(tester);
   }
 
   /// Binta is on Accueil, signed in, with nothing beneath and no page of
@@ -479,6 +511,53 @@ void main() {
     expect(stack(), ['/home', '/booking', '/booking/confirm']);
   });
 
+  // The sign-in takes ≈ 300 ms to slide out, and their page takes taps
+  // meanwhile: « Confirmer », touched again, opened a second confirmation.
+  testWidgets('…and at once, as after any sign-in: not once the sign-in has '
+      'slid out', (tester) async {
+    await awaOn(tester, ['/bookings']);
+    await theSessionEnds(tester);
+    unawaited(router.push('/booking?providerId=provider1&serviceIds=service1'));
+    await settle(tester);
+    await pickASlot(tester);
+    await confirmTheBooking(tester);
+    var left = false;
+    await signInOnScreen(
+      tester,
+      _binta,
+      everyFrame: () {
+        if (left || at().startsWith('/login')) return;
+        left = true;
+        expect(stack(), ['/home', '/booking', '/booking/confirm']);
+        expect(
+          find.byType(LoginScreen),
+          findsOneWidget,
+          reason: 'the scenario: still sliding out',
+        );
+      },
+    );
+    expect(left, isTrue, reason: 'the scenario');
+  });
+
+  testWidgets('…and « Signaler » opens its question, which stays', (
+    tester,
+  ) async {
+    await awaOn(tester, ['/bookings']);
+    await theSessionEnds(tester);
+    unawaited(router.push('/provider/provider1'));
+    await settle(tester);
+    // The bar is over the foot of the page while it lasts: swiped away.
+    if (find.byType(SnackBar).evaluate().isNotEmpty) {
+      await tester.drag(find.byType(SnackBar), const Offset(0, 300));
+      await settle(tester);
+    }
+    await tapReport(tester);
+    await signInOnScreen(tester, _binta);
+    await settle(tester);
+    expect(stack(), ['/home', '/provider/provider1']);
+    expect(find.text('Signaler cet avis ?'), findsOneWidget);
+  });
+
   // Her pages can be under the one the next person opened since: a
   // notification covers what she was doing, then her session ends. Whoever
   // signs in from THEIR page keeps it, and « Retour » leads to Accueil.
@@ -541,14 +620,7 @@ void main() {
     // « Signaler » sent it, in the next person's session.
     testWidgets('the report she was writing', (tester) async {
       await awaOn(tester, ['/provider/provider1']);
-      final report = find.text('Signaler').first;
-      await tester.scrollUntilVisible(
-        report,
-        400,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(report);
-      await settle(tester);
+      await tapReport(tester);
       await tester.enterText(find.byType(TextField).last, 'Les mots d’Awa');
       await bintaFromHerOwnPage(tester);
       expect(find.text('Les mots d’Awa', skipOffstage: false), findsNothing);
@@ -595,10 +667,27 @@ void main() {
     expect(stack(), ['/provider/provider2']);
   });
 
+  testWidgets('her pages are the ones open at the LAST end: in again, on '
+      'another page, ended again', (tester) async {
+    await awaOn(tester, ['/bookings']);
+    await theSessionEnds(tester);
+    await tapSignIn(tester);
+    await signInOnScreen(tester, _awa);
+    await settle(tester);
+    router.pop();
+    await settle(tester);
+    unawaited(router.push('/appointment/$_rdv'));
+    await settle(tester);
+    await theSessionEnds(tester);
+    await signInOnScreen(tester, _binta);
+    await settle(tester);
+    expectAccueil(tester, ofAwa: AppointmentDetailScreen);
+  });
+
   // ---- The bar that says her session ended ---------------------------------
 
-  // With a screen reader on, a bar with an action waits for the person: it
-  // does not leave by itself while they sign in.
+  // With a screen reader on, a bar with an action never leaves by itself: what
+  // takes it down here is the sign-in, not its duration.
   void turnAScreenReaderOn(WidgetTester tester) {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(accessibleNavigation: true);
@@ -708,6 +797,36 @@ void main() {
     await settle(tester);
     expect(session.user?.email, _binta);
     expect(stack(), ['/home', '/profile']);
+  });
+
+  // A booking refused once its session had ended says so with a « Se
+  // connecter » of its own, in place of that bar (§12.4).
+  testWidgets('the « Se connecter » of a refused booking opens nothing once '
+      'someone is in', (tester) async {
+    turnAScreenReaderOn(tester);
+    await awaOn(tester, ['/booking?providerId=provider1', confirm]);
+    appointments.refusal = Completer<void>();
+    await tester.tap(find.byType(AppButton).hitTestable().last);
+    await settle(tester);
+    router.pop(); // she leaves before the answer
+    await settle(tester);
+    await theSessionEnds(tester);
+    appointments.refusal!.complete();
+    await settle(tester);
+    final action = find.widgetWithText(SnackBarAction, 'Se connecter');
+    expect(action, findsOneWidget, reason: 'the scenario');
+
+    unawaited(openSignIn(router));
+    await settle(tester);
+    await signInOnScreen(tester, _awa);
+    await settle(tester);
+    unawaited(router.push('/appointment/$_rdv'));
+    await settle(tester);
+    if (action.evaluate().isNotEmpty) await tester.tap(action);
+    await settle(tester);
+    expect(session.user?.email, _awa);
+    expect(at(), '/appointment/$_rdv');
+    expect(find.byType(LoginScreen), findsNothing);
   });
 
   // ---- What was asked before signing in (§13.2) ----------------------------

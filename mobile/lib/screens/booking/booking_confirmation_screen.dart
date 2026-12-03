@@ -257,7 +257,13 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
           ? null
           : SnackAction(
               label: 'Se connecter',
-              onPressed: () => openSignIn(router, reason: SignInReason.booking),
+              // Someone may be in by the time it is touched: this bar can
+              // outlast her sign-in, and open another over her
+              // (consumer-account-scope.md §13.1).
+              onPressed: () {
+                if (auth.isAuthenticated) return;
+                openSignIn(router, reason: SignInReason.booking);
+              },
               isOnlyRouteBack: false,
             ),
     );
