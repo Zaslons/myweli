@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Statut** | **Construit le 2026-10-25** sur `feat/consumer-signout-reset` — empilée sur F1 (#699) puis, F1 et F2 fusionnés, rebasée sur `main` (`dfdc4178`) le même jour. Validé le même jour — Q1 = **(a)** la personne reste où elle est, seul un écran du compte part vers la connexion ; Q2 = **(a)** le jumeau Pro dans une PR à lui (§8). Ce qui a été vu : §11 · **Complété le 2026-12-03** (§12) : les écrans — une réponse se dit à qui l'a demandée, une page ne ferme qu'elle-même · **et le même jour (§13, décision 314)** : quelqu'un d'autre qui se connecte par-dessus la page d'une personne arrive à l'Accueil |
+| **Statut** | **Construit le 2026-10-25** sur `feat/consumer-signout-reset` — empilée sur F1 (#699) puis, F1 et F2 fusionnés, rebasée sur `main` (`dfdc4178`) le même jour. Validé le même jour — Q1 = **(a)** la personne reste où elle est, seul un écran du compte part vers la connexion ; Q2 = **(a)** le jumeau Pro dans une PR à lui (§8). Ce qui a été vu : §11 · **Complété le 2026-12-03** (§12) : les écrans — une réponse se dit à qui l'a demandée, une page ne ferme qu'elle-même · **et le même jour (§13, décision 315)** : quelqu'un d'autre qui se connecte par-dessus la page d'une personne arrive à l'Accueil |
 | **Owner** | Sadreddine |
 | **Last updated** | 2026-12-03 |
 | **PRD ref / phase** | FR-AUTH-003 (session, « explicit logout ») · FR-AUTH-005 (suppression du compte) · V1 |
@@ -175,8 +175,8 @@ peut encore arriver sur ce téléphone — celui dont A se servait.
 > la pile (`router.state`) : l'adresse de la configuration ignorait les écrans
 > ouverts par `push`, c'est-à-dire tous les écrans du compte. Après
 > « Déconnexion » et une suppression, l'Accueil (décision 208). **Pour la même
-> personne : quelqu'un d'autre qui se connecte arrive à l'Accueil (décision 314,
-> [§13](#13-quelquun-dautre-se-connecte-par-dessus--laccueil-2026-12-03-décision-314)).**
+> personne : quelqu'un d'autre qui se connecte arrive à l'Accueil (décision 315,
+> [§13](#13-quelquun-dautre-se-connecte-par-dessus--laccueil-2026-12-03-décision-315)).**
 > Le texte ci-dessous est celui de la décision Q1 = a, avant A3.
 
 - **« Déconnexion » et « Supprimer mon compte »** : rien ne change à l'écran
@@ -714,7 +714,7 @@ Tous les écrans de `screens/` hors `provider/` et `admin/`, et les widgets que
 - ~~**Ce qu'une page montre déjà, quand quelqu'un d'autre se connecte par-dessus** : « Voir
   ma capture » ouverte en grand y est encore à son retour, et un rendez-vous d'Awa laisse
   une page « introuvable » à Binta.~~ **Répondu par le propriétaire le même jour : l'Accueil
-  (décision 314, §13).**
+  (décision 315, §13).**
 - **La clé d'envoi d'une réservation est neuve après une reconnexion**, même de la même
   personne : une réponse perdue sur le réseau, la session finie entre-temps, et
   « Confirmer » de nouveau ne se reconnaissent pas. Trois choses à la fois ; les clés
@@ -734,7 +734,7 @@ Tous les écrans de `screens/` hors `provider/` et `admin/`, et les widgets que
 - **Non vérifié** : sur un vrai téléphone. Rien n'arrive chez les gens avant la
   prochaine version de l'app cliente.
 
-## 13. Quelqu'un d'autre se connecte par-dessus : l'Accueil (2026-12-03, décision 314)
+## 13. Quelqu'un d'autre se connecte par-dessus : l'Accueil (2026-12-03, décision 315)
 
 **La question** (§12.8) : la session finit sous la page d'Awa, la connexion s'ouvre
 par-dessus, et c'est Binta qui se connecte. La décision 213 la ramenait sur la page
@@ -779,9 +779,9 @@ se connecte. Elle arrive à l'Accueil :
 ### 13.3 Comment
 
 - `SessionEndedNotice` apprend la fin de la session et connaît le routeur : il retient
-  **les pages ouvertes à ce moment-là** (leur clé dans la pile, l'Accueil excepté) et de
-  qui elles sont. Une session qui finit sous la connexion (l'étape du numéro) n'en retient
-  aucune : la page du dessous n'est pas à cette personne.
+  **les pages ouvertes à ce moment-là** (leur clé dans la pile) et de qui elles sont. Une
+  session qui finit sous la connexion (l'étape du numéro) n'en retient aucune : la page du
+  dessous n'est pas à cette personne.
 - La connexion, avant de se fermer, lui demande de les fermer (`closeSomeoneElses`). S'il y
   en a, la pile est refaite sans elles et sans la connexion : l'Accueil, puis les pages
   ouvertes depuis, **telles quelles** (`GoRouter.restore`). Sinon, la connexion se ferme

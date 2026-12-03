@@ -35,7 +35,7 @@ bool isAccountOnlyRoute(String location) =>
 ///
 /// **For the same person.** The pages she had open are hers: when someone else
 /// signs in, they go ([closeSomeoneElses]; consumer-account-scope.md §13,
-/// decision 314).
+/// decision 315).
 ///
 /// One listener at the app's root (`MaterialApp.builder`, under its
 /// `ScaffoldMessenger`), rather than one per screen. [router] is passed in:
@@ -69,7 +69,7 @@ class _SessionEndedNoticeState extends State<SessionEndedNotice> {
 
   /// The last session the server ended: whose it was ([AuthProvider.person])
   /// and the pages then open, by their key in the router's stack — a page
-  /// keeps its own. Accueil is nobody's.
+  /// keeps its own.
   int? _endedFor;
   Set<Key> _openThen = const {};
 
@@ -137,7 +137,7 @@ class _SessionEndedNoticeState extends State<SessionEndedNotice> {
     _openThen = {
       for (final page
           in widget.router.routerDelegate.currentConfiguration.matches)
-        if (page.matchedLocation != '/home') page.pageKey,
+        page.pageKey,
     };
     if (isAccountOnlyRoute(here)) {
       // Its reason line says « Votre session a expiré. Reconnectez-vous. ».

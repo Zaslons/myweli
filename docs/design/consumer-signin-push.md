@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | **Approved by the owner on 2026-11-24** (« Approve as recommended »: the ten recommendations of §11, BACKLOG decisions 204–213). An independent reader checked it once against the code (14 findings; each re-read in the code, then folded in, §12). **Built on 2026-11-24** in A3 (branch `feat/consumer-signin-push`; the app, with MyWeli Pro's card). It reaches clients with the next consumer build, and salons with the next Pro build. One change from the approved text, recorded in §2.2: a sign-out never waits for a registration. A3 merged as `aa3fe341` (#854). **A3w, the website's two hearts (§14), merged as `51d439f2` (#856) and deployed to `myweli.com` on 2026-11-24**; read back live, except the heart's flow itself (production shows no salon card yet). |
 | **Owner** | Sadreddine |
-| **Last updated** | 2026-12-03 (§2.1, §2.7: decision 314) |
+| **Last updated** | 2026-12-03 (§2.1, §2.7: decision 315) |
 | **PRD ref / phase** | FR-BOOK-008 (the sign-in gate and `returnTo`), FR-NOTIF-001 (push), FR-NOTIF-004 (preferences), FR-FAV-001 (favourites) · V1 · BACKLOG B0.10 (decision 160, Track A) |
 | **Module** | `client-app` and `notifications` (MODULES §2): the consumer app; MyWeli Pro only if §11 Q9 says so; the website only if §11 Q2 says so |
 | **ROADMAP entry** | [2026-11-24-consumer-signin-push-spec.md](../roadmap/entries/2026-11-24-consumer-signin-push-spec.md) |
@@ -109,7 +109,7 @@ So the notice usually believes the person is on Accueil, and its account-screen 
 
 **The sign-in opens over the screen the person is on, and closing it returns there.**
 
-- **One helper,** `openSignIn(router, {reason})`, **pushes** `/login` and returns `true` when the person comes back signed in, `false` otherwise *(since decision 314, `true` is « signed in », not « back here »: [consumer-account-scope.md](consumer-account-scope.md) §13)*. It takes the `GoRouter` itself, because the session-ended notice lives above the router, where looking it up from a `BuildContext` finds nothing (`session_ended_notice.dart:35-37`, `main.dart:206-207`).
+- **One helper,** `openSignIn(router, {reason})`, **pushes** `/login` and returns `true` when the person comes back signed in, `false` otherwise *(since decision 315, `true` is « signed in », not « back here »: [consumer-account-scope.md](consumer-account-scope.md) §13)*. It takes the `GoRouter` itself, because the session-ended notice lives above the router, where looking it up from a `BuildContext` finds nothing (`session_ended_notice.dart:35-37`, `main.dart:206-207`).
 - **It always answers.** `go_router` completes a pushed route's future only when that route is popped (`delegate.dart:183-197`); a later `go` that removes it would leave the `await` hanging. So the sign-in screen completes the helper when it goes away, by any means (its `dispose`), with « signed in or not » read at that moment.
 - **One at a time.** A second call while one is open is ignored; the flag is cleared in a `finally`, so it can never stick.
 - **The caller decides what comes next:** carry on (push the confirmation, apply the heart), or nothing.
@@ -221,7 +221,7 @@ The server refused a renewal; `SessionEndedNotice` hears it (`session_ended_noti
 
 - **This keeps decision Q1 = a** of [consumer-account-scope.md](consumer-account-scope.md) §2.5: the session ends where the person is, and the sign-in brings them back there. What changes is that the sign-in is now over the screen, not instead of it, so the stack beneath survives. §11 Q10 asks for that refinement.
 - **The account-only list** (`kAccountOnlyRoutePrefixes`, `session_ended_notice.dart:19-25`) becomes exactly the second row: `/appointment/`, `/booking/confirm`, `/profile/notifications`, `/profile/data`. `/bookings`, `/notifications` and `/profile/edit` leave it, since they draw their own signed-out state.
-- **Another account signing in** lands on Accueil, not on that screen, whichever of the two kinds it is (owner, 2026-12-03, decision 314: [consumer-account-scope.md](consumer-account-scope.md) §13). ~~It saw that screen load for itself: a booking of another account read as not found.~~ The table above is for the same person; a page opened since the session ended is the next person's own: they come back to it, and the pages the last person left under it are closed. The bar goes as soon as someone signs in.
+- **Another account signing in** lands on Accueil, not on that screen, whichever of the two kinds it is (owner, 2026-12-03, decision 315: [consumer-account-scope.md](consumer-account-scope.md) §13). ~~It saw that screen load for itself: a booking of another account read as not found.~~ The table above is for the same person; a page opened since the session ended is the next person's own: they come back to it, and the pages the last person left under it are closed. The bar goes as soon as someone signs in.
 
 ### 2.8 A heart tapped before signing in is applied after (Q2)
 

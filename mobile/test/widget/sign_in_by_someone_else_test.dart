@@ -96,7 +96,7 @@ class _Favorites extends MockFavoritesService {
   }
 }
 
-/// docs/design/consumer-account-scope.md §13 (decision 314): the server ended
+/// docs/design/consumer-account-scope.md §13 (decision 315): the server ended
 /// Awa's session under the page she is on, and the sign-in opened over it. Awa
 /// again: back to her page (decision 213). Someone else: Accueil, and nothing
 /// of hers is left open.
@@ -581,6 +581,20 @@ void main() {
     ]);
   });
 
+  testWidgets('the stack begun again since is the next person’s, its bottom '
+      'included', (tester) async {
+    await awaOn(tester, ['/bookings']);
+    await theSessionEnds(tester);
+    router.go('/provider/provider2');
+    await settle(tester);
+    await tester.tap(find.byTooltip('Ajouter aux favoris'));
+    await settle(tester);
+    await signInOnScreen(tester, _binta);
+    await settle(tester);
+    expect(session.user?.email, _binta);
+    expect(stack(), ['/provider/provider2']);
+  });
+
   // ---- The bar that says her session ended ---------------------------------
 
   // With a screen reader on, a bar with an action waits for the person: it
@@ -596,7 +610,15 @@ void main() {
     turnAScreenReaderOn(tester);
     await awaOn(tester, ['/bookings']);
     await theSessionEnds(tester);
+    // Not before: a sign-in begun and left is not one.
+    await tapSignIn(tester);
+    await tester.enterText(find.byType(TextField).first, _binta);
+    await tester.tap(find.widgetWithText(AppButton, 'Continuer avec e-mail'));
+    await settle(tester);
+    await tester.tap(find.byTooltip('Fermer'));
+    await settle(tester);
     expect(find.text(kSessionEndedMessage), findsOneWidget);
+
     await tapSignIn(tester);
     await signInOnScreen(tester, _binta);
     expect(find.text(kSessionEndedMessage), findsNothing);

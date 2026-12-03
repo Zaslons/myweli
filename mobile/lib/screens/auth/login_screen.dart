@@ -43,7 +43,7 @@ import '../../widgets/common/session_ended_notice.dart';
 ///
 /// **Except over the pages somebody else left open** — the server ended their
 /// session under them: success closes those too, and goes to Accueil when the
-/// screen beneath was one (consumer-account-scope.md §13, decision 314).
+/// screen beneath was one (consumer-account-scope.md §13, decision 315).
 class LoginScreen extends StatefulWidget {
   /// Where success goes when nothing is beneath — an in-app path only
   /// (`safeReturnTo`).
