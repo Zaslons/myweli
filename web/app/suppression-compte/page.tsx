@@ -190,6 +190,12 @@ export default function Page() {
           soit supprimé.
         </Li>
         <Li>
+          <strong>Ce qu’un salon a saisi lui-même</strong> (un rendez-vous pris
+          au comptoir, une fiche avec votre nom et votre numéro) n’est pas lié à
+          votre compte et reste chez lui. <A href="/support">Écrivez-nous</A>{' '}
+          pour le faire retirer.
+        </Li>
+        <Li>
           <strong>
             Si notre équipe a suspendu ou supprimé votre compte, ou masqué l’un
             de vos avis

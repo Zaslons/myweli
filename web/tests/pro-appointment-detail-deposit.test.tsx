@@ -76,8 +76,8 @@ function mockFetch(
         const body = opts.membership ? { ...ME, membership: opts.membership } : ME;
         return new Response(JSON.stringify(body), { status: 200 });
       }
-      if (u === '/api/pro/appointments') {
-        return new Response(JSON.stringify({ items: [appt] }), { status: 200 });
+      if (u === `/api/pro/appointments/${appt.id}`) {
+        return new Response(JSON.stringify({ ...appt, providerId: 'p1' }), { status: 200 });
       }
       if (u.endsWith('/deposit-screenshot')) {
         proofReads.push(u);

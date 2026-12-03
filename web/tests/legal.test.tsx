@@ -895,7 +895,7 @@ describe('B2 — the policy and /suppression-compte tell a client the truth', ()
 
   it('« Votre identité »: the client’s own photo, unseen by salons, the old one erased (P2)', () => {
     expect(policyItem('Votre identité')).toBe(
-      'Votre identité — nom, téléphone et adresse e-mail. Un compte client peut aussi avoir une photo de profil : celle que vous ajoutez dans l’application ou, si vous vous connectez avec Google, celle de votre compte Google, dont nous gardons seulement le lien. Une photo que vous ajoutez est enregistrée à une adresse web publique mais difficile à deviner ; aucun salon ni aucun autre client ne la voit. Si vous la changez, nous effaçons l’ancienne, au mieux : si notre stockage est indisponible à cet instant, elle peut subsister jusqu’à la suppression de votre compte. Ces informations servent à créer et sécuriser votre compte.',
+      'Votre identité — nom, téléphone et adresse e-mail. Un compte client peut aussi avoir une photo de profil : celle que vous ajoutez dans l’application ou, si vous vous connectez avec Google, celle de votre compte Google, dont nous gardons seulement le lien. Une photo que vous ajoutez est enregistrée à une adresse web publique mais difficile à deviner ; aucun salon ni aucun autre client ne la voit. Si vous la changez, nous effaçons l’ancienne, au mieux : si notre stockage est indisponible à cet instant, elle peut subsister jusqu’à la suppression de votre compte. Ces informations servent à créer et sécuriser votre compte, et votre numéro à permettre aux salons où vous réservez de vous joindre.',
     );
   });
 
@@ -1040,8 +1040,51 @@ describe('B2 — the policy and /suppression-compte tell a client the truth', ()
     );
   });
 
+  // ---- Decisions 297 and 317–321 — docs/design/client-phone-for-salon.md §3.6 ----
+  // What the salon a client books receives, said before the first number can
+  // leave: the server's field and these sentences are one commit (§11 Q5).
+
+  it('« Vos rendez-vous »: the salon sees the name and the number, for kClientContactWindow (decision 317)', () => {
+    const days = backendDays('backend/lib/src/clients/clients_service.dart', 'kClientContactWindow');
+    expect(policyItem('Vos rendez-vous')).toBe(
+      `Vos rendez-vous — date, salon, prestations, montants, et les notes que vous ajoutez à la réservation. Le salon où vous réservez voit, sur ce rendez-vous, votre nom et le numéro enregistré sur votre compte, pour vous contacter. Le numéro n’apparaît plus sur le rendez-vous ${days} jours après sa date, ni après la suppression de votre compte.`,
+    );
+  });
+
+  it('« Votre fiche chez le salon »: a number only when proven or typed by the salon (B3’s F2)', () => {
+    expect(policyItem('Votre fiche chez le salon')).toBe(
+      'Votre fiche chez le salon — nom, historique de visites, ainsi que les étiquettes et les notes que le salon rédige à votre sujet pour vous suivre d’une visite à l’autre. Elle peut aussi contenir votre numéro, s’il était vérifié ou si le salon l’a saisi lui-même.',
+    );
+  });
+
+  it('« Qui d’autre les reçoit »: the salons first, then the technical providers', () => {
+    const { container } = render(<ConfidentialitePage />);
+    const h = [...container.querySelectorAll('h2')].find((e) => norm(e.textContent) === 'Qui d’autre les reçoit');
+    const paragraphs: string[] = [];
+    for (let n = h!.nextElementSibling; n && n.tagName !== 'H2'; n = n.nextElementSibling) {
+      paragraphs.push(norm(n.textContent));
+    }
+    expect(paragraphs[0]).toBe(
+      'Les salons où vous réservez, pour ce que décrivent « Vos rendez-vous », « Votre acompte » et « Votre fiche chez le salon ». Un salon peut vous appeler ou vous écrire, par exemple sur WhatsApp, avec sa propre application. À part eux, uniquement des prestataires techniques, chacun pour une fonction précise : Cloudflare (le passage de chaque appel à notre API, et le stockage des fichiers), Firebase Cloud Messaging (notifications), Resend (e-mails, hébergé aux États-Unis), Google et Apple (connexion), Sentry (rapports d’erreur, ci-dessus), et CARTO pour les fonds de carte — l’affichage d’une carte transmet votre adresse IP à CARTO. Nos hébergeurs, Google Cloud et Vercel, sont nommés plus haut.',
+    );
+    // The three it points at are items of this page, by the names it gives them.
+    for (const lead of ['Vos rendez-vous', 'Votre acompte', 'Votre fiche chez le salon']) policyItem(lead);
+    // About OUR messages: « aucun numéro ne part » would deny what a salon does.
+    expect(paragraphs.at(-1)).toContain(
+      'L’envoi est désactivé au niveau du serveur ; nous ne transmettons aucun numéro de téléphone à un opérateur de messagerie.',
+    );
+    expect(norm(container.textContent)).not.toMatch(/aucun numéro de téléphone ne part/);
+  });
+
+  it('/suppression-compte « Ce qui est conservé »: what a salon typed itself stays with it', () => {
+    expect(deletionBlocks(/ce qui est conservé/i)).toContain(
+      'Ce qu’un salon a saisi lui-même (un rendez-vous pris au comptoir, une fiche avec votre nom et votre numéro) n’est pas lié à votre compte et reste chez lui. Écrivez-nous pour le faire retirer.',
+    );
+    expect(screen.getByRole('link', { name: 'Écrivez-nous' })).toHaveAttribute('href', '/support');
+  });
+
   it('the shared date moved with the text (a floor, so the merge day can only be later)', () => {
-    expect(LEGAL_UPDATED_AT.iso >= '2026-12-01').toBe(true);
+    expect(LEGAL_UPDATED_AT.iso >= '2026-12-03').toBe(true);
   });
 
   it('the shared date’s label is its iso, in French (« 1er » on the first)', () => {

@@ -249,17 +249,21 @@ describe('ClientCardClient — the phone line', () => {
     expect(dialog.queryByRole('link', { name: 'Ouvrir la fiche' })).toBeNull();
   });
 
-  it('the number may not wrap, and the row may — the actions drop below it', async () => {
+  it('the number is one item of a row that wraps — the actions drop below it first', async () => {
     await renderCard(CARD);
 
-    // Once grouped the number has five places a line could break. It is on the
-    // may-not-break list (SYSTEM.md §13.3), and it is kept whole by CSS rather
-    // than by no-break spaces so that a copied number pastes with plain ones.
+    // Once grouped the number has five places a line could break. It stays on
+    // one line while the screen can give it one (SYSTEM.md §13.3), kept whole
+    // by the row rather than by no-break spaces, so that a copied number pastes
+    // with plain ones: a wrapping flex row places its items unbroken, and the
+    // number breaks only when it is alone on a line still too short for it
+    // (docs/design/client-phone-for-salon.md §3.5). What a browser does of it is
+    // the reflow gate's (`clientCardPhoneRow`, « a client’s number »).
     const number = screen.getByText('+225 07 00 00 01 01');
     expect(number.tagName).toBe('SPAN');
-    expect(number.className.split(/\s+/)).toContain('whitespace-nowrap');
     // WEB-SYSTEM §9 rule 1: a row that cannot fit must wrap, not spill.
     const row = number.parentElement!;
+    expect(row.className.split(/\s+/)).toContain('flex');
     expect(row.className.split(/\s+/)).toContain('flex-wrap');
     expect(row.contains(screen.getByRole('link', { name: 'Appeler' }))).toBe(
       true,

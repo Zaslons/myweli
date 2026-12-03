@@ -125,6 +125,11 @@ test('staff: own planning, read-only journal, Terminé/Absent only', async ({
   await expect(page.getByRole('link', { name: 'Voir la fiche' })).toHaveCount(
     0,
   );
+  // Today's own client can be called, without the client base (decision 318).
+  await expect(page.getByRole('link', { name: 'Appeler' })).toHaveAttribute(
+    'href',
+    'tel:+2250700000101',
+  );
 });
 
 test('manager: the full profil editor, without the export (the owner\'s, as in the app)', async ({

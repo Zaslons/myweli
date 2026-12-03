@@ -136,8 +136,8 @@ const PAGES: Page[] = [
     message: 'Impossible de charger l’aperçu.',
     reads: [],
   },
-  // 404 is « introuvable » (the appointment absent from the list).
-  { h1: 'Rendez-vous', el: () => <ProAppointmentDetailClient id="a1" />, reads: ['/api/pro/appointments'] },
+  // 404 is « introuvable » (not a booking of this salon).
+  { h1: 'Rendez-vous', el: () => <ProAppointmentDetailClient id="a1" />, reads: ['/api/pro/appointments/a1'] },
   // Needs #616 (acompte-off-parity D3): on the code before it, a failed
   // policy read is a BLANK FORM that a save writes over the real policy.
   { h1: 'Acompte', el: () => <AcompteClient />, reads: ['/api/pro/acompte'] },
