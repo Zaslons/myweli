@@ -150,12 +150,13 @@ void main() {
   });
 
   group('POST /auth/email/otp/request', () {
-    test('as often as asked: 202, no mail, nothing of the e-mail budget, and '
-        'the sign-in still there', () async {
+    test('as often as asked: 202, no mail, nothing of the e-mail budget, no '
+        'code made, and the sign-in still there', () async {
       for (var i = 0; i < 20; i++) {
         final r = await ask(' Revue.Client@MyWeli.test ');
         expect(r.status, HttpStatus.accepted, reason: 'call $i');
-        expect(r.body['expiresInSeconds'], 300);
+        // What anyone reads; in dev an ordinary address also reads its code.
+        expect(r.body, {'expiresInSeconds': 300});
       }
       expect(mail.to, isEmpty);
       expect(await budget.used(EmailClass.cold), 0);
@@ -185,7 +186,7 @@ void main() {
 
     test('another code, the repository’s own included, is the ordinary '
         'refusal', () async {
-      final made = (await ask(kDemoClientEmail)).body['devCode'] as String;
+      final made = (await w.users.requestEmailOtp(kDemoClientEmail)).devCode!;
       for (final code in [made, '271828']) {
         final r = await enter(kDemoClientEmail, code);
         expect((r.status, r.body['error']), (400, 'otp_invalid'));
@@ -201,7 +202,7 @@ void main() {
     });
   });
 
-  group('the address is never changed, nor taken', () {
+  group('the address is never changed', () {
     const other = 'mine@b.test.example';
 
     Future<String> someone() async =>
@@ -228,26 +229,6 @@ void main() {
       expect(proven.body, {'error': 'demo_account_locked'});
       expect(mail.to, isEmpty);
       expect((await w.users.userById(kDemoClientId))!.email, kDemoClientEmail);
-    });
-
-    test('anyone else asking for it: 403, and the reviewer still signs '
-        'in', () async {
-      final awa = await someone();
-      for (var i = 0; i < 6; i++) {
-        final r = await call(
-          '/me/email/otp/request',
-          change_request.onRequest,
-          {'email': 'Revue.Client@myweli.test'},
-          as: awa,
-        );
-        expect((r.status, r.body['error']), (403, 'demo_account_locked'));
-      }
-      final r = await call('/me/email/otp/verify', change_verify.onRequest, {
-        'email': kDemoClientEmail,
-        'code': kTestDemoCode,
-      }, as: awa);
-      expect((r.status, r.body['error']), (403, 'demo_account_locked'));
-      expect((await enter(kDemoClientEmail, kTestDemoCode)).status, 200);
     });
 
     test('the control: an ordinary account asks for another address', () async {

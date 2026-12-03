@@ -58,13 +58,6 @@ class EmailChangeService {
   final int _limit;
   final void Function(String)? _log;
 
-  /// The store-review account keeps its address, which is in both stores' notes
-  /// — and that address is nobody else's to ask for: a code asked for it spends
-  /// its resend allowance, and a handful of calls from any account would have
-  /// refused the reviewer's sign-in (client-review-account.md §5.4, T90).
-  bool _reviewAccount(String userId, String email) =>
-      userId == kDemoClientId || isDemoClient(email);
-
   Future<bool> _underLimit(String userId) =>
       allowUnderLimit(_limiter, emailChangeBucket(userId), _limit, log: _log);
 
@@ -76,7 +69,9 @@ class EmailChangeService {
   /// proven address — its own unproven one is accepted: that is how it gets
   /// proven), `rate_limited`, `otp_resend_limit`, `demo_account_locked`.
   Future<EmailChangeRequestResult> request(String userId, String email) async {
-    if (_reviewAccount(userId, email)) {
+    // The store-review account keeps its address, which is in both stores' notes:
+    // whoever changed it would own it (client-review-account.md §5.4, T90).
+    if (userId == kDemoClientId) {
       return _requestRefused('demo_account_locked');
     }
     final user = await _auth.userById(userId);
@@ -138,7 +133,7 @@ class EmailChangeService {
     String code, {
     String? currentCode,
   }) async {
-    if (_reviewAccount(userId, email)) {
+    if (userId == kDemoClientId) {
       return emailChangeRefused('demo_account_locked');
     }
     if (!await _underLimit(userId)) return emailChangeRefused('rate_limited');

@@ -91,11 +91,17 @@ void main() {
         ),
       );
     },
-    plantUnproven: (w, id, email) => pool.execute(
-      Sql.named(
-        'UPDATE users SET email = @e, email_verified = false WHERE id = @id',
-      ),
-      parameters: {'e': email, 'id': id},
-    ),
+    plantEmail: (w, id, email, {required proven}) async {
+      await pool.execute(
+        Sql.named('UPDATE users SET email = NULL WHERE lower(email) = @e'),
+        parameters: {'e': email},
+      );
+      await pool.execute(
+        Sql.named(
+          'UPDATE users SET email = @e, email_verified = @v WHERE id = @id',
+        ),
+        parameters: {'e': email, 'v': proven, 'id': id},
+      );
+    },
   );
 }

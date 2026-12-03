@@ -33,20 +33,23 @@ Future<Response> onRequest(RequestContext context) async {
     return jsonError(HttpStatus.badRequest, 'invalid_email');
   }
 
+  // The store-review account (T90): the ordinary 202, and nothing behind it. The
+  // reviewer types the FIXED code, so none is made, and `.test` receives no mail.
+  if (isDemoClient(email)) {
+    return Response.json(
+      statusCode: HttpStatus.accepted,
+      body: {'expiresInSeconds': kOtpValidity.inSeconds},
+    );
+  }
+
   final result = await context.read<AuthRepository>().requestEmailOtp(email);
   if (!result.ok) {
     return jsonError(HttpStatus.tooManyRequests, result.error!);
   }
 
-  // The store-review account (T90): same path, same 202, no mail — `.test` can
-  // receive none — and the resend slot given back, so « Continuer avec e-mail »
-  // never ends in « Trop de demandes ». The reviewer types the FIXED code.
-  if (isDemoClient(email)) {
-    await context.read<AuthRepository>().refundEmailOtpResend(email);
-  }
   // Deliver the code (best-effort; never logs it). In dev the LogProvider
   // no-ops and `devCode` is echoed below.
-  else if (result.code != null) {
+  if (result.code != null) {
     final sent = await context.read<EmailProvider>().send(
       // COLD: an anonymous caller picked this address. Budgeted tightly —
       // docs/design/backend-email-send-budget.md §2.

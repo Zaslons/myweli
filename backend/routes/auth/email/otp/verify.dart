@@ -31,8 +31,8 @@ Future<Response> onRequest(RequestContext context) async {
     return jsonError(HttpStatus.badRequest, 'invalid_input');
   }
 
-  // The store-review account (T90) has one way in, the fixed code: never a code
-  // the repository made (docs/design/client-review-account.md §5.2).
+  // The store-review account (T90) has one way in, the fixed code
+  // (docs/design/client-review-account.md §5.2).
   final result = isDemoClient(email)
       ? await context.read<DemoClientService>().signIn(email: email, otp: code)
       : await context.read<AuthRepository>().verifyEmailOtp(email, code);

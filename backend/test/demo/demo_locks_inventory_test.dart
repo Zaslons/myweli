@@ -193,6 +193,8 @@ void main() {
           'lib/src/auth/demo_client_seam.dart',
           // Its sign-in, and the bookings it forgets.
           'lib/src/demo/demo_client_service.dart',
+          // Its deletion: the old bookings are not the next holder's.
+          'lib/src/privacy/user_erasure_service.dart',
           // What a salon reads of it: the card's name, the booking's number.
           'lib/src/clients/clients_service.dart',
           // No message to a number that rings nowhere.

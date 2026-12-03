@@ -1015,8 +1015,8 @@ class _Recording implements AppointmentRepository {
   ) => _inner.update(id, changes);
 
   @override
-  Future<List<String>> anonymizeUser(String userId) =>
-      _inner.anonymizeUser(userId);
+  Future<List<String>> anonymizeUser(String userId, {String? becomes}) =>
+      _inner.anonymizeUser(userId, becomes: becomes);
 
   @override
   Future<int> wipeForProvider(String providerId) =>

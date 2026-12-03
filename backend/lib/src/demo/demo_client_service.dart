@@ -9,6 +9,9 @@ import '../privacy/user_erasure_service.dart';
 /// (decision 324).
 const Duration kDemoBookingLife = Duration(hours: 3);
 
+/// How many one tick of the reminders task cancels at most.
+const int kDemoCancelsPerTick = 20;
+
 /// The store-review account of the client app: its sign-in, and the bookings
 /// it leaves behind. Design: docs/design/client-review-account.md §5 (T90).
 class DemoClientService {
@@ -18,8 +21,9 @@ class DemoClientService {
     this._erasure,
     this._appointments,
     this._lifecycle,
-    this._salons,
-  );
+    this._salons, {
+    void Function(String) log = print,
+  }) : _log = log;
 
   final DemoClientSeam _seam;
   final AuthRepository _auth;
@@ -27,14 +31,14 @@ class DemoClientService {
   final AppointmentRepository _appointments;
   final AppointmentLifecycleService _lifecycle;
   final SalonNotifier _salons;
+  final void Function(String) _log;
 
-  /// `POST /auth/email/otp/verify` for [kDemoClientEmail], and the ONLY way in:
-  /// a code the repository made never opens this address.
+  /// `POST /auth/email/otp/verify` for [kDemoClientEmail], and the ONLY way in: no
+  /// code is ever made for this address.
   ///
-  /// The account is put back first, or made: each reviewer starts from the same
+  /// The account is put back, or made: each reviewer starts from the same
   /// profile, whatever the one before typed, and a deleted account is there
-  /// again. Then a real code is minted and consumed at once, so everything after
-  /// it is the production path (sessions, rotation, a ban).
+  /// again. Its session is an ordinary one (rotation, sign-out, a ban).
   Future<OtpVerifyResult> signIn({
     required String email,
     required String otp,
@@ -42,7 +46,7 @@ class DemoClientService {
     if (!_seam.allows(email: email, otp: otp)) {
       return (ok: false, error: 'otp_invalid', user: null, tokens: null);
     }
-    final photo = await _auth.putAccount(
+    final r = await _auth.loginReserved(
       id: kDemoClientId,
       email: kDemoClientEmail,
       name: kDemoClientName,
@@ -50,16 +54,10 @@ class DemoClientService {
     );
     await _erasure.eraseReplacedAvatar(
       userId: kDemoClientId,
-      before: photo,
+      before: r.replacedPhoto,
       after: null,
     );
-    final minted = await _auth.requestEmailOtp(kDemoClientEmail);
-    if (!minted.ok) {
-      return (ok: false, error: minted.error, user: null, tokens: null);
-    }
-    // No delivery was attempted.
-    await _auth.refundEmailOtpResend(kDemoClientEmail);
-    return _auth.verifyEmailOtp(kDemoClientEmail, minted.code!);
+    return r.login;
   }
 
   /// Cancels what a reviewer left at a real salon: a booking still to come, made
@@ -67,34 +65,44 @@ class DemoClientService {
   /// salon is told, as when any client cancels (Côte d'Ivoire is UTC). Answers
   /// how many.
   ///
+  /// **[kDemoCancelsPerTick] at a time:** each one waits for its notices, and the
+  /// reminders task has three minutes. The next tick takes the rest.
+  ///
   /// **Whether or not the code is set:** a closed account's bookings must still
   /// go.
   Future<int> cancelForgotten(DateTime now) async {
     final at = now.toUtc();
     if (at.hour < 7 || at.hour >= 21) return 0;
-    var cancelled = 0;
-    for (final status in const ['pending', 'confirmed']) {
-      for (final booking in await _appointments.listForUser(
-        kDemoClientId,
-        status: status,
-      )) {
-        final date = DateTime.tryParse('${booking['appointmentDate']}');
-        final made = DateTime.tryParse('${booking['createdAt']}');
-        if (date == null || made == null) continue;
-        if (!date.isAfter(at) ||
-            !made.isBefore(at.subtract(kDemoBookingLife))) {
-          continue;
-        }
-        final r = await _lifecycle.cancel(
-          booking['id'] as String,
+    final forgotten = [
+      for (final status in const ['pending', 'confirmed'])
+        for (final booking in await _appointments.listForUser(
           kDemoClientId,
-        );
+          status: status,
+        ))
+          if (_forgotten(booking, at)) booking['id'] as String,
+    ];
+    var cancelled = 0;
+    for (final id in forgotten.take(kDemoCancelsPerTick)) {
+      try {
+        final r = await _lifecycle.cancel(id, kDemoClientId);
         if (!r.ok) continue;
         cancelled++;
         // Awaited: after a cron's answer the instance may be given no CPU.
         await _salons.notify(r.appointment, SalonEvent.clientCancelled);
+      } catch (e) {
+        // One booking never keeps the others at their salons.
+        _log('demo_client_booking outcome=failed error=${e.runtimeType}');
       }
     }
     return cancelled;
+  }
+
+  static bool _forgotten(Map<String, dynamic> booking, DateTime at) {
+    final date = DateTime.tryParse('${booking['appointmentDate']}');
+    final made = DateTime.tryParse('${booking['createdAt']}');
+    return date != null &&
+        made != null &&
+        date.isAfter(at) &&
+        made.isBefore(at.subtract(kDemoBookingLife));
   }
 }

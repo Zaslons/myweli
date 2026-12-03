@@ -17,7 +17,7 @@ class PostgresAuthRepository implements AuthRepository {
     this._pool, {
     required TokenService tokens,
     required bool echoDevCode,
-    Duration otpValidity = const Duration(minutes: 5),
+    Duration otpValidity = kOtpValidity,
     int maxAttempts = 5,
     int maxResends = 3,
   }) : _tokens = tokens,
@@ -588,7 +588,7 @@ class PostgresAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<String?> putAccount({
+  Future<({OtpVerifyResult login, String? replacedPhoto})> loginReserved({
     required String id,
     required String email,
     required String name,
@@ -598,7 +598,13 @@ class PostgresAuthRepository implements AuthRepository {
     return _retried(
       raced: true,
       () => _pool.runTx((tx) async {
-        await _takeUnproven(tx, key, except: id);
+        await tx.execute(
+          Sql.named(
+            'UPDATE users SET email = NULL, email_verified = false '
+            'WHERE lower(email) = @e AND id <> @id',
+          ),
+          parameters: {'e': key, 'id': id},
+        );
         final rows = await tx.execute(
           Sql.named(
             'WITH before AS (SELECT avatar_url FROM users WHERE id = @id) '
@@ -609,11 +615,15 @@ class PostgresAuthRepository implements AuthRepository {
             'email_verified = true, auth_provider = EXCLUDED.auth_provider, '
             'name = EXCLUDED.name, phone_number = EXCLUDED.phone_number, '
             'phone_verified = false, avatar_url = NULL '
-            'RETURNING (SELECT avatar_url FROM before)',
+            'RETURNING *, (SELECT avatar_url FROM before) AS replaced_photo',
           ),
           parameters: {'id': id, 'e': key, 'n': name, 'p': phone},
         );
-        return rows.first[0] as String?;
+        final row = rows.first.toColumnMap();
+        return (
+          login: await _loginAs(tx, _userFrom(row)),
+          replacedPhoto: row['replaced_photo'] as String?,
+        );
       }),
     );
   }

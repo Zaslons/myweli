@@ -58,16 +58,21 @@ class DemoWorld {
 
   AuthRepository get users => salons.users;
 
-  DemoClientService withCode(String? code) => DemoClientService(
+  DemoClientService withCode(
+    String? code, {
+    AppointmentLifecycleService? lifecycle,
+    void Function(String) log = print,
+  }) => DemoClientService(
     DemoClientSeam(code),
     salons.users,
     erasure,
     salons.appts,
-    AppointmentLifecycleService(
-      salons.appts,
-      SlotService(salons.providers, salons.appts),
-      salons.providers,
-    ),
+    lifecycle ??
+        AppointmentLifecycleService(
+          salons.appts,
+          SlotService(salons.providers, salons.appts),
+          salons.providers,
+        ),
     SalonNotifier(
       salons.memberships,
       PushService(LogPushProvider(), InMemoryDeviceTokenRepository()),
@@ -76,6 +81,7 @@ class DemoWorld {
       salons.providers,
       email: LogEmailProvider(),
     ),
+    log: log,
   );
 
   Future<OtpVerifyResult> tryCode(String code) =>
@@ -99,8 +105,13 @@ class DemoWorld {
 /// (docs/design/client-review-account.md §5, T90).
 void demoClientContract(
   Future<DemoWorld> Function() make, {
-  required Future<void> Function(DemoWorld w, String userId, String email)
-  plantUnproven,
+  required Future<void> Function(
+    DemoWorld w,
+    String userId,
+    String email, {
+    required bool proven,
+  })
+  plantEmail,
 }) {
   late DemoWorld w;
   setUp(() async => w = await make());
@@ -153,21 +164,37 @@ void demoClientContract(
       await w.signIn();
     });
 
-    test('signing in again and again spends no allowance', () async {
-      for (var i = 0; i < 8; i++) {
-        await w.signIn();
+    test('whoever else holds the address loses it, proven or not, and keeps '
+        'their account', () async {
+      for (final proven in [false, true]) {
+        final squatter = await w.salons.client(phone: '+2250700000101');
+        await plantEmail(w, squatter.id, kDemoClientEmail, proven: proven);
+        expectProfile((await w.signIn()).user!);
+        final after = (await w.users.userById(squatter.id))!;
+        expect((after.email, after.name), (null, 'Awa'), reason: '$proven');
       }
     });
 
-    test(
-      'whoever holds the address without having proven it loses it',
-      () async {
-        final squatter = await w.salons.client(phone: '+2250700000101');
-        await plantUnproven(w, squatter.id, kDemoClientEmail);
+    // Found by the review: the sign-in was four steps, and a deletion between two
+    // of them left another account holding the address for good.
+    test('a deletion at the same moment: the next sign-in is the same account, '
+        'and no other has its address', () async {
+      for (var i = 0; i < 40; i++) {
         await w.signIn();
-        expect((await w.users.userById(squatter.id))!.email, isNull);
-      },
-    );
+        await Future.wait([
+          w.erasure.eraseUser(kDemoClientId),
+          w.tryCode(kTestDemoCode),
+          w.tryCode(kTestDemoCode),
+        ]);
+        expectProfile((await w.signIn()).user!);
+      }
+      final holders = await w.users.listUsers(
+        q: kDemoClientEmail,
+        page: 1,
+        pageSize: 10,
+      );
+      expect([for (final u in holders.items) u.id], [kDemoClientId]);
+    });
   });
 
   group('each sign-in puts the profile back', () {
@@ -223,9 +250,16 @@ void demoClientContract(
     expect((await w.users.refresh(first.tokens!.refreshToken)).ok, isFalse);
 
     expectProfile((await w.signIn()).user!);
+    // « Rendez-vous » is empty, though the identifier is the same; the salon keeps
+    // its book, with nobody's name.
+    expect(await w.salons.appts.listForUser(kDemoClientId), isEmpty);
+    w.salons.now = DateTime.now().toUtc();
+    final kept = await w.salons.read(owner, 'b1');
+    expect(kept['status'], 'cancelled');
+    expect(kept.containsKey('clientContact'), isFalse);
+    expect(kept.containsKey('clientDisplayName'), isFalse);
     // Its new bookings are its own, and read as such by the salon.
     await w.salons.booking('b2', userId: kDemoClientId, at: soon);
-    w.salons.now = DateTime.now().toUtc();
     expect(
       (await w.salons.read(owner, 'b2'))['clientDisplayName'],
       kDemoClientName,
@@ -339,6 +373,21 @@ void demoClientContract(
         await w.service.cancelForgotten(day.add(const Duration(hours: 7))),
         1,
       );
+      await forget('evening', age: const Duration(days: 1), now: day);
+      expect(
+        await w.service.cancelForgotten(
+          day.add(const Duration(hours: 20, minutes: 59)),
+        ),
+        1,
+      );
+    });
+
+    test('twenty at a time: the next tick takes the rest', () async {
+      for (var i = 0; i < 23; i++) {
+        await forget('b$i', at: tomorrow.add(Duration(minutes: 30 * i)));
+      }
+      expect(await w.service.cancelForgotten(noon), 20);
+      expect(await w.service.cancelForgotten(noon), 3);
     });
 
     test('with the code unset too: a closed account’s bookings go', () async {

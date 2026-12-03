@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:myweli_backend/src/access/membership_repository.dart';
+import 'package:myweli_backend/src/appointments/appointment_lifecycle_service.dart';
 import 'package:myweli_backend/src/appointments/appointment_repository.dart';
 import 'package:myweli_backend/src/appointments/booking_service.dart';
 import 'package:myweli_backend/src/appointments/slot_service.dart';
@@ -18,6 +20,21 @@ import 'package:test/test.dart';
 
 import '../appointments/client_contact_contract.dart';
 import 'demo_client_contract.dart';
+
+/// The lifecycle service, failing on one booking.
+class _Failing extends AppointmentLifecycleService {
+  _Failing(DemoWorld w, this.broken)
+    : super(
+        w.salons.appts,
+        SlotService(w.salons.providers, w.salons.appts),
+        w.salons.providers,
+      );
+  final String broken;
+
+  @override
+  Future<LifecycleResult> cancel(String id, String userId) async =>
+      id == broken ? throw StateError('db') : await super.cancel(id, userId);
+}
 
 /// The store-review account of the client app (T90), in memory, and what needs
 /// no store: the seam, the two accounts side by side, the limits.
@@ -45,8 +62,11 @@ void main() {
 
   demoClientContract(
     make,
-    plantUnproven: (w, id, email) async => (w.users as InMemoryAuthRepository)
-        .plantUnprovenEmailForTest(id, email),
+    plantEmail: (w, id, email, {required proven}) async {
+      final users = w.users as InMemoryAuthRepository;
+      users.plantUnprovenEmailForTest(id, email);
+      if (proven) (await users.userById(id))!.emailVerified = true;
+    },
   );
 
   group('the seam', () {
@@ -97,6 +117,50 @@ void main() {
       // 555-0100 to 555-0199, the range kept for fiction.
       expect(kDemoClientPhone, matches(RegExp(r'^\+1\d{3}55501\d{2}$')));
     });
+  });
+
+  test(
+    'one booking that cannot be cancelled keeps none of the others',
+    () async {
+      final w = await make();
+      final logs = <String>[];
+      final service = w.withCode(
+        kTestDemoCode,
+        lifecycle: _Failing(w, 'broken'),
+        log: logs.add,
+      );
+      final noon = DateTime.utc(2030, 6, 12, 12);
+      for (final id in ['before', 'broken', 'after']) {
+        await w.salons.booking(
+          id,
+          userId: kDemoClientId,
+          status: 'pending',
+          at: noon.add(const Duration(days: 1)),
+          createdAt: noon.subtract(const Duration(hours: 4)),
+        );
+      }
+      expect(await service.cancelForgotten(noon), 2);
+      expect(await w.statusOf('broken'), 'pending');
+      expect(logs, ['demo_client_booking outcome=failed error=StateError']);
+    },
+  );
+
+  // Read in the source: a composition root has no behaviour a test can reach,
+  // and Pro's variable here would break decision 327 in silence.
+  test('each seam is built from its own variable', () {
+    final code = File('lib/src/dependencies.dart')
+        .readAsStringSync()
+        .replaceAll(RegExp(r'//[^\n]*'), '')
+        .replaceAll(RegExp(r'\s+'), ' ');
+    expect(
+      code,
+      matches(
+        RegExp(
+          r"= DemoClientSeam\(\s?_envOrNull\('DEMO_CLIENT_CODE'\),?\s?\);",
+        ),
+      ),
+    );
+    expect(code, contains("= DemoSeam(_envOrNull('DEMO_PROVIDER_CODE'));"));
   });
 
   test('deleting the account gives no booking back', () async {

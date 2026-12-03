@@ -9,8 +9,7 @@
 ///
 /// - changing its e-mail address — `POST /me/email/otp/request` and
 ///   `POST /me/email/otp/verify` (`EmailChangeService.request`,
-///   `EmailChangeService.verify`), which also refuse this address to everyone
-///   else;
+///   `EmailChangeService.verify`);
 /// - publishing a review — `POST /appointments/{id}/review`
 ///   (`ReviewsService.submitForAppointment`).
 ///

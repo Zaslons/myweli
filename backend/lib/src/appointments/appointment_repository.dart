@@ -57,9 +57,12 @@ abstract interface class AppointmentRepository {
   /// opaque `user_id` is a business record, not an identity, and the salon
   /// needs its booking history to reconcile takings.
   ///
+  /// [becomes]: the id the rows take, for the one account whose own comes back
+  /// (the store-review account, T90): kept, they would be the next holder's.
+  ///
   /// **Not expressible through [update]** — `clientName`, `clientPhone` and
   /// `notes` are not in its `sets` builder, so it cannot clear them.
-  Future<List<String>> anonymizeUser(String userId);
+  Future<List<String>> anonymizeUser(String userId, {String? becomes});
 
   /// Deletes EVERY appointment of [providerId] and returns the count.
   ///
@@ -521,7 +524,7 @@ class InMemoryAppointmentRepository implements AppointmentRepository {
   }
 
   @override
-  Future<List<String>> anonymizeUser(String userId) async {
+  Future<List<String>> anonymizeUser(String userId, {String? becomes}) async {
     final keys = <String>[];
     for (final a in _all) {
       if (a['userId'] != userId) continue;
@@ -531,6 +534,7 @@ class InMemoryAppointmentRepository implements AppointmentRepository {
       a['clientPhone'] = null;
       a['notes'] = null;
       a['depositScreenshotUrl'] = null;
+      a['userId'] = becomes ?? userId;
     }
     return keys;
   }
