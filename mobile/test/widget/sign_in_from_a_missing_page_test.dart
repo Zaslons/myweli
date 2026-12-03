@@ -33,7 +33,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../support/pump_app.dart';
 import '../support/secure_storage.dart';
 import '../support/settle.dart';
-import '../support/sign_in.dart';
 import '../support/surface.dart';
 
 /// A sign-in always answers, and frees [SignInGate], wherever it was asked from
@@ -88,7 +87,19 @@ void main() {
   /// The app as it runs, its client signed in, on Accueil.
   Future<void> launch(WidgetTester tester) async {
     pinSurface(tester, size: const Size(800, 2400));
-    session = await signInConsumer(tester);
+    // In the test's own time, not `signInConsumer`'s real one: the notice hears
+    // the session through this store.
+    await auth.expireSession();
+    session = AuthProvider();
+    final sent = session.requestEmailOtp('awa@myweli.test');
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(await sent, isTrue, reason: 'the scenario');
+    final signedIn = session.verifyEmailOtp(
+      'awa@myweli.test',
+      MockAuthService.demoOtp,
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(await signedIn, isTrue, reason: 'the scenario');
     router = GoRouter(
       initialLocation: '/home',
       routes: AppRouter.router.configuration.routes,
@@ -163,7 +174,7 @@ void main() {
       of: find.byType(LoginScreen),
       matching: find.byType(TextField),
     );
-    await tester.enterText(field().first, 'awa@myweli.test');
+    await tester.enterText(field().first, 'binta@myweli.test');
     await tester.tap(find.widgetWithText(AppButton, 'Continuer avec e-mail'));
     await settle(tester);
     await tester.enterText(field().first, MockAuthService.demoOtp);
