@@ -577,8 +577,8 @@ On the owner's « Merge, then the apps ». Branch `feat/apps-client-phone`, from
 - **Each row of §3.5's two tables,** opened from the list, from « Ma journée », cold, and from a notification about another
   salon, each with a read that fails and a retry that works.
 - **103 behaviours removed one at a time, each caught by a test** (the booking, its store, the page, the list, the account,
-  « Confirmer »), from committed code, in a copy of the branch. Three passed unseen at first: two got a test, one was a line
-  that did nothing and is gone.
+  « Confirmer »), from committed code, in a copy of the branch. Four passed unseen at first: three got a test, one was a
+  line that did nothing and is gone.
 - **Eleven pictures,** looked at: the booking with a client's number, at 200 %, a walk-in's, loading, not loaded, gone;
   « Confirmer » with a number, at 200 %, without, and pressed without. One changed: « Rendez-vous », now latest first.
 - **The suites:** the app's 5,767 tests, the website's 3,860, and the 274 browser tests of the Pro pages.
