@@ -1108,7 +1108,9 @@ A4b made on the story ring. *(A6 amendment.)*
 ten seconds of occlusion on a routine action is a cost with no benefit. 10s is
 for when the bar is the only way back (a deleted photo); otherwise the kind
 keeps its own duration. `SnackAction.isOnlyRouteBack` says which.
-*(A6 amendment.)*
+*(A6 amendment.)* **« Votre session a expiré · Se connecter » has the 10s**
+(decision 314, 2026-12-03): it comes without a tap, so it is easily missed, and
+most screens it lands on have no « Se connecter » of their own.
 
 **A bar with an action leaves too, unless a screen reader or a switch drives
 the phone** (2026-12-03). Since 3.38, Flutter keeps a bar with an action until

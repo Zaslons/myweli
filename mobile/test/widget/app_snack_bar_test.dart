@@ -83,11 +83,12 @@ void main() {
             undo(onlyWayBack: false),
             3,
           ),
+          ('info with an action', SnackKind.info, undo(onlyWayBack: false), 3),
           (
-            'info with an action (« Votre session a expiré »)',
+            'info, its 10s asked for (« Votre session a expiré »)',
             SnackKind.info,
-            undo(onlyWayBack: false),
-            3,
+            undo(onlyWayBack: true),
+            10,
           ),
           (
             'error with an action (a refused booking, signed out)',
