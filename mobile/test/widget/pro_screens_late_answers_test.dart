@@ -932,25 +932,31 @@ void main() {
       );
     });
 
-    testWidgets('« Déconnexion » fails, and the next person signs in all the '
-        'same: she keeps her session', (tester) async {
-      await ask(tester);
-      auth.signOutFails = true;
-      await tester.runAsync(session.logout);
-      router.go('/pro/login');
-      await settleMocks(tester, rounds: 2);
-      expect(
-        session.provider?.email,
-        _owner,
-        reason: 'the scenario: it failed',
+    for (final refuse in [false, true]) {
+      testWidgets(
+        '« Déconnexion » fails, the next person signs in all the same, '
+        'then it is ${refuse ? 'refused' : 'done'}: nothing of it reaches her',
+        (tester) async {
+          await ask(tester);
+          _held.refuse = refuse;
+          auth.signOutFails = true;
+          await tester.runAsync(session.logout);
+          router.go('/pro/login');
+          await settleMocks(tester, rounds: 2);
+          expect(
+            session.provider?.email,
+            _owner,
+            reason: 'the scenario: it failed',
+          );
+          auth.signOutFails = false;
+          await signIn(tester, _reception);
+          router.go('/pro/dashboard');
+          await settleMocks(tester, rounds: 2);
+          await answerNow(tester);
+          expectUntouched(tester);
+        },
       );
-      auth.signOutFails = false;
-      await signIn(tester, _reception);
-      router.go('/pro/dashboard');
-      await settleMocks(tester, rounds: 2);
-      await answerNow(tester);
-      expectUntouched(tester);
-    });
+    }
 
     testWidgets('the next person’s own button is hers: free at once, and not '
         'freed by the late answer', (tester) async {
