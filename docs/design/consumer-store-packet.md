@@ -94,7 +94,7 @@ rest on.
 | Name | Google or Apple sign-in, « Modifier le profil » (`m/screens/profile/edit_profile_screen.dart:136-139`) | API | yes | until deletion. **Public** as a review's author |
 | E-mail | the sign-in (Google, Apple — possibly a relay address — or a 6-digit code) | API; Resend for the code | yes | until deletion; codes pruned within about two days (B2) |
 | Google or Apple account id; the Google photo's link | the social sign-in | API | yes | until deletion (the policy names both, `politique-confidentialite/page.tsx:125-126,135`) |
-| Phone | **mandatory step after any sign-in** when the account has none (`m/screens/auth/login_screen.dart:111-118,509-558`) | API | yes | until deletion. No SMS, no code. **No salon receives it: §3.5** (until the server's deploy of decision 297: then the salon a client books reads it, on that booking) |
+| Phone | **mandatory step after any sign-in** when the account has none (`m/screens/auth/login_screen.dart:111-118,509-558`) | API | yes | until deletion. No SMS, no code. **The salon a client books reads it, on that booking,** until 30 days after it (decision 297, live since 2026-12-03 on the server and the Pro website; MyWeli Pro with its next build): §3.5 |
 | Profile photo | `edit_profile_screen.dart:95-115` | R2 public bucket | yes | until replaced or deleted (B2) |
 | Review rating, text, ≤3 photos | after a completed booking (`m/widgets/review/submit_review_sheet.dart:24,128`) | API, R2 public | yes | public; anonymised at deletion |
 | Booking: salon, services, staff, time, notes | the booking flow; the app sends service ids, **the server computes the price** (`m/services/api/api_appointment_service.dart:77`) | API | yes | the salon sees it; created `pending` until the salon accepts (`be/appointments/booking_service.dart:308`); notes erased at deletion, the booking kept anonymised |
@@ -159,19 +159,23 @@ rest on.
 - **Account deletion:** Profil → « Supprimer mon compte », then type `SUPPRIMER`
   (`m/screens/profile/profile_screen.dart:236`). A future booking blocks it (409 `future_bookings`).
 
-### 3.5 The phone step — a blocker for the store answers
+### 3.5 The phone step — a blocker for the store answers, lifted on 2026-12-03
+
+**Since the server's deploy of decision 297** ([client-phone-for-salon.md](client-phone-for-salon.md) §16.6), the salon
+a client books reads the number they gave, on that booking, on the MyWeli Pro website. So the reason the app gives
+is true there, and will be in MyWeli Pro with its next build (PR B). The policy says it, and F2 is closed. The
+notes of §4.6 may now say why the number is asked. What follows is the state this section found.
 
 - **What the app says:** the app requires a phone number after any sign-in, favourites and a report
   included. It explains: « Le salon l’utilise pour vous contacter au sujet de vos rendez-vous. »
   (`login_screen.dart:519`). Without one, the sign-in is cancelled (`:526`).
-- **What reaches a salon: nothing,** until the server's deploy of decision 297
-  ([client-phone-for-salon.md](client-phone-for-salon.md) §12).
+- **What reached a salon: nothing.**
   - A booking from the app stores `clientPhone: null` (`be/appointments/booking_service.dart:315`).
   - The salon's client card copies the number only when it is **verified**
     (`be/clients/clients_service.dart:459-473`, the T49 bar), and so does its view (`migrations.dart:642`).
   - The only path that verifies a number is the phone-code sign-in, which is off (§3.4). SMS waits
     for the company's registration.
-- **So the reason shown is false today,** and so is any « we collect only what your bookings need ».
+- **So the reason shown was false,** and so was any « we collect only what your bookings need ».
   Under 5.1.1, required data must serve the app's function. A reviewer who asks why the number is
   required has no true answer. §12 Q1 decides (its spec: [client-phone-for-salon.md](client-phone-for-salon.md),
   approved 2026-12-03, decisions 317–321); the notes and labels below describe the app as it is,
@@ -616,6 +620,7 @@ these do. The phone step, the largest, is §3.5 and §12 Q1.
   read any proof (`be/deposit_service.dart:156-210`). Fix the access (a dispute only) or the sentence.
 - **F2. The salon's client card and the phone (policy).** The policy says the card holds your phone,
   but it holds it only when verified (§3.5). Q1's answer changes this sentence either way.
+  **Closed 2026-12-03** (#962, decision 320): the policy now says when a card holds a number.
 - **F3. A session survives « Déconnexion » — security, not only retention.**
   - Refresh tokens have no expiry (no `expires_at`, `migrations.dart:40-47`) and no nightly delete.
   - The client's logout only clears the phone (`m/services/api/api_auth_service.dart:375-378`); the

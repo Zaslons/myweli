@@ -1,4 +1,4 @@
-- 🟡 **Site : un essai de navigateur n’écoute plus que la page qu’il juge (essais · 2026-12-03 — suite de #949, F3).** Branche `fix/e2e-session-end-first-page`, depuis `main` `2e79ac32`. Spec : [backend-session-end.md](../../design/backend-session-end.md) §15.3. Rien ne change sur le site : deux essais, un commentaire, la spec.
+- 🟢 **Site : un essai de navigateur n’écoute plus que la page qu’il juge (essais · 2026-12-03 — suite de #949, F3).** Branche `fix/e2e-session-end-first-page`, depuis `main` `2e79ac32`. Spec : [backend-session-end.md](../../design/backend-session-end.md) §15.3. Rien ne change sur le site : deux essais, un commentaire, la spec.
   - **Ce qui n’allait pas :** « a refresh the API is too busy for keeps the session » vérifie qu’une page dont la première lecture a échoué n’en demande pas une deuxième. Il a été rouge une fois dans la CI de #957, qui ne touche pas au site. La connexion rend la main dès que l’adresse a changé, alors que la page d’arrivée lit encore. L’essai notait donc aussi la deuxième lecture de cette page-là.
   - **Ce que fait la PR :** l’essai se connecte dans une page à part et la ferme, puis ouvre celle qu’il juge. Aucune attente, aucune relance, et ce qu’il exige n’a pas changé. Noter seulement à partir de l’ouverture n’aurait pas suffi : l’ancienne page demande encore tant que la nouvelle ne l’a pas remplacée.
   - **Le même défaut, sans rouge, dans l’essai voisin :** « a session the server refuses leaves no cookie behind » pouvait réussir grâce à l’ancienne page, qui vidait les cookies avant que la page jugée ne s’ouvre. Même correction.
@@ -8,4 +8,4 @@
     - sans la forcer, six navigateurs en parallèle : 10 rouges sur 120 avec l’essai de `main`, 0 sur 120 avec celui-ci ;
     - le fichier entier 25 fois de suite, puis 25 fois en parallèle : 600 essais verts sur 600 ;
     - la protection du site retirée, côté cliente puis côté Pro : l’essai est rouge à chaque fois, et lui seul. Rouges aussi quand une session refusée garde ses cookies, et quand un « trop de demandes » est pris pour un refus.
-  - Rien n’est fusionné.
+  - **Fusionné** (#961, `ebc779d0`, 2026-12-03 17:02 UTC) : l’arbre fusionné est celui de la tête testée, aucune ligne d’attribution.
