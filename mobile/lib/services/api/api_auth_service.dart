@@ -509,6 +509,7 @@ class ApiAuthService implements AuthServiceInterface {
 
   @override
   Future<ApiResponse<void>> deleteAccount() async {
+    final since = _authed.serial;
     if (await _authed.accessToken() == null) {
       return ApiResponse.error('Utilisateur non connecté');
     }
@@ -517,9 +518,9 @@ class ApiAuthService implements AuthServiceInterface {
     );
     if (res == null) return networkError();
     if (res.statusCode != 204) return _refused(res);
-    // Its sessions went with the account: nothing left to end there.
-    await _authed.forget();
-    _currentUser = null;
+    // Its sessions went with the account: nothing left to end there. Signed
+    // out meanwhile, what is stored and remembered now is the next person's.
+    if (await _authed.forget(since: since)) _currentUser = null;
     return ApiResponse.success(null, message: 'Compte supprimé');
   }
 

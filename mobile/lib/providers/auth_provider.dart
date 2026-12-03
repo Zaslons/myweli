@@ -11,6 +11,11 @@ import '../models/user.dart';
 import '../services/interfaces/auth_service_interface.dart';
 import '../services/interfaces/image_upload_service_interface.dart';
 
+/// What « Supprimer mon compte » came to, for the person who asked. [refusal]:
+/// why the account is still there; null once it is deleted. [signedOut]:
+/// whether that is what signed her out — she may have left before the answer.
+typedef AccountDeletion = ({String? refusal, bool signedOut});
+
 class AuthProvider extends ChangeNotifier {
   final AuthServiceInterface _authService = serviceLocator.authService;
   // Resolved lazily so constructing AuthProvider doesn't require the upload
@@ -42,6 +47,28 @@ class AuthProvider extends ChangeNotifier {
   String? get updateErrorCode => _updateErrorCode;
   bool get isAuthenticated => _user != null;
 
+  /// The session's number: it moves at every change of WHO is signed in
+  /// ([_setUser]) — a sign-out, a sign-in, the same person in again. Read
+  /// before an `await`, compared after: is what the stores hold still what was
+  /// asked for?
+  int get account => _account;
+  int _account = 0;
+
+  /// The person's number: it moves when somebody ELSE signs in than the last
+  /// person who was. Not at a sign-out: she is still the one looking. **And
+  /// not when she signs in again**: the server can end her session under the
+  /// page she is on, and she comes back to that page — where what she asked
+  /// for before is still hers (docs/design/consumer-account-scope.md §12.0).
+  int get person => _person;
+  int _person = 0;
+  String? _lastIn;
+
+  /// Whether someone else came in since [asked] — [person], read before an
+  /// `await` on the server. **What a screen does with an answer is for the
+  /// person who asked**: signed in, wherever she is; or signed out with nobody
+  /// after her — then she must not believe done what was refused.
+  bool someoneElseSince(int asked) => _person != asked;
+
   /// Moves once per sign-in the person made here (Google, Apple, a code) —
   /// never for the session restored at launch. What listens to it reloads the
   /// account's data on screens that stayed open under the sign-in, which `go`
@@ -72,6 +99,18 @@ class AuthProvider extends ChangeNotifier {
     final changed = next?.id != _user?.id;
     _user = next;
     if (!changed) return;
+    _account++;
+    if (next != null && next.id != _lastIn) {
+      _lastIn = next.id;
+      _person++;
+    }
+    // What was out under the previous account is no longer anybody's: its
+    // end changes none of these ([_account]), so they start afresh here.
+    _isLoading = false;
+    _isUploadingAvatar = false;
+    _avatarProgress = 0;
+    _deletingAccount = false;
+    _endedWhileLeaving = false;
     _updateErrorCode = null;
     _emailDevCode = null;
     _emailChange = null;
@@ -84,7 +123,7 @@ class AuthProvider extends ChangeNotifier {
   /// itself, so a refusal heard meanwhile is that same way out (§3) — unless
   /// it fails: a deletion whose own request was the one refused leaves no
   /// session behind it, and then [_endedWhileLeaving] ends the account.
-  bool _leaving = false;
+  bool get _leaving => _signingOut || _deletingAccount;
   bool _endedWhileLeaving = false;
 
   bool _sessionEndedNotice = false;
@@ -116,13 +155,9 @@ class AuthProvider extends ChangeNotifier {
   /// that left the account signed in while the server ended its session
   /// ends it now, with the notice. The caller notifies.
   void _doneLeaving() {
-    _leaving = false;
-    final ended = _endedWhileLeaving;
-    _endedWhileLeaving = false;
-    if (ended && _user != null) {
-      _setUser(null);
-      _sessionEndedNotice = true;
-    }
+    if (!_endedWhileLeaving) return;
+    _setUser(null);
+    _sessionEndedNotice = true;
   }
 
   Future<void> _loadCurrentUser() async {
@@ -283,9 +318,14 @@ class AuthProvider extends ChangeNotifier {
   bool get isSigningOut => _signingOut;
   bool _signingOut = false;
 
-  Future<void> logout() async {
+  /// One sign-out at a time, for whoever asks: a second one would run on under
+  /// the next person, and end their session.
+  Future<void> logout() =>
+      _logout ??= _signOut().whenComplete(() => _logout = null);
+  Future<void>? _logout;
+
+  Future<void> _signOut() async {
     _isLoading = true;
-    _leaving = true;
     _signingOut = true;
     notifyListeners();
 
@@ -303,43 +343,81 @@ class AuthProvider extends ChangeNotifier {
       // Still signed in: the account keeps its data too.
       _error = kGenericErrorMessage;
     } finally {
-      _doneLeaving();
       _signingOut = false;
       _isLoading = false;
+      _doneLeaving();
       notifyListeners();
     }
   }
 
-  /// Permanently deletes the account. On success the local user is cleared.
-  Future<bool> deleteAccount() async {
-    _isLoading = true;
-    _leaving = true;
-    _error = null;
+  /// « Supprimer mon compte » is under way: its row says so and is not tapped
+  /// twice — here rather than on « Profil », which may be closed and opened
+  /// again meanwhile. « Déconnexion » stays open all along: a slow request
+  /// holds nobody in.
+  bool get isDeletingAccount => _deletingAccount;
+  bool _deletingAccount = false;
+
+  /// Permanently deletes the signed-in account, and signs it out.
+  ///
+  /// Null: there is nothing to do with the answer. Someone else is signed in
+  /// by then, who asked for nothing and is neither signed out nor spoken to —
+  /// or it is already being asked. Signed out meanwhile and nobody after her,
+  /// she is told what it came to: refused, her account is still there
+  /// (docs/design/consumer-account-scope.md §12.1).
+  ///
+  /// The refusal is the caller's to say, never [error]: the sign-in form
+  /// shows that one, and the person may be there.
+  Future<AccountDeletion?> deleteAccount() async {
+    if (_deletingAccount) return null;
+    final account = _account;
+    final asked = _person;
+    final id = _user?.id;
+    _deletingAccount = true;
     notifyListeners();
 
+    ApiResponse<void> answer;
     try {
-      final response = await _authService.deleteAccount();
-      if (response.success) {
+      answer = await _authService.deleteAccount();
+    } catch (e) {
+      answer = ApiResponse.error(kGenericErrorMessage);
+    }
+    // A « Déconnexion » asked meanwhile ends first. Nobody signs in before it
+    // does; left running, it would end the next person's session. And the last
+    // word is then about the account, not about the sign-out.
+    await _logout;
+
+    final stillIn = id != null && _user?.id == id;
+    if (account == _account) {
+      _deletingAccount = false;
+      if (answer.success) {
         _setUser(null);
         _error = null;
-        return true;
       }
-      _error = response.error ?? 'Erreur lors de la suppression';
-      return false;
-    } catch (e) {
-      _error = kGenericErrorMessage;
-      return false;
-    } finally {
       _doneLeaving();
-      _isLoading = false;
       notifyListeners();
+    } else if (answer.success && stillIn) {
+      // She signed in again before the server deleted the account: that
+      // session went with it too — whatever the phone's storage says.
+      await logout();
+      if (_user?.id == id) {
+        _setUser(null);
+        notifyListeners();
+      }
     }
+    if (someoneElseSince(asked)) return null;
+    return (
+      refusal: answer.success
+          ? null
+          : answer.error ?? 'Erreur lors de la suppression',
+      signedOut: answer.success && stillIn,
+    );
   }
 
   /// Uploads a new avatar through the image pipeline, then saves it on the
   /// user. Returns true on success.
   Future<bool> uploadAvatar(String source) async {
-    final account = _user?.id;
+    final account = _account;
+    final id = _user?.id;
     _isUploadingAvatar = true;
     _avatarProgress = 0;
     _error = null;
@@ -348,24 +426,28 @@ class AuthProvider extends ChangeNotifier {
       final res = await _uploadService.uploadImage(
         source: source,
         onProgress: (p) {
+          if (account != _account) return;
           _avatarProgress = p;
           notifyListeners();
         },
       );
       // Signed out — or another account in — while the file went up: the
-      // photo was A's, and saving it now would put it on B's profile (§1).
-      if (_user?.id != account) return false;
+      // photo was A's, and saving it now would put it on B's profile (§1). A
+      // signed in again: it is still theirs.
+      if (_user?.id != id) return false;
       if (!res.success || res.data == null) {
         _error = res.error ?? 'Échec de l’envoi';
         return false;
       }
       return await updateUser(avatarUrl: res.data);
     } catch (e) {
-      _error = kGenericErrorMessage;
+      if (account == _account) _error = kGenericErrorMessage;
       return false;
     } finally {
-      _isUploadingAvatar = false;
-      notifyListeners();
+      if (account == _account) {
+        _isUploadingAvatar = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -374,7 +456,8 @@ class AuthProvider extends ChangeNotifier {
     String? avatarUrl,
     String? phone,
   }) async {
-    final account = _user?.id;
+    final account = _account;
+    final id = _user?.id;
     _isLoading = true;
     _error = null;
     _updateErrorCode = null;
@@ -388,7 +471,7 @@ class AuthProvider extends ChangeNotifier {
       );
       // The account changed while the edit was out: its answer is the
       // previous account's — taking it would sign A back in under B.
-      if (_user?.id != account) return false;
+      if (_user?.id != id) return false;
       if (response.success && response.data != null) {
         _setUser(response.data);
         _error = null;
@@ -399,11 +482,14 @@ class AuthProvider extends ChangeNotifier {
         return false;
       }
     } catch (e) {
-      _error = kGenericErrorMessage;
+      if (account == _account) _error = kGenericErrorMessage;
       return false;
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      // The next person's button is theirs: not freed by this end.
+      if (account == _account) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -449,8 +535,9 @@ class AuthProvider extends ChangeNotifier {
     Future<ApiResponse<T>> Function() run,
     void Function(T data) adopt,
   ) async {
-    final account = _user?.id;
-    if (account == null) return false;
+    final id = _user?.id;
+    if (id == null) return false;
+    final account = _account;
     _isLoading = true;
     _error = null;
     _emailChangeErrorCode = null;
@@ -460,7 +547,7 @@ class AuthProvider extends ChangeNotifier {
       // The account changed while the request was out: its answer is the
       // previous account's — taking it would put A's address on B, or sign A
       // back in under B (the guard of [updateUser]).
-      if (_user?.id != account) return false;
+      if (_user?.id != id) return false;
       final data = response.data;
       if (response.success && data != null) {
         adopt(data);
@@ -471,12 +558,13 @@ class AuthProvider extends ChangeNotifier {
       _emailChangeErrorCode = response.code;
       return false;
     } catch (e) {
-      if (_user?.id != account) return false;
-      _error = kGenericErrorMessage;
+      if (account == _account) _error = kGenericErrorMessage;
       return false;
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (account == _account) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
   }
 }

@@ -156,13 +156,16 @@ void main() {
           code: 'future_bookings',
         ),
       );
-      expect(await provider.deleteAccount(), isFalse);
+      expect(await provider.deleteAccount(), (
+        refusal: 'Rendez-vous à venir',
+        signedOut: false,
+      ));
       expect(store.resets, before, reason: 'a refused deletion is no way out');
 
       when(
         () => auth.deleteAccount(),
       ).thenAnswer((_) async => ApiResponse.success(null));
-      expect(await provider.deleteAccount(), isTrue);
+      expect(await provider.deleteAccount(), (refusal: null, signedOut: true));
       expect(store.resets, before + 1);
     });
 
@@ -285,11 +288,53 @@ void main() {
           ),
         );
 
-        expect(await deleting, isFalse);
+        expect(await deleting, (
+          refusal: 'Veuillez vous reconnecter.',
+          signedOut: false,
+        ));
         expect(provider.isAuthenticated, isFalse);
         expect(store.resets, before + 1);
         expect(provider.consumeSessionEndedNotice(), isTrue);
       });
+    });
+
+    // What a screen asks after an `await` (consumer-account-scope.md §12.0):
+    // is what the server answered still for the person who asked?
+    test('someoneElseSince: whoever asked, until somebody ELSE comes '
+        'in', () async {
+      final provider = await signedInAs('a');
+      final asked = provider.person;
+      Future<void> signIn(String id) async {
+        when(
+          () => auth.verifyEmailOtp(any(), any()),
+        ).thenAnswer((_) async => ApiResponse.success(_user(id)));
+        await provider.verifyEmailOtp('$id@myweli.test', '123456');
+      }
+
+      expect(provider.someoneElseSince(asked), isFalse, reason: 'still in');
+      await provider.logout();
+      expect(provider.someoneElseSince(asked), isFalse, reason: 'left, alone');
+      await signIn('a');
+      expect(
+        provider.someoneElseSince(asked),
+        isFalse,
+        reason: 'A again: the server ended her session, and she came back',
+      );
+      await provider.logout();
+      await signIn('b');
+      expect(provider.someoneElseSince(asked), isTrue, reason: 'B is in');
+      await provider.logout();
+      expect(provider.someoneElseSince(asked), isTrue, reason: 'B came, left');
+
+      await signIn('a');
+      expect(provider.someoneElseSince(asked), isTrue, reason: 'B came before');
+      final again = provider.person;
+      await signIn('b');
+      expect(
+        provider.someoneElseSince(again),
+        isTrue,
+        reason: 'B straight over A',
+      );
     });
 
     group('an answer that comes back after the account changed', () {

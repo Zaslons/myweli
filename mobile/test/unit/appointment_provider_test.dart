@@ -258,4 +258,24 @@ void main() {
       );
     },
   );
+
+  // The detail page reads the selection, and may be on another booking by the
+  // time the server answers (consumer-account-scope.md §12.3).
+  test('a cancelled booking is cancelled on its own page, and on no '
+      'other', () async {
+    when(
+      () => appointments.cancelAppointment(any()),
+    ).thenAnswer((_) async => ApiResponse.success(null));
+    when(
+      () => appointments.getAppointmentById('a1'),
+    ).thenAnswer((_) async => ApiResponse.success(confirmed()));
+    final provider = AppointmentProvider();
+    await provider.loadAppointmentById('a1');
+
+    await provider.cancelAppointment('another');
+    expect(provider.selectedAppointment?.status, AppointmentStatus.confirmed);
+
+    await provider.cancelAppointment('a1');
+    expect(provider.selectedAppointment?.status, AppointmentStatus.cancelled);
+  });
 }

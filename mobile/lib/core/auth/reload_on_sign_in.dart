@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
+import '../utils/pop_own_route.dart';
 
 /// A screen that reads one record of the account loads it again when someone
 /// signs in while it is open (consumer-signin-push.md §2.3). Since A3 the
@@ -42,5 +43,29 @@ mixin ReloadOnSignIn<T extends StatefulWidget> on State<T> {
     _signInSource?.removeListener(_onAuthChanged);
     _signInSource = null;
     super.dispose();
+  }
+}
+
+/// A sheet that holds what ONE person wrote or paid goes when someone else
+/// signs in over it. The server can end a session under a sheet, and the
+/// sign-in opens over both: hers again, it is still there; another's, it goes
+/// — from under the sign-in, before they come back to it
+/// (docs/design/consumer-account-scope.md §12.3).
+mixin CloseForSomeoneElse<T extends StatefulWidget> on ReloadOnSignIn<T> {
+  int? _openedBy;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _openedBy ??= Provider.of<AuthProvider?>(context, listen: false)?.person;
+  }
+
+  @override
+  void reloadForSignIn() {
+    final openedBy = _openedBy;
+    if (openedBy == null) return;
+    if (context.read<AuthProvider>().someoneElseSince(openedBy)) {
+      closeOwnSheet(context);
+    }
   }
 }

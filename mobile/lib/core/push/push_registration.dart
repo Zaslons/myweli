@@ -87,7 +87,7 @@ class PushRegistration {
         now: now,
       )) {
         case PushOfferAction.register:
-          await _registerCurrentToken();
+          _registerMeanwhile();
         case PushOfferAction.none:
           return;
         case PushOfferAction.offer:
@@ -95,13 +95,20 @@ class PushRegistration {
           await prefs.setString(_offerAtKey, now.toUtc().toIso8601String());
           if (!await showRationale()) return;
           if (await _push.requestPermission() == PushPermissionStatus.granted) {
-            await _registerCurrentToken();
+            _registerMeanwhile();
           }
       }
     } catch (_) {
       /* best-effort */
     }
   }
+
+  /// Registers this phone without being waited for: it is a round trip with
+  /// the server, without a time limit, and the person has just booked. The
+  /// confirmation stood still for as long as it took, its button free for a
+  /// second booking (docs/design/consumer-account-scope.md §12.4).
+  void _registerMeanwhile() =>
+      unawaited(_registerCurrentToken().catchError((_) {}));
 
   /// Préférences' « Activer les notifications » (§2.9): the system prompt
   /// directly — the card is the explanation — and the token on « granted ».

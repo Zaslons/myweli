@@ -10,6 +10,24 @@ import 'package:myweli/services/mock/mock_device_registration_service.dart';
 import 'package:myweli/services/mock/mock_push_notification_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+class _Stalled extends MockDeviceRegistrationService {
+  int asked = 0;
+
+  @override
+  Future<ApiResponse<bool>> register(String token, String platform) {
+    asked++;
+    return Completer<ApiResponse<bool>>().future;
+  }
+}
+
+class _Broken extends _Stalled {
+  @override
+  Future<ApiResponse<bool>> register(String token, String platform) async {
+    asked++;
+    throw StateError('broken');
+  }
+}
+
 /// consumer-signin-push.md §2.9–§2.10, decisions 209–210: « Plus tard »
 /// means later — up to three offers, at least 7 days apart, every offer
 /// counted — and Préférences can ask at any time.
@@ -86,6 +104,10 @@ void main() {
     });
   });
 
+  /// The registration is not waited for: the mocks' own delays.
+  Future<void> registered() =>
+      Future<void>.delayed(const Duration(milliseconds: 250));
+
   group('maybeOfferAfterBooking', () {
     late void Function() unfreeze;
     setUp(() {
@@ -157,6 +179,7 @@ void main() {
         MockPushNotificationService(),
         devices,
       ).maybeOfferAfterBooking(() async => true);
+      await registered();
       expect(devices.registeredTokens, contains('mock-fcm-token'));
     });
 
@@ -171,7 +194,25 @@ void main() {
         return true;
       });
       expect(offers, 0);
+      await registered();
       expect(devices.registeredTokens, contains('mock-fcm-token'));
+    });
+
+    // The person has just booked: the server is not waited for, and a server
+    // that refuses is nobody's error (consumer-account-scope.md §12.4).
+    test('granted: a registration that never answers holds nobody', () async {
+      for (final devices in [_Stalled(), _Broken()]) {
+        await coord(
+              MockPushNotificationService(
+                initial: PushPermissionStatus.granted,
+              ),
+              devices,
+            )
+            .maybeOfferAfterBooking(() async => true)
+            .timeout(const Duration(seconds: 2));
+        await registered();
+        expect(devices.asked, 1);
+      }
     });
 
     test('denied: no sheet', () async {

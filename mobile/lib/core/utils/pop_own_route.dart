@@ -15,3 +15,18 @@ void popOwnRoute<T extends Object?>(BuildContext context, [T? result]) {
     Navigator.of(context).pop(result);
   }
 }
+
+/// Closes the SHEET [context] is in, **wherever it is by now**: on top, as
+/// [popOwnRoute]; under a page opened since, it is taken out from below, so
+/// that she does not come back to it. Already closed by hand: nothing.
+///
+/// A sheet only: a page is the router's, which does not take one out from
+/// under another.
+void closeOwnSheet<T extends Object?>(BuildContext context, [T? result]) {
+  final route = ModalRoute.of(context);
+  if (route == null) return;
+  final navigator = Navigator.of(context);
+  route.isCurrent
+      ? navigator.pop(result)
+      : navigator.removeRoute(route, result);
+}

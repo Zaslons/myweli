@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart' as provider_package;
 
 import '../../core/theme/app_theme.dart';
@@ -9,7 +8,6 @@ import '../../models/provider.dart' as models;
 import '../../providers/auth_provider.dart';
 import '../../providers/favorites_provider.dart';
 import '../../widgets/common/app_rating.dart';
-import '../../widgets/common/app_snack_bar.dart';
 import '../common/app_card.dart';
 import '../common/salon_photo_placeholder.dart';
 import '../common/timed_cached_image.dart';
@@ -126,7 +124,6 @@ class ProviderCard extends StatelessWidget {
         final isFavorite = authProvider.isAuthenticated
             ? favoritesProvider.isFavorite(provider.id)
             : false;
-        final userId = authProvider.user?.id ?? '';
 
         return LayoutBuilder(
           builder: (context, constraints) {
@@ -216,47 +213,12 @@ class ProviderCard extends StatelessWidget {
                                 : 'Ajouter aux favoris',
                             child: GestureDetector(
                               behavior: HitTestBehavior.opaque,
-                              onTap: () async {
-                                if (!authProvider.isAuthenticated) {
-                                  // Sign in over this list, then add it
-                                  // (§2.8, decision 205).
-                                  await heartAfterSignIn(
-                                    router: GoRouter.of(context),
-                                    messenger: ScaffoldMessenger.of(context),
-                                    auth: authProvider,
-                                    favorites: favoritesProvider,
-                                    salonId: provider.id,
-                                  );
-                                  return;
-                                }
-
-                                final messenger = ScaffoldMessenger.of(context);
-                                // The toggle can fail — a green snackbar on a failed
-                                // toggle would also arm an « Annuler » that performs it.
-                                final ok = await favoritesProvider
-                                    .toggleFavorite(userId, provider.id);
-                                AppSnackBar.outcomeOn(
-                                  messenger,
-                                  ok: ok,
-                                  success: isFavorite
-                                      ? 'Retiré des favoris'
-                                      : 'Ajouté aux favoris',
-                                  error:
-                                      favoritesProvider.error ??
-                                      'Une erreur est survenue. Réessayez.',
-                                  action: !ok
-                                      ? null
-                                      : SnackAction(
-                                          label: 'Annuler',
-                                          onPressed: () =>
-                                              favoritesProvider.toggleFavorite(
-                                                userId,
-                                                provider.id,
-                                              ),
-                                          isOnlyRouteBack: false,
-                                        ),
-                                );
-                              },
+                              onTap: () => tapHeart(
+                                context,
+                                auth: authProvider,
+                                favorites: favoritesProvider,
+                                salonId: provider.id,
+                              ),
                               child: SizedBox(
                                 // §13.2 48 hit area; Align keeps the visible 36px
                                 // circle at the original top-right corner (8,8).
@@ -365,7 +327,6 @@ class ProviderCard extends StatelessWidget {
         final isFavorite = authProvider.isAuthenticated
             ? favoritesProvider.isFavorite(provider.id)
             : false;
-        final userId = authProvider.user?.id ?? '';
 
         return AppCard(
           // The photo runs edge to edge; the card clips it to its corner.
@@ -400,46 +361,12 @@ class ProviderCard extends StatelessWidget {
                           : 'Ajouter aux favoris',
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
-                        onTap: () async {
-                          if (!authProvider.isAuthenticated) {
-                            // Sign in over this list, then add it (§2.8,
-                            // decision 205).
-                            await heartAfterSignIn(
-                              router: GoRouter.of(context),
-                              messenger: ScaffoldMessenger.of(context),
-                              auth: authProvider,
-                              favorites: favoritesProvider,
-                              salonId: provider.id,
-                            );
-                            return;
-                          }
-
-                          final messenger = ScaffoldMessenger.of(context);
-                          // The toggle can fail — a green snackbar on a failed
-                          // toggle would also arm an « Annuler » that performs it.
-                          final ok = await favoritesProvider.toggleFavorite(
-                            userId,
-                            provider.id,
-                          );
-                          AppSnackBar.outcomeOn(
-                            messenger,
-                            ok: ok,
-                            success: isFavorite
-                                ? 'Retiré des favoris'
-                                : 'Ajouté aux favoris',
-                            error:
-                                favoritesProvider.error ??
-                                'Une erreur est survenue. Réessayez.',
-                            action: !ok
-                                ? null
-                                : SnackAction(
-                                    label: 'Annuler',
-                                    onPressed: () => favoritesProvider
-                                        .toggleFavorite(userId, provider.id),
-                                    isOnlyRouteBack: false,
-                                  ),
-                          );
-                        },
+                        onTap: () => tapHeart(
+                          context,
+                          auth: authProvider,
+                          favorites: favoritesProvider,
+                          salonId: provider.id,
+                        ),
                         child: SizedBox(
                           // §13.2 48 hit area; Align keeps the 24px circle at the
                           // original (4,4) corner on the 80px thumbnail.

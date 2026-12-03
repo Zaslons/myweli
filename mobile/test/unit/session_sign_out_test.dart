@@ -274,6 +274,7 @@ void main() {
         baseUrl: 'http://x',
         sessionStore: store,
       );
+      expect((await auth.getCurrentUser())?.id, 'u1', reason: 'remembered');
 
       expect((await auth.deleteAccount()).success, isTrue);
 
@@ -551,6 +552,52 @@ void main() {
 
       expect((await deletion).success, isTrue, reason: 'it WAS deleted');
       expect(await store.read(), nextPerson);
+    });
+
+    // MyWeli (docs/design/consumer-account-scope.md §12.1): the same, and what
+    // this service remembers of the next person stays too.
+    test('MyWeli: an account deleted late takes neither the next person’s '
+        'session nor what is remembered of them', () async {
+      final store = await _storeOf(_clientSession);
+      final answer = Completer<http.Response>();
+      final auth = ApiAuthService(
+        client: MockClient(
+          (req) => switch ((req.method, req.url.path)) {
+            ('DELETE', _) => answer.future,
+            (_, '/auth/email/otp/verify') => Future.value(
+              http.Response(
+                jsonEncode({
+                  'tokens': {
+                    'accessToken': 'access-B',
+                    'refreshToken': 'refresh-B',
+                  },
+                  'user': {
+                    'id': 'u2',
+                    'createdAt': DateTime(2026).toIso8601String(),
+                  },
+                }),
+                200,
+              ),
+            ),
+            _ => Future.value(http.Response('', 204)),
+          },
+        ),
+        baseUrl: 'http://x',
+        sessionStore: store,
+      );
+      expect((await auth.getCurrentUser())?.id, 'u1', reason: 'the scenario');
+      final deletion = auth.deleteAccount();
+      await pumpEventQueue();
+
+      await auth.logout();
+      final next = (await auth.verifyEmailOtp('b@myweli.test', '123456')).data;
+      final stored = await store.read();
+      expect(stored, contains('refresh-B'), reason: 'the scenario');
+      answer.complete(http.Response('', 204));
+
+      expect((await deletion).success, isTrue, reason: 'it WAS deleted');
+      expect(await store.read(), stored);
+      expect(await auth.getCurrentUser(), same(next));
     });
 
     test('a profile edit is not written over the next person', () async {

@@ -19,11 +19,13 @@ import '../../core/utils/deposit_state.dart';
 import '../../core/utils/external_link.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/helpers.dart';
+import '../../core/utils/pop_own_route.dart';
 import '../../core/utils/rebook.dart';
 import '../../core/utils/salon_place.dart';
 import '../../core/utils/salon_time.dart';
 import '../../models/appointment.dart';
 import '../../providers/appointment_provider.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/locality_provider.dart';
 import '../../widgets/booking/cancellation_notice_box.dart';
 import '../../widgets/booking/deposit_payment_sheet.dart';
@@ -117,6 +119,11 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
 
   Future<void> _handleCancel(Appointment appointment) async {
     final provider = Provider.of<AppointmentProvider>(context, listen: false);
+    // Before the question: it waits for a person, and this page outlives its
+    // account (consumer-account-scope.md §12.3) — `mounted` does not tell who
+    // answers it, nor who is here when the server does.
+    final auth = context.read<AuthProvider>();
+    final asked = auth.person;
     // The salon's rule, the web's words (consumer-app-truth.md §2.2).
     final notice = cancellationNotice(appointment, AppClock.now());
     final confirmed = await showConfirmDialog(
@@ -138,14 +145,14 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
       confirmLabel: 'Annuler le rendez-vous',
       cancelLabel: 'Garder',
     );
-    if (!confirmed || !mounted) return;
+    if (!confirmed || !mounted || auth.someoneElseSince(asked)) return;
 
     final success = await provider.cancelAppointment(widget.appointmentId);
 
-    if (!mounted) return;
+    if (!mounted || auth.someoneElseSince(asked)) return;
 
     if (success) {
-      context.pop();
+      popOwnRoute(context);
       AppSnackBar.show(context, 'Rendez-vous annulé', kind: SnackKind.success);
     } else {
       AppSnackBar.show(
@@ -164,11 +171,14 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
     // the booking and stamps the window on the payload, so the facts arrive
     // with the appointment and « Impossible de charger le salon » — a message
     // about a fetch that no longer happens — goes with them.
+    final auth = context.read<AuthProvider>();
+    final asked = auth.person;
     final newDateTime = await showRescheduleScreen(
       context: context,
       appointment: appointment,
     );
     if (newDateTime == null || !mounted) return;
+    if (auth.someoneElseSince(asked)) return;
 
     final provider = Provider.of<AppointmentProvider>(context, listen: false);
     final success = await provider.rescheduleAppointment(
@@ -176,7 +186,7 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
       newDateTime: newDateTime,
     );
 
-    if (!mounted) return;
+    if (!mounted || auth.someoneElseSince(asked)) return;
 
     AppSnackBar.outcome(
       context,
@@ -214,14 +224,18 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
     );
   }
 
-  /// View the screenshot the consumer already submitted (signed URL).
+  /// View the screenshot the consumer already submitted (signed URL): theirs
+  /// alone to see, and over this page only.
   Future<void> _viewMyProof(Appointment appointment) async {
     final messenger = ScaffoldMessenger.of(context);
+    final auth = context.read<AuthProvider>();
+    final asked = auth.person;
     final res = await serviceLocator.appointmentService.depositScreenshotUrl(
       appointmentId: appointment.id,
     );
-    if (!mounted) return;
+    if (!mounted || auth.someoneElseSince(asked)) return;
     if (res.success && res.data != null) {
+      if (!(ModalRoute.isCurrentOf(context) ?? true)) return;
       await showDialog<void>(
         context: context,
         builder: (_) => Dialog(

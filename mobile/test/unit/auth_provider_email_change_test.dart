@@ -220,4 +220,30 @@ void main() {
     expect(await provider.requestEmailChange('n@exemple.ci'), isFalse);
     verifyNever(() => auth.requestEmailChange(any()));
   });
+
+  // The next person's « Recevoir un code » is theirs: not given back by the
+  // end of the one before (consumer-account-scope.md §12.3).
+  test('an answer of the previous account leaves the next one’s request '
+      'running', () async {
+    final provider = await signedInAs('a');
+    final late = Completer<ApiResponse<EmailChangeRequest>>();
+    when(() => auth.requestEmailChange(any())).thenAnswer((_) => late.future);
+    final ofA = provider.requestEmailChange('n@exemple.ci');
+    await provider.logout();
+    when(
+      () => auth.verifyEmailOtp(any(), any()),
+    ).thenAnswer((_) async => ApiResponse.success(_user('b')));
+    await provider.verifyEmailOtp('b@exemple.ci', '123456');
+    final theirs = Completer<ApiResponse<EmailChangeRequest>>();
+    when(() => auth.requestEmailChange(any())).thenAnswer((_) => theirs.future);
+    final ofB = provider.requestEmailChange('m@exemple.ci');
+
+    late.complete(ApiResponse.success(_sent));
+    expect(await ofA, isFalse);
+    expect(provider.isLoading, isTrue);
+
+    theirs.complete(ApiResponse.success(_sent));
+    expect(await ofB, isTrue);
+    expect(provider.isLoading, isFalse);
+  });
 }

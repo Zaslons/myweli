@@ -12,6 +12,7 @@ import '../../core/theme/colors.dart';
 import '../../core/theme/text_styles.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/phone_numbering.dart';
+import '../../core/utils/pop_own_route.dart';
 import '../../core/utils/validators.dart';
 import '../../models/user.dart';
 import '../../providers/auth_provider.dart';
@@ -92,6 +93,13 @@ class _EditProfileScreenState extends State<EditProfileScreen>
     super.dispose();
   }
 
+  /// Whether this page is still for the person who asked. It outlives its
+  /// account (consumer-account-scope.md §12.3): it can be the next person's —
+  /// or nobody's, the session ended under the request, and the bar that says
+  /// so holds the way back in: nothing is said over it.
+  bool _stillHers(AuthProvider auth, int asked) =>
+      auth.isAuthenticated && !auth.someoneElseSince(asked);
+
   Future<void> _pickAvatar(AuthProvider authProvider) async {
     // The MOCK picker was called unconditionally, alone among every upload
     // surface in the app — review photos, salon photos, the deposit proof and
@@ -106,8 +114,9 @@ class _EditProfileScreenState extends State<EditProfileScreen>
       source = await showMockImagePicker(context);
     }
     if (source == null || !mounted) return;
+    final asked = authProvider.person;
     final ok = await authProvider.uploadAvatar(source);
-    if (!mounted) return;
+    if (!mounted || !_stillHers(authProvider, asked)) return;
     if (!ok) {
       AppSnackBar.show(
         context,
@@ -133,15 +142,16 @@ class _EditProfileScreenState extends State<EditProfileScreen>
     // No address: it changes only by a code, on its own screen (B16.3,
     // decision 261) — `PATCH /me` refuses any other address than the stored
     // one, and this screen used to send its field's text on every save.
+    final asked = authProvider.person;
     final success = await authProvider.updateUser(
       name: _nameController.text.trim(),
       phone: _phone,
     );
 
-    if (!mounted) return;
+    if (!mounted || !_stillHers(authProvider, asked)) return;
 
     if (success) {
-      context.pop();
+      popOwnRoute(context);
       AppSnackBar.show(context, 'Profil mis à jour', kind: SnackKind.success);
     } else if (authProvider.updateErrorCode == 'invalid_phone') {
       // The server's verdict on the NUMBER is the field's fault (§14 rules 1

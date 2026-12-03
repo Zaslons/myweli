@@ -1,0 +1,19 @@
+- 🟡 **MyWeli (app cliente) : un écran n’agit sur une réponse que pour la personne, et depuis la page, qui l’ont demandée (sécurité et données · 2026-12-03 — suite de #953).** Branche `fix/client-late-answers`, depuis `main` `188242c5`. Spec : [consumer-account-scope.md](../../design/consumer-account-scope.md) §12, règle dans [SYSTEM.md](../../design/SYSTEM.md) §15. Arrive chez les gens avec la prochaine version de l’app cliente.
+  - **Ce qui n’allait pas,** chaque fois reproduit par un essai rouge avant toute correction :
+    - **« Supprimer mon compte »** répondu après une déconnexion déconnectait la personne suivante et effaçait sa session gardée. Refusé, personne ne le disait à celle qui l’avait demandé : elle pouvait croire son compte supprimé. Rien ne montrait l’attente, et un second toucher repartait ;
+    - **« Confirmer » pouvait faire deux réservations, avec une seule personne** : touché une seconde fois pendant que le téléphone s’enregistrait pour ses notifications, ou après avoir fermé à la main la feuille de l’acompte, ou quitté la page, avant la réponse. La seconde partait sous une nouvelle clé. Le serveur la refuse si personne d’autre n’est libre à cette heure. Lu dans son code, pas essayé en production ; si c’est déjà arrivé : pas cherché ;
+    - **une page fermait une autre page** : annuler un rendez-vous, « Modifier le profil », « Changer d’adresse e-mail », « Donner mon avis », l’acompte ;
+    - **la personne suivante recevait ce qu’une autre avait demandé.** Dans cette app, une page reste en place quand le serveur met fin à la session, et la personne suivante se connecte par-dessus : elle pouvait voir la capture du paiement de la précédente, ses coordonnées dans « Mes données », ou envoyer au salon la note qu’elle avait écrite. Presque tous ces cas demandent une requête encore en route pendant toute une connexion : rare ;
+    - « Modifier le profil », la session refusée pendant l’enregistrement : « Votre session a expiré », avec son « Se connecter », était remplacé aussitôt par « Erreur lors de la mise à jour ».
+  - **Ce que fait la PR :**
+    - un résultat se dit à la personne qui l’a demandé, où qu’elle soit, et à personne d’autre. Déconnectée sans personne après elle, elle apprend encore un refus ;
+    - « Supprimer mon compte » dit qu’il travaille et ne se touche pas deux fois ; « Déconnexion » reste ouverte, et finit avant que quelqu’un d’autre puisse entrer ;
+    - la même personne qui se reconnecte sur sa page y retrouve tout : ce qu’elle a écrit, et la réponse à ce qu’elle avait demandé. C’est le cas ordinaire ;
+    - une page ou une feuille ne ferme qu’elle-même ; une feuille s’en va quand quelqu’un d’autre se connecte par-dessus ;
+    - « Confirmer » reste occupé jusqu’à ce que la page parte, n’attend plus l’enregistrement du téléphone, et dit ce qu’il en est où que soit la personne ;
+    - les trois cœurs, trois copies du même geste, n’en font plus qu’un (`tapHeart`).
+  - **Tous les autres écrans de l’app cliente ont été lus** pour la même forme : la liste, et pourquoi il n’y a rien à changer, est au §12.6.
+  - **Vérifié :** 104 essais rouges contre le code de `main`, verts ici ; 127 mutations rouges sur 127 ; la suite entière verte (5 552) ; `flutter analyze` à 0. Pas lu sur un vrai téléphone.
+  - **Relue par un regard indépendant, en deux passes,** chargé de la réfuter : deux régressions de cette PR et une dizaine de trous plus anciens, corrigés. Ce qui reste est écrit.
+  - **Restent** (spec §12.8) : des pages quittées avant la réponse se taisent, un refus compris, comme dans MyWeli Pro ; dans les deux apps, une barre avec une action (« Annuler », « Se connecter ») ne s’en va plus toute seule depuis une version récente de Flutter, une PR à part ; et une question au propriétaire : quand quelqu’un d’autre se connecte par-dessus la page d’une personne, aller à l’Accueil plutôt que d’y revenir.
+  - Rien n’est fusionné.

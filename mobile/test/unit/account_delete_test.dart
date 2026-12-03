@@ -48,29 +48,33 @@ void main() {
       when(() => service.sessionEnded).thenAnswer((_) => const Stream.empty());
     });
 
-    test('returns true and clears the user on success', () async {
+    test('done: no refusal, and the user is cleared', () async {
       when(
         () => service.deleteAccount(),
       ).thenAnswer((_) async => ApiResponse.success(null));
 
       final provider = AuthProvider();
-      final ok = await provider.deleteAccount();
+      final answer = await provider.deleteAccount();
 
-      expect(ok, isTrue);
+      expect(answer, isNotNull);
+      expect(answer!.refusal, isNull);
       expect(provider.user, isNull);
       expect(provider.isAuthenticated, isFalse);
     });
 
-    test('returns false and surfaces the error on failure', () async {
+    // The refusal is handed back, and is NOT the provider's `error`: the
+    // sign-in form shows that one under itself, and the person may be there by
+    // the time the server answers (consumer-account-scope.md §12.1).
+    test('refused: the reason is handed back, and left on no form', () async {
       when(
         () => service.deleteAccount(),
       ).thenAnswer((_) async => ApiResponse.error('boom'));
 
       final provider = AuthProvider();
-      final ok = await provider.deleteAccount();
+      final answer = await provider.deleteAccount();
 
-      expect(ok, isFalse);
-      expect(provider.error, 'boom');
+      expect(answer?.refusal, 'boom');
+      expect(provider.error, isNull);
     });
   });
 

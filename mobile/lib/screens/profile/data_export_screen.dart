@@ -39,8 +39,14 @@ class _DataExportScreenState extends State<DataExportScreen>
 
   /// A session that ended here opens the sign-in over this screen and comes
   /// back to it (consumer-signin-push.md §2.7): the export is read again.
+  ///
+  /// The file on screen goes first: it stays through a reload, and the one who
+  /// signed in may not be who it is about (consumer-account-scope.md §12.5).
   @override
-  void reloadForSignIn() => _load();
+  void reloadForSignIn() {
+    _export = null;
+    _load();
+  }
 
   /// The reads that failed on the last attempt. Not empty → the refusal, and
   /// nothing to copy: a section emptied by its failure reads as « you have
@@ -68,7 +74,9 @@ class _DataExportScreenState extends State<DataExportScreen>
     });
 
     try {
-      final user = context.read<AuthProvider>().user;
+      final auth = context.read<AuthProvider>();
+      final asked = auth.account;
+      final user = auth.user;
       if (user == null) {
         setState(() {
           _loading = false;
@@ -89,6 +97,19 @@ class _DataExportScreenState extends State<DataExportScreen>
       ]);
 
       if (!mounted) return;
+      if (auth.account != asked) {
+        // What the stores hold is no longer what was asked for: never one's
+        // name on another's bookings, nor on none (consumer-account-scope.md
+        // §12.5). Someone signed in: this page reads again for them
+        // ([reloadForSignIn]). Nobody: as when it opens signed out.
+        if (auth.user == null) {
+          setState(() {
+            _loading = false;
+            _failed = const [DataExportSection.profile];
+          });
+        }
+        return;
+      }
 
       final failed = [
         if (appointments.error != null) DataExportSection.appointments,

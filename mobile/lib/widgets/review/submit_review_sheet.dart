@@ -3,11 +3,13 @@ import 'package:myweli/widgets/common/brand_loader.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/auth/reload_on_sign_in.dart';
 import '../../core/config/app_config.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/colors.dart';
 import '../../core/theme/text_styles.dart';
 import '../../core/utils/app_clock.dart';
+import '../../core/utils/pop_own_route.dart';
 import '../../core/utils/salon_id.dart';
 import '../../models/review.dart';
 import '../../providers/auth_provider.dart';
@@ -54,7 +56,10 @@ class SubmitReviewSheet extends StatefulWidget {
   State<SubmitReviewSheet> createState() => _SubmitReviewSheetState();
 }
 
-class _SubmitReviewSheetState extends State<SubmitReviewSheet> {
+class _SubmitReviewSheetState extends State<SubmitReviewSheet>
+    with
+        ReloadOnSignIn<SubmitReviewSheet>,
+        CloseForSomeoneElse<SubmitReviewSheet> {
   int _selectedRating = 0;
   final _textController = TextEditingController();
   final List<String> _photoUrls = [];
@@ -155,9 +160,9 @@ class _SubmitReviewSheetState extends State<SubmitReviewSheet> {
 
     if (ok) {
       widget.onSubmitted?.call();
-      // The snackbar below is a live region — announcing here as well
-      // double-spoke it on iOS and cleared TalkBack's queue on Android.
-      Navigator.pop(context);
+      closeOwnSheet(context);
+      // A live region — announcing here as well double-spoke it on iOS and
+      // cleared TalkBack's queue on Android.
       AppSnackBar.show(
         context,
         'Merci pour votre avis',

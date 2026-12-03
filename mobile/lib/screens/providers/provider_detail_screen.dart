@@ -26,7 +26,6 @@ import '../../widgets/common/app_button.dart';
 import '../../widgets/common/app_card.dart';
 import '../../widgets/common/app_rating.dart';
 import '../../widgets/common/app_skeleton.dart';
-import '../../widgets/common/app_snack_bar.dart';
 import '../../widgets/common/salon_unavailable_view.dart';
 import '../../widgets/common/section_heading.dart';
 import '../../widgets/common/timed_cached_image.dart';
@@ -249,7 +248,6 @@ class _ProviderDetailScreenState extends State<ProviderDetailScreen> {
       final isFavorite = authProvider.isAuthenticated
           ? favoritesProvider.isFavorite(widget.providerId)
           : false;
-      final userId = authProvider.user?.id ?? '';
 
       return IconButton(
         tooltip: isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris',
@@ -260,48 +258,12 @@ class _ProviderDetailScreenState extends State<ProviderDetailScreen> {
           // (salon-cover-photo.md §1). Same pair as provider_card.dart.
           color: isFavorite ? AppColors.favorite : AppColors.textPrimary,
         ),
-        onPressed: () async {
-          if (!authProvider.isAuthenticated) {
-            // Sign in over this page, then add it (§2.8, decision 205).
-            await heartAfterSignIn(
-              router: GoRouter.of(context),
-              messenger: ScaffoldMessenger.of(context),
-              auth: authProvider,
-              favorites: favoritesProvider,
-              salonId: widget.providerId,
-            );
-            return;
-          }
-          final messenger = ScaffoldMessenger.of(context);
-          // The toggle can fail. Announcing success either way is a lie, and
-          // « Annuler » on a failed toggle would PERFORM the action instead of
-          // undoing it.
-          final ok = await favoritesProvider.toggleFavorite(
-            userId,
-            widget.providerId,
-          );
-          AppSnackBar.outcomeOn(
-            messenger,
-            ok: ok,
-            success: isFavorite ? 'Retiré des favoris' : 'Ajouté aux favoris',
-            error:
-                favoritesProvider.error ??
-                'Une erreur est survenue. Réessayez.',
-            action: !ok
-                ? null
-                : SnackAction(
-                    label: 'Annuler',
-                    onPressed: () => favoritesProvider.toggleFavorite(
-                      userId,
-                      widget.providerId,
-                    ),
-                    // §15 as amended by A6: the heart itself is a one-tap
-                    // undo, so this keeps the kind's 3s instead of occluding
-                    // the screen for 10.
-                    isOnlyRouteBack: false,
-                  ),
-          );
-        },
+        onPressed: () => tapHeart(
+          context,
+          auth: authProvider,
+          favorites: favoritesProvider,
+          salonId: widget.providerId,
+        ),
       );
     },
   );

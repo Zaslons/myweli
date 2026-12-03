@@ -6,6 +6,7 @@ import 'package:myweli/widgets/common/brand_loader.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/auth/reload_on_sign_in.dart';
 import '../../core/config/app_config.dart';
 import '../../core/di/dependency_injection.dart';
 import '../../core/theme/app_theme.dart';
@@ -13,6 +14,7 @@ import '../../core/theme/colors.dart';
 import '../../core/theme/text_styles.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/mobile_money.dart';
+import '../../core/utils/pop_own_route.dart';
 import '../../core/utils/salon_id.dart';
 import '../../models/locality.dart';
 import '../../providers/appointment_provider.dart';
@@ -27,7 +29,8 @@ import '../provider/mock_image_picker_sheet.dart';
 /// **directly to the salon** (Wave deep link or copy-number) — Myweli holds
 /// nothing — and the (pending) booking is created on confirm. The screenshot is
 /// optional here (it can be sent later from the appointment). Returns true once
-/// the booking is created.
+/// the booking is created. [onAsked] is handed each booking as it is sent: the
+/// sheet can be closed by hand while one is out, and it is still being made.
 Future<bool?> showDepositPaymentSheet(
   BuildContext context, {
   required double depositAmount,
@@ -42,6 +45,7 @@ Future<bool?> showDepositPaymentSheet(
   String? currency,
   String? artistId,
   String? notes,
+  void Function(Future<bool> booking)? onAsked,
 }) {
   return showModalBottomSheet<bool>(
     context: context,
@@ -60,6 +64,7 @@ Future<bool?> showDepositPaymentSheet(
       currency: currency,
       artistId: artistId,
       notes: notes,
+      onAsked: onAsked,
     ),
   );
 }
@@ -118,6 +123,7 @@ class _DepositPaymentSheet extends StatefulWidget {
   final DateTime? appointmentDateTime;
   final String? artistId;
   final String? notes;
+  final void Function(Future<bool> booking)? onAsked;
 
   const _DepositPaymentSheet({
     required this.depositAmount,
@@ -133,6 +139,7 @@ class _DepositPaymentSheet extends StatefulWidget {
     this.appointmentDateTime,
     this.artistId,
     this.notes,
+    this.onAsked,
   });
 
   bool get isSubmitMode => appointmentId != null;
@@ -141,7 +148,10 @@ class _DepositPaymentSheet extends StatefulWidget {
   State<_DepositPaymentSheet> createState() => _DepositPaymentSheetState();
 }
 
-class _DepositPaymentSheetState extends State<_DepositPaymentSheet> {
+class _DepositPaymentSheetState extends State<_DepositPaymentSheet>
+    with
+        ReloadOnSignIn<_DepositPaymentSheet>,
+        CloseForSomeoneElse<_DepositPaymentSheet> {
   /// A6: feedback raised while this sheet is open renders INSIDE it — a
   /// snackbar here is invisible to a screen reader and hidden by the scrim.
   (String, SnackKind)? _feedback;
@@ -238,14 +248,14 @@ class _DepositPaymentSheetState extends State<_DepositPaymentSheet> {
       _error = null;
     });
     final provider = context.read<AppointmentProvider>();
-    final bool ok;
+    final Future<bool> asking;
     if (widget.isSubmitMode) {
-      ok = await provider.submitDeposit(
+      asking = provider.submitDeposit(
         appointmentId: widget.appointmentId!,
         screenshotKey: _screenshotKey!,
       );
     } else {
-      ok = await provider.bookAppointment(
+      asking = provider.bookAppointment(
         providerId: widget.providerId!,
         serviceIds: widget.serviceIds!,
         appointmentDateTime: widget.appointmentDateTime!,
@@ -255,9 +265,11 @@ class _DepositPaymentSheetState extends State<_DepositPaymentSheet> {
         depositScreenshotUrl: _screenshotKey,
       );
     }
+    widget.onAsked?.call(asking);
+    final ok = await asking;
     if (!mounted) return;
     if (ok) {
-      Navigator.of(context).pop(true);
+      closeOwnSheet(context, true);
     } else {
       setState(() {
         _booking = false;
