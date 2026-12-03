@@ -476,8 +476,9 @@ Ce qui change :
 **La règle** : le résultat se dit à la personne qui a demandé, et à personne
 d'autre. `mounted` n'est donc pas la garde : la carte partie de la liste, la page
 quittée, la personne est toujours là. `ProAuthProvider.account` se relève avant
-l'attente, et `someoneElseSince` répond après : vrai dès que quelqu'un d'autre
-est entré — même reparti depuis. **Déconnectée sans personne après elle, elle est
+l'attente, et `someoneElseSince` répond après : vrai dès que quelqu'un est entré
+depuis — même reparti, et même si c'est elle (une nouvelle connexion est une
+nouvelle session, §12.2). **Déconnectée sans personne après elle, elle est
 celle qui regarde la connexion** : un refus se dit encore, comme avant (un accès
 qu'elle croit révoqué, un compte qu'elle croit supprimé).
 
@@ -519,18 +520,20 @@ go_router échoue. **Une seule personne suffit.**
 feuille de `context` **si elle est encore au-dessus**, et rien sinon : une
 notification ouverte par-dessus pendant l'attente n'est plus fermée non plus. La
 feuille « Numéro » d'un client regardait si elle était encore là, pas si elle
-était au-dessus : corrigée.
+était au-dessus : elle fermait la page du dessus. Elle reste maintenant dessous,
+avec le motif d'un refus.
 
 **« Mes salons » fermé à la main n'annule pas le changement**, et il finit où il
-a toujours fini : sur « Accueil » du nouveau salon, ou « Journée » pour un
-collaborateur. La feuille y va elle-même, ouverte ou fermée ; « Accueil » et
+a toujours fini : sur `/pro/dashboard` (« Accueil ») du nouveau salon, ou
+`/pro/staff` pour un collaborateur. La feuille y va elle-même, ouverte ou fermée ; « Accueil » et
 « Profil » n'ont plus rien à faire après elle. *Laisser la page en place a été
 construit d'abord, et la relecture l'a réfuté* : une page ouverte entre-temps
 lisait le salon quitté — ses magasins sont vidés, elle ne charge qu'en s'ouvrant,
 et « Photos » restait sur son squelette ; et ce qu'on y aurait saisi se serait
 enregistré dans l'autre salon. Le choix se fait dans la feuille et plus dans la
 ligne touchée : une longue liste ne garde pas les lignes hors de l'écran, et la
-feuille serait restée ouverte.
+feuille serait restée ouverte. Le même salon touché deux fois n'est demandé
+qu'une : la seconde réponse emportait la page ouverte depuis la première.
 
 **Les feuilles d'« Équipe »** lisaient le contexte de la page dans leur
 constructeur : reconstruites en partant avec elle, elles échouaient. Lu avant.
@@ -556,9 +559,12 @@ pas essayée en production. Si c'est déjà arrivé à un salon : pas cherché.
 salon** leur liste a été lue (`_loadedFor`), et **chaque enregistrement** — huit —
 est refusé pour un autre. La personne lit « Suppression impossible. »,
 « Restauration impossible. » ou « Échec de l'envoi » ; la personne suivante, qui
-touche l'« Annuler » d'une autre, rien. La photo à supprimer se lit avant la
-question : après, la liste pouvait être plus courte, et l'écran échouait sans un
-mot.
+touche l'« Annuler » d'une autre, rien.
+
+**La photo à supprimer se lit avant la question, et se retrouve après** : le geste
+tenait un numéro de ligne. Une suppression précédente qui répondait pendant la
+question décalait la liste, et **c'est la photo d'après qui partait** ; la liste
+vidée, l'écran échouait sans un mot.
 
 ### 13.5 Ce qui a été lu
 
@@ -582,7 +588,7 @@ pas contre la page du dessous (§13.3).
 
 ### 13.6 Les essais
 
-- `pro_screens_late_answers_test.dart` — 149 essais, avec les vrais magasins de
+- `pro_screens_late_answers_test.dart` — 155 essais, avec les vrais magasins de
   l'app, deux vrais comptes des doublures et une réponse retenue. **Quinze
   gestes**, chacun accepté et refusé, dans trois suites : la personne suivante est
   entrée ; la personne est ailleurs dans l'app ; elle est sortie et personne n'est
@@ -592,21 +598,22 @@ pas contre la page du dessous (§13.3).
   gardée), `pro_late_answers_test.dart` (les huit enregistrements ; ses essais
   existants lisent maintenant la liste avant d'enregistrer, et vérifient que
   l'envoi a bien été tenté).
-- **Vus rouges contre le code de `main`** (`180eac6f`), chacun lancé seul : 99. Les
+- **Vus rouges contre le code de `main`** (`180eac6f`), chacun lancé seul : 103. Les
   autres décrivent ce que `main` faisait déjà bien — la même personne entend, la
   page se ferme.
 - **Les mutations, sur le travail commis** : chaque garde, chaque condition, chaque
-  fermeture ramenée à `Navigator.pop` — **86 rouges sur 86**. Le premier passage en
+  fermeture ramenée à `Navigator.pop` — **95 rouges sur 95**. Le premier passage en
   laissait vertes : chacune a donné un essai (« Renvoyer l'invitation », une
   déconnexion qui échoue, une seconde déconnexion, « Annuler » touché sur la liste
   même) ou du code en moins.
-- **Une relecture indépendante**, chargée de la réfuter, avec ses propres essais :
-  huit trouvailles. **Trois régressions de cette PR** — un refus tu après
+- **Une relecture indépendante, en deux passes**, chargée de réfuter, avec ses
+  propres essais. La première : trois régressions de cette PR (un refus tu après
   « Déconnexion », une page restée sur son squelette après « Mes salons », une
-  longue liste qui gardait la feuille ouverte. Trois trous restants — supprimer une
-  photo, la feuille « Numéro », la coque après deux choix. Une phrase fausse : la
-  galerie remplacée par « Annuler », que le serveur refuse (§13.4). Tout est
-  corrigé sauf « Configuration », écrite au §13.7.
+  longue liste qui gardait la feuille ouverte), trois trous restants, une phrase
+  fausse (la galerie remplacée par « Annuler », que le serveur refuse). La seconde,
+  sur les corrections de la première : deux régressions de plus (« Annuler »
+  remettait la mauvaise photo, la feuille « Numéro » perdait son refus) et le salon
+  touché deux fois. Tout est corrigé, sauf ce que le §13.7 liste.
 - `flutter test` : 5 483 verts ; `flutter analyze` : 0.
 
 ### 13.7 Restes
@@ -619,10 +626,17 @@ pas contre la page du dessous (§13.3).
   le changement est refusé ou hors ligne : elle va à « Accueil » même si une autre
   page s'est ouverte par-dessus, et cette page part avec elle. Antérieur ;
   personne n'est déconnecté, rien n'est perdu côté serveur.
-- **Les formulaires quittés par « Retour » avant la réponse se taisent** : un
-  service, un employé, une réservation, le profil du salon, les heures d'un jour,
-  une invitation de l'équipe. La règle du §13.2 voudrait qu'un refus s'y dise
-  aussi. Antérieur, et une autre décision (où le dire, et avec quels mots).
+- **Des écrans quittés avant la réponse se taisent**, un refus compris : un
+  service, un employé, une réservation (créée ou traitée), le profil du salon, les
+  heures d'un jour, « Acompte », un client ajouté, une invitation de l'équipe, les
+  actions de « Journée », et « Mes salons » fermé à la main puis refusé. La règle du
+  §13.2 voudrait qu'un refus s'y dise aussi. Antérieur, et une autre décision (où
+  le dire, et avec quels mots).
+- **Un collaborateur de deux salons qui change depuis son onglet « Profil »** y
+  reste, et « Journée » garde son squelette : `/pro/staff` garde ses onglets, et la
+  journée ne charge qu'en s'ouvrant. Antérieur, lu par la relecture.
+- **« Mes salons » couverte par une autre page** pendant le changement : la page
+  part, la feuille reste ouverte sur « Accueil ». Comme avant.
 - **« Annuler » après une suppression de photo est refusé par le serveur de
   production** — connu, avec sa propre décision de sécurité
   ([upload-resave-stale-pending.md](upload-resave-stale-pending.md) §11.1).

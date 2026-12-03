@@ -1143,8 +1143,8 @@ share phones, and a person does not wait for the server
   messenger outlives the page, so `mounted` is the wrong guard both ways: it
   silences a person who only went back, and says nothing about who is signed in.
   In MyWeli Pro, read `ProAuthProvider.account` before the `await` and ask
-  `someoneElseSince` after it. *Not yet true of six forms left by « Retour »
-  mid-save, which stay silent (§13.7 there).*
+  `someoneElseSince` after it. *Not yet true everywhere: §13.7 there lists the
+  screens that stay silent once left.*
 - **A page or a sheet that closes itself uses `popOwnRoute(context)`**
   (`core/utils/pop_own_route.dart`), never `Navigator.pop`, which closes
   whatever is on top. Left by « Retour » or closed by hand, a page stays

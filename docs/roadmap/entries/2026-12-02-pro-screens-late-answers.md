@@ -9,10 +9,10 @@
     - une page ou une feuille ne ferme qu’elle-même (`popOwnRoute`) ;
     - « Supprimer mon compte » dit qu’il travaille et ne se touche pas deux fois ; « Déconnexion » reste ouverte pendant ce temps ;
     - « Mes salons » fermé à la main : le changement finit sur l’« Accueil » du nouveau salon, comme quand la feuille reste ouverte ;
-    - chaque enregistrement de « Photos » et d’« Avant / Après » refuse une liste qui n’est pas celle du salon ;
+    - chaque enregistrement de « Photos » et d’« Avant / Après » refuse une liste qui n’est pas celle du salon, et « Supprimer » vise la photo demandée, même si la liste a bougé pendant la question ;
     - « Rejoindre » pendant un changement de salon ne dit plus « impossible » à quelqu’un qui a rejoint.
   - **Tous les autres écrans Pro ont été lus** pour la même forme : la liste, et pourquoi il n’y a rien à changer, est au §13.5.
-  - **Vérifié :** 99 essais rouges contre le code de `main`, verts ici ; 86 mutations rouges sur 86 ; la suite entière verte (5 483), `flutter analyze` à 0. Pas lu sur un vrai téléphone.
-  - **Relue par un regard indépendant** chargé de la réfuter : huit trouvailles, dont trois régressions de cette PR (un refus tu après « Déconnexion », une page restée sur son squelette, une longue liste qui gardait la feuille ouverte). Toutes corrigées, sauf une plus ancienne, écrite au §13.7.
-  - **Restent** (spec §13.7) : l’app cliente a la même forme pour « Supprimer mon compte », reproduite, une autre PR ; « Configuration » refusée sous une autre page ; six formulaires quittés avant la réponse se taisent.
+  - **Vérifié :** 103 essais rouges contre le code de `main`, verts ici ; 95 mutations rouges sur 95 ; la suite entière verte (5 483), `flutter analyze` à 0. Pas lu sur un vrai téléphone.
+  - **Relue par un regard indépendant, en deux passes,** chargé de la réfuter : cinq régressions de cette PR et quatre trous plus anciens, tous corrigés. Ce qui reste est écrit.
+  - **Restent** (spec §13.7) : l’app cliente a la même forme pour « Supprimer mon compte », reproduite, une autre PR ; des écrans quittés avant la réponse se taisent, un refus compris ; un collaborateur de deux salons qui change depuis « Profil » garde une « Journée » vide.
   - Rien n’est fusionné.
