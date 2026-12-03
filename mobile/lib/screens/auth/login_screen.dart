@@ -27,6 +27,7 @@ import '../../widgets/common/inline_feedback.dart';
 import '../../widgets/common/legal_consent_text.dart';
 import '../../widgets/common/phone_number_field.dart';
 import '../../widgets/common/screen_title.dart';
+import '../../widgets/common/session_ended_notice.dart';
 
 /// Consumer sign-in — Google + Apple (flag-hidden) + email OTP, replacing the
 /// phone-OTP login (auth overhaul P3; mirrors the web flow). After ANY
@@ -39,6 +40,10 @@ import '../../widgets/common/screen_title.dart';
 /// them back there, and its opener hears whether they came back signed in
 /// (`SignInGate`). With nothing beneath it, « Fermer » goes to Accueil and
 /// success to [returnTo].
+///
+/// **Except over the pages somebody else left open** — the server ended their
+/// session under them: success closes those too, and goes to Accueil when the
+/// screen beneath was one (consumer-account-scope.md §13, decision 315).
 class LoginScreen extends StatefulWidget {
   /// Where success goes when nothing is beneath — an in-app path only
   /// (`safeReturnTo`).
@@ -126,7 +131,19 @@ class _LoginScreenState extends State<LoginScreen> {
   /// and the opener hears the answer AFTER the pop, so what it does next
   /// lands on that screen, not on this one. Nothing beneath: Accueil, or
   /// [LoginScreen.returnTo] once signed in.
+  ///
+  /// Signed in over somebody else's pages: they go WITH this screen, not after
+  /// it — theirs would be seen on the way. The opener hears on the next frame,
+  /// when they are gone: now, it would carry on from one. Not from [dispose],
+  /// once this screen has slid out: the person's own page takes taps meanwhile,
+  /// and « Confirmer », touched again, opened two confirmations.
   void _leave({required bool signedIn}) {
+    if (signedIn && SessionEndedNotice.closeSomeoneElses(context)) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _ticket?.answer(true),
+      );
+      return;
+    }
     // Flutter's own navigator: the screen also works without a router
     // above it (the layout tests build it alone).
     final navigator = Navigator.of(context);
