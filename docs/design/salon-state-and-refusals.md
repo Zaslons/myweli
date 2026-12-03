@@ -705,8 +705,10 @@ technical sentence, and a « Home » that leads back to it.
 - Title « Page introuvable », then « Cette page n'existe pas (ou plus). »
 - Client: « Découvrir des salons », to Accueil. Pro: « Retour à l'accueil », to
   the dashboard, or to the sign-in if nobody is in.
-- `EmptyState` in a `Scaffold`, given to both routers as `errorBuilder`; half a
-  day with its tests and pictures. The console can take it too.
+- An `EmptyState` in a `Scaffold`, on a route of its own that go_router's
+  `onException` opens. Not its `errorBuilder`: that only redraws the error page,
+  over which nothing can be opened (§10.8), a tapped notification included.
+  Half a day with its tests and pictures. The console can take it too.
 
 It is a screen and words nobody has signed off, so it is not built here.
 
@@ -721,6 +723,9 @@ It is a screen and words nobody has signed off, so it is not built here.
   reads and each it leaves out.
 - `booking_error_cta_test.dart` asks for the Accueil tab's own route, not for a
   string.
+- `test/widget/sign_in_from_a_missing_page_test.dart` (§10.8): the app's own
+  routes, stores and root widgets. 4 red of 5 on `main`; the fifth is the
+  control, an error page that was pushed.
 
 ### 10.7 Left
 
@@ -729,3 +734,13 @@ It is a screen and words nobody has signed off, so it is not built here.
   salons » (`deposit_payment_sheet.dart`). §6 gives cells 1 and 2 that action,
   and the website's funnel shows it. Older than this change, read in the code.
 - Not tried on a phone.
+
+### 10.8 The error page shut the sign-in too
+
+An independent review of another change found it, from that page. The server ends
+the session while she is there; « Votre session a expiré · Se connecter » shows;
+its « Se connecter » drew nothing, and no sign-in could open any more, nor any
+tapped notification, until the app restarted. After a `go` to a page that does
+not exist, go_router draws its error page alone: what is pushed over it is never
+on the screen. Fixed in `openSignIn`, for whatever page it is asked from:
+[consumer-signin-push.md](consumer-signin-push.md) §2.1.
