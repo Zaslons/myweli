@@ -461,12 +461,29 @@ Arrive chez les gens avec la prochaine version de l'app cliente.
 Dans MyWeli Pro, sortir d'un compte remplace toutes les pages. Ici, la session
 refusée par le serveur **laisse la page en place** : la connexion s'ouvre par-dessus
 et y revient ([consumer-signin-push.md](consumer-signin-push.md) §2.7), pour la
-personne qui se connecte, qui n'est pas forcément la même. Sur ces pages,
-**`mounted` est vrai pour la personne suivante** : il ne garde ni d'elle, ni de la
-page du dessous.
+personne qui se connecte. Deux conséquences :
 
-Il faut pour cela une requête encore en route pendant toute une connexion. C'est
-rare ; ce que la personne suivante recevait alors ne l'était pas (une page fermée,
+- **`mounted` est vrai pour la personne suivante** : il ne garde ni d'elle, ni de la
+  page du dessous ;
+- **le cas ordinaire est la même personne qui revient**, et ce qu'elle avait demandé
+  avant est toujours à elle. La règle de MyWeli Pro (une nouvelle connexion est une
+  nouvelle session, donc quelqu'un d'autre) est fausse ici : *elle a été construite
+  d'abord, et la relecture l'a réfutée* — une réservation acceptée pendant qu'Awa se
+  reconnectait n'était dite à personne, et son bouton en faisait une seconde.
+
+`AuthProvider` a donc deux numéros :
+
+| | Bouge quand | Sert à |
+|---|---|---|
+| `person` | **quelqu'un d'autre** se connecte que la dernière personne connectée | `someoneElseSince(asked)` : ce qu'un écran dit et fait d'une réponse |
+| `account` | la session change : une sortie, une entrée, la même personne de retour | ce qui montre « occupé », et ce que les magasins tiennent |
+
+Relevé avant l'attente, comparé après. **Sortie sans personne après elle, elle est
+celle qui regarde** : elle apprend encore un refus. Quelqu'un d'autre venu puis
+reparti compte.
+
+Ce que la personne suivante recevait demande une requête encore en route pendant
+toute une connexion : rare. Ce qu'elle recevait alors ne l'était pas (une page fermée,
 la capture du paiement d'une autre, ses coordonnées).
 
 ### 12.1 « Supprimer mon compte »
@@ -487,17 +504,15 @@ Awa confirme, le serveur tarde, aucun signe d'attente ; elle touche
 
 Ce qui change :
 
-- `AuthProvider` a un **numéro de compte** (`account`), qui bouge à chaque
-  changement de qui est là, et `someoneElseSince` — la règle de MyWeli Pro, mot
-  pour mot : vrai dès que quelqu'un est entré depuis, même reparti. `updateUser`,
-  la photo et le changement d'adresse le comparent aussi, à la place de l'id : la
-  même personne entrée de nouveau est une autre session ;
 - `deleteAccount()` rend `null` quand quelqu'un d'autre est entré : ni sortie, ni
   navigation, ni message. Sinon, ce qu'il en est (`AccountDeletion`) : le motif d'un
   refus, ou rien ; et si c'est la suppression qui l'a fait sortir. **Le résultat se
   dit à la personne où qu'elle soit** : ailleurs dans l'app, ou sortie sans personne
   après elle. « Accueil » (décision 208) seulement si la suppression l'a fait
   sortir : sortie d'elle-même, elle est déjà où elle est allée depuis ;
+- **reconnectée avant la réponse** : le compte parti, la session qu'elle vient
+  d'ouvrir est partie avec ; elle est déconnectée, même si le stockage du téléphone
+  refuse, et l'apprend. Refusée, elle reste ;
 - **une « Déconnexion » demandée entre-temps finit d'abord**, et une seule à la
   fois : personne n'entre avant, et le dernier mot est celui du compte, pas celui de
   la sortie ;
@@ -511,7 +526,8 @@ Ce qui change :
   suivante est libre tout de suite, et la fin en retard d'Awa ne libère pas la
   sienne ;
 - **la question elle-même** survit à son compte : « SUPPRIMER » tapé par Awa et
-  confirmé par Binta ne demande plus rien.
+  confirmé par Binta ne demande plus rien. « Annuler le rendez-vous ? » et « Reporter »
+  de même.
 
 ### 12.2 Ce qui se dit sur le message de l'app
 
@@ -523,14 +539,14 @@ Le `ScaffoldMessenger` est celui de l'app entière : la page partie, il parle en
 | Le cœur — la page du salon, une carte, une ligne | « Ajouté aux favoris », **avec un « Annuler » qui aurait touché à ses favoris à elle** |
 | Le cœur d'une personne non connectée, posé après sa connexion | « Une erreur est survenue », **alors que le salon avait été ajouté** |
 
-La règle est celle du §13.2 de pro-account-scope.md : le résultat se dit à la
-personne qui a demandé, où qu'elle soit, et à personne d'autre. `AuthProvider.account`
-se relève avant l'attente, `someoneElseSince` répond après. « Annuler » n'est offert
-que tant que le compte est là.
+« Annuler » n'est offert qu'au compte qui a touché, et **se vérifie encore au moment
+où on le touche** : la barre peut rester à l'écran (§12.8).
 
 Les trois cœurs étaient trois copies ; ils appellent maintenant `tapHeart`
-(`heart_after_sign_in.dart`). `FavoritesProvider.addIfMissing` rend ce que le serveur
-a répondu, et plus « échec » dès que le compte a changé.
+(`heart_after_sign_in.dart`), qui dit **ce qui a été fait** : un cœur dessiné vide avant
+que les favoris soient lus, sur un salon qui en était un, le retirait en disant
+« Ajouté aux favoris ». `FavoritesProvider.addIfMissing` rend ce que le serveur a
+répondu, et plus « échec » dès que le compte a changé.
 
 ### 12.3 Les pages et les feuilles
 
@@ -542,23 +558,32 @@ a répondu, et plus « échec » dès que le compte a changé.
 | Un rendez-vous — « Reporter » | « Rendez-vous reporté » |
 | Un rendez-vous — **« Voir ma capture »** | **la capture du paiement d'une autre**, en grand |
 | « Confirmer » une réservation | emmenée sur « Rendez-vous », et le message de confirmation préparé **avec son numéro** |
-| « Donner mon avis », « Envoyer l'acompte » | « Merci pour votre avis », « Acompte envoyé » — et la feuille d'une autre, avec son texte ou son paiement, restait ouverte après un refus |
+| « Donner mon avis », l'acompte | « Merci pour votre avis », « Acompte envoyé » |
 | « Modifier le profil », la photo | « Erreur lors de la mise à jour », la photo d'une autre qui monte sur la sienne |
 | « Préférences » | « Impossible d'enregistrer » |
 
-Rien de tout cela ne lui arrive plus, et les deux feuilles s'en vont sans un mot.
+**Une feuille s'en va quand quelqu'un d'autre se connecte par-dessus elle**, qu'une
+requête soit en route ou non (`CloseForSomeoneElse`) : ce qu'Awa a écrit, la capture
+qu'elle vient de joindre ne sont pas à lire, ni à envoyer, par Binta. Awa de retour la
+retrouve, avec ce qu'elle a écrit.
 
 **Une seule personne suffit** :
 
 - **`Navigator.pop` ferme ce qui est au-dessus, pas la page qui l'appelle.**
   « Annuler » un rendez-vous, « Modifier le profil », « Changer d'adresse e-mail »,
   « Donner mon avis » et l'acompte fermaient la page ouverte entre-temps, ou celle du
-  dessous pendant que la leur glissait dehors (≈ 300 ms). `popOwnRoute` partout ;
+  dessous pendant que la leur glissait dehors (≈ 300 ms). Une page utilise
+  `popOwnRoute` ; une feuille, `closeOwnSheet`, qui la retire **aussi de sous une autre
+  page** : `popOwnRoute` l'y laissait, et on la retrouvait en train de tourner pour
+  toujours ;
+- **un rendez-vous annulé pendant qu'une autre page le recouvre** est annulé quand on y
+  revient : son « Annuler le rendez-vous » y était encore ;
 - **« Voir ma capture » s'ouvrait par-dessus une autre page.** Elle ne s'ouvre plus
-  que sur la sienne ;
-- **« Modifier le profil », la session refusée pendant l'enregistrement** : la barre
-  « Votre session a expiré. Reconnectez-vous. », avec son « Se connecter », était
-  remplacée aussitôt par « Erreur lors de la mise à jour ». Elle reste.
+  que sur la sienne, et l'offre des notifications après une réservation non plus ;
+- **« Modifier le profil », la session terminée pendant l'enregistrement** (entendue par
+  une autre requête) : la barre « Votre session a expiré. Reconnectez-vous. », avec son
+  « Se connecter », était remplacée aussitôt par « Erreur lors de la mise à jour ». Elle
+  reste.
 
 Dans `AuthProvider`, la fin d'une requête de la personne précédente ne touche plus
 `isLoading`, `isUploadingAvatar` ni la progression : elle rendait son bouton à la
@@ -566,29 +591,55 @@ personne suivante au milieu de sa propre requête.
 
 ### 12.4 « Confirmer » : une réservation, pas deux
 
-**Trouvé en lisant la même ligne, et une seule personne suffit.** La réservation
-faite, l'app enregistre le téléphone pour ses notifications (là où elles sont
-permises) avant d'aller sur « Rendez-vous » : un aller-retour avec le serveur, sans
-limite de temps. Le bouton était déjà rendu. Un second toucher envoyait **une seconde
-réservation, sous une nouvelle clé d'envoi** — la première était réglée, donc la
-protection de [write-idempotency.md](write-idempotency.md) ne la voyait pas. Avec un
-acompte, la feuille de paiement se rouvrait.
+**Trouvé en lisant les mêmes lignes, et une seule personne suffit.** Une réservation
+faite règle sa clé d'envoi ([write-idempotency.md](write-idempotency.md)) : toute
+réservation demandée ensuite est une autre, que rien n'arrête. Trois chemins y menaient :
+
+- **le bouton était rendu dès la réponse**, pendant que l'app enregistrait le téléphone
+  pour ses notifications (là où elles sont permises) : un aller-retour avec le serveur,
+  sans limite de temps, avant d'aller sur « Rendez-vous ». Un second toucher, une
+  seconde réservation ;
+- **la feuille de l'acompte fermée à la main** pendant la requête : la réservation se
+  faisait en silence, et « Payer l'acompte » était libre ;
+- **la page quittée avant la réponse** : en silence aussi, et l'on recommençait.
+
+Et l'inverse, avec l'acompte : **refusée parce que sa session finissait**, le motif
+s'écrivait dans la feuille, la connexion s'ouvrait aussitôt par-dessus, et « Fermer »
+fermait le tout. Elle avait payé le salon, et croyait avoir réservé.
 
 Le serveur refuse la seconde si personne d'autre n'est libre à cette heure
 (`slot_unavailable`) ; avec « Sans préférence » et un autre employé libre, il
 l'accepte. *Lu dans `booking_service.dart`, pas essayé en production ; si c'est déjà
 arrivé à quelqu'un : pas cherché.*
 
-Le bouton reste occupé jusqu'à ce que la page parte (`_leaveBooked`), et revient
-après un refus.
+Maintenant :
+
+- le bouton reste occupé **jusqu'à ce que la page parte**, et revient après un refus ;
+- l'enregistrement du téléphone part sans être attendu
+  (`PushRegistration._registerMeanwhile`) : un serveur qui ne répond pas ne retient
+  personne ;
+- la feuille fermée à la main laisse la réservation à la page, qui l'attend ;
+- **ce qu'il en est se dit où que soit la personne**, acceptée ou refusée : les phrases
+  nomment la réservation, elles se lisent sur une autre page. Refusée à quelqu'un qui
+  n'est plus connecté, la barre garde « Se connecter » : elle prend la place de celle qui
+  disait la session finie ;
+- la connexion ouverte par-dessus, parce que la session vient de finir, n'est pas
+  retirée : la page attend qu'elle se ferme (`SignInGate.whenClosed`) ;
+- **la note écrite par Awa s'en va quand quelqu'un d'autre se connecte par-dessus** :
+  elle serait partie au salon avec la réservation de Binta. Le bouton de Binta est libre
+  tout de suite, et la réponse en retard d'Awa ne libère pas le sien.
 
 ### 12.5 « Mes données »
 
 L'export se fait de deux lectures (les rendez-vous, les favoris), puis du compte
 relevé au départ. La personne suivante connectée par-dessus la page, la lecture en
 retard finissait le fichier de la première : **son nom, son e-mail et son numéro, avec
-les rendez-vous de l'autre**, à l'écran et sous « Copier ». Le compte se compare
-maintenant avant de faire le fichier ; la page relit d'elle-même pour qui est là.
+les rendez-vous de l'autre**, à l'écran et sous « Copier ». La session se compare
+maintenant avant de faire le fichier. Quelqu'un est là : la page relit d'elle-même.
+Personne : elle dit ce qu'elle dit ouverte sans compte, avec « Réessayer ».
+
+**Et le fichier déjà à l'écran** restait pendant que la page relisait pour la personne
+suivante, « Copier » compris, pour de bon si sa lecture échouait. Il s'en va d'abord.
 
 ### 12.6 Ce qui a été lu
 
@@ -601,7 +652,6 @@ Tous les écrans de `screens/` hors `provider/` et `admin/`, et les widgets que
 | La connexion (Google, Apple, e-mail, le numéro) | « Fermer » et le retour attendent la fin de la requête ; elle ferme sa propre page (`_leave`) et répond à qui l'a ouverte |
 | La confirmation sans compte, le cœur, « Signaler », « Modifier le profil » d'une personne non connectée | l'attente est une personne, pas le serveur, et la porte (`SignInGate`) n'ouvre rien par-dessus |
 | `SessionEndedNotice` | ne ferme que des écrans du compte, un par un, en relisant la page du dessus |
-| « Changer d'adresse e-mail » (le code, le refus) | compare déjà le compte ; seule sa fermeture a changé |
 | « Actu » — « lu », « Tout marquer comme lu » | `mounted`, et seulement si la page est au-dessus ; sortie du compte, la liste s'en va |
 | « Préférences » — « Activer les notifications » | la réponse est celle du téléphone, pas du compte |
 | « Rendez-vous », l'Accueil, les salons, « Les avis » (la lecture), les créneaux | des lectures : elles n'écrivent que leur propre page |
@@ -615,32 +665,69 @@ Tous les écrans de `screens/` hors `provider/` et `admin/`, et les widgets que
 ### 12.7 Les essais
 
 - `client_screens_late_answers_test.dart` — les vrais magasins de l'app, deux vrais
-  comptes des doublures et une réponse retenue. Chaque geste, accepté et refusé, dans
-  quatre suites : la personne est sortie et la suivante est entrée ; la suivante est
-  entrée par-dessus la page ; la personne est sortie et personne n'est entré ; elle est
-  ailleurs dans l'app. Puis la ligne qui travaille, les deux sorties ensemble, les pages
-  et les feuilles qui se ferment, « Confirmer », « Mes données ».
+  comptes des doublures et une réponse retenue. Chaque geste, accepté et refusé : la
+  personne est sortie et la suivante est entrée ; la suivante est entrée par-dessus la
+  page ; **la même s'est reconnectée par-dessus la page** ; la personne est sortie et
+  personne n'est entré ; elle est ailleurs dans l'app. Puis la ligne qui travaille, les
+  deux sorties ensemble, les pages et les feuilles qui se ferment, « Confirmer »,
+  « Mes données ».
 - `session_sign_out_test.dart` (la session gardée, et ce que le service retient),
-  `account_scope_test.dart` et `account_delete_test.dart` (ce que `deleteAccount` rend :
-  leurs essais lisaient un oui ou un non, et un motif dans `error`),
-  `sign_out_busy_test.dart` (deux sorties n'en font qu'une).
-- **Vus rouges contre le code de `main`** (`188242c5`) : @RED@, chacun lu pour sa
-  raison. Les autres décrivent ce que `main` faisait déjà bien — la même personne
-  entend, la page se ferme.
-- **Les mutations, sur le travail commis** : @MUT@
-- @REVIEW@
-- @SUITE@
+  `account_scope_test.dart` (`someoneElseSince`, cas par cas) et
+  `account_delete_test.dart` (ce que `deleteAccount` rend : leurs essais lisaient un oui
+  ou un non, et un motif dans `error`), `auth_provider_email_change_test.dart`,
+  `push_offer_test.dart` (l'enregistrement qui ne répond jamais), `sign_out_busy_test.dart`
+  (deux sorties n'en font qu'une).
+- **Vus rouges contre le code de `main`** (`188242c5`) : 104, chacun lu pour sa raison.
+  Un seul ne décrit pas un défaut de `main` (comment le téléphone oublie la session
+  rouverte avant une suppression). Les autres essais décrivent ce que `main` faisait déjà
+  bien — la même personne entend, la page se ferme.
+- **Les mutations, sur le travail commis** : chaque garde, chaque condition, chaque
+  fermeture ramenée à `Navigator.pop` — **127 rouges sur 127**. Les passages précédents
+  en avaient laissé dix-huit vertes : chacune a donné un essai (la question fermée sans
+  réponse, deux suppressions à la fois, les boutons de la connexion pendant un
+  enregistrement en route…) ou du code en moins. Une n'avait été rouge que parce que
+  l'essai lui-même était cassé : le lanceur refuse maintenant de partir si le travail
+  commis n'est pas vert.
+- **Une relecture indépendante, en deux passes**, chargée de réfuter, avec ses propres
+  essais.
+  - La première : deux régressions de cette PR (la même personne de retour prise pour une
+    autre — d'où `person`, §12.0 —, et « Changer d'adresse e-mail » qui disait avoir
+    échoué), une feuille recouverte qui tournait pour toujours, les deux autres chemins
+    vers une seconde réservation, l'« Annuler » d'un cœur touché par quelqu'un d'autre.
+  - La seconde, sur ces corrections : le fichier de « Mes données » et la note de
+    « Confirmer » laissés à la personne suivante, l'acompte refusé jamais dit, les
+    questions répondues par une autre.
+  - Tout est corrigé, sauf ce que le §12.8 liste.
+- `flutter test` : 5 552 verts, 115 sautés (les photos, Linux seulement) ; `flutter analyze` : 0.
 
 ### 12.8 Restes
 
 - **Des pages quittées avant la réponse se taisent**, un refus compris : annuler ou
-  reporter un rendez-vous, une réservation, un avis et un acompte dont la feuille a été
-  fermée à la main, « Modifier le profil ». La règle du §12.2 voudrait qu'un refus s'y
+  reporter un rendez-vous, un avis, l'acompte d'un rendez-vous déjà pris (leur feuille
+  fermée à la main), « Modifier le profil ». La règle du §12.0 voudrait qu'un refus s'y
   dise aussi ; c'est la décision déjà notée pour MyWeli Pro (où le dire, et avec quels
   mots — « Une erreur est survenue. » sur une autre page semble parler d'elle).
-- **Une feuille ouverte sans requête en route survit à son compte** : la session
-  refusée pendant qu'Awa écrit son avis, Binta connectée par-dessus retrouve la feuille
-  et le texte d'Awa. Antérieur (A3), et la même personne qui revient est le cas
-  ordinaire : c'est pour elle que la feuille reste.
+- **Ce qu'une page montre déjà, quand quelqu'un d'autre se connecte par-dessus** : « Voir
+  ma capture » ouverte en grand y est encore à son retour, et un rendez-vous d'Awa laisse
+  une page « introuvable » à Binta. Les pages corrigées ici l'ont été une par une ; la
+  correction d'ensemble serait d'aller à l'Accueil quand la personne qui se connecte n'est
+  pas celle dont la session a fini. Elle change ce que la décision 213 a validé (la
+  connexion revient à l'écran) : **au propriétaire**.
+- **La clé d'envoi d'une réservation est neuve après une reconnexion**, même de la même
+  personne : une réponse perdue sur le réseau, la session finie entre-temps, et
+  « Confirmer » de nouveau ne se reconnaissent pas. Trois choses à la fois ; les clés
+  différentes sont prouvées, deux réservations non.
+- **L'image qu'on choisissait pour une feuille** reste ouverte, seule, quand la feuille
+  s'en va d'en dessous ; ce qu'on y choisit ne va nulle part.
+- **« Changer d'adresse e-mail » recouverte par une autre page** au moment où elle
+  réussit : c'est dit, mais en y revenant on retrouve le code déjà utilisé.
+- **Une barre avec une action ne s'en va plus toute seule, dans les deux apps**
+  (« Annuler », « Se connecter ») : depuis une version récente de Flutter, une action la
+  fait rester jusqu'à ce qu'on la touche, et `AppSnackBar` ne dit pas le contraire. Les
+  3 s et 10 s de SYSTEM.md §15 ne sont plus vrais. Lu dans le code de Flutter et vu dans
+  un essai par la relecture ; une PR à part.
+- **« Signaler » ou un cœur refusé parce qu'une autre requête a vu la session finir** :
+  leur échec remplace « Votre session a expiré · Se connecter ». Y retoucher ouvre la
+  connexion.
 - **Non vérifié** : sur un vrai téléphone. Rien n'arrive chez les gens avant la
   prochaine version de l'app cliente.

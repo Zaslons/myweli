@@ -1143,18 +1143,23 @@ share phones, and a person does not wait for the server
 - **What it came to is said to the person who asked, and to nobody else.** The
   messenger outlives the page, so `mounted` is the wrong guard both ways: it
   silences a person who only went back, and says nothing about who is signed in.
-  Read `account` before the `await` and ask `someoneElseSince` after it —
-  `ProAuthProvider`'s in MyWeli Pro, `AuthProvider`'s in the client app. *Not yet
-  true everywhere: §13.7 and §12.8 there list the screens that stay silent once
-  left.*
+  Read the number before the `await` and ask `someoneElseSince` after it:
+  `ProAuthProvider.account` in MyWeli Pro, `AuthProvider.person` in the client
+  app. *Not yet true everywhere: §13.7 and §12.8 there list the screens that stay
+  silent once left.*
 - **In the client app a page outlives its account**: a session the server ended
-  leaves the page in place, and the next person signs in over it. `mounted` is
-  then true for THEM, so every page that acts on an answer asks, whether or not
-  it speaks on the messenger — what it opens (a picture, a sheet) included.
+  leaves the page in place, and the sign-in opens over it. `mounted` is then true
+  for the next person, so every page that acts on an answer asks, whether or not
+  it speaks on the messenger — what it opens (a picture, a sheet) included. **And
+  the ordinary case is the same person coming back**: what she asked before is
+  still hers.
 - **A page or a sheet that closes itself uses `popOwnRoute(context)`**
   (`core/utils/pop_own_route.dart`), never `Navigator.pop`, which closes
   whatever is on top. Left by « Retour » or closed by hand, a page stays
   `mounted` while it slides out — and closed the one under it.
+  In the client app a sheet uses `closeOwnSheet(context)`, which also takes it out
+  from under a page opened since, and one that holds what a person wrote or paid
+  mixes in `CloseForSomeoneElse`: it goes when someone else signs in over it.
 - **A button that asked stays busy until what it asked for is over — the page
   gone, not the first answer in.** « Confirmer » was given back while the phone
   registered for its notifications, and a second tap was a second booking
