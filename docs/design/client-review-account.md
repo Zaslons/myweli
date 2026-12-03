@@ -400,9 +400,11 @@ The packets' tests hold their labels to the app's code and weigh them (B3 §9), 
   correction is in this build's PR; nothing to do in production, where the code is set.
 - **Production shows one public salon today: « test », in Adjamé** (read 2026-12-03 on `api.myweli.com/providers`). A reviewer
   would book there. It is the open question of decisions 161 and 164, not this spec's.
-- **A banned person can come back.** « Bannir » ends the sessions, but a token already given works for up to 15 minutes, and
-  `DELETE /me` does not look at the ban. Someone quick enough deletes the banned account and signs up again with the same
-  address. It concerns every client, so it is its own small fix, not this one's. *Read in the code, not run.*
+- **A banned person can come back with the same address.** « Bannir » ends the sessions, but a token already given works for up
+  to 15 minutes, and `DELETE /me` does not look at the ban (`principal.dart`, `UserErasureService.eraseUser`). Someone quick
+  enough deletes the banned account and signs up again. It concerns every client. Not urgent: signing up is open, so they can
+  already come back with another address, and refusing a deletion touches the right to be erased. No fix is proposed here.
+  *Read in the code, not run.*
 
 ## 13. Not verified
 
