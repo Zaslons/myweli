@@ -130,11 +130,6 @@ class SignInTicket {
 /// Router, where `GoRouter.of(context)` finds nothing.
 ///
 /// A second call while one is open is ignored and answers `false`.
-///
-/// **On go_router's error page it takes that page's place**, with nothing
-/// beneath: « Fermer » and success lead to Accueil. After a `go` to a page that
-/// does not exist, go_router draws its error page alone, and whatever is pushed
-/// over it is never on the screen.
 Future<bool> openSignIn(
   GoRouter router, {
   SignInReason reason = SignInReason.none,
@@ -148,17 +143,13 @@ Future<bool> openSignIn(
     queryParameters: {if (reason != SignInReason.none) 'reason': reason.name},
   ).toString();
   try {
-    if (router.routerDelegate.currentConfiguration.isError) {
-      router.go(location);
-    } else {
-      // Not awaited: the answer comes from the screen (see [SignInGate]).
-      unawaited(
-        router.push<Object?>(location).catchError((Object _) {
-          if (!answer.isCompleted) answer.complete(false);
-          return null;
-        }),
-      );
-    }
+    // Not awaited: the answer comes from the screen (see [SignInGate]).
+    unawaited(
+      router.push<Object?>(location).catchError((Object _) {
+        if (!answer.isCompleted) answer.complete(false);
+        return null;
+      }),
+    );
     unawaited(_answerIfNeverShown(router, answer));
     return await answer.future;
   } finally {
