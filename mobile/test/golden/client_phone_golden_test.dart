@@ -216,6 +216,8 @@ void main() {
         if (pressed) {
           await tester.tap(find.text('Confirmer la réservation'));
           await tester.pump();
+          // The account read again, then the button’s text back from busy.
+          await tester.pump(const Duration(milliseconds: 500));
           await tester.pump(const Duration(milliseconds: 500));
         }
         await expectLater(
