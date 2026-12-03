@@ -3,8 +3,13 @@
     - un bloc « Téléphone » avec « Appeler » et « WhatsApp », pour un client de l’app comme pour un client de passage, et la ligne « Donné par le client, non vérifié » quand rien ne l’a prouvé ;
     - la page lit le seul rendez-vous, plus toute la liste du salon. Ouverte depuis la liste ou « Ma journée », elle s’affiche tout de suite, et le numéro arrive ensuite ;
     - quand la lecture échoue, elle le dit, avec « Réessayer ». Elle inventait un rendez-vous, « Client », « En attente », avec « Accepter » et « Rejeter ».
-  - **MyWeli, « Confirmer » :** la cliente voit le numéro que le salon aura, avec « Modifier ». Sans numéro, la page en demande un, et « Confirmer » comme « Payer l’acompte » répondent par cette demande au lieu de réserver.
+  - **MyWeli, « Confirmer » :** la cliente voit le numéro que le salon aura, avec « Modifier ». Sans numéro, la page en demande un, et « Confirmer » comme « Payer l’acompte » répondent par cette demande au lieu de réserver. La page relit le compte à l’ouverture : un numéro changé sur le site y est.
   - **Le site :** la relecture de la liste, gardée le temps de la mise en production du serveur, est retirée.
-  - **Corrigé au passage :** ouvrir un rendez-vous depuis « En attente » remplissait cet onglet de tous les rendez-vous ; le « WhatsApp » de la fiche client ne disait rien quand rien ne s’ouvrait.
+  - **Corrigé au passage, dans MyWeli Pro :**
+    - ouvrir un rendez-vous depuis « En attente » remplissait cet onglet de tous les rendez-vous ;
+    - un rendez-vous accepté ou refusé restait dans « En attente » jusqu’à la prochaine lecture ;
+    - créer un rendez-vous retournait la liste, le plus ancien en premier ;
+    - le « WhatsApp » de la fiche client ne disait rien quand rien ne s’ouvrait.
+  - **Une relecture indépendante** a trouvé sept défauts avant la PR, dont un plantage sur la capture d’un acompte. Tous corrigés (spec §17.5).
   - **Trouvé, pas corrigé ici :** sur cette page, un « Accepter » refusé par le serveur ne dit rien.
   - **Pas vu sur un vrai téléphone :** l’appel, WhatsApp, VoiceOver et TalkBack attendent les prochaines versions.

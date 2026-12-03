@@ -499,34 +499,35 @@ void main() {
       });
 
       test('moved to another time: it moves in the list', () async {
+        // The server's order: the latest first.
         final p = await loadedList([
-          appt(id: 'a1'),
-          appt(id: 'a2', time: '11:00'),
           appt(id: 'a3', time: '12:00'),
+          appt(id: 'a2', time: '11:00'),
+          appt(id: 'a1'),
         ]);
         p.bookingRead(appt(id: 'a1', time: '11:30'));
-        expect(p.appointments.map((a) => a.id), ['a2', 'a1', 'a3']);
-        p.bookingRead(appt(id: 'a1', time: '13:00'));
-        expect(p.appointments.map((a) => a.id), ['a2', 'a3', 'a1']);
+        expect(p.appointments.map((a) => a.id), ['a3', 'a1', 'a2']);
+        p.bookingRead(appt(id: 'a1', time: '09:00'));
+        expect(p.appointments.map((a) => a.id), ['a3', 'a2', 'a1']);
       });
 
       test('made after the list loaded (its notification): it joins the list, '
           'and only where the list would have had it', () async {
         final p = await loadedList([
-          appt(id: 'a1'),
           appt(id: 'a2', time: '12:00'),
+          appt(id: 'a1'),
         ], status: AppointmentStatus.pending);
         p.bookingRead(
           appt(id: 'new', time: '11:00').copyWith(clientContact: contact),
         );
-        expect(p.appointments.map((a) => a.id), ['a1', 'new', 'a2']);
+        expect(p.appointments.map((a) => a.id), ['a2', 'new', 'a1']);
         expect(p.appointments[1].clientContact, isNull);
         p.bookingRead(appt(id: 'done', status: 'confirmed'));
-        expect(p.appointments.map((a) => a.id), ['a1', 'new', 'a2']);
+        expect(p.appointments.map((a) => a.id), ['a2', 'new', 'a1']);
         p.bookingRead(appt(id: 'a1', status: 'cancelled'));
         expect(p.appointments.map((a) => a.id), [
-          'new',
           'a2',
+          'new',
         ], reason: 'answered elsewhere since');
       });
 

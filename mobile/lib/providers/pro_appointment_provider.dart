@@ -323,8 +323,7 @@ class ProAppointmentProvider extends ChangeNotifier
         _manualBookingKey.settle();
         final created = response.data!;
         if (_belongsToLoadedList(created)) {
-          _appointments = [..._appointments, created]
-            ..sort((a, b) => a.appointmentDate.compareTo(b.appointmentDate));
+          _appointments = _withRow(_appointments, created);
         }
         _error = null;
         _errorCode = null;
@@ -391,20 +390,22 @@ class ProAppointmentProvider extends ChangeNotifier
     final i = rows.indexWhere((a) => a.id == read.id);
     final was = i == -1 ? null : rows.removeAt(i);
     if (_belongsToLoadedList(read)) {
-      final later = rows.indexWhere(
-        (a) => a.appointmentDate.isAfter(read.appointmentDate),
-      );
-      rows.insert(
-        was != null && was.appointmentDate == read.appointmentDate
-            ? i
-            : later == -1
-            ? rows.length
-            : later,
-        read.copyWith(clearClientContact: true),
-      );
+      final row = read.copyWith(clearClientContact: true);
+      _appointments = was?.appointmentDate == row.appointmentDate
+          ? (rows..insert(i, row))
+          : _withRow(rows, row);
+    } else {
+      _appointments = rows;
     }
-    _appointments = rows;
     notifyListeners();
+  }
+
+  /// [rows] and [row], in the order the server answers them: the latest first.
+  static List<Appointment> _withRow(List<Appointment> rows, Appointment row) {
+    final before = rows.indexWhere(
+      (a) => a.appointmentDate.isBefore(row.appointmentDate),
+    );
+    return [...rows]..insert(before == -1 ? rows.length : before, row);
   }
 
   /// « Détails » was told there is no such booking for this person: its row was

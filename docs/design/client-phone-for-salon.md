@@ -565,7 +565,8 @@ On the owner's « Merge, then the apps ». Branch `feat/apps-client-phone`, from
   read that fails leaves what the phone has.
 - **The list under the page learns what the page read.** The whole-list read did that by the way. The booking takes its row's
   place, joins the list when it was made since (a notification), or leaves it; « introuvable » removes its row. The client's
-  number is left out: it stays in no store of the app.
+  number is left out: it stays in no store of the app. A booking the salon creates now joins the same way, in the server's
+  order, the latest first: it used to turn the whole list over until the next load.
 - **A number outside +225** is shown as it is stored, not grouped: the rule of every number in the apps.
 
 ### 17.3 Checked
