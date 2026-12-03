@@ -51,8 +51,8 @@ mixin ReloadOnSignIn<T extends StatefulWidget> on State<T> {
 /// sign-in opens over both: hers again, it is still there; another's, it goes
 /// as they sign in (docs/design/consumer-account-scope.md §12.3).
 ///
-/// They land on Accueil rather than on it (§13) — unless they signed in from a
-/// page opened since, over this one: « Retour » would lead back here.
+/// The page under it goes too, but only once the sign-in ends (§13): a new
+/// account gives its number first, signed in already.
 mixin CloseForSomeoneElse<T extends StatefulWidget> on ReloadOnSignIn<T> {
   int? _openedBy;
 

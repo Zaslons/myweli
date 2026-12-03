@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:myweli/core/access/account_scope.dart';
 import 'package:myweli/core/auth/open_sign_in.dart';
+import 'package:myweli/core/constants/failure_messages.dart';
 import 'package:myweli/core/di/dependency_injection.dart';
 import 'package:myweli/core/push/push_message_handler.dart';
 import 'package:myweli/core/push/push_registration.dart';
@@ -43,8 +44,8 @@ import 'package:myweli/services/mock/mock_review_service.dart';
 import 'package:myweli/widgets/booking/slot_picker.dart';
 import 'package:myweli/widgets/common/account_loader.dart';
 import 'package:myweli/widgets/common/app_button.dart';
+import 'package:myweli/widgets/common/app_snack_bar.dart';
 import 'package:myweli/widgets/common/session_ended_notice.dart';
-import 'package:myweli/widgets/review/submit_review_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/pump_app.dart';
@@ -290,9 +291,12 @@ void main() {
 
   /// « Confirmer » on the booking hub, as a guest.
   Future<void> confirmTheBooking(WidgetTester tester) async {
-    // The bar that says the session ended is over the button: swiped away.
-    await tester.drag(find.byType(SnackBar), const Offset(0, 300));
-    await settle(tester);
+    // The bar that says the session ended is over the button while it lasts:
+    // swiped away.
+    if (find.byType(SnackBar).evaluate().isNotEmpty) {
+      await tester.drag(find.byType(SnackBar), const Offset(0, 300));
+      await settle(tester);
+    }
     await tester.tap(find.text('Confirmer'));
     await settle(tester);
     expect(find.byType(LoginScreen), findsOneWidget, reason: 'the scenario');
@@ -462,7 +466,7 @@ void main() {
 
   testWidgets('…a booking chosen since too: « Confirmer » opens the '
       'confirmation (decision 204)', (tester) async {
-    await awaOn(tester, const []);
+    await awaOn(tester, ['/bookings']);
     await theSessionEnds(tester);
     unawaited(router.push('/booking?providerId=provider1&serviceIds=service1'));
     await settle(tester);
@@ -475,33 +479,146 @@ void main() {
     expect(stack(), ['/home', '/booking', '/booking/confirm']);
   });
 
-  // Why the guards of §12 stay: such a page can have hers under it.
-  testWidgets('…and « Retour » from it does not lead to what Awa was writing', (
-    tester,
-  ) async {
-    await awaOn(tester, ['/appointment/$_visit']);
-    await tester.tap(find.widgetWithText(AppButton, 'Donner mon avis'));
-    await settle(tester);
-    await tester.enterText(find.byType(TextField).last, 'Le mot d’Awa');
-    // A notification, tapped while she writes.
-    unawaited(router.push('/bookings'));
-    await settle(tester);
+  // Her pages can be under the one the next person opened since: a
+  // notification covers what she was doing, then her session ends. Whoever
+  // signs in from THEIR page keeps it, and « Retour » leads to Accueil.
+  group('…and nothing of hers is left under it', () {
+    /// Her session ends on a « Rendez-vous » that covers what she was doing;
+    /// Binta opens a salon, and signs in from its heart.
+    Future<void> bintaFromHerOwnPage(WidgetTester tester) async {
+      unawaited(router.push('/bookings')); // the notification
+      await settle(tester);
+      await theSessionEnds(tester);
+      unawaited(router.push('/provider/provider2'));
+      await settle(tester);
+      final theirs = tester.state(find.byType(ProviderDetailScreen));
+      await tester.tap(find.byTooltip('Ajouter aux favoris'));
+      await settle(tester);
+      await signInOnScreen(
+        tester,
+        _binta,
+        everyFrame: () => expect(
+          find.byType(AppointmentDetailScreen),
+          findsNothing,
+          reason: 'Awa’s page, seen on the way',
+        ),
+      );
+      await settle(tester);
+
+      expect(tester.takeException(), isNull);
+      expect(stack(), ['/home', '/provider/provider2']);
+      expect(
+        tester.state(find.byType(ProviderDetailScreen)),
+        same(theirs),
+        reason: 'their page, not built again: what they did on it is there',
+      );
+      expect(favorites.added, ['${session.user!.id} provider2']);
+      expect(SignInGate.isOpen.value, isFalse);
+      router.pop();
+      await settle(tester);
+      expect(stack(), ['/home']);
+      expect(find.byType(HomeScreen), findsOneWidget);
+    }
+
+    testWidgets('the picture of her payment', (tester) async {
+      await awaOn(tester, ['/appointment/$_rdv']);
+      await tester.tap(find.widgetWithText(AppButton, 'Voir ma capture'));
+      await settle(tester);
+      expect(find.byType(InteractiveViewer), findsOneWidget);
+      await bintaFromHerOwnPage(tester);
+      expect(find.byType(InteractiveViewer, skipOffstage: false), findsNothing);
+    });
+
+    testWidgets('the review she was writing', (tester) async {
+      await awaOn(tester, ['/appointment/$_visit']);
+      await tester.tap(find.widgetWithText(AppButton, 'Donner mon avis'));
+      await settle(tester);
+      await tester.enterText(find.byType(TextField).last, 'Les mots d’Awa');
+      await bintaFromHerOwnPage(tester);
+      expect(find.text('Les mots d’Awa', skipOffstage: false), findsNothing);
+    });
+
+    // « Signaler » sent it, in the next person's session.
+    testWidgets('the report she was writing', (tester) async {
+      await awaOn(tester, ['/provider/provider1']);
+      final report = find.text('Signaler').first;
+      await tester.scrollUntilVisible(
+        report,
+        400,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(report);
+      await settle(tester);
+      await tester.enterText(find.byType(TextField).last, 'Les mots d’Awa');
+      await bintaFromHerOwnPage(tester);
+      expect(find.text('Les mots d’Awa', skipOffstage: false), findsNothing);
+    });
+
+    testWidgets('« Rendez-vous » at the bottom of the stack, as after a '
+        'booking', (tester) async {
+      await awaOn(tester, const []);
+      router.go('/bookings');
+      await settle(tester);
+      await bintaFromHerOwnPage(tester);
+    });
+  });
+
+  testWidgets('Awa herself, signed in again from a page opened since, keeps '
+      'every page', (tester) async {
+    await awaOn(tester, ['/appointment/$_visit', '/bookings']);
     await theSessionEnds(tester);
-    unawaited(router.push('/provider/provider1'));
+    unawaited(router.push('/provider/provider2'));
     await settle(tester);
     await tester.tap(find.byTooltip('Ajouter aux favoris'));
     await settle(tester);
-    await signInOnScreen(tester, _binta);
+    await signInOnScreen(tester, _awa);
     await settle(tester);
-    expect(at(), '/provider/provider1', reason: 'the scenario');
+    expect(stack(), [
+      '/home',
+      '/appointment/$_visit',
+      '/bookings',
+      '/provider/provider2',
+    ]);
+  });
 
-    router
-      ..pop()
-      ..pop();
+  // ---- The bar that says her session ended ---------------------------------
+
+  // With a screen reader on, a bar with an action waits for the person: it
+  // does not leave by itself while they sign in.
+  void turnAScreenReaderOn(WidgetTester tester) {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(accessibleNavigation: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+  }
+
+  testWidgets('the bar goes as soon as someone signs in: it was about the '
+      'session before', (tester) async {
+    turnAScreenReaderOn(tester);
+    await awaOn(tester, ['/bookings']);
+    await theSessionEnds(tester);
+    expect(find.text(kSessionEndedMessage), findsOneWidget);
+    await tapSignIn(tester);
+    await signInOnScreen(tester, _binta);
+    expect(find.text(kSessionEndedMessage), findsNothing);
+  });
+
+  testWidgets('…and no other bar does: one that took its place stays', (
+    tester,
+  ) async {
+    turnAScreenReaderOn(tester);
+    await awaOn(tester, ['/bookings']);
+    await theSessionEnds(tester);
+    AppSnackBar.show(
+      tester.element(find.byType(MyBookingsScreen)),
+      'Une autre',
+      action: SnackAction(label: 'Voir', onPressed: () {}),
+    );
     await settle(tester);
-    expect(at(), '/appointment/$_visit');
-    expect(find.byType(SubmitReviewSheet), findsNothing);
-    expect(find.text('Le mot d’Awa'), findsNothing);
+    await tapSignIn(tester);
+    expect(find.text('Une autre'), findsOneWidget, reason: 'the scenario');
+    await signInOnScreen(tester, _awa);
+    expect(tester.takeException(), isNull);
+    expect(find.text('Une autre'), findsOneWidget);
   });
 
   testWidgets('after « Déconnexion », the next person comes back to the page '

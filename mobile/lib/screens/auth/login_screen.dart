@@ -41,9 +41,9 @@ import '../../widgets/common/session_ended_notice.dart';
 /// (`SignInGate`). With nothing beneath it, « Fermer » goes to Accueil and
 /// success to [returnTo].
 ///
-/// **Except over a page somebody else left open** — the server ended their
-/// session under it: success then goes to Accueil
-/// (consumer-account-scope.md §13, decision 314).
+/// **Except over the pages somebody else left open** — the server ended their
+/// session under them: success closes those too, and goes to Accueil when the
+/// screen beneath was one (consumer-account-scope.md §13, decision 314).
 class LoginScreen extends StatefulWidget {
   /// Where success goes when nothing is beneath — an in-app path only
   /// (`safeReturnTo`).
@@ -132,14 +132,11 @@ class _LoginScreenState extends State<LoginScreen> {
   /// lands on that screen, not on this one. Nothing beneath: Accueil, or
   /// [LoginScreen.returnTo] once signed in.
   ///
-  /// Signed in over somebody else's page: Accueil, INSTEAD of the pop — after
-  /// it, their page would be seen on the way. The opener hears from [dispose],
-  /// once that page is gone: answered here, it would carry on from it.
+  /// Signed in over somebody else's pages: they go WITH this screen, not after
+  /// it — theirs would be seen on the way. The opener hears from [dispose],
+  /// once they are gone: answered here, it would carry on from one.
   void _leave({required bool signedIn}) {
-    if (signedIn && SessionEndedNotice.isSomeoneElsesBeneath(context)) {
-      GoRouter.of(context).go('/home');
-      return;
-    }
+    if (signedIn && SessionEndedNotice.closeSomeoneElses(context)) return;
     // Flutter's own navigator: the screen also works without a router
     // above it (the layout tests build it alone).
     final navigator = Navigator.of(context);

@@ -221,7 +221,7 @@ The server refused a renewal; `SessionEndedNotice` hears it (`session_ended_noti
 
 - **This keeps decision Q1 = a** of [consumer-account-scope.md](consumer-account-scope.md) §2.5: the session ends where the person is, and the sign-in brings them back there. What changes is that the sign-in is now over the screen, not instead of it, so the stack beneath survives. §11 Q10 asks for that refinement.
 - **The account-only list** (`kAccountOnlyRoutePrefixes`, `session_ended_notice.dart:19-25`) becomes exactly the second row: `/appointment/`, `/booking/confirm`, `/profile/notifications`, `/profile/data`. `/bookings`, `/notifications` and `/profile/edit` leave it, since they draw their own signed-out state.
-- **Another account signing in** lands on Accueil, not on that screen, whichever of the two kinds it is (owner, 2026-12-03, decision 314: [consumer-account-scope.md](consumer-account-scope.md) §13). ~~It saw that screen load for itself: a booking of another account read as not found.~~ The table above is for the same person; a page opened since the session ended is the next person's own, and they come back to it.
+- **Another account signing in** lands on Accueil, not on that screen, whichever of the two kinds it is (owner, 2026-12-03, decision 314: [consumer-account-scope.md](consumer-account-scope.md) §13). ~~It saw that screen load for itself: a booking of another account read as not found.~~ The table above is for the same person; a page opened since the session ended is the next person's own: they come back to it, and the pages the last person left under it are closed. The bar goes as soon as someone signs in.
 
 ### 2.8 A heart tapped before signing in is applied after (Q2)
 

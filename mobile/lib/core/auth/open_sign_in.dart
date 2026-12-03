@@ -119,8 +119,8 @@ class SignInTicket {
 /// decides what comes next — carry on, or nothing; « Fermer » returns them
 /// exactly where they were.
 ///
-/// **`true` is « signed in », not « back here »**: whoever signed in over a page
-/// somebody else left open is on Accueil, and that page is gone by the time it
+/// **`true` is « signed in », not « back here »**: opened over a page somebody
+/// else left there, it ends on Accueil, and that page is gone by the time it
 /// answers (consumer-account-scope.md §13). A caller that needs its page asks
 /// `mounted` too; what needs none carries on, as a heart does.
 ///

@@ -554,7 +554,7 @@ répondu, et plus « échec » dès que le compte a changé.
 ### 12.3 Les pages et les feuilles
 
 **Pour la personne suivante, connectée par-dessus la page** (elle n'y revient plus depuis
-le §13 ; ces gardes tiennent encore quand la page d'Awa est sous une page ouverte depuis) :
+le §13 ; ces gardes tiennent encore pendant l'étape du numéro de la connexion) :
 
 | Écran | Ce qu'elle recevait |
 |---|---|
@@ -743,14 +743,15 @@ d'Awa. **Réponse du propriétaire : « Yes, go to Accueil »**. Elle précise l
 
 ### 13.1 La règle
 
-**Une page ouverte pendant la session d'Awa est la sienne. Quelqu'un d'autre qui se
-connecte par-dessus arrive à l'Accueil ; tout ce qui était ouvert s'en va avec elle.**
+**Les pages ouvertes pendant la session d'Awa sont les siennes. Quand quelqu'un d'autre se
+connecte, elles s'en vont, toutes. La personne est sur la page qu'elle a ouverte depuis, ou
+à l'Accueil.**
 
 | Qui se connecte | Par-dessus | Arrive |
 |---|---|---|
 | Awa de nouveau | sa page | sur sa page, avec ce qu'elle y avait écrit (décision 213) |
-| **quelqu'un d'autre** | une page ouverte avant la fin de la session d'Awa | **l'Accueil** |
-| quelqu'un d'autre | une page ouverte **depuis** : la sienne, ouverte sans compte | sur cette page ; « Confirmer », le cœur, « Signaler » continuent (décisions 204 et 205) |
+| **quelqu'un d'autre** | une page ouverte avant la fin de la session d'Awa | **à l'Accueil** |
+| quelqu'un d'autre | une page ouverte **depuis** : la sienne, ouverte sans compte | sur cette page ; « Confirmer », le cœur, « Signaler » continuent (décisions 204 et 205) ; « Retour » mène à l'Accueil, plus à ce qu'Awa avait laissé dessous |
 | n'importe qui | une page ouverte après « Déconnexion », ou sans que personne ait jamais été connecté | sur cette page : « Déconnexion » mène déjà à l'Accueil (décision 208) |
 
 - **Quel que soit le chemin vers la connexion** : ouverte d'elle-même sur un écran du
@@ -758,9 +759,12 @@ connecte par-dessus arrive à l'Accueil ; tout ce qui était ouvert s'en va avec
 - **« Quelqu'un d'autre » est celui du §12.0** (`person`) : quelqu'un entré puis reparti
   compte aussi. Deux comptes d'une même personne sont deux personnes : l'app ne peut pas
   le savoir.
-- **La page d'Awa ne se voit pas en passant** : la connexion s'en va sur l'Accueil, elle
-  ne se ferme pas d'abord sur la page.
-- **Pas de phrase** : elle vient de se connecter, l'Accueil est à elle.
+- **La page d'Awa ne se voit pas en passant** : elle s'en va avec la connexion, pas après.
+- **La barre « Votre session a expiré » s'en va dès que quelqu'un se connecte**, Awa
+  comprise : elle parlait de la session d'avant. Restée là, son « Se connecter » ouvrait la
+  connexion par-dessus quelqu'un de connecté, et menait une autre personne sur une page
+  ouverte depuis.
+- **Pas d'autre phrase** : la personne vient de se connecter, l'Accueil est à elle.
 
 ### 13.2 Ce que la personne avait demandé avant de se connecter
 
@@ -775,21 +779,27 @@ se connecte. Elle arrive à l'Accueil :
 ### 13.3 Comment
 
 - `SessionEndedNotice` apprend la fin de la session et connaît le routeur : il retient
-  **les pages ouvertes à ce moment-là** (leur clé dans la pile) et de qui elles sont.
-- La connexion, avant de se fermer, lui demande de qui est la page du dessous. Celle de
-  quelqu'un d'autre : `go('/home')` à la place de sa fermeture.
-- **Qui l'avait ouverte n'est répondu qu'une fois la page d'Awa partie** (`dispose` de la
+  **les pages ouvertes à ce moment-là** (leur clé dans la pile, l'Accueil excepté) et de
+  qui elles sont. Une session qui finit sous la connexion (l'étape du numéro) n'en retient
+  aucune : la page du dessous n'est pas à cette personne.
+- La connexion, avant de se fermer, lui demande de les fermer (`closeSomeoneElses`). S'il y
+  en a, la pile est refaite sans elles et sans la connexion : l'Accueil, puis les pages
+  ouvertes depuis, **telles quelles** (`GoRouter.restore`). Sinon, la connexion se ferme
+  comme avant.
+- **Qui l'avait ouverte n'est répondu qu'une fois ces pages parties** (`dispose` de la
   connexion) : « Confirmer », « Signaler », « Modifier le profil » demandent déjà si leur
   page est encore là, et s'arrêtent. Répondu plus tôt, « Confirmer » ouvrait la confirmation
   par-dessus l'Accueil.
-- **Les gardes du §12 restent.** Pendant l'étape du numéro, la personne suivante est déjà
-  connectée et la page d'Awa encore dessous ; et une page d'Awa peut rester sous une page
-  ouverte depuis.
+- **Les gardes du §12 restent** : pendant l'étape du numéro, la personne suivante est déjà
+  connectée et les pages d'Awa encore dessous.
 
 ### 13.4 Hors périmètre
 
 - **La personne suivante qui ne se connecte pas** : « Fermer » mène à l'écran le plus
-  proche qui sait se montrer déconnecté (décision 213), inchangé.
+  proche qui sait se montrer déconnecté (décision 213), inchangé. Sans compte, elle peut
+  revenir en arrière sur les pages d'Awa, qui se montrent déconnectées.
+- **Une feuille ouverte sur l'Accueil même** (le choix de la commune, une annonce) y reste :
+  elle ne tient rien d'une personne.
 - **MyWeli Pro** : une sortie y remplace déjà toutes les pages.
 - **Le site** : la connexion y est une page à part, à la place de la précédente ; rien
   n'y reste ouvert dessous. La page où elle revient n'a pas été relue ici.
