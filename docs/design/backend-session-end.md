@@ -582,6 +582,12 @@ Branch `feat/f3-web-logout`, from `main` `54e860f5`, on the owner's « Yes, buil
 - **One test was wrong first:** it read the cookies once « Réessayer » had gone, which is before the
   renewal answered, and failed in the full suite. It waits for the page's own content now; 80 of 80 over
   eight rounds in parallel.
+- **Another heard two pages** (2026-12-03, red once in CI on #957, which changes nothing in `web/`). The
+  sign-in helper returns on the address, while the page it landed on is still reading; « a 429 […] the
+  page does not read on » then recorded that page's second read. Forced, it was red for the client and
+  for Pro; under load, `main`'s test failed 10 times in 120. « A refused refresh empties the jar » had
+  the same shape and stayed green: the old page emptied the jar before the page under test loaded. Both
+  now sign in on a page of their own and close it first.
 
 ### 15.4 Residuals
 

@@ -61,6 +61,19 @@ async function nameTheToken(context: BrowserContext, s: Surface): Promise<string
   return value;
 }
 
+/// Signs in on a page of its own, and closes it.
+///
+/// `signIn` returns on the landing page's ADDRESS, and that page is still
+/// reading. A test that then changes the session and opens the page it is about
+/// would meet both: CI once recorded the landing page's second read, the very one
+/// the busy test forbids. Recording only from the navigation on would not do: the
+/// old page keeps asking until the new document takes its place.
+async function signInAndLeave(context: BrowserContext, s: Surface): Promise<void> {
+  const landing = await context.newPage();
+  await s.signIn(landing);
+  await landing.close();
+}
+
 for (const s of [CLIENT, PRO]) {
   test(`${s.name}: « Se déconnecter » ends the session on the server, then here`, async ({
     page,
@@ -133,7 +146,7 @@ for (const s of [CLIENT, PRO]) {
     context,
     request,
   }) => {
-    await s.signIn(page);
+    await signInAndLeave(context, s);
     const token = await nameTheToken(context, s);
     await request.post(`${STUB}/__stub/refresh`, { data: { token, status: 401 } });
     await context.clearCookies({ name: s.at }); // fifteen minutes later
@@ -149,7 +162,7 @@ for (const s of [CLIENT, PRO]) {
     context,
     request,
   }) => {
-    await s.signIn(page);
+    await signInAndLeave(context, s);
     const token = await nameTheToken(context, s);
     await request.post(`${STUB}/__stub/refresh`, { data: { token, status: 429 } });
     await context.clearCookies({ name: s.at });
