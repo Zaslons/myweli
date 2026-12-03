@@ -614,7 +614,7 @@ pas contre la page du dessous (§13.3).
   sur les corrections de la première : deux régressions de plus (« Annuler »
   remettait la mauvaise photo, la feuille « Numéro » perdait son refus) et le salon
   touché deux fois. Tout est corrigé, sauf ce que le §13.7 liste.
-- `flutter test` : 5 483 verts ; `flutter analyze` : 0.
+- `flutter test` : 5 489 verts ; `flutter analyze` : 0.
 
 ### 13.7 Restes
 
