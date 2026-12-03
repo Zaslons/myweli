@@ -25,19 +25,29 @@ class _Server extends MockProService {
   /// While set, journal answers wait for it.
   Completer<void>? journalGate;
 
+  /// While set, list answers wait for it.
+  Completer<void>? listGate;
+  bool listFails = false;
+
   /// null = answers; 'error' = refusal; 'throw' = no answer at all.
   String? journalFailure;
 
   /// When set, every status write is refused.
   bool refuseWrites = false;
 
+  /// While set, writes wait for it.
+  Completer<void>? writeGate;
+
   void reset() {
     bookings.clear();
     journalCalls = 0;
     listCalls = 0;
     journalGate = null;
+    listGate = null;
+    listFails = false;
     journalFailure = null;
     refuseWrites = false;
+    writeGate = null;
   }
 
   @override
@@ -70,9 +80,13 @@ class _Server extends MockProService {
     DateTime? endDate,
   }) async {
     listCalls++;
+    await listGate?.future;
+    if (listFails) return ApiResponse.error('Erreur réseau.');
     return ApiResponse.success([
       for (final a in bookings)
-        if (a.providerId == providerId) a,
+        if (a.providerId == providerId &&
+            (status == null || a.status == status))
+          a,
     ]);
   }
 
@@ -80,6 +94,7 @@ class _Server extends MockProService {
     String id,
     Appointment Function(Appointment) f,
   ) async {
+    await writeGate?.future;
     if (refuseWrites) {
       return ApiResponse.error('Refusé', code: 'invalid_transition');
     }
@@ -406,13 +421,200 @@ void main() {
   });
 
   group('the « Rendez-vous » list (ProAppointmentProvider)', () {
-    Future<ProAppointmentProvider> loadedList(List<Appointment> rows) async {
+    Future<ProAppointmentProvider> loadedList(
+      List<Appointment> rows, {
+      AppointmentStatus? status,
+    }) async {
       server.bookings.addAll(rows);
       final p = ProSalonScope.track(ProAppointmentProvider());
       addTearDown(p.dispose);
-      await p.loadAppointments(SalonId('p1'));
+      await p.loadAppointments(SalonId('p1'), status: status);
       return p;
     }
+
+    // The four buttons of « Détails », over the list they opened from.
+    for (final (name, from, to, act) in [
+      (
+        'Accepter',
+        'pending',
+        AppointmentStatus.confirmed,
+        (ProAppointmentProvider p) => p.acceptAppointment('a1'),
+      ),
+      (
+        'Rejeter',
+        'pending',
+        AppointmentStatus.cancelled,
+        (ProAppointmentProvider p) => p.rejectAppointment('a1', null),
+      ),
+      (
+        'Marquer comme terminé',
+        'confirmed',
+        AppointmentStatus.completed,
+        (ProAppointmentProvider p) => p.markComplete('a1'),
+      ),
+      (
+        'Marquer comme absent',
+        'confirmed',
+        AppointmentStatus.noShow,
+        (ProAppointmentProvider p) => p.markNoShow('a1'),
+      ),
+    ]) {
+      test('« $name »: the row follows in « Tous », and leaves the tab its new '
+          'status is not in', () async {
+        Appointment before() =>
+            appt(id: 'a1', status: from, phone: '+2250700000001');
+        final other = appt(id: 'a2', status: from, time: '11:00');
+        final all = await loadedList([before(), other]);
+        final shown = all.appointments;
+        expect(await act(all), isTrue);
+        expect(all.appointments.map((a) => (a.id, a.status)), [
+          ('a1', to),
+          ('a2', other.status),
+        ]);
+        expect(shown.first.status, isNot(to), reason: 'a list of its own');
+
+        server.reset();
+        final tab = await loadedList([before(), other], status: other.status);
+        final ear = ProSalonScope.track(_Ear());
+        expect(await act(tab), isTrue);
+        expect(tab.appointments, [other]);
+        // Read from the row before it left: how the client card finds its own.
+        expect(ear.heard.single.clientPhone, '+2250700000001');
+      });
+    }
+
+    group('« Détails » read a booking', () {
+      const contact = ClientContact(phone: '+2250700000101', verified: false);
+
+      test('its answer takes the row’s place, the number left out', () async {
+        final p = await loadedList([
+          appt(id: 'a0', time: '10:00'),
+          appt(id: 'a1', time: '10:00'),
+          appt(id: 'a2', time: '10:00'),
+        ]);
+        final calls = server.listCalls;
+        final read = appt(
+          id: 'a1',
+          status: 'confirmed',
+        ).copyWith(notes: 'Cheveux fragiles');
+        p.bookingRead(read.copyWith(clientContact: contact));
+        expect(p.appointments.map((a) => a.id), ['a0', 'a1', 'a2']);
+        expect(p.appointments[1], read);
+        expect(server.listCalls, calls, reason: 'nothing is read again');
+      });
+
+      test('moved to another time: it moves in the list', () async {
+        // The server's order: the latest first.
+        final p = await loadedList([
+          appt(id: 'a3', time: '12:00'),
+          appt(id: 'a2', time: '11:00'),
+          appt(id: 'a1'),
+        ]);
+        p.bookingRead(appt(id: 'a1', time: '11:30'));
+        expect(p.appointments.map((a) => a.id), ['a3', 'a1', 'a2']);
+        p.bookingRead(appt(id: 'a1', time: '09:00'));
+        expect(p.appointments.map((a) => a.id), ['a3', 'a2', 'a1']);
+      });
+
+      test('made after the list loaded (its notification): it joins the list, '
+          'and only where the list would have had it', () async {
+        final p = await loadedList([
+          appt(id: 'a2', time: '12:00'),
+          appt(id: 'a1'),
+        ], status: AppointmentStatus.pending);
+        p.bookingRead(
+          appt(id: 'new', time: '11:00').copyWith(clientContact: contact),
+        );
+        expect(p.appointments.map((a) => a.id), ['a2', 'new', 'a1']);
+        expect(p.appointments[1].clientContact, isNull);
+        p.bookingRead(appt(id: 'done', status: 'confirmed'));
+        expect(p.appointments.map((a) => a.id), ['a2', 'new', 'a1']);
+        p.bookingRead(appt(id: 'a1', status: 'cancelled'));
+        expect(p.appointments.map((a) => a.id), [
+          'a2',
+          'new',
+        ], reason: 'answered elsewhere since');
+      });
+
+      // « Accepter » pressed before the page's own read answers.
+      test('…while one of the page’s buttons is out: it is taken', () async {
+        final p = await loadedList([
+          appt(id: 'a1'),
+        ], status: AppointmentStatus.pending);
+        server
+          ..refuseWrites = true
+          ..writeGate = Completer();
+        final accepting = p.acceptAppointment('a1');
+        expect(p.isLoading, isTrue, reason: 'the scenario');
+        p.bookingRead(appt(id: 'a1', status: 'cancelled'));
+        expect(p.appointments, isEmpty, reason: 'cancelled by the client');
+        server.writeGate!.complete();
+        expect(await accepting, isFalse);
+        expect(p.appointments, isEmpty);
+      });
+
+      test('made since the list loaded, and changed before that read answered: '
+          'it joins changed, where the list would have it', () async {
+        final known = appt(
+          id: 'new',
+          status: 'confirmed',
+          time: '11:00',
+        ).copyWith(clientContact: contact);
+        final all = await loadedList([appt(id: 'a2', time: '12:00')]);
+        server.bookings.add(known);
+        expect(await all.markComplete('new', known: known), isTrue);
+        expect(all.appointments.map((a) => (a.id, a.status, a.clientContact)), [
+          ('a2', AppointmentStatus.pending, null),
+          ('new', AppointmentStatus.completed, null),
+        ]);
+
+        server.reset();
+        final tab = await loadedList([
+          appt(id: 'a2', time: '12:00'),
+        ], status: AppointmentStatus.pending);
+        server.bookings.add(known);
+        expect(await tab.markComplete('new', known: known), isTrue);
+        expect(tab.appointments.map((a) => a.id), ['a2']);
+      });
+
+      test('there is no such booking: an old row leaves', () async {
+        final p = await loadedList([appt(id: 'a1'), appt(id: 'a2')]);
+        var told = 0;
+        p.addListener(() => told++);
+        p.bookingGone('a9');
+        expect(told, 0);
+        p.bookingGone('a1');
+        expect(p.appointments.map((a) => a.id), ['a2']);
+        expect(told, 1);
+      });
+
+      test('a list never loaded, failed, on its way, or another salon’s keeps '
+          'its own answer', () async {
+        final never = ProAppointmentProvider()..bookingRead(appt(id: 'a1'));
+        expect(never.appointments, isEmpty);
+
+        server.listFails = true;
+        final failed = await loadedList([]);
+        failed.bookingRead(appt(id: 'a1'));
+        expect(failed.appointments, isEmpty);
+        expect(failed.loadError, isNotNull);
+
+        server.listFails = false;
+        final p = await loadedList([appt(id: 'a1')]);
+        p.bookingRead(appt(id: 'a9', providerId: SalonId('p2')));
+        expect(p.appointments.map((a) => a.id), ['a1']);
+
+        server.listGate = Completer();
+        final loading = p.loadAppointments(
+          SalonId('p1'),
+          status: AppointmentStatus.pending,
+        );
+        p.bookingRead(appt(id: 'a9'));
+        expect(p.appointments.map((a) => a.id), ['a1']);
+        server.listGate!.complete();
+        await loading;
+      });
+    });
 
     test('a change made elsewhere corrects its row — no reload', () async {
       final p = await loadedList([appt(id: 'a1')]);

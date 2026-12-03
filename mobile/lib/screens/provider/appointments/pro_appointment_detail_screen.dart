@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/access/pro_salon_scope.dart';
+import '../../../core/constants/failure_messages.dart';
 import '../../../core/di/dependency_injection.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/colors.dart';
@@ -13,19 +15,24 @@ import '../../../core/utils/salon_id.dart';
 import '../../../core/utils/salon_time.dart';
 import '../../../core/utils/status_colors.dart';
 import '../../../core/utils/status_labels.dart';
+import '../../../core/utils/team_error_messages.dart';
 import '../../../models/api_response.dart';
 import '../../../models/appointment.dart';
 import '../../../providers/pro_appointment_provider.dart';
 import '../../../providers/pro_auth_provider.dart';
+import '../../../providers/pro_booking_provider.dart';
 import '../../../providers/pro_journal_provider.dart';
+import '../../../widgets/common/app_async_view.dart';
 import '../../../widgets/common/app_button.dart';
 import '../../../widgets/common/app_card.dart';
 import '../../../widgets/common/app_chip.dart';
 import '../../../widgets/common/app_skeleton.dart';
 import '../../../widgets/common/app_snack_bar.dart';
 import '../../../widgets/common/confirm_dialog.dart';
+import '../../../widgets/common/empty_state.dart';
 import '../../../widgets/common/screen_title.dart';
 import '../../../widgets/common/timed_cached_image.dart';
+import '../../../widgets/pro/booking_contact.dart';
 
 class ProAppointmentDetailScreen extends StatefulWidget {
   final String appointmentId;
@@ -47,33 +54,96 @@ class ProAppointmentDetailScreen extends StatefulWidget {
 
 class _ProAppointmentDetailScreenState
     extends State<ProAppointmentDetailScreen> {
+  late ProBookingProvider _booking;
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    _open();
   }
 
-  /// Loads the booking — switching salon FIRST when the notification that
-  /// brought us here belongs to another of the account's salons (R6;
-  /// `switchSalon` returns true immediately when it's already the active one
-  /// and resets every salon-scoped provider otherwise).
-  Future<void> _load() async {
-    final authProvider = Provider.of<ProAuthProvider>(context, listen: false);
-    if (!authProvider.isAuthenticated || authProvider.provider == null) return;
-
-    final wanted = widget.salonId;
-    if (wanted != null && wanted != authProvider.activeSalonId) {
-      await authProvider.switchSalon(wanted);
+  /// The same route with another booking: go_router keys a page by its route
+  /// pattern, so one opened by `go` or a deep link keeps this State.
+  @override
+  void didUpdateWidget(ProAppointmentDetailScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.appointmentId == widget.appointmentId &&
+        oldWidget.salonId == widget.salonId) {
+      return;
     }
-    if (!mounted) return;
+    _booking.dispose();
+    _open();
+  }
 
-    final appointmentProvider = Provider.of<ProAppointmentProvider>(
-      context,
-      listen: false,
+  @override
+  void dispose() {
+    _booking.dispose();
+    super.dispose();
+  }
+
+  void _open() {
+    _booking = ProSalonScope.track(
+      ProBookingProvider(widget.appointmentId, known: _knownRow()),
     );
-    await appointmentProvider.loadAppointments(
-      authProvider.activeSalonId ?? SalonId.none,
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _load();
+    });
+  }
+
+  /// The row the list or « Ma journée » already holds: the booking shows at
+  /// once, on any network. Never another salon's.
+  Appointment? _knownRow() {
+    final wanted = widget.salonId;
+    final open = context.read<ProAuthProvider>().activeSalonId;
+    if (wanted != null && wanted != open) return null;
+    bool here(Appointment a) => a.id == widget.appointmentId;
+    return context
+            .read<ProAppointmentProvider>()
+            .appointments
+            .where(here)
+            .firstOrNull ??
+        context
+            .read<ProJournalProvider>()
+            .day
+            ?.appointments
+            .where(here)
+            .firstOrNull;
+  }
+
+  /// Reads the booking — switching salon FIRST when the notification that
+  /// brought us here belongs to another of the account's salons (R6;
+  /// `switchSalon` answers immediately when it's already the active one and
+  /// resets every salon-scoped provider otherwise).
+  Future<void> _load() async {
+    final auth = context.read<ProAuthProvider>();
+    if (!auth.isAuthenticated || auth.provider == null) return;
+
+    final booking = _booking;
+    final wanted = widget.salonId;
+    if (wanted != null && wanted != auth.activeSalonId) {
+      booking.changingSalon();
+      final outcome = await auth.switchSalonOutcome(wanted);
+      if (!mounted || booking != _booking) return;
+      if (outcome != SalonSwitchOutcome.switched) {
+        // The picker's words: the booking is that salon's, so nothing is asked
+        // of this one.
+        booking.failedBefore(
+          outcome == SalonSwitchOutcome.offline
+              ? kNoConnectionMessage
+              : salonSwitchRefusedMessage,
+        );
+        return;
+      }
+    }
+    if (!await booking.load() || !mounted) return;
+    // The list under this page learns what was read, or that nothing is there.
+    final list = context.read<ProAppointmentProvider>();
+    final read = booking.booking;
+    if (booking.read == ProBookingRead.done && read != null) {
+      list.bookingRead(read);
+    } else if (booking.read == ProBookingRead.gone) {
+      list.bookingGone(booking.appointmentId);
+    }
   }
 
   @override
@@ -81,297 +151,321 @@ class _ProAppointmentDetailScreenState
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(title: const ScreenTitle('Détails')),
-      body: Consumer2<ProAuthProvider, ProAppointmentProvider>(
-        builder: (context, authProvider, appointmentProvider, _) {
-          // Collaborateur (access R4b §5.3): own bookings only reach this
-          // screen (server own-filters); the allowed acts are Terminé /
-          // Absent — everything else hides (and 403s server-side anyway).
-          final ownMode = authProvider.isStaff;
-          final appointment = appointmentProvider.appointments.firstWhere(
-            (a) => a.id == widget.appointmentId,
-            orElse: () => Appointment(
-              id: widget.appointmentId,
-              userId: '',
-              providerId: SalonId.none,
-              serviceIds: const [],
-              appointmentDate: AppClock.now(),
-              status: AppointmentStatus.pending,
-              totalPrice: 0,
-              createdAt: AppClock.now(),
+      body: ListenableBuilder(
+        listenable: _booking,
+        builder: (context, _) {
+          // Not this salon's, or gone: a state of its own, never a retry.
+          if (_booking.read == ProBookingRead.gone) {
+            return const EmptyState(
+              icon: Icons.event_busy_outlined,
+              title: 'Rendez-vous introuvable',
+            );
+          }
+          return AppAsyncView<Appointment>(
+            isLoading: _booking.read == ProBookingRead.loading,
+            error: _booking.error,
+            data: _booking.booking,
+            isEmpty: (_) => false,
+            loading: const SkeletonDetail(
+              sections: 2,
+              padding: EdgeInsets.all(AppTheme.spacingL),
             ),
+            empty: const SizedBox.shrink(),
+            onRetry: _load,
+            builder: _details,
           );
+        },
+      ),
+    );
+  }
 
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(AppTheme.spacingL),
+  Widget _details(BuildContext context, Appointment appointment) {
+    final authProvider = context.watch<ProAuthProvider>();
+    final appointmentProvider = context.read<ProAppointmentProvider>();
+    // Collaborateur (access R4b §5.3): own bookings only reach this screen (the
+    // server own-filters); the allowed acts are Terminé / Absent — everything
+    // else hides (and 403s server-side anyway).
+    final ownMode = authProvider.isStaff;
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(AppTheme.spacingL),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AppCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                AppCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Module clients C1c: who's coming — with the no-show
-                      // badge at the accept moment (story #5) + card link.
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              appointment.clientDisplayName ??
-                                  appointment.clientName ??
-                                  'Client',
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTextStyles.titleMedium.copyWith(
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                          ),
-                          if ((appointment.clientNoShowCount ?? 0) >= 1)
-                            AppChip.status(
-                              label: appointment.clientNoShowCount == 1
-                                  ? '1 absence'
-                                  : '${appointment.clientNoShowCount} absences',
-                              tone: (appointment.clientNoShowCount ?? 0) >= 2
-                                  ? AppChipTone.error
-                                  : AppChipTone.neutral,
-                            ),
-                        ],
-                      ),
-                      if (appointment.salonClientId != null && !ownMode)
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            minHeight: 48,
-                          ), // §13.2 touch target
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => context.push(
-                              '/pro/clients/${appointment.salonClientId}',
-                            ),
-                            child: Container(
-                              alignment: Alignment.centerLeft,
-                              padding: const EdgeInsets.only(
-                                top: AppTheme.spacingXS,
-                              ),
-                              child: Text(
-                                'Voir la fiche client',
-                                style: AppTextStyles.bodySmall.copyWith(
-                                  color: AppColors.textTertiary,
-                                  decoration: TextDecoration.underline,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      const SizedBox(height: AppTheme.spacingM),
-                      Text(
-                        'Date et heure',
+                // Module clients C1c: who's coming — with the no-show
+                // badge at the accept moment (story #5) + card link.
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        appointment.clientDisplayName ??
+                            appointment.clientName ??
+                            'Client',
+                        overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.titleMedium.copyWith(
                           color: AppColors.textPrimary,
                         ),
                       ),
-                      const SizedBox(height: AppTheme.spacingS),
-                      Text(
-                        Formatters.formatDateTime(
-                          toSalonTime(
-                            appointment.appointmentDate,
-                            tz: authProvider.salonTimezone,
-                          ),
-                        ),
-                        style: AppTextStyles.bodyLarge.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: AppTheme.spacingM),
-                      Text(
-                        'Statut',
-                        style: AppTextStyles.titleMedium.copyWith(
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: AppTheme.spacingS),
+                    ),
+                    if ((appointment.clientNoShowCount ?? 0) >= 1)
                       AppChip.status(
-                        label: StatusLabels.of(appointment.status),
-                        tone: appointmentStatusTone(appointment.status),
+                        label: appointment.clientNoShowCount == 1
+                            ? '1 absence'
+                            : '${appointment.clientNoShowCount} absences',
+                        tone: (appointment.clientNoShowCount ?? 0) >= 2
+                            ? AppChipTone.error
+                            : AppChipTone.neutral,
                       ),
-                      const SizedBox(height: AppTheme.spacingM),
-                      Text(
-                        'Prix total',
-                        style: AppTextStyles.titleMedium.copyWith(
-                          color: AppColors.textPrimary,
-                        ),
+                  ],
+                ),
+                if (appointment.salonClientId != null && !ownMode)
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minHeight: 48,
+                    ), // §13.2 touch target
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => context.push(
+                        '/pro/clients/${appointment.salonClientId}',
                       ),
-                      const SizedBox(height: AppTheme.spacingS),
-                      Text(
-                        Formatters.formatCurrency(
-                          appointment.totalPrice,
-                          // The booking's own currency first (appointment-
-                          // currency-stamp.md §5.3).
-                          currency:
-                              appointment.currency ??
-                              authProvider.salonCurrency,
-                        ),
-                        style: AppTextStyles.headlineSmall.copyWith(
-                          color: AppColors.primary,
-                        ),
-                      ),
-                      if (appointment.depositAmount > 0) ...[
-                        const Divider(height: 24),
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.savings_outlined,
-                              size: AppTheme.iconS,
-                              color: AppColors.textSecondary,
-                            ),
-                            const SizedBox(width: AppTheme.spacingS),
-                            Expanded(
-                              child: Text(
-                                'Acompte annoncé : '
-                                '${Formatters.formatCurrency(appointment.depositAmount, currency: appointment.currency ?? authProvider.salonCurrency)}',
-                                style: AppTextStyles.bodyMedium,
-                              ),
-                            ),
-                          ],
-                        ),
-                        Text(
-                          'Confirmez le rendez-vous une fois l’acompte reçu '
-                          'sur votre compte Mobile Money.',
+                      child: Container(
+                        alignment: Alignment.centerLeft,
+                        padding: const EdgeInsets.only(top: AppTheme.spacingXS),
+                        child: Text(
+                          'Voir la fiche client',
                           style: AppTextStyles.bodySmall.copyWith(
                             color: AppColors.textTertiary,
+                            decoration: TextDecoration.underline,
                           ),
                         ),
-                        const SizedBox(height: AppTheme.spacingS),
-                        _DepositProof(
-                          appointmentId: appointment.id,
-                          hasProof: appointment.depositScreenshotUrl != null,
-                        ),
-                      ],
-                    ],
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: AppTheme.spacingM),
+                Text(
+                  'Date et heure',
+                  style: AppTextStyles.titleMedium.copyWith(
+                    color: AppColors.textPrimary,
                   ),
                 ),
-                const SizedBox(height: AppTheme.spacingL),
-                if (!ownMode &&
-                    appointment.status == AppointmentStatus.pending) ...[
-                  AppButton(
-                    text: 'Accepter',
-                    onPressed: () async {
-                      final success = await appointmentProvider
-                          .acceptAppointment(appointment.id);
-                      if (success && context.mounted) {
-                        AppSnackBar.show(
-                          context,
-                          'Rendez-vous accepté',
-                          kind: SnackKind.success,
-                        );
-                        popOwnRoute(context);
-                      }
-                    },
-                  ),
-                  const SizedBox(height: AppTheme.spacingSM),
-                  AppButton(
-                    text: 'Rejeter',
-                    type: AppButtonType.secondary,
-                    onPressed: () async {
-                      final success = await appointmentProvider
-                          .rejectAppointment(appointment.id, null);
-                      if (success && context.mounted) {
-                        AppSnackBar.show(
-                          context,
-                          'Rendez-vous rejeté',
-                          kind: SnackKind.success,
-                        );
-                        popOwnRoute(context);
-                      }
-                    },
-                  ),
-                ] else if (appointment.status ==
-                    AppointmentStatus.confirmed) ...[
-                  // Same-day gate for « Client arrivé » — the ACTIVE SALON's
-                  // day, never the device's (the server re-checks anyway).
-                  if (!ownMode &&
-                      appointment.arrivedAt == null &&
-                      isSameSalonDay(
-                        appointment.appointmentDate,
-                        AppClock.now(),
-                        tz: authProvider.salonTimezone,
-                      )) ...[
-                    AppButton(
-                      text: 'Client arrivé',
-                      icon: Icons.how_to_reg_outlined,
-                      type: AppButtonType.secondary,
-                      onPressed: () async {
-                        final ok = await context
-                            .read<ProJournalProvider>()
-                            .arrive(appointment.id);
-                        if (!context.mounted) return;
-                        AppSnackBar.outcome(
-                          context,
-                          ok: ok,
-                          success: 'Arrivée enregistrée',
-                          error: 'Impossible d’enregistrer l’arrivée.',
-                        );
-                        if (ok && authProvider.provider != null) {
-                          await appointmentProvider.loadAppointments(
-                            authProvider.activeSalonId ?? SalonId.none,
-                          );
-                        }
-                      },
+                const SizedBox(height: AppTheme.spacingS),
+                Text(
+                  Formatters.formatDateTime(
+                    toSalonTime(
+                      appointment.appointmentDate,
+                      tz: authProvider.salonTimezone,
                     ),
-                    const SizedBox(height: AppTheme.spacingSM),
-                  ],
-                  AppButton(
-                    text: 'Marquer comme terminé',
-                    onPressed: () async {
-                      final success = await appointmentProvider.markComplete(
-                        appointment.id,
-                      );
-                      if (success && context.mounted) {
-                        AppSnackBar.show(
-                          context,
-                          'Rendez-vous terminé',
-                          kind: SnackKind.success,
-                        );
-                        popOwnRoute(context);
-                      }
-                    },
                   ),
-                  if (!appointment.appointmentDate.isAfter(AppClock.now())) ...[
-                    const SizedBox(height: AppTheme.spacingSM),
-                    AppButton(
-                      text: 'Marquer comme absent',
-                      type: AppButtonType.secondary,
-                      onPressed: () async {
-                        final confirmed = await showConfirmDialog(
-                          context,
-                          title: 'Client absent ?',
-                          message:
-                              'Le client ne s’est pas présenté. '
-                              'L’acompte est conservé selon votre politique '
-                              'd’annulation.',
-                          confirmLabel: 'Marquer absent',
-                          // Not a deletion — a state change. §15: red is for
-                          // destruction; spending it here would dilute it.
-                          isDestructive: false,
-                        );
-                        if (!confirmed || !context.mounted) return;
-                        final success = await appointmentProvider.markNoShow(
-                          appointment.id,
-                        );
-                        if (success && context.mounted) {
-                          AppSnackBar.show(
-                            context,
-                            'Marqué comme absent',
-                            kind: SnackKind.success,
-                          );
-                          popOwnRoute(context);
-                        }
-                      },
+                  style: AppTextStyles.bodyLarge.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: AppTheme.spacingM),
+                BookingContact(
+                  booking: appointment,
+                  read: _booking.read,
+                  onRetry: _load,
+                ),
+                Text(
+                  'Statut',
+                  style: AppTextStyles.titleMedium.copyWith(
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: AppTheme.spacingS),
+                AppChip.status(
+                  label: StatusLabels.of(appointment.status),
+                  tone: appointmentStatusTone(appointment.status),
+                ),
+                const SizedBox(height: AppTheme.spacingM),
+                Text(
+                  'Prix total',
+                  style: AppTextStyles.titleMedium.copyWith(
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: AppTheme.spacingS),
+                Text(
+                  Formatters.formatCurrency(
+                    appointment.totalPrice,
+                    // The booking's own currency first (appointment-
+                    // currency-stamp.md §5.3).
+                    currency:
+                        appointment.currency ?? authProvider.salonCurrency,
+                  ),
+                  style: AppTextStyles.headlineSmall.copyWith(
+                    color: AppColors.primary,
+                  ),
+                ),
+                if (appointment.depositAmount > 0) ...[
+                  const Divider(height: 24),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.savings_outlined,
+                        size: AppTheme.iconS,
+                        color: AppColors.textSecondary,
+                      ),
+                      const SizedBox(width: AppTheme.spacingS),
+                      Expanded(
+                        child: Text(
+                          'Acompte annoncé : '
+                          '${Formatters.formatCurrency(appointment.depositAmount, currency: appointment.currency ?? authProvider.salonCurrency)}',
+                          style: AppTextStyles.bodyMedium,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    'Confirmez le rendez-vous une fois l’acompte reçu '
+                    'sur votre compte Mobile Money.',
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: AppColors.textTertiary,
                     ),
-                  ],
+                  ),
+                  const SizedBox(height: AppTheme.spacingS),
+                  _DepositProof(
+                    // One State per capture: the read can bring one the row
+                    // did not have, and the page can change booking.
+                    key: ValueKey((
+                      appointment.id,
+                      appointment.depositScreenshotUrl,
+                    )),
+                    appointmentId: appointment.id,
+                    hasProof: appointment.depositScreenshotUrl != null,
+                  ),
                 ],
               ],
             ),
-          );
-        },
+          ),
+          const SizedBox(height: AppTheme.spacingL),
+          if (!ownMode && appointment.status == AppointmentStatus.pending) ...[
+            AppButton(
+              text: 'Accepter',
+              onPressed: () async {
+                final success = await appointmentProvider.acceptAppointment(
+                  appointment.id,
+                  known: appointment,
+                );
+                if (success && context.mounted) {
+                  AppSnackBar.show(
+                    context,
+                    'Rendez-vous accepté',
+                    kind: SnackKind.success,
+                  );
+                  popOwnRoute(context);
+                }
+              },
+            ),
+            const SizedBox(height: AppTheme.spacingSM),
+            AppButton(
+              text: 'Rejeter',
+              type: AppButtonType.secondary,
+              onPressed: () async {
+                final success = await appointmentProvider.rejectAppointment(
+                  appointment.id,
+                  null,
+                  known: appointment,
+                );
+                if (success && context.mounted) {
+                  AppSnackBar.show(
+                    context,
+                    'Rendez-vous rejeté',
+                    kind: SnackKind.success,
+                  );
+                  popOwnRoute(context);
+                }
+              },
+            ),
+          ] else if (appointment.status == AppointmentStatus.confirmed) ...[
+            // Same-day gate for « Client arrivé » — the ACTIVE SALON's
+            // day, never the device's (the server re-checks anyway).
+            if (!ownMode &&
+                appointment.arrivedAt == null &&
+                isSameSalonDay(
+                  appointment.appointmentDate,
+                  AppClock.now(),
+                  tz: authProvider.salonTimezone,
+                )) ...[
+              AppButton(
+                text: 'Client arrivé',
+                icon: Icons.how_to_reg_outlined,
+                type: AppButtonType.secondary,
+                onPressed: () async {
+                  // Once it is accepted, this page hears it as every
+                  // other does ([ProBookingProvider.bookingChanged]).
+                  final ok = await context.read<ProJournalProvider>().arrive(
+                    appointment.id,
+                    salonId: appointment.providerId,
+                  );
+                  if (!context.mounted) return;
+                  AppSnackBar.outcome(
+                    context,
+                    ok: ok,
+                    success: 'Arrivée enregistrée',
+                    error: 'Impossible d’enregistrer l’arrivée.',
+                  );
+                },
+              ),
+              const SizedBox(height: AppTheme.spacingSM),
+            ],
+            AppButton(
+              text: 'Marquer comme terminé',
+              onPressed: () async {
+                final success = await appointmentProvider.markComplete(
+                  appointment.id,
+                  known: appointment,
+                );
+                if (success && context.mounted) {
+                  AppSnackBar.show(
+                    context,
+                    'Rendez-vous terminé',
+                    kind: SnackKind.success,
+                  );
+                  popOwnRoute(context);
+                }
+              },
+            ),
+            if (!appointment.appointmentDate.isAfter(AppClock.now())) ...[
+              const SizedBox(height: AppTheme.spacingSM),
+              AppButton(
+                text: 'Marquer comme absent',
+                type: AppButtonType.secondary,
+                onPressed: () async {
+                  final confirmed = await showConfirmDialog(
+                    context,
+                    title: 'Client absent ?',
+                    message:
+                        'Le client ne s’est pas présenté. '
+                        'L’acompte est conservé selon votre politique '
+                        'd’annulation.',
+                    confirmLabel: 'Marquer absent',
+                    // Not a deletion — a state change. §15: red is for
+                    // destruction; spending it here would dilute it.
+                    isDestructive: false,
+                  );
+                  if (!confirmed || !context.mounted) return;
+                  final success = await appointmentProvider.markNoShow(
+                    appointment.id,
+                    known: appointment,
+                  );
+                  if (success && context.mounted) {
+                    AppSnackBar.show(
+                      context,
+                      'Marqué comme absent',
+                      kind: SnackKind.success,
+                    );
+                    popOwnRoute(context);
+                  }
+                },
+              ),
+            ],
+          ],
+        ],
       ),
     );
   }
@@ -384,7 +478,11 @@ class _DepositProof extends StatefulWidget {
   final String appointmentId;
   final bool hasProof;
 
-  const _DepositProof({required this.appointmentId, required this.hasProof});
+  const _DepositProof({
+    super.key,
+    required this.appointmentId,
+    required this.hasProof,
+  });
 
   @override
   State<_DepositProof> createState() => _DepositProofState();

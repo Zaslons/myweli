@@ -504,9 +504,50 @@ class MockProService implements ProServiceInterface {
           .toList();
     }
 
-    appointments.sort((a, b) => a.appointmentDate.compareTo(b.appointmentDate));
+    // The server's order: the latest first.
+    appointments.sort((a, b) => b.appointmentDate.compareTo(a.appointmentDate));
 
     return ApiResponse.success(appointments);
+  }
+
+  /// The server's one-booking read, mirrored (client-phone-for-salon.md §3):
+  /// a colleague's booking is refused to a Collaborateur, and the client's
+  /// number comes from their account, today only for a Collaborateur, until 30
+  /// days after the appointment.
+  @override
+  Future<ApiResponse<Appointment>> getAppointment(String appointmentId) async {
+    await Future<void>.delayed(AppConstants.mockDelay);
+    final booking = MockData.appointments
+        .where((a) => a.id == appointmentId)
+        .firstOrNull;
+    if (booking == null) {
+      return ApiResponse.error('Rendez-vous introuvable', code: 'not_found');
+    }
+    final row = await _currentMemberRow();
+    final ownOnly = row != null && row.role == TeamRole.staff;
+    if (ownOnly && booking.artistId != row.artistId) {
+      return ApiResponse.error('Accès refusé', code: 'forbidden');
+    }
+    final now = AppClock.now();
+    final today = isSameSalonDay(booking.appointmentDate, now);
+    final inTime = !now.isAfter(
+      booking.appointmentDate.add(const Duration(days: 30)),
+    );
+    final client = MockData.users
+        .where((u) => u.id == booking.userId)
+        .firstOrNull;
+    final phone = client?.phoneNumber ?? '';
+    if (phone.isEmpty || !inTime || (ownOnly && !today)) {
+      return ApiResponse.success(booking);
+    }
+    return ApiResponse.success(
+      booking.copyWith(
+        clientContact: ClientContact(
+          phone: phone,
+          verified: client!.phoneVerified,
+        ),
+      ),
+    );
   }
 
   @override

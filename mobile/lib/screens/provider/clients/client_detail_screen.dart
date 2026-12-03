@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/forms/field_errors.dart';
 import '../../../core/theme/app_theme.dart';
@@ -343,12 +342,7 @@ class _Header extends StatelessWidget {
                   IconButton(
                     icon: const Icon(Icons.chat),
                     tooltip: 'WhatsApp',
-                    onPressed: () => launchUrl(
-                      Uri.parse(
-                        'https://wa.me/${client.phone!.replaceAll(RegExp(r'[^0-9]'), '')}',
-                      ),
-                      mode: LaunchMode.externalApplication,
-                    ),
+                    onPressed: () => chatOnWhatsApp(context, client.phone!),
                   ),
                 ],
               ];

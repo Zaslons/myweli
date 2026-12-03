@@ -54,6 +54,10 @@ class _StampedPro extends MockProService {
     DateTime? endDate,
   }) async => ApiResponse.success([_stamped]);
 
+  @override
+  Future<ApiResponse<Appointment>> getAppointment(String appointmentId) async =>
+      ApiResponse.success(_stamped);
+
   // « Revenus » (pro-revenue-analytics.md §4.9): the figures are XOF, the
   // salon's group; the booking behind them was made in EUR, and its row in
   // the ledger says so.

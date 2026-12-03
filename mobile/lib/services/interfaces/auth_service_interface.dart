@@ -28,6 +28,12 @@ abstract class AuthServiceInterface {
   Future<void> logout();
   Future<User?> getCurrentUser();
 
+  /// The signed-in account as the server has it NOW (`GET /me`), which then
+  /// becomes the one [getCurrentUser] answers. What the phone keeps is what its
+  /// last sign-in or edit HERE answered: a number changed, added or removed on
+  /// the website is not in it (docs/design/client-phone-for-salon.md §17.2).
+  Future<ApiResponse<User>> refreshCurrentUser();
+
   /// The client session ended WITHOUT a sign-out: the server refused to renew
   /// it (a refresh token revoked, expired or reused, an account deleted
   /// elsewhere). `AuthProvider` ends the account on it — the stored session

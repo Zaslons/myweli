@@ -680,9 +680,20 @@ const _reviewedProviderIdReads = <String, ({int reads, String why})>{
     reads: 1,
     why: 'the listed row’s own salon, compared with the change’s',
   ),
+  'lib/providers/pro_appointment_provider.dart · read': (
+    reads: 1,
+    why: 'a booking « Détails » read joins the list of its own salon only',
+  ),
   'lib/providers/pro_appointment_provider.dart · row': (
     reads: 1,
     why: 'a change is announced for the salon of the row it changed',
+  ),
+  'lib/screens/provider/appointments/pro_appointment_detail_screen.dart · '
+      'appointment': (
+    reads: 1,
+    why:
+        'an arrival is announced for the booking’s own salon: the page can '
+        'open before « Ma journée » knows one',
   ),
   'lib/core/utils/data_export.dart · a': (
     reads: 1,

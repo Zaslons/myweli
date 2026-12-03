@@ -5,15 +5,14 @@ import '../../widgets/common/app_snack_bar.dart';
 
 /// Opening something outside the app (L1 — docs/design/legal-l1.md §5).
 ///
-/// **Two functions, and deliberately not eleven.** There are eleven `launchUrl`
-/// call sites in `lib/`, and they are five different behaviours, not one:
+/// **A few named functions, and deliberately not one.** The `launchUrl` call
+/// sites this file started from were eleven, and five different behaviours:
 ///
 ///   * `helpers.dart:37-124` is a *navigation-app chooser* — it probes five map
 ///     apps with `canLaunchUrl`, adds an Android `geo:` fallback, and shows a
 ///     picker sheet when several are present;
-///   * `appointment_detail_screen`, `provider_detail_screen` and
-///     `client_detail_screen` are **contact** actions with `tel:` ↔ `wa.me`
-///     fallback semantics;
+///   * `appointment_detail_screen` and `provider_detail_screen` are **contact**
+///     actions with `tel:` ↔ `wa.me` fallback semantics;
 ///   * `deposit_payment_sheet` + `mobile_money.dart` are **operator deep links**.
 ///
 /// A single `openUrl()` swallowing all five would be a lowest-common-denominator
@@ -24,9 +23,10 @@ import '../../widgets/common/app_snack_bar.dart';
 /// failure copy — and serves the new legal links. The remaining eight were
 /// recorded as a follow-up rather than swept; the four `tel:` ones have since
 /// moved to [callPhone] (B7.11), because two of them asked `canLaunchUrl`
-/// first and so did nothing on most phones.
+/// first and so did nothing on most phones, and the client card's `wa.me` to
+/// [chatOnWhatsApp], which a booking shares.
 ///
-/// Both capture the `ScaffoldMessenger` **before** the await: the widget may be
+/// Each captures the `ScaffoldMessenger` **before** the await: the widget may be
 /// gone by the time the platform answers, and reading `context` afterwards is
 /// the classic use-after-dispose in this codebase.
 
@@ -73,6 +73,18 @@ Future<void> callPhone(BuildContext context, String number) => openExternalUrl(
   'tel:${number.replaceAll(RegExp(r'\s'), '')}',
   failureMessage: 'Impossible d’ouvrir l’application.',
 );
+
+/// Write to the person at [number] on WhatsApp, with nothing prefilled — the
+/// twin of [callPhone] for a salon reaching its client: the client card and a
+/// booking (docs/design/client-phone-for-salon.md §3.5). The card's button
+/// opened it without looking at the answer, so a phone without WhatsApp or a
+/// browser did nothing, without a word. `wa.me` takes digits only.
+Future<void> chatOnWhatsApp(BuildContext context, String number) =>
+    openExternalUrl(
+      context,
+      'https://wa.me/${number.replaceAll(RegExp(r'[^0-9]'), '')}',
+      failureMessage: 'Impossible d’ouvrir l’application.',
+    );
 
 /// Open a WhatsApp conversation with [number] (E.164 without `+`), prefilled
 /// with [message].

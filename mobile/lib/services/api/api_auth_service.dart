@@ -439,12 +439,32 @@ class ApiAuthService implements AuthServiceInterface {
     return _adoptUser(res, since);
   }
 
-  /// A `User` answered by a `/me` write becomes the current one, and the
+  @override
+  Future<ApiResponse<User>> refreshCurrentUser() async {
+    final since = _authed.serial;
+    final readAt = ++_accountClock;
+    final res = await _authed.send(
+      (token) => _client.get(_uri('/me'), headers: _bearer(token)),
+    );
+    return _adoptUser(res, since, readAt: readAt);
+  }
+
+  /// Which answer of `/me` is the newest. A read counts from when it was ASKED,
+  /// an edit from when it was ANSWERED: an edit answered while a read was out,
+  /// or a read asked after it, is newer than what that read may bring back.
+  int _accountClock = 0;
+  int _accountAsOf = 0;
+
+  /// A `User` answered by `/me` becomes the current one, and the
   /// stored session's — without disturbing a token the silent refresh may
   /// have just rotated during the call. Unless the session it was asked under
   /// ([since]) has ended: the change was made, on an account no longer signed
   /// in here, and is written over nobody's.
-  Future<ApiResponse<User>> _adoptUser(http.Response? res, int since) async {
+  Future<ApiResponse<User>> _adoptUser(
+    http.Response? res,
+    int since, {
+    int? readAt,
+  }) async {
     if (res == null) return networkError();
     if (res.statusCode != 200) return _refused(res);
     final read = readOrUnreadable(
@@ -454,6 +474,12 @@ class ApiAuthService implements AuthServiceInterface {
     final user = read.data;
     if (!read.success || user == null) return read;
     if (_authed.serial != since) return ApiResponse.success(user);
+    final at = readAt ?? ++_accountClock;
+    final current = _currentUser;
+    if (at < _accountAsOf && current != null) {
+      return ApiResponse.success(current);
+    }
+    _accountAsOf = at;
     _currentUser = user;
     await _authed.mergeIntoSession({'user': user.toJson()}, since: since);
     return ApiResponse.success(user);

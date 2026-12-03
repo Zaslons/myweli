@@ -3,6 +3,33 @@ import '../core/utils/salon_id.dart';
 
 enum AppointmentStatus { pending, confirmed, cancelled, completed, noShow }
 
+/// The number the client of a booking gave on their account, for its salon to
+/// reach them (decision 297 — docs/design/client-phone-for-salon.md §3.2).
+///
+/// The number and whether it was proven travel together: an unproven one is
+/// shown as such, so the salon checks who it is speaking to.
+class ClientContact extends Equatable {
+  const ClientContact({required this.phone, required this.verified});
+
+  final String phone;
+  final bool verified;
+
+  /// Null for anything but `{phone: "…", verified: …}`: a booking must open
+  /// whatever this says. « Proven » is the server's plain `true`, and nothing
+  /// else.
+  static ClientContact? tryParse(Object? json) {
+    if (json is! Map) return null;
+    final phone = json['phone'];
+    if (phone is! String || phone.isEmpty) return null;
+    return ClientContact(phone: phone, verified: json['verified'] == true);
+  }
+
+  Map<String, dynamic> toJson() => {'phone': phone, 'verified': verified};
+
+  @override
+  List<Object?> get props => [phone, verified];
+}
+
 class Appointment extends Equatable {
   final String id;
   final String userId;
@@ -36,7 +63,15 @@ class Appointment extends Equatable {
   /// **Absent when the salon may not see it**: it is stripped together with
   /// `clientPhone` on off-day bookings for an own-scope Collaborateur.
   final String? clientDisplayName;
+
+  /// The number the SALON typed, on a booking it entered itself. Null for
+  /// every booking made by a client: it is the key of a guest's card, so a
+  /// client's own number never enters it. [clientContact] is theirs.
   final String? clientPhone;
+
+  /// PROVIDER VIEW OF ONE BOOKING ONLY (`ProServiceInterface.getAppointment`):
+  /// no list carries it. Null when there is none to give.
+  final ClientContact? clientContact;
   final String? notes;
 
   /// Proof-of-deposit screenshot the client optionally attached (the deposit is
@@ -142,6 +177,7 @@ class Appointment extends Equatable {
     this.clientName,
     this.clientDisplayName,
     this.clientPhone,
+    this.clientContact,
     this.notes,
     this.depositScreenshotUrl,
     required this.createdAt,
@@ -188,6 +224,7 @@ class Appointment extends Equatable {
     clientName,
     clientDisplayName,
     clientPhone,
+    clientContact,
     notes,
     depositScreenshotUrl,
     createdAt,
@@ -233,6 +270,9 @@ class Appointment extends Equatable {
     String? clientName,
     String? clientDisplayName,
     String? clientPhone,
+    ClientContact? clientContact,
+    // What a list may keep of the one booking « Détails » read.
+    bool clearClientContact = false,
     String? notes,
     String? depositScreenshotUrl,
     DateTime? createdAt,
@@ -278,6 +318,9 @@ class Appointment extends Equatable {
       clientName: clientName ?? this.clientName,
       clientDisplayName: clientDisplayName ?? this.clientDisplayName,
       clientPhone: clientPhone ?? this.clientPhone,
+      clientContact: clearClientContact
+          ? null
+          : clientContact ?? this.clientContact,
       notes: notes ?? this.notes,
       depositScreenshotUrl: depositScreenshotUrl ?? this.depositScreenshotUrl,
       createdAt: createdAt ?? this.createdAt,
@@ -329,6 +372,7 @@ class Appointment extends Equatable {
       'clientName': clientName,
       'clientDisplayName': clientDisplayName,
       'clientPhone': clientPhone,
+      if (clientContact != null) 'clientContact': clientContact!.toJson(),
       'notes': notes,
       'depositScreenshotUrl': depositScreenshotUrl,
       'createdAt': createdAt.toIso8601String(),
@@ -384,6 +428,7 @@ class Appointment extends Equatable {
       clientName: json['clientName'] as String?,
       clientDisplayName: json['clientDisplayName'] as String?,
       clientPhone: json['clientPhone'] as String?,
+      clientContact: ClientContact.tryParse(json['clientContact']),
       notes: json['notes'] as String?,
       depositScreenshotUrl: json['depositScreenshotUrl'] as String?,
       createdAt: DateTime.parse(json['createdAt'] as String),

@@ -406,24 +406,14 @@ export async function listProviderReviews(
 /// its own, so another salon's booking is « introuvable » even to a member of
 /// both. The server refuses it already when a salon was picked (the BFF sends
 /// the choice), and so sends no number for a page that would not show it; the
-/// comparison below is for a session that never picked one.
-///
-/// **A 403 is asked again of the salon's list.** The website is live on merge
-/// and the server by a manual deploy (§12): until then the API refuses every
-/// salon here, and the page shows what it showed before, without the number.
-/// Once deployed a 403 is a real one, and the list answers 404. **This goes
-/// with the two apps' PR, and a 403 must then be a 404 here.**
+/// comparison below is for a session that never picked one. A refusal (403) and
+/// an unknown id are one state here: not a booking of this salon.
 export async function getProAppointment(
   id: string,
   salonId: string,
 ): Promise<{ status: number; appt?: ProAppointment }> {
   const res = await send(`/api/pro/appointments/${encodeURIComponent(id)}`);
-  if (res.status === 403) {
-    const r = await listProAppointments();
-    if (r.status !== 200) return { status: r.status };
-    const appt = r.items.find((a) => a.id === id);
-    return appt ? { status: 200, appt } : { status: 404 };
-  }
+  if (res.status === 403) return { status: 404 };
   if (!res.ok) return { status: res.status };
   const appt = await readJson<ProAppointment & { providerId?: string }>(res);
   // A 200 without its booking is a failed read.
