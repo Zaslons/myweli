@@ -61,6 +61,12 @@ class SnackAction {
 /// deleted the six sites that did, because on iOS they double-spoke the live
 /// region's own text. Proven by `test/a11y/feedback_test.dart`.
 ///
+/// **One exception to the durations:** while a screen reader or a switch drives
+/// the phone (`accessibleNavigation`, read when the bar is shown), a bar with an
+/// action waits for the person. Getting to the action means going through the
+/// screen, which takes longer than any of them. A bar without one is only to be
+/// heard, and keeps its duration. §15 has who that covers.
+///
 /// **A snackbar shown under an open dialog or sheet is invisible AND
 /// unreachable** — `ModalBarrier` renders `BlockSemantics(ExcludeSemantics(…))`,
 /// so the bar is pruned from the semantics tree and painted under the scrim
@@ -105,6 +111,12 @@ abstract final class AppSnackBar {
         duration: action != null && action.isOnlyRouteBack
             ? kSnackActionDuration
             : kind.duration,
+        // Said out loud: left to itself, a bar with an action never leaves
+        // (Flutter 3.38, `persist ?? action != null`), and the duration above
+        // is ignored. `MediaQuery` is the messenger's, so the phone's.
+        persist:
+            action != null &&
+            MediaQuery.accessibleNavigationOf(messenger.context),
         content: Row(
           children: [
             Icon(

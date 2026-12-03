@@ -1108,7 +1108,43 @@ A4b made on the story ring. *(A6 amendment.)*
 ten seconds of occlusion on a routine action is a cost with no benefit. 10s is
 for when the bar is the only way back (a deleted photo); otherwise the kind
 keeps its own duration. `SnackAction.isOnlyRouteBack` says which.
-*(A6 amendment.)*
+*(A6 amendment.)* **« Votre session a expiré · Se connecter » has the 10s**
+(decision 314, 2026-12-03): it comes without a tap, so it is easily missed, and
+most screens it lands on have no « Se connecter » of their own.
+
+**A bar with an action leaves too, unless a screen reader or a switch drives
+the phone** (2026-12-03). Since 3.38, Flutter keeps a bar with an action until
+it is touched, whatever its `duration`: `SnackBar.persist` defaults to
+`action != null`. A6 was built on 3.38.6, so the durations above had never been
+true for those bars, and the tests that read the `duration` field stayed green.
+
+- **`AppSnackBar` decides it, not a call site:** `persist` is
+  `action != null && MediaQuery.accessibleNavigationOf(…)`, what Flutter itself
+  did before 3.38. The phone's setting is read when the bar is shown: VoiceOver
+  turned on under a bar does not hold it.
+- **Why they leave:** the messenger is the whole app's, so a bar that stays
+  covers the foot of every page the person opens next. On a heart, a tap people
+  make all day, that is the occlusion the scoped 10s rule already refused.
+- **Why they stay for some:** Flutter changed the default for accessibility.
+  Someone who swipes or scans through the screen to « Annuler » needs longer
+  than 3 or 10s, so there the bar waits, as long as it takes. It can be sent
+  away without its action (the `dismiss` semantics action: VoiceOver's escape
+  gesture, Android's `ACTION_DISMISS`), and the next message replaces it.
+- **Who that is,** read in the engine of 3.47.9: VoiceOver and Switch Control on
+  iOS; on Android, any service that reads the screen (TalkBack, Switch Access,
+  Voice Access). **Not covered**, because Flutter does not say it: iOS Voice
+  Control, and Android's own « time to take action » setting.
+- **So an action that leaves is never the last way there.** The app offers the
+  same thing again (the heart, « Profil » › « Se connecter », « Confirmer » or
+  « Utiliser ma position » touched once more), or the bar is the only way back
+  and has 10s (a deleted photo). An action that must not be missed goes on the
+  page (§12), not in a bar.
+- A bar **without** an action is only to be read or heard: it keeps its duration
+  for everyone.
+
+Gates: `test/widget/app_snack_bar_test.dart` looks at the screen just before and
+just after each duration, with and without an action;
+`test/a11y/feedback_test.dart` turns the phone's setting on.
 
 **A transient message never covers a floating control where the screen has
 room** (2026-11-06; BACKLOG 100). In the app, Flutter's `Scaffold` lifts a
