@@ -67,10 +67,11 @@ const Map<String, List<({String file, String code})>> clientLabels = {
       code: "title: const Text('Près de moi'),",
     ),
   ],
-  'Activer': [
+  // On iPhone; Android's is « Activer » (consumer-location.md §16).
+  'Continuer': [
     (
       file: 'lib/screens/map/map_screen.dart',
-      code: "_BannerAction('Activer', idle ? _readFromBanner : null)",
+      code: "? [_BannerAction('Continuer', idle ? _readFromBanner : null)]",
     ),
   ],
   // The tile, not the title of the dialog it opens.

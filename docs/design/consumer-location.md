@@ -4,7 +4,7 @@
 |---|---|
 | **Module** | discovery (mobile, both flavours: the client map, the shared commune picker, MyWeli Pro's « Utiliser ma position »; the Android manifests) |
 | **Status** | **Approved 2026-11-27.** Written on the owner's « Yes, start A6 »; the owner answered the five questions of §11 at once, « Approve as recommended »: decisions 272–276 in BACKLOG, Pro's half included (#890). Read once by an independent reviewer told to refute it: 12 findings, checked, then taken in (§14). The spec merged as `3a2cb1d7` (#890). **Built 2026-11-27** on the owner's « Yes, build A6 », branch `feat/a6-location`, one app PR, **merged** as `43be35ea` (#896) on the owner's « Yes, merge #896 », its tree the tested head's; `myweli.com` deployed with it (the web's token mirror only, no visible change) and read back. It reaches people with the next client build and MyWeli Pro's next build; the device rows of §8.4 wait for them. |
-| **Last updated** | 2026-11-27 |
+| **Last updated** | 2026-12-04 (§16: on iPhone, one button before iOS's question, decision 329) |
 | **Audit** | [consumer-app-release-audit.md](consumer-app-release-audit.md) row **A6** (Track A, §7): gap **13** (`ACCESS_FINE_LOCATION` in the client manifest) and the first half of gap **22** (the map asks with no explanation; « Activer » is dead after a refusal). Gap 22's other half, the commune, was A4's ([consumer-search.md](consumer-search.md) §2.8). Not to be confused with the earlier « A6 » of [mobile-a6-feedback.md](mobile-a6-feedback.md), whose comments in `commune_picker_sheet.dart` say « A6 ». |
 | **BACKLOG** | B0.10 (the audit's Track A). Track C, the consumer builds, waits for A1, A2, A3 and this. |
 | **PRD ref / phase** | V1 · FR-DISC-005 (the map) · FR-DISC-002 (the commune). FR-BOOK-010 (à domicile, a client pin) is **V2** and would change §1's answer: see §9 |
@@ -144,6 +144,7 @@ the salons' line, consumer-search.md §2.8):
 - « **Voir les salons autour de vous ?** Autorisez la localisation pour centrer
   la carte sur votre position. »;
 - under the sentence, at the end: « Plus tard » and « Activer ».
+  *On iPhone, since 2026-12-04: « Continuer » alone, shown once (§16).*
 - A **live region**, like the map's other banners: it shows once on a phone, so
   it is announced once.
 
@@ -307,7 +308,8 @@ One boolean on the phone, `SharedPreferences` key `location_explained`. It is
 set:
 - at the start of every `locate()`: every tap that runs the flow, in any of the
   three places, whatever the outcome;
-- when the ask banner's « Plus tard » is tapped.
+- when the ask banner's « Plus tard » is tapped;
+- on iPhone, when the ask is shown (§16.2).
 
 `status()` never sets it. Never sent, never synced; removing the app removes it.
 (The plugin cannot say whether a dialog was actually shown, §0, so the flag
@@ -453,7 +455,8 @@ records the person's tap, which can be tested, not the dialog.)
 ### 8.4 Device rows (with the first client build, Track C; and Pro's next)
 
 **UNVERIFIED until run.** On the Galaxy (Android) and the iPhone:
-1. First opening of « Carte »: no system dialog; the ask banner.
+1. First opening of « Carte »: no system dialog; the ask banner. On the iPhone, « Continuer » alone; left
+   unanswered, it is not there on the next opening (§16).
 2. « Activer »: Android's dialog offers approximate location only; allowed, the
    dot, its circle, and the camera fitted to it. Write down the radius.
 3. Refused for good (Android 11 or later: refuse twice; iOS: once): the blocked
@@ -724,3 +727,71 @@ What the reader tried to refute and could not:
 - the copy of the picker and of Pro;
 - the manifests' merge;
 - the verifier and its CI step.
+
+## 16. On iPhone, one button before iOS's question (decision 329, 2026-12-04)
+
+The owner answered decision 329 « Yes, as recommended »: on iPhone, « Plus tard » goes. The review of
+the App Store packet had found it ([consumer-store-packet.md](consumer-store-packet.md) F10).
+
+### 16.1 What Apple's page says (read 2026-12-04)
+
+Human Interface Guidelines, *Privacy*, « Pre-alert screens, windows, or views »
+(developer.apple.com/design/human-interface-guidelines/privacy), about a message shown before the
+system's question on « camera, microphone, location, contact, calendar, and tracking »:
+- **one button,** and it opens the system's question;
+- **no other action:** no way to leave the message without seeing the question, such as close or
+  cancel, unless a legal consent needs one;
+- **its word is « Continue » or « Next »,** never « Allow » or one close to it. A button that looks like
+  the one in the system's question makes people accept without meaning to.
+
+The page speaks of « a custom screen or window ». It does not say whether a line inside a page, which a
+person can simply ignore, is one. It is read here as one (INFERRED): the map's line leads to the
+question and nothing else.
+
+App Review Guidelines 5.1.1(iv) asks to respect the person's choice and never to trick or force them
+into a consent. It does not name this button. The refusals for a « Not now » there are from memory.
+
+### 16.2 On iPhone
+
+| | Before | Now |
+|---|---|---|
+| The ask | « Plus tard » · « Activer » | **« Continuer »** alone. The sentence does not change |
+| How it goes away | a tap on either | a tap on « Continuer », or **leaving the map: it is shown once on a phone** |
+| Back from MyWeli's page in the Settings, with « Demander la prochaine fois » chosen | « Localisation refusée… », « Fermer » · « Autoriser » | **the ask,** with « Continuer » alone |
+
+- **« Continuer », not « Activer ».** Decision 329 said « Activer alone », written before Apple's page
+  was read again. « Activer » is close to iOS's own « Autoriser »; « Continuer » is the word Apple asks
+  for. *Put to the owner with the PR: decision 330.*
+- **Shown once.** With no « Plus tard », a person who does not want it could never close the line, and
+  it covers the top of the map. So the flag of §4 is set as soon as the line is shown, not only when it
+  is answered. « Me localiser » stays, and asks whenever the person wants.
+  *A limit, accepted:* opened from a salon's page, the map shows that salon's sheet over the line. A person
+  who goes back without closing the sheet has had their one showing without reading it.
+- **« Autoriser » is no longer drawn on iPhone.** It was there in one case, the third row, where iOS can
+  ask again: its word is the one Apple names, and « Fermer » stood beside it. « Localisation refusée »
+  was not true there either: the person had just chosen to be asked.
+- **After the question, nothing changes:** blocked, restricted, off and not found keep « Fermer ».
+
+**Android does not change:** « Plus tard » and « Activer », until one is tapped.
+
+### 16.3 What this does not touch
+
+- **The notifications sheet** (`push_permission_sheet.dart`, both apps) keeps « Plus tard ».
+  Notifications are not in Apple's list above, and App Review has accepted MyWeli Pro with this sheet
+  on its first dashboard (whether the reviewer saw it is not known).
+- **« Près de moi »** and MyWeli Pro's « Utiliser ma position » show nothing before the system's
+  question: the tap is the reason.
+- **The website:** its browser asks on a tap.
+
+### 16.4 Tests
+
+`map_location_test`, under the iOS override:
+- the ask has « Continuer » alone, and opening asks iOS nothing;
+- shown once: a second map shows nothing, and « Me localiser » still asks;
+- « Continuer » runs the flow, and is disabled while it runs;
+- back from the Settings with « Demander la prochaine fois »: the ask, never « Autoriser »;
+- at 360 dp and 200 %: whole, labelled, 48 dp;
+- Android keeps its two buttons, and its ask comes back until one is tapped.
+
+Goldens: the ask on an iPhone, at the two sizes of the others. The App Store notes name the new button,
+and `client_labels.dart` ties the word to the code.

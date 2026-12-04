@@ -1,4 +1,4 @@
-- 🟡 **MyWeli (l’app cliente) a son dossier App Store, et n’est plus déclarée pour l’iPad (app cliente, documentation · 2026-12-04 — BACKLOG B0.10, B3, décisions 162, 163 et 297 à 303).** Branche `feat/app-store-packet-client`, sur le « Merge, then B3 » du propriétaire. Spec : [consumer-store-packet.md](../../design/consumer-store-packet.md) §15. Rien n’est saisi dans App Store Connect, rien n’est envoyé.
+- 🟢 **MyWeli (l’app cliente) a son dossier App Store, et n’est plus déclarée pour l’iPad (app cliente, documentation · 2026-12-04 — BACKLOG B0.10, B3, décisions 162, 163 et 297 à 303).** Branche `feat/app-store-packet-client`, sur le « Merge, then B3 » du propriétaire. Spec : [consumer-store-packet.md](../../design/consumer-store-packet.md) §15. Rien n’est saisi dans App Store Connect, rien n’est envoyé.
   - **Le dossier :** [app-store-forms-client.md](../../design/app-store-forms-client.md). Tout ce que le propriétaire aura à saisir : la fiche, les textes comptés, la classification par âge, l’étiquette de confidentialité, les notes de revue en anglais, et la lecture du fichier avant l’envoi.
   - **Les notes de revue attendent un nom :** celui du salon où le relecteur réserve (décision 302).
   - **iPhone seulement,** pour les six configurations de l’app cliente : aucune capture d’iPad à fournir.
@@ -14,3 +14,4 @@
   - **Relu une seconde fois, les corrections seulement :** les favoris n’étaient déclarés nulle part, et un rendez-vous pris pour le jour même n’était pas annulé tout seul. Corrigé.
   - **Deux questions pour le propriétaire :** la décision 328 (l’étiquette déclare aussi ces bibliothèques, recommandé) et la 329 (« Plus tard » sur la carte, avant la question de l’iPhone).
   - **Reste avant de soumettre :** les salons publics, les captures, le build signé, et la phrase de la politique sur la commune (#972) en ligne avant l’étiquette.
+  - **Fusionné** (#973, `df69583f`, 2026-12-04 14:35 UTC) sur le « Yes, as recommended » du propriétaire : l’arbre fusionné est celui de la tête testée, aucune ligne d’attribution. Les deux questions ont leur réponse, « oui ».

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Module** | Store release, MyWeli (client) `com.myweli.app`. Docs: a new `app-store-forms-client.md`, [play-store-forms.md](play-store-forms.md) §8 rewritten. Code: the client iOS target drops iPad (decision 162). Tests: guards like Pro's |
-| **Status** | **Merged 2026-12-01 (#946, `38269fe9`). Approved 2026-12-01: the owner answered §12's nine questions « Approve as recommended », decisions 297–305.** Written the same day on the owner's « Start B3 », with « Spec, then two PRs », « iPhone only » (decision 162) and « 0.0.x, rename the record » (decision 163). Read once by an independent reviewer told to refute it: 2 blockers, 13 should-fix and about 20 nits, all taken in or answered (§14). **Decision 297 (the phone step) and 301 (a client review account) each needed their own spec first;** both are live (2026-12-03 and 2026-12-04). **PR 1, the App Store packet, is built (2026-12-04, §15):** [app-store-forms-client.md](app-store-forms-client.md). **PR 2, Play's, is built the same day (§16)** |
+| **Status** | **Merged 2026-12-01 (#946, `38269fe9`). Approved 2026-12-01: the owner answered §12's nine questions « Approve as recommended », decisions 297–305.** Written the same day on the owner's « Start B3 », with « Spec, then two PRs », « iPhone only » (decision 162) and « 0.0.x, rename the record » (decision 163). Read once by an independent reviewer told to refute it: 2 blockers, 13 should-fix and about 20 nits, all taken in or answered (§14). **Decision 297 (the phone step) and 301 (a client review account) each needed their own spec first;** both are live (2026-12-03 and 2026-12-04). **PR 1, the App Store packet, is built (2026-12-04, §15):** [app-store-forms-client.md](app-store-forms-client.md). **PR 2, Play's, is built the same day (§16).** Both merged on 2026-12-04 (#973, `df69583f`; #974, `b19f93ce`), with the policy before them (#972, `2781956c`) |
 | **Owner** | the project owner: the answers (§12), each merge, and every console entry (later, Track C) |
 | **Last updated** | 2026-12-04 |
 | **PRD ref / phase** | Store release of the V1 client app · V1 |
@@ -294,7 +294,7 @@ is accepted.
 
 *2026-12-04: **[app-store-forms-client.md](app-store-forms-client.md) §5 replaces this section.** The review of PR 1 read what
 Google's, Firebase's and Sentry's own libraries declare inside the app, which this section never did. Four types are added
-and « Coarse Location » becomes linked (decision 328, proposed).*
+and « Coarse Location » becomes linked (decision 328, answered « Yes, as recommended » on 2026-12-04).*
 
 **The principles are Pro's** (app-store-forms §7):
 - « collect » = sent off the phone and kept beyond the request;
@@ -665,6 +665,8 @@ these do. The phone step, the largest, is §3.5 and §12 Q1.
   autour de vous ? » has « Activer » and « Plus tard » (`m/screens/map/map_screen.dart:706-715`). Apple's guidelines want a
   message shown before the system's question to have one button, which opens it (INFERRED, from memory: read the page before
   deciding), and App Review has refused apps for a « Not now » there (5.1.1(iv)). Decision 329 asks.
+  *Answered « Yes, as recommended » on 2026-12-04, Apple's page read, and built: « Continuer » alone on iPhone, shown once
+  ([consumer-location.md](consumer-location.md) §16).*
 
 ## 11. Not verified — and how each would be checked
 
@@ -739,14 +741,14 @@ these do. The phone step, the largest, is §3.5 and §12 Q1.
 ## 13. Definition of done
 
 - [x] The owner's answers (§12), recorded as decisions 297–305; this spec → Approved (2026-12-01).
-- [ ] Decision 297's spec and PR merged (done 2026-12-03), and 301's review account deployed (done
+- [x] Decision 297's spec and PR merged (done 2026-12-03), and 301's review account deployed (done
       2026-12-04), before PR 1's notes are marked paste-ready; decision 300's policy sentence live
-      before the label is entered (not yet).
-- [ ] PR 1: the packet, iPhone only, §9.1's guards each watched red; analyze 0; reviewed; merged.
-- [ ] PR 2: §8 rewritten, §9.2's guards watched red; reviewed; merged.
+      before the label is entered (done 2026-12-04, #972).
+- [x] PR 1: the packet, iPhone only, §9.1's guards each watched red; analyze 0; reviewed; merged (#973).
+- [x] PR 2: §8 rewritten, §9.2's guards watched red; reviewed; merged (#974).
 - [x] mobile-store-submission §4 (PR 1) and the audit's B3 row, gap 4's packet half and gap 5's label half
       (PR 1, then PR 2) updated.
-- [ ] Feature branches and PRs; CI green; no attribution line.
+- [x] Feature branches and PRs; CI green; no attribution line.
 
 ## 14. Independent review (2026-12-01)
 
@@ -842,7 +844,8 @@ or on the built app before it was fixed.
 | The libraries' script read the file's own « tracking » and not each type's, nor the domains, and refused a short IPA without saying why | it reads the three, and says how many files it read |
 | Decision 328 mixed what our server keeps with what the libraries declare, and did not say what the public page would show | it asks about the libraries alone, and says it |
 
-**Not taken:** nothing. **Left for the owner:** decisions 328 (the label) and 329 (the map's banner).
+**Not taken:** nothing. **Left for the owner:** decisions 328 (the label) and 329 (the map's banner), both answered
+« Yes, as recommended » the same day.
 
 ## 16. As built — PR 2, the Play packet (2026-12-04)
 

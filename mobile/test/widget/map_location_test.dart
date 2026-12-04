@@ -173,6 +173,12 @@ void main() {
 
   String? focused() => FocusManager.instance.primaryFocus?.debugLabel;
 
+  /// Every text button on the map, in order: the banner's, and only them.
+  List<String> bannerActions(WidgetTester tester) => [
+    for (final b in tester.widgetList<TextButton>(find.byType(TextButton)))
+      (b.child! as Text).data!,
+  ];
+
   group('opening « Carte » (§2.1)', () {
     testWidgets('undecided, never explained: the ask banner, and NO dialog '
         '(gap 22)', (tester) async {
@@ -439,7 +445,7 @@ void main() {
       try {
         phone.requests = [FakePhoneLocation.denied];
         await pumpMap(tester);
-        await tap(tester, 'Activer');
+        await tap(tester, 'Continuer');
         expect(text(_restricted), findsOneWidget);
         expect(find.widgetWithText(TextButton, 'Autoriser'), findsNothing);
         expect(
@@ -497,6 +503,114 @@ void main() {
     });
   });
 
+  group('on iPhone, one button before iOS\'s question (§16, decision 329)', () {
+    Future<void> onIPhone(Future<void> Function() body) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      try {
+        await body();
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    }
+
+    testWidgets('the ask has « Continuer » alone, announced; opening asks iOS '
+        'nothing', (tester) async {
+      await onIPhone(() async {
+        await pumpMap(tester);
+        expect(text(_ask), findsOneWidget);
+        expect(bannerActions(tester), ['Continuer']);
+        expect(announced(text(_ask)), isTrue);
+        expect(phone.count('requestPermission'), 0);
+        expect(phone.count('getCurrentPosition'), 0);
+      });
+    });
+
+    testWidgets('« Continuer » opens the question, and is disabled while it '
+        'is on screen', (tester) async {
+      await onIPhone(() async {
+        phone.holdRequest = Completer<int>();
+        await pumpMap(tester);
+        await tester.tap(find.widgetWithText(TextButton, 'Continuer'));
+        await tester.pump();
+        expect(phone.count('requestPermission'), 1);
+        expect(enabled(tester, 'Continuer'), isFalse);
+        phone.holdRequest!.complete(FakePhoneLocation.whileInUse);
+        await settle(tester);
+        expect(dot(), findsOneWidget);
+        expect(text(_ask), findsNothing);
+      });
+    });
+
+    testWidgets('never answered: shown once, and « Me localiser » still '
+        'asks', (tester) async {
+      await onIPhone(() async {
+        await pumpMap(tester);
+        expect(text(_ask), findsOneWidget);
+        expect(await explained(), isTrue, reason: 'nobody can close it');
+
+        await tester.pumpWidget(const SizedBox());
+        await pumpMap(tester);
+        expect(text(_ask), findsNothing);
+
+        phone.requests = [FakePhoneLocation.whileInUse];
+        await tester.tap(find.byTooltip('Me localiser'));
+        await settle(tester);
+        expect(phone.count('requestPermission'), 1);
+        expect(dot(), findsOneWidget);
+      });
+    });
+
+    testWidgets('allowed in the Settings, then back to « Demander » before the '
+        'read: the ask, never « Autoriser »', (tester) async {
+      await onIPhone(() async {
+        phone.requests = [FakePhoneLocation.deniedForever];
+        await pumpMap(tester);
+        await tap(tester, 'Continuer');
+        await tap(tester, 'Ouvrir les réglages');
+        phone
+          ..check = FakePhoneLocation.denied
+          ..checks.add(FakePhoneLocation.whileInUse);
+        for (final state in [
+          AppLifecycleState.inactive,
+          AppLifecycleState.hidden,
+          AppLifecycleState.paused,
+          AppLifecycleState.hidden,
+          AppLifecycleState.inactive,
+          AppLifecycleState.resumed,
+        ]) {
+          tester.binding.handleAppLifecycleStateChanged(state);
+        }
+        await settle(tester);
+        expect(phone.checks, isEmpty, reason: 'the status read it');
+        expect(text(_ask), findsOneWidget);
+        expect(bannerActions(tester), ['Continuer']);
+      });
+    });
+
+    testWidgets('360 dp at 200 %: whole, labelled, 48 dp', (tester) async {
+      await onIPhone(() async {
+        await pumpMap(tester, size: kFloorPhone, scale: 2.0);
+        expect(text(_ask), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        final rect = tester.getRect(
+          find.widgetWithText(TextButton, 'Continuer'),
+        );
+        expect(rect.right, lessThanOrEqualTo(kFloorPhone.width));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      });
+    });
+  });
+
+  testWidgets('Android: never answered, the ask comes back, with its two '
+      'buttons', (tester) async {
+    await pumpMap(tester);
+    expect(bannerActions(tester), ['Plus tard', 'Activer']);
+    await tester.pumpWidget(const SizedBox());
+    await pumpMap(tester);
+    expect(text(_ask), findsOneWidget);
+  });
+
   group('back from the Settings (§2.1)', () {
     Future<void> leaveAndReturn(WidgetTester tester) async {
       for (final state in [
@@ -537,12 +651,14 @@ void main() {
     });
 
     testWidgets('iOS: nothing changed there stays « bloquée »; « Demander '
-        'la prochaine fois » offers « Autoriser »', (tester) async {
+        'la prochaine fois » is the ask again, never « Autoriser » (§16.2)', (
+      tester,
+    ) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       try {
         phone.requests = [FakePhoneLocation.deniedForever];
         await pumpMap(tester);
-        await tap(tester, 'Activer');
+        await tap(tester, 'Continuer');
         await tap(tester, 'Ouvrir les réglages');
         await leaveAndReturn(tester);
         expect(text(_blocked), findsOneWidget);
@@ -550,8 +666,9 @@ void main() {
         await tap(tester, 'Ouvrir les réglages');
         phone.check = FakePhoneLocation.denied;
         await leaveAndReturn(tester);
-        expect(text(_refused), findsOneWidget);
-        expect(find.widgetWithText(TextButton, 'Autoriser'), findsOneWidget);
+        expect(text(_ask), findsOneWidget);
+        expect(text(_refused), findsNothing);
+        expect(bannerActions(tester), ['Continuer']);
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }

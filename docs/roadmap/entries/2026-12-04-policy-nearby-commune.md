@@ -1,4 +1,4 @@
-- 🟡 **La politique de confidentialité dit où reste la commune trouvée par « Près de moi » (site · 2026-12-04 — BACKLOG B0.10, B3, décision 300).** Branche `feat/policy-nearby-commune`, sur le « Merge, then B3 » du propriétaire. La fusion redéploie myweli.com. Spec : [consumer-store-packet.md](../../design/consumer-store-packet.md) §7 et §12 Q4.
+- 🟢 **La politique de confidentialité dit où reste la commune trouvée par « Près de moi » (site · 2026-12-04 — BACKLOG B0.10, B3, décision 300).** Branche `feat/policy-nearby-commune`, sur le « Merge, then B3 » du propriétaire. La fusion redéploie myweli.com. Spec : [consumer-store-packet.md](../../design/consumer-store-packet.md) §7 et §12 Q4.
   - **Ce que la page ajoute, dans « Votre position » :** l’app cherche la commune la plus proche sur le téléphone ; son nom figure ensuite dans l’adresse des recherches, sans rien qui désigne le compte, et reste 30 jours dans les journaux de requêtes. Les coordonnées, elles, ne partent toujours pas.
   - **Deux phrases de plus, trouvées en relisant les fiches des stores** (décision 328) :
     - « Vos favoris — les salons que vous gardez en favori, liés à votre compte et effacés avec lui. » La page ne parlait pas des favoris ;
@@ -7,3 +7,4 @@
   - **Vérifié :** le paragraphe est comparé en entier, et un essai lit dans le code de l’app ce qui le rend vrai (le bouton, la commune choisie sur le téléphone, une recherche sans coordonnées ni compte). Dix changements faits exprès, chacun attrapé.
   - **La date légale** est celle de la fusion : 4 décembre 2026, à refaire si elle a lieu un autre jour.
   - **Passée à 🟢 :** l’entrée de #971.
+  - **Fusionné** (#972, `2781956c`, 2026-12-04 14:05 UTC) sur le « Yes, as recommended » du propriétaire : l’arbre fusionné est celui de la tête testée, aucune ligne d’attribution. myweli.com redéployé et relu à 14:08 UTC : les trois phrases y sont, la date est le 4 décembre.
