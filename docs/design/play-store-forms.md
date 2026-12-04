@@ -1118,3 +1118,7 @@ Les lectures de Pro ([android-play-release.md](android-play-release.md)), avec c
 | `USE_BIOMETRIC` / `USE_FINGERPRINT` | présentes aujourd'hui, apportées par une bibliothèque et inutiles : retirées ou expliquées (défaut F5 de la spec) |
 | Le reste | la ligne TLS, la marque R8, `proguard.map`, les pages de 16 Ko, `libapp.so` sans ses symboles, comme Pro |
 | Sentry | symboles et table R8 envoyés |
+
+**Vu le 2026-12-04,** sur le manifeste fusionné de la version de production (`processConsumerReleaseMainManifest`, depuis
+`55bd8628`) : `com.myweli.app`, API 36, `ACCESS_COARSE_LOCATION` seule pour la position, aucun `AD_ID`, et les deux permissions
+biométriques. Ce n'est pas l'AAB signé : celui-là se relit avant l'envoi.
