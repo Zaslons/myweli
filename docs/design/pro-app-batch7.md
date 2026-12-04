@@ -207,7 +207,8 @@ rapport au BACKLOG :
     librement sur Android.
   - **iPhone** : portrait seulement (`Info.plist:112`).
   - **iPad** : les quatre orientations, sans `UIRequiresFullScreen`. L'app
-    client vise l'iPad, l'app Pro non.
+    client vise l'iPad, l'app Pro non. *(Aucune des deux depuis le 2026-12-04,
+    décision 162.)*
   - **Dart** : aucun appel à `setPreferredOrientations`.
 - **Ce qui change** (Q3) :
   - `android:screenOrientation="portrait"` sur `MainActivity`, pour les deux

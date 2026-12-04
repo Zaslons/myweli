@@ -100,8 +100,8 @@
 	<key>UIStatusBarHidden</key>
 	<false/>
 	<!-- iPhone: portrait only. No screen of either app was ever tried in
-	     landscape. The iPad list below keeps all four — multitasking requires
-	     them — and only the consumer app runs on iPad.
+	     landscape. The iPad list below keeps all four, since multitasking
+	     requires them; neither app declares iPad today (decision 162).
 	     docs/design/ios-language-and-orientation.md -->
 	<key>UISupportedInterfaceOrientations</key>
 	<array>

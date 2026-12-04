@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Status** | **Prêt à remplir, en attente de** : la facturation GCP (production arrêtée), l'état du salon démo en production, et **la voie compagnon** ([pro-companion-path.md](pro-companion-path.md), construite le 2026-10-05) — sa fusion, et son backend déployé en production **avant** la soumission. Rédigé 2026-09-24 ; **mis à jour 2026-10-05** : fiche App Store Connect vérifiée (Apple ID 6805272779, §0 #3, §3), décision 3.1.1 prise — voie (a), sur les deux apps (§2), Xcode 27 prêt (§0 #2), deux avis App Store Connect à traiter (§0 #6). **Mis à jour le 2026-10-22** (BACKLOG B9.1) : la facturation est rouverte (2026-10-06) et la production rétablie ; le salon démo vit en production (2026-10-11) ; la voie compagnon est fusionnée (#551) et en production ; le **build 587 (0.0.1) est soumis et en revue**, publication manuelle (BACKLOG B0.1). Ce qu'App Store Connect seul peut confirmer — l'issue de la déclaration DSA, ce que dit l'étiquette de confidentialité, l'avancement de la revue — se relit au lot 10. **Mis à jour le 2026-11-03** ([app-review-round-2.md](app-review-round-2.md), BACKLOG B0.16) : Apple a refusé le build 698 (2.3.4 et 3.1.1). Les §4, §5, §8, §11.3, §11.5, §11.6 et §13 portent les textes de la reprise. **Fusionné le 2026-11-03 (#731), le web relu en ligne ; le build 719 est construit, relu, envoyé, `VALID` et dans TestFlight (§11.3, §11.5). Le même soir, dans App Store Connect : le film plein écran, la description, le 719 rattaché à la version 0.0.1, qui passe de `REJECTED` à `PREPARE_FOR_SUBMISSION`, publication `MANUAL`, et les notes (§13.1), tel que c'était alors. La passe ciblée est réussie selon le propriétaire, sur son iPhone (§11.6).** **2026-11-04 : resoumise à 00:02:00 UTC avec le build 719, en revue (`WAITING_FOR_REVIEW`, publication `MANUAL`, selon l'API) ; le B0.1 s'applique. Reste ouvert : la décision d'Apple ; une connexion Apple réussie sur un iPad, non observée ; le déploiement du backend en production après la décision d'Apple, celui qui allume les clés Apple ; la publication à la main après approbation.** Clos plus tard le 2026-11-04 ([app-review-round-2.md](app-review-round-2.md) §12) : le « Production checks » planifié vert, `41838514759`, passé avant le déploiement de #730, donc le suivant est le premier sur le nouveau look ; et le relevé de documents, sur `main` en `bb59b7de`. (§13.1, spec §12.) *Selon le propriétaire, le 2026-11-04 :* la connexion démo et l'adresse sans compte sur iPad, sur un simulateur et un build de débogage, pas le 719 signé (§11.6) ; Media Manager vu et la réponse (§13.2) envoyée, sans ordre dit avec la soumission. Le backend n'est pas déployé. Le propriétaire a approuvé les trois textes le 2026-11-03 (décision 77), corrigé la description le même jour (décision 79), et délégué une clause des notes (décision 81). |
-| **Portée** | L'app **MyWeli Pro** seule — `com.myweli.pro`, nom affiché « MyWeli Pro », iPhone uniquement. Le consommateur (`com.myweli.app`) aura son propre dossier. |
+| **Portée** | L'app **MyWeli Pro** seule — `com.myweli.pro`, nom affiché « MyWeli Pro », iPhone uniquement. L'app cliente (`com.myweli.app`) a le sien depuis le 2026-12-04 : [app-store-forms-client.md](app-store-forms-client.md). |
 | **Source** | L'audit App Store du 2026-09-24 (cinq lentilles, chaque constat bloquant/majeur revu par un vérificateur indépendant) et le commit `68fc33c` qui en corrige la partie code. |
 | **Pendant Android** | [play-store-forms.md](play-store-forms.md) — même règle, même ton. |
 | **Règle** | Chaque réponse est dérivée du code, du binaire ou de la politique publiée, jamais inventée. En cas de doute en saisissant : STOP, on vérifie. Aucun secret ici : le code démo se lit au moment de remplir (§8). |
@@ -64,8 +64,8 @@ en test, puis sur l'IPA (la seule chose qui voit un `$(SETTING)` résolu).
    (§11). *À vérifier sur appareil* : choisir une image **et** un PDF dans
    Profil → « Vérification » — l'API a changé.
 2. **Pro en iPhone uniquement** (`TARGETED_DEVICE_FAMILY = 1` au niveau
-   *cible* des trois configurations Pro ; le consommateur reste `"1,2"`,
-   écrit explicitement). *Pourquoi* : `"1,2"` hérité du gabarit Flutter
+   *cible* des trois configurations Pro ; le consommateur restait `"1,2"`,
+   écrit explicitement, et passe à `1` le 2026-12-04, décision 162). *Pourquoi* : `"1,2"` hérité du gabarit Flutter
    rendait obligatoires les captures iPad 13 pouces et faisait relire sur iPad
    une mise en page jamais testée ; une famille d'appareils livrée ne se
    retire pas, elle s'ajoute (rapports de développeurs, pas un texte Apple —
@@ -74,7 +74,7 @@ en test, puis sur l'IPA (la seule chose qui voit un `$(SETTING)` résolu).
    en mode compatibilité (INFERRED) : une colonne iPhone, rien à faire.
    *Vérifié* : deux tests de `ios_store_readiness_test` (le script écrit la
    famille depuis la table des saveurs ; chaque configuration Pro vaut 1, le
-   consommateur `"1,2"`). *IPA* : `UIDeviceFamily => [1]`.
+   consommateur `"1,2"`, puis `1` le 2026-12-04). *IPA* : `UIDeviceFamily => [1]`.
 3. **Textes de permission par saveur.** Un seul `Info.plist` servait les deux
    apps avec des chaînes littérales : Pro demandait la position « pour
    afficher les salons autour de vous sur la carte », une fonction qu'il n'a
@@ -627,8 +627,14 @@ déjà déclarés.
 > appli » dans `toPlay`, dans la même PR. D'ici là, les tableaux décrivent
 > l'étiquette publiée, qui dit encore « non ».
 
-L'étiquette **consommateur** sera différente (sa position ne quitte pas
-l'appareil) — ne pas la dériver de ce tableau.
+> **2026-12-04 — ce que déclarent les bibliothèques n'a jamais été repris ici.** Google Sign-In, Firebase et Sentry déclarent leurs
+> propres données dans des fichiers que l'app contient (lu dans l'app cliente, qui a les mêmes versions) : Coarse Location et
+> Other Usage Data liés, Other Data Types avec « Analytics », Other Diagnostic Data. L'étiquette publiée de Pro ne les a pas, ni
+> « Product Interaction », ni l'empreinte de l'adresse IP ([app-store-forms-client.md](app-store-forms-client.md) §5.4). **Rien n'est changé dans App Store
+> Connect :** la décision 328 le demande pour l'app cliente, et la réponse vaudra pour la prochaine version de Pro.
+
+L'étiquette de l'app **cliente** est différente (sa position ne quitte pas
+l'appareil) : [app-store-forms-client.md](app-store-forms-client.md) §5. Ne pas la dériver de ce tableau.
 
 > **Relu dans le site le 2026-10-28** (BACKLOG, lot 10 ; le propriétaire
 > connecté, lu par les données de la page elle-même). L'étiquette publiée
@@ -1103,13 +1109,17 @@ cd "/Users/sadreddinedaher/beauty app/mobile"
 IPA=build/ios/ipa/MyWeli-pro.ipa
 unzip -p "$IPA" Payload/Runner.app/Info.plist | plutil -p - | grep -E -A3 \
   'CFBundleIdentifier|CFBundleName|CFBundleShortVersionString|CFBundleVersion|CFBundleLocalizations|CFBundleDevelopmentRegion|UISupportedInterfaceOrientations"|UIDeviceFamily|NSLocationWhenInUse|NSCameraUsage|NSPhotoLibraryUsage|ITSAppUsesNonExempt'
-unzip -l "$IPA" | grep -oE 'Payload/Runner\.app/[^/]+\.lproj/' | sort -u               # Base.lproj et fr.lproj, rien d'autre
+unzip -l "$IPA" | grep -oE 'Payload/Runner\.app/[^/]+\.lproj/' | sort -u
 unzip -l "$IPA" | grep -c PrivacyInfo.xcprivacy
-unzip -l "$IPA" | grep -cE 'DKImagePickerController|DKPhotoGallery'     # doit afficher 0
-unzip -l "$IPA" | grep -i 'file_picker' | grep PrivacyInfo               # le manifeste de file_picker est là
-unzip -p "$IPA" Payload/Runner.app/Frameworks/App.framework/App | LC_ALL=C grep -a -c '/pro/dashboard'   # > 0 : c'est l'app Pro
+unzip -l "$IPA" | grep -cE 'DKImagePickerController|DKPhotoGallery'
+unzip -l "$IPA" | grep -i 'file_picker' | grep PrivacyInfo
+unzip -p "$IPA" Payload/Runner.app/Frameworks/App.framework/App | LC_ALL=C grep -a -c '/pro/dashboard'
 D=$(mktemp -d) && unzip -q "$IPA" -d "$D" && codesign -d --entitlements - "$D/Payload/Runner.app"
 ```
+
+Dans l'ordre : `Base.lproj` et `fr.lproj`, rien d'autre ; plus de 30 ; **0** ; une ligne ; plus de 0, c'est l'app Pro. *Ces notes étaient
+des commentaires dans le bloc jusqu'au 2026-12-04 : le Terminal du Mac (zsh) ne les comprend pas, et l'apostrophe de « rien
+d'autre » arrêtait la suite sans rien dire.*
 
 *Ajouté le 2026-10-05 — la voie compagnon, vérifiée dans le binaire*
 ([pro-companion-path.md](pro-companion-path.md) §8, qui explique la liste, les

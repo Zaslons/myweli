@@ -202,7 +202,9 @@ void main() {
     }
   });
 
-  group('Pro is iPhone-only for its first release', () {
+  // Pro since 2026-09-24; the client app since 2026-12-04 (decision 162,
+  // docs/design/consumer-store-packet.md §4.7).
+  group('both apps are iPhone-only for their first release', () {
     test('the script writes the device family from the flavour table', () {
       expect(
         script,
@@ -210,29 +212,34 @@ void main() {
           "cfg.build_settings['TARGETED_DEVICE_FAMILY'] = meta[:device_family]",
         ),
       );
-      final proTable = RegExp(
-        r"'pro'\s*=>\s*\{(.*?)\}",
-        dotAll: true,
-      ).firstMatch(script)?.group(1);
-      expect(proTable, contains("device_family: '1'"));
+      for (final flavour in ['consumer', 'pro']) {
+        final table = RegExp(
+          "'$flavour'\\s*=>\\s*\\{(.*?)\\}",
+          dotAll: true,
+        ).firstMatch(script)?.group(1);
+        expect(table, contains("device_family: '1',"), reason: flavour);
+      }
     });
 
-    test('every Pro configuration is 1 (iPhone); consumer stays "1,2"', () {
-      for (final MapEntry(key: name, value: body) in runnerConfigs(
-        'com.myweli.pro',
-      ).entries) {
-        expect(
-          setting(body, 'TARGETED_DEVICE_FAMILY'),
-          '1',
-          reason:
-              '$name declares iPad: 13-inch iPad screenshots become '
-              'mandatory and the choice cannot be withdrawn once shipped',
-        );
-      }
-      for (final MapEntry(key: name, value: body) in runnerConfigs(
-        'com.myweli.app',
-      ).entries) {
-        expect(setting(body, 'TARGETED_DEVICE_FAMILY'), '1,2', reason: name);
+    test('every configuration of both apps is 1 (iPhone)', () {
+      // The client app has six: Debug, Profile, Release and their « -consumer »
+      // twins. Pro has its three.
+      for (final (bundleId, count) in [
+        ('com.myweli.app', 6),
+        ('com.myweli.pro', 3),
+      ]) {
+        final configs = runnerConfigs(bundleId);
+        expect(configs, hasLength(count), reason: bundleId);
+        for (final MapEntry(key: name, value: body) in configs.entries) {
+          expect(
+            setting(body, 'TARGETED_DEVICE_FAMILY'),
+            '1',
+            reason:
+                '$name ($bundleId) declares iPad: 13-inch iPad screenshots '
+                'become mandatory and the choice cannot be withdrawn once '
+                'shipped',
+          );
+        }
       }
     });
   });
@@ -375,8 +382,9 @@ void main() {
 
     test('the iPad list keeps all four', () {
       // The control: the two keys are read apart. iPad multitasking requires
-      // every orientation unless the app declares UIRequiresFullScreen —
-      // and only the consumer app runs on iPad.
+      // every orientation unless the app declares UIRequiresFullScreen. No app
+      // of ours declares iPad today (both are iPhone-only); the list is ready
+      // for the day one does, and harmless until then.
       expect(
         orientations('UISupportedInterfaceOrientations~ipad'),
         unorderedEquals([

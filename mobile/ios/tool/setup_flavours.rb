@@ -65,18 +65,19 @@ require 'fileutils'
 # the position for « Près de moi », which finds the commune. Design:
 # docs/design/consumer-app-truth.md §2.4.
 #
-# **`device_family`**: Pro is iPhone-only ('1') for its first release — an iPad
-# declaration makes 13-inch iPad screenshots mandatory and puts an untested
-# layout in front of App Review, and a device family, once shipped, cannot be
-# withdrawn, only added. Consumer keeps '1,2', written explicitly rather than
-# inherited. Design: docs/design/app-store-forms.md §1.
+# **`device_family`**: both apps are iPhone-only ('1') for their first release —
+# an iPad declaration makes 13-inch iPad screenshots mandatory and puts an
+# untested layout in front of App Review, and a device family, once shipped,
+# cannot be withdrawn, only added. Written explicitly rather than inherited.
+# Pro: docs/design/app-store-forms.md §1. The client app, '1,2' until 2026-12-04:
+# decision 162, docs/design/consumer-store-packet.md §4.7.
 FLAVOURS = {
   'consumer' => {
     bundle_id: 'com.myweli.app',
     display_name: 'MyWeli',
     google_client_id: '731308991240-ah75c2bvv4ojfipa7crlj38n7rdg60fv.apps.googleusercontent.com',
     app_icon: 'AppIcon',
-    device_family: '1,2',
+    device_family: '1',
     location_usage: 'MyWeli utilise votre position pour afficher les salons autour de vous sur la carte et trouver votre commune.',
     camera_usage: 'MyWeli utilise l’appareil photo pour vos photos d’avis, votre photo de profil et la photo de votre justificatif d’acompte.',
     photos_usage: 'MyWeli accède à vos photos pour vos photos d’avis, votre photo de profil et votre justificatif d’acompte.',
