@@ -181,6 +181,13 @@ Future<void> pumpAtTextScale(
 /// `testWidgets` body runs in a fake-async zone where that never completes.
 ///
 /// Never `pumpAndSettle`: see [settleMocks].
+///
+/// **It also asserts that every tap target on the screen has a name** (§13.4).
+/// Here and not in each test, because the list of widgets that had that check
+/// was where the gap was: the client home's « Profil » button, the review
+/// photos and Pro's day switches were drawn by this function for months, and
+/// nobody asked. It does not see a WRONG name, a slider, or a tap that a card
+/// took with its own text: `control_names_test.dart` holds those.
 Future<void> pumpAtWidth(
   WidgetTester tester, {
   required double width,
@@ -200,6 +207,7 @@ Future<void> pumpAtWidth(
         '`await loadRealFonts()` in setUpAll.',
   );
 
+  final semantics = tester.ensureSemantics();
   pinSurface(tester, size: Size(width, height));
   tester.platformDispatcher.textScaleFactorTestValue = scale;
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -213,6 +221,8 @@ Future<void> pumpAtWidth(
     ),
   );
   await settleMocks(tester, rounds: rounds);
+  await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+  semantics.dispose();
 }
 
 /// [pumpAtWidth], but on a **pushed route** — so the bar has its leading.

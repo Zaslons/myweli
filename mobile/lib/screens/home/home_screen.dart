@@ -126,25 +126,30 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                       const SizedBox(width: AppTheme.spacingS),
-                      InkWell(
-                        onTap: () => context.push('/profile'),
-                        borderRadius: BorderRadius.circular(
-                          AppTheme.radiusPill,
-                        ),
-                        child: Container(
-                          width: 48, // §13.2 touch target
-                          height: 48, // §13.2 touch target
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: AppColors.secondary,
-                            borderRadius: BorderRadius.circular(
-                              AppTheme.radiusPill,
-                            ),
-                            border: Border.all(color: AppColors.border),
+                      // An icon alone says nothing to a screen reader (§13.4).
+                      Semantics(
+                        button: true,
+                        label: 'Profil',
+                        child: InkWell(
+                          onTap: () => context.push('/profile'),
+                          borderRadius: BorderRadius.circular(
+                            AppTheme.radiusPill,
                           ),
-                          child: const Icon(
-                            Icons.person_outline,
-                            color: AppColors.textPrimary,
+                          child: Container(
+                            width: 48, // §13.2 touch target
+                            height: 48, // §13.2 touch target
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: AppColors.secondary,
+                              borderRadius: BorderRadius.circular(
+                                AppTheme.radiusPill,
+                              ),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            child: const Icon(
+                              Icons.person_outline,
+                              color: AppColors.textPrimary,
+                            ),
                           ),
                         ),
                       ),
