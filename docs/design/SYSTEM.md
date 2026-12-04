@@ -610,7 +610,11 @@ Plus the states that aren't about data: **offline**, **permission-denied**
 map's location line — asked first, once, and after a refusal the way that
 works, « Autoriser », « Ouvrir les réglages » or the phone's location page —
 and the same outcomes inside the commune picker and on « Profil du salon »,
-[consumer-location.md](consumer-location.md) §2), and
+[consumer-location.md](consumer-location.md) §2. **On iPhone, a message before
+iOS's own question on location, the camera, the microphone, contacts, the
+calendar or tracking has one button,** « Continuer », which opens it: no
+« Plus tard », no « Fermer », and never « Autoriser ». If it is a line in a
+page, it is shown once (§16 there, Apple's guidelines, 2026-12-04)), and
 **auth-gated**: a screen that only makes sense signed in draws its own
 signed-out page (`EmptyState`, why, and « Se connecter ») instead of sending
 the person away, and every way into the sign-in goes through `openSignIn`,

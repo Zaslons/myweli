@@ -1,0 +1,10 @@
+- 🟡 **Sur iPhone, la carte demande la position avec un seul bouton (app cliente, documentation · 2026-12-04 — BACKLOG B0.10, décisions 329 et 330).** Branche `fix/map-ask-one-button`, sur le « Yes, as recommended » du propriétaire. Spec : [consumer-location.md](../../design/consumer-location.md) §16.
+  - **Pourquoi :** avant la question de l’iPhone, Apple veut un seul bouton, qui l’ouvre, sans moyen de fermer. La ligne « Voir les salons autour de vous ? » offrait aussi « Plus tard ».
+  - **Ce qui change sur iPhone :**
+    - « Continuer », seul. C’est le mot qu’Apple demande ; « Activer » ressemble trop à son « Autoriser » ;
+    - la ligne n’est montrée qu’une fois par téléphone, puisqu’on ne peut plus la fermer. « Me localiser » reste pour plus tard ;
+    - au retour des réglages avec « Demander la prochaine fois », la même question revient, et non « Localisation refusée ».
+  - **Android ne change pas :** « Plus tard » et « Activer ».
+  - **Les notes pour Apple** citent le nouveau bouton, et un essai le compare au code.
+  - **Vérifié :** onze changements faits exprès, chacun attrapé ; deux images de l’iPhone, à taille normale et à 200 %, ouvertes ; aucune autre image n’a bougé. Pas encore vu sur un vrai iPhone : ce sera au premier build client.
+  - **Passées à 🟢 :** les trois entrées de B3 (#972, #973, #974), et les décisions 328 et 329 ont leur réponse.

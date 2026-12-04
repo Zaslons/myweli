@@ -209,7 +209,7 @@ de suivi. Les autres ne déclarent aucune collecte.
 Quand un type est lié chez l'un et pas chez l'autre, l'étiquette n'a qu'une ligne : « lié ». Le §9 relit ces fichiers dans
 l'IPA signée et refuse tout type qui n'est pas ici.
 
-**Décision 328, proposée, à confirmer par le propriétaire avant la saisie :** déclarer aussi ce que déclarent ces bibliothèques. Cela met
+**Décision 328, répondue le 2026-12-04 (« Yes, as recommended ») :** déclarer aussi ce que déclarent ces bibliothèques. Cela met
 « Analytics » et une position « liée » sur la fiche publique, alors que MyWeli ne mesure rien : c'est Google qui le fait, à sa
 connexion, et la politique le dit. L'autre choix était de s'en tenir à ce que fait notre code, comme l'étiquette publiée de
 MyWeli Pro. Les favoris, l'empreinte de l'adresse IP et « Product Interaction » sont dans l'étiquette de toute façon : c'est nous.

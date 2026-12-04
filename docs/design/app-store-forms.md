@@ -631,7 +631,7 @@ déjà déclarés.
 > propres données dans des fichiers que l'app contient (lu dans l'app cliente, qui a les mêmes versions) : Coarse Location et
 > Other Usage Data liés, Other Data Types avec « Analytics », Other Diagnostic Data. L'étiquette publiée de Pro ne les a pas, ni
 > « Product Interaction », ni l'empreinte de l'adresse IP ([app-store-forms-client.md](app-store-forms-client.md) §5.4). **Rien n'est changé dans App Store
-> Connect :** la décision 328 le demande pour l'app cliente, et la réponse vaudra pour la prochaine version de Pro.
+> Connect :** la décision 328, répondue « oui » le 2026-12-04 pour l'app cliente, vaut aussi pour la prochaine version de Pro.
 
 L'étiquette de l'app **cliente** est différente (sa position ne quitte pas
 l'appareil) : [app-store-forms-client.md](app-store-forms-client.md) §5. Ne pas la dériver de ce tableau.

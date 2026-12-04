@@ -650,8 +650,8 @@ façon éphémère seulement.
 > **2026-12-04 — trois « non » à revoir pour Pro.** En écrivant le §8 (l'app cliente), les mêmes journaux de requêtes ont été comptés :
 > ils gardent 30 jours la commune choisie, chaque adresse demandée et une ligne à chaque lancement, et le serveur garde une
 > empreinte de l'adresse IP deux jours au plus. Là-bas, « Position approximative », « Interactions avec l'appli » et la finalité
-> « Prévention des fraudes » de l'identifiant sont déclarées. **Rien n'est changé dans la console de Pro :** la réponse à la
-> décision 328 vaudra pour elle aussi.
+> « Prévention des fraudes » de l'identifiant sont déclarées. **Rien n'est changé dans la console de Pro :** la
+> décision 328, répondue « oui » le 2026-12-04, vaut pour elle aussi, avec sa prochaine version.
 
 **Avant de valider** : Play affiche un aperçu de la section. Le relire à côté
 de `/politique-confidentialite` et de l'étiquette App Store relue le
@@ -984,7 +984,7 @@ en recopier ici.
 
 **Avant le test fermé** (la décision 161 dira quand ; la Sécurité des données est due dès ce moment-là) :
 
-1. le feu vert du propriétaire, et sa réponse à la décision 328, qui touche au §8.4 ;
+1. le feu vert du propriétaire (sa réponse à la décision 328, qui touche au §8.4, est « oui », le 2026-12-04) ;
 2. la politique de confidentialité en ligne avec la phrase sur la commune trouvée par « Près de moi » (décision 300) ;
 3. l'AAB client signé, lu avec le §8.7 : si sa lecture contredit une réponse, c'est la réponse qui change.
 

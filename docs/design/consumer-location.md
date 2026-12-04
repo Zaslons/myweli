@@ -455,7 +455,8 @@ records the person's tap, which can be tested, not the dialog.)
 ### 8.4 Device rows (with the first client build, Track C; and Pro's next)
 
 **UNVERIFIED until run.** On the Galaxy (Android) and the iPhone:
-1. First opening of « Carte »: no system dialog; the ask banner.
+1. First opening of « Carte »: no system dialog; the ask banner. On the iPhone, « Continuer » alone; left
+   unanswered, it is not there on the next opening (§16).
 2. « Activer »: Android's dialog offers approximate location only; allowed, the
    dot, its circle, and the camera fitted to it. Write down the radius.
 3. Refused for good (Android 11 or later: refuse twice; iOS: once): the blocked
@@ -764,6 +765,8 @@ into a consent. It does not name this button. The refusals for a « Not now » t
 - **Shown once.** With no « Plus tard », a person who does not want it could never close the line, and
   it covers the top of the map. So the flag of §4 is set as soon as the line is shown, not only when it
   is answered. « Me localiser » stays, and asks whenever the person wants.
+  *A limit, accepted:* opened from a salon's page, the map shows that salon's sheet over the line. A person
+  who goes back without closing the sheet has had their one showing without reading it.
 - **« Autoriser » is no longer drawn on iPhone.** It was there in one case, the third row, where iOS can
   ask again: its word is the one Apple names, and « Fermer » stood beside it. « Localisation refusée »
   was not true there either: the person had just chosen to be asked.
