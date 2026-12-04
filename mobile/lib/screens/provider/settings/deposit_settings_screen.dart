@@ -317,18 +317,28 @@ class _DepositSettingsScreenState extends State<DepositSettingsScreen> {
                   value: '$pct %',
                   valueStyle: AppTextStyles.titleMedium,
                 ),
-                Slider(
-                  value: provider.depositPercentage.clamp(0.05, 0.80),
-                  min: 0.05,
-                  max: 0.80,
-                  divisions: 15,
-                  label: '$pct %',
-                  onChanged: (v) {
-                    provider.setDepositPercentage(v);
-                    if (_percentageError != null) {
-                      setState(() => _percentageError = null);
-                    }
-                  },
+                // Left to itself, a Slider tells a screen reader how far along
+                // its track it is: « 33% » for a 30 % deposit, since the track
+                // runs from 5 to 80. The formatter says the deposit itself.
+                MergeSemantics(
+                  child: Semantics(
+                    label: 'Pourcentage de l’acompte',
+                    child: Slider(
+                      value: provider.depositPercentage.clamp(0.05, 0.80),
+                      min: 0.05,
+                      max: 0.80,
+                      divisions: 15,
+                      label: '$pct %',
+                      semanticFormatterCallback: (v) =>
+                          '${(v * 100).round()} %',
+                      onChanged: (v) {
+                        provider.setDepositPercentage(v);
+                        if (_percentageError != null) {
+                          setState(() => _percentageError = null);
+                        }
+                      },
+                    ),
+                  ),
                 ),
                 InlineFeedback(_percentageError),
               ],

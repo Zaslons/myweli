@@ -150,11 +150,16 @@ class WeeklyHoursEditor extends StatelessWidget {
                         color: AppColors.textTertiary,
                       ),
                     ),
-                  Switch(
-                    value: works,
-                    onChanged: (on) => _setDay(
-                      day,
-                      on ? _slot(defaultStart, defaultEnd) : null,
+                  // The day beside it is another node: without its own name
+                  // the switch said « activé », never which day (§13.4).
+                  Semantics(
+                    label: _dayNames[day],
+                    child: Switch(
+                      value: works,
+                      onChanged: (on) => _setDay(
+                        day,
+                        on ? _slot(defaultStart, defaultEnd) : null,
+                      ),
                     ),
                   ),
                 ],
