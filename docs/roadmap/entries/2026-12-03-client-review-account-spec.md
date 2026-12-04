@@ -1,4 +1,4 @@
-- 🟡 **L’app cliente, le compte de revue des stores : la spec, avant tout code (documentation · 2026-12-03 — BACKLOG B0.10, décision 301).** Branche `docs/client-review-account`, depuis `main` `abeeecae`, sur le « Yes, write the spec » du propriétaire. Spec : [client-review-account.md](../../design/client-review-account.md).
+- 🟢 **L’app cliente, le compte de revue des stores : la spec, avant tout code (documentation · 2026-12-03 — BACKLOG B0.10, décision 301).** Branche `docs/client-review-account`, depuis `main` `abeeecae`, sur le « Yes, write the spec » du propriétaire. Spec : [client-review-account.md](../../design/client-review-account.md).
   - **Le problème :** Apple et Google testent une app en s’y connectant. L’app cliente connecte avec Google, Apple ou un code envoyé par e-mail, et rien de tout cela ne peut être donné à un testeur. Google demande des identifiants qui marchent toujours, sans code à usage unique.
   - **Ce que la spec propose :**
     - une adresse réservée, `revue.client@myweli.test`, et un code qui ne change pas, gardé dans Secret Manager ;
@@ -11,3 +11,4 @@
   - **Trouvé en la lisant, hors de cette spec :** une personne bannie garde son dernier jeton jusqu’à 15 minutes, et peut supprimer son compte puis se réinscrire.
   - **Les six réponses du propriétaire, le 2026-12-03 : « Approve as recommended »** (décisions 322 à 327) : le compte se supprime pour de vrai ; les salons voient « Test MyWeli » et un numéro de fiction ; un rendez-vous oublié est annulé 3 heures après, entre 7 h et 21 h ; il réserve dans tout salon public ; il ne publie pas d’avis ; son code est à lui. Rien n’est construit.
   - **Les notes des deux fusions du jour** (#965 et #964) sont dans la même PR.
+  - **Fusionnée** (#968, `3dd94d15`, 2026-12-04 00:46 UTC) sur le « Merge all, then build » du propriétaire ; l’arbre fusionné est celui de la tête testée, aucune ligne d’attribution. La construction : [2026-12-03-client-review-account.md](2026-12-03-client-review-account.md).

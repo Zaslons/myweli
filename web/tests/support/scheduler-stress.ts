@@ -20,9 +20,12 @@ import { createRequire } from 'node:module';
 /// yield → 15/15.
 ///
 /// So under this flag the Scheduler's clock gains SCHEDULER_SKEW_MS on every
-/// read: it yields after EVERY task, and what an effect draws then needs two more
-/// event-loop turns (flush the effect, render its update) — the drain's 1 ms timer
-/// wins. Measured: the canary's race 150/150 with the skew alone, 0/50 without.
+/// read. It always finds its slice spent, so it yields BEFORE every task and runs one
+/// only once it has expired: 5 s of that clock, about 400 event-loop turns. What an
+/// effect draws then needs two such waits (flush the effect, render its update) — the
+/// drain's 1 ms timer wins. Measured: the canary's race 150/150 with the skew alone,
+/// 0/50 without. It also means work left queued at the end of a file is still queued
+/// when the file's `window` goes, which is why tests/setup.ts unmounts every page.
 /// (A 2 ms CPU stall after each zero-delay timer was tried on top and dropped: it
 /// changed nothing measurable, so no guard could have said whether it still
 /// worked.) A test that reads effect output without waiting for it now fails

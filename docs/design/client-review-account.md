@@ -435,7 +435,7 @@ in the code and is folded in above.
 
 ## 15. As built (2026-12-03)
 
-On the owner's « Merge all, then build ». Branch `feat/client-review-account`. The design above is the one built; §5 was corrected
+On the owner's « Merge all, then build » (the spec merged as #968, `3dd94d15`). Branch `feat/client-review-account`, PR #970. The design above is the one built; §5 was corrected
 where the build changed it.
 
 ### 15.1 What a second review changed
