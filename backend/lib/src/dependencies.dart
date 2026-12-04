@@ -28,6 +28,7 @@ import 'appointments/slot_service.dart';
 import 'auth/apple_tokens.dart';
 import 'auth/auth_methods.dart';
 import 'auth/auth_repository.dart';
+import 'auth/demo_client_seam.dart';
 import 'auth/demo_seam.dart';
 import 'auth/email_change_service.dart';
 import 'auth/id_token_verifier.dart';
@@ -73,6 +74,7 @@ import 'db/postgres_salon_purge_repository.dart';
 import 'db/postgres_salon_subscription_repository.dart';
 import 'db/postgres_salon_validation_repository.dart';
 import 'db/postgres_send_budget.dart';
+import 'demo/demo_client_service.dart';
 import 'demo/demo_reset_service.dart';
 import 'demo/demo_snapshot_repository.dart';
 import 'deposit_service.dart';
@@ -246,6 +248,13 @@ final SmokeSeam smokeSeam = SmokeSeam(_envOrNull('SMOKE_OTP_SECRET'));
 /// is set (and 6 digits). See `auth/demo_seam.dart` and
 /// docs/design/backend-demo-review-account.md.
 final DemoSeam demoSeam = DemoSeam(_envOrNull('DEMO_PROVIDER_CODE'));
+
+/// The same for the CLIENT app (T90) — absent unless `DEMO_CLIENT_CODE` is set
+/// (and 6 digits). See `auth/demo_client_seam.dart` and
+/// docs/design/client-review-account.md.
+final DemoClientSeam demoClientSeam = DemoClientSeam(
+  _envOrNull('DEMO_CLIENT_CODE'),
+);
 
 /// The origin gate (T70) — `ORIGIN_AUTH_SECRET` + `ORIGIN_AUTH_MODE`. Off when
 /// the secret is unset off-production (dev, CI, staging — no Worker in front);
@@ -1432,6 +1441,18 @@ final SalonNotifier salonNotifier = SalonNotifier(
   email: emailProvider,
 );
 
+/// The store-review account of the client app (T90): its sign-in, and the
+/// bookings it forgets at real salons.
+/// Design: docs/design/client-review-account.md.
+final DemoClientService demoClientService = DemoClientService(
+  demoClientSeam,
+  authRepository,
+  userErasureService,
+  appointmentRepository,
+  appointmentLifecycleService,
+  salonNotifier,
+);
+
 final ReminderLogRepository reminderLogRepository = _pool == null
     ? InMemoryReminderLogRepository()
     : PostgresReminderLogRepository(_pool!);
@@ -1563,6 +1584,16 @@ Future<void> initializeDatabase() async {
       'WARNING: DEMO_PROVIDER_CODE is set — the store-review demo sign-in is '
       'ACTIVE in production for $kDemoProviderEmail '
       '(docs/design/backend-demo-review-account.md).',
+    );
+  }
+  if (_isProd && demoClientSeam.isActive) {
+    // Expected to stay on: Google asks for sign-in details that always work
+    // (docs/design/client-review-account.md §6 says how it is closed).
+    // ignore: avoid_print — boot diagnostics go to the container log.
+    print(
+      'WARNING: DEMO_CLIENT_CODE is set — the store-review client sign-in is '
+      'ACTIVE in production for $kDemoClientEmail '
+      '(docs/design/client-review-account.md).',
     );
   }
   // B6.7 is built inactive until the owner creates the keys, and a client may

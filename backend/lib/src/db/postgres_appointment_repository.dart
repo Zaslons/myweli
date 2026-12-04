@@ -502,7 +502,7 @@ class PostgresAppointmentRepository implements AppointmentRepository {
   }
 
   @override
-  Future<List<String>> anonymizeUser(String userId) async {
+  Future<List<String>> anonymizeUser(String userId, {String? becomes}) async {
     // One round-trip, and deliberately so. Postgres has no `RETURNING OLD.*`,
     // and the deposit keys must be read BEFORE the column is cleared — a CTE
     // reads the pre-statement snapshot, so "the key I returned" and "the key I
@@ -515,11 +515,11 @@ WITH victims AS (
 ), cleared AS (
   UPDATE appointments
      SET client_name = NULL, client_phone = NULL, notes = NULL,
-         deposit_screenshot_url = NULL
+         deposit_screenshot_url = NULL, user_id = @becomes
    WHERE user_id = @uid
 )
 SELECT key FROM victims'''),
-      parameters: {'uid': userId},
+      parameters: {'uid': userId, 'becomes': becomes ?? userId},
     );
     return [
       for (final r in rows)

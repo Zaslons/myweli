@@ -1,5 +1,6 @@
 import 'package:mocktail/mocktail.dart';
 import 'package:myweli_backend/src/auth/auth_repository.dart';
+import 'package:myweli_backend/src/auth/demo_client_seam.dart';
 import 'package:myweli_backend/src/messaging/booking_notifier.dart';
 import 'package:myweli_backend/src/messaging/messaging_models.dart';
 import 'package:myweli_backend/src/messaging/messaging_outbox_repository.dart';
@@ -62,6 +63,32 @@ void main() {
     InMemoryNotificationsRepository(),
     InMemoryNotificationPrefsRepository(),
   );
+
+  // Its number is kept for fiction: a message to it is paid for and lost
+  // (docs/design/client-review-account.md §5.7, T90).
+  test('the store-review account gets no WhatsApp and no SMS, whatever number '
+      'its profile says; an ordinary client does', () async {
+    when(() => users.userById(any())).thenAnswer(
+      (i) async => AuthUser(
+        id: i.positionalArguments.single as String,
+        phoneNumber: '+2250700000002',
+        createdAt: DateTime.utc(2026),
+      ),
+    );
+    Map<String, dynamic> booking(String userId) => {
+      'id': 'a-$userId',
+      'providerId': 'p1',
+      'userId': userId,
+      'appointmentDate': '2026-06-28T09:00:00.000Z',
+    };
+    await notifier().notify(
+      booking(kDemoClientId),
+      MessageTemplate.bookingAccepted,
+    );
+    expect((await outbox.list()).items, isEmpty);
+    await notifier().notify(booking('u1'), MessageTemplate.bookingAccepted);
+    expect((await outbox.list()).items, hasLength(1));
+  });
 
   test('the consumer push carries the deep-link route; the feed row keeps '
       '/bookings (the web center maps that path)', () async {

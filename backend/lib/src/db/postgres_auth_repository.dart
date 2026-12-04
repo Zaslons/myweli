@@ -17,7 +17,7 @@ class PostgresAuthRepository implements AuthRepository {
     this._pool, {
     required TokenService tokens,
     required bool echoDevCode,
-    Duration otpValidity = const Duration(minutes: 5),
+    Duration otpValidity = kOtpValidity,
     int maxAttempts = 5,
     int maxResends = 3,
   }) : _tokens = tokens,
@@ -585,6 +585,47 @@ class PostgresAuthRepository implements AuthRepository {
       },
     );
     return _userFrom(rows.first.toColumnMap());
+  }
+
+  @override
+  Future<({OtpVerifyResult login, String? replacedPhoto})> loginReserved({
+    required String id,
+    required String email,
+    required String name,
+    required String phone,
+  }) {
+    final key = email.trim().toLowerCase();
+    return _retried(
+      raced: true,
+      () => _pool.runTx((tx) async {
+        await tx.execute(
+          Sql.named(
+            'UPDATE users SET email = NULL, email_verified = false '
+            'WHERE lower(email) = @e AND id <> @id',
+          ),
+          parameters: {'e': key, 'id': id},
+        );
+        final rows = await tx.execute(
+          Sql.named(
+            'WITH before AS (SELECT avatar_url FROM users WHERE id = @id) '
+            'INSERT INTO users (id, email, email_verified, auth_provider, name, '
+            'phone_number, phone_verified) '
+            "VALUES (@id, @e, true, 'email', @n, @p, false) "
+            'ON CONFLICT (id) DO UPDATE SET email = EXCLUDED.email, '
+            'email_verified = true, auth_provider = EXCLUDED.auth_provider, '
+            'name = EXCLUDED.name, phone_number = EXCLUDED.phone_number, '
+            'phone_verified = false, avatar_url = NULL '
+            'RETURNING *, (SELECT avatar_url FROM before) AS replaced_photo',
+          ),
+          parameters: {'id': id, 'e': key, 'n': name, 'p': phone},
+        );
+        final row = rows.first.toColumnMap();
+        return (
+          login: await _loginAs(tx, _userFrom(row)),
+          replacedPhoto: row['replaced_photo'] as String?,
+        );
+      }),
+    );
   }
 
   @override

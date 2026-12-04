@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:dart_frog/dart_frog.dart';
 import 'package:myweli_backend/src/auth/auth_methods.dart';
 import 'package:myweli_backend/src/auth/auth_repository.dart';
+import 'package:myweli_backend/src/auth/demo_client_seam.dart';
 import 'package:myweli_backend/src/auth/smoke_seam.dart';
 import 'package:myweli_backend/src/email/email_provider.dart';
 import 'package:myweli_backend/src/email/send_budget.dart';
@@ -30,6 +31,15 @@ Future<Response> onRequest(RequestContext context) async {
   final email = optionalString(body, 'email')?.trim() ?? '';
   if (!isValidEmail(email)) {
     return jsonError(HttpStatus.badRequest, 'invalid_email');
+  }
+
+  // The store-review account (T90): the ordinary 202, and nothing behind it. The
+  // reviewer types the FIXED code, so none is made, and `.test` receives no mail.
+  if (isDemoClient(email)) {
+    return Response.json(
+      statusCode: HttpStatus.accepted,
+      body: {'expiresInSeconds': kOtpValidity.inSeconds},
+    );
   }
 
   final result = await context.read<AuthRepository>().requestEmailOtp(email);

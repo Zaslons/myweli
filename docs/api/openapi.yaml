@@ -132,8 +132,12 @@ paths:
         docs/design/salon-go-live-approval.md §5.1): a validated salon's
         changes recorded in the hour after a place-change e-mail, in one
         e-mail once that hour has passed. Each summary is claimed by one tick
-        only. Best effort: a failed summary step answers
-        `placeChangeSummaries: 0` and never fails the reminders.
+        only. Then it cancels the bookings the store-review account of the
+        client app left at real salons (T90, decision 324 —
+        docs/design/client-review-account.md §5.6): made more than 3 hours ago
+        and still to come, between 7:00 and 21:00 UTC; the salon is told. Best
+        effort: a failed step answers 0 in its place and never fails the
+        reminders.
       parameters:
         - { in: header, name: Authorization, schema: { type: string } }
       responses:
@@ -143,7 +147,11 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [reminder24h, reminder2h, placeChangeSummaries]
+                required:
+                  - reminder24h
+                  - reminder2h
+                  - placeChangeSummaries
+                  - demoClientBookingsCancelled
                 properties:
                   reminder24h: { type: integer }
                   reminder2h: { type: integer }
@@ -152,6 +160,9 @@ paths:
                     description: >
                       Place-change summaries claimed and handed to the admin
                       notifier this tick (decision 133).
+                  demoClientBookingsCancelled:
+                    type: integer
+                    description: Forgotten test bookings cancelled this tick (T90).
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
@@ -715,7 +726,10 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
-          description: '`forbidden` (not a consumer token) · `account_suspended`'
+          description: >-
+            `forbidden` (not a consumer token) · `account_suspended` ·
+            `demo_account_locked` (T90: the store-review account keeps its
+            address)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -771,7 +785,10 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
-          description: '`forbidden` (not a consumer token) · `account_suspended`'
+          description: >-
+            `forbidden` (not a consumer token) · `account_suspended` ·
+            `demo_account_locked` (T90: the store-review account keeps its
+            address)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -3719,7 +3736,14 @@ paths:
               schema: { $ref: '#/components/schemas/Review' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '403':
+          description: >-
+            `forbidden` (not the caller's, or not a consumer token) ·
+            `not_completed` · `demo_account_locked` (T90: the store-review
+            account publishes no review)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/StorageUnavailable' }
         '429': { $ref: '#/components/responses/RateLimited' }

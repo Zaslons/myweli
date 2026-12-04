@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:dart_frog/dart_frog.dart';
 import 'package:myweli_backend/src/auth/auth_methods.dart';
 import 'package:myweli_backend/src/auth/auth_repository.dart';
+import 'package:myweli_backend/src/auth/demo_client_seam.dart';
+import 'package:myweli_backend/src/demo/demo_client_service.dart';
 import 'package:myweli_backend/src/http/body_fields.dart';
 import 'package:myweli_backend/src/responses.dart';
 import 'package:myweli_backend/src/validators.dart';
@@ -29,9 +31,10 @@ Future<Response> onRequest(RequestContext context) async {
     return jsonError(HttpStatus.badRequest, 'invalid_input');
   }
 
-  final result = await context.read<AuthRepository>().verifyEmailOtp(
-    email,
-    code,
-  );
+  // The store-review account (T90) has one way in, the fixed code
+  // (docs/design/client-review-account.md §5.2).
+  final result = isDemoClient(email)
+      ? await context.read<DemoClientService>().signIn(email: email, otp: code)
+      : await context.read<AuthRepository>().verifyEmailOtp(email, code);
   return authSessionResponse(result);
 }

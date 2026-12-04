@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Approved 2026-12-03** (§11, decisions 322–327: « Approve as recommended »). Written the same day on the owner's « Yes, write the spec », then read against the code by an independent reviewer told to refute it, and redesigned (§14). Nothing is built. Next, each on the owner's word: the merge, then the build (§9.1) |
+| **Status** | **Approved 2026-12-03** (§11, decisions 322–327: « Approve as recommended »). Written the same day on the owner's « Yes, write the spec », then read against the code by an independent reviewer told to refute it, and redesigned (§14). **Built 2026-12-03** (§15), on the owner's « Merge all, then build ». Next, each on the owner's word: the secret, the build's merge, the server's deploy (§9.1) |
 | **Owner** | the project owner: the answers, the build's go, the merge, the secret, the deploy and the console entries, each on the owner's word |
 | **Last updated** | 2026-12-03 |
 | **PRD ref / phase** | store submission of the client app (B3) · V1 |
@@ -97,9 +97,9 @@ No new endpoint and no new shape.
 
 | Route | For this account |
 |---|---|
-| `POST /auth/email/otp/request` | 202 as always. No e-mail, and the resend allowance given back, so it can be asked again and again. The limits by network address apply, as to anyone |
+| `POST /auth/email/otp/request` | 202 as always, and nothing behind it: no code is made, no e-mail sent. The limits by network address apply, as to anyone |
 | `POST /auth/email/otp/verify` | the fixed code signs in, and **only** that code: this address never takes the ordinary path. Another code, or no code set on the server: the ordinary « Code incorrect. » |
-| `POST /me/email/otp/request`, `POST /me/email/otp/verify` | 403 `demo_account_locked`, for this account and for anyone who names this address as their new one |
+| `POST /me/email/otp/request`, `POST /me/email/otp/verify` | 403 `demo_account_locked` |
 | `POST /appointments/{id}/review` | 403 `demo_account_locked` |
 | `POST /internal/cron/reminders` | its answer gains `demoClientBookingsCancelled`, a count |
 
@@ -132,20 +132,15 @@ gets its own line for the code: one answers 500 today to a refusal it does not k
 A small service, `DemoClientService` (`backend/lib/src/demo/`), that the verify route calls for this address and no other:
 
 1. the code is compared with the secret, in constant time;
-2. the account is put back, or made (§5.3), in one statement;
-3. a real code is asked from the repository, its resend allowance given back, and the code redeemed at once, as Pro's route
-   does (T69). Session, refresh and sign-out are then the ordinary ones.
+2. the account is put back, or made (§5.3), and its session issued, **in one transaction** (`AuthRepository.loginReserved`).
+   Session, refresh and sign-out are then the ordinary ones.
 
-A new code replaces the previous one and its five attempts, so **typing wrong codes does not lock the reviewer out.** And
-nobody can spend the address's resend allowance: the request route gives it back, and the address change refuses this address
-as a target (§5.4).
-
-*Known and accepted:* two people signing in during the same few milliseconds can make one of them see « Code incorrect. » A
-second press works. Pro's account has it too.
+No e-mail code is ever made for this address, so **typing wrong codes locks nobody out,** and nobody can spend an allowance it
+does not have. Whoever else holds the address, proven or not, loses it at that moment and keeps their account.
 
 ### 5.3 The account, as each sign-in puts it back
 
-One new repository method, on both twins, writes the whole row: the constant identifier and address, proven; the name; the
+The same statement, on both twins, writes the whole row: the constant identifier and address, proven; the name; the
 number, not verified; no photo. It creates the row when it is absent and writes it back when it is there. **It never touches
 `status`:** a banned account stays banned.
 
@@ -172,9 +167,7 @@ Each is in its service, so no route can go around it, and each is decided by the
 - **Changing the address** (`EmailChangeService.request` and `.verify`). The account would stop being the one in the notes,
   and whoever did it would own it. The existing rule already asks for a code sent to the current address, which nobody can
   receive; but a six-digit code with a few attempts an hour is not a lock for a public account. It also stops a public
-  account from sending codes to addresses of its choosing. **Both also refuse this address as anyone's new one:** asking for it
-  spends its resend allowance, and four calls from any account would have refused the reviewer's sign-in for five minutes. Pro's
-  invitations have the same rule.
+  account from sending codes to addresses of its choosing.
 - **Publishing a review** (`ReviewsService.submitForAppointment`). Reviews come only from a real visit. This account's
   bookings are tests, and a salon that marks one « Terminé » would open the form. One false review on a real salon's page is
   the worst this account could do, and the only public trace it could leave. The refusal comes before any photo is moved.
@@ -184,7 +177,9 @@ Everything else stays open on purpose: a reviewer must see the app work.
 ### 5.5 Deleting it
 
 `DELETE /me` runs unchanged. The account, its sessions, its photo and its devices go, its bookings lose their person, and the
-next fixed-code sign-in makes it again. Apple asks that deletion exist in the app (guideline 5.1.1(v)), and here the reviewer can
+next fixed-code sign-in makes it again, with an empty « Rendez-vous ». For anyone else a deletion leaves the old identifier on
+the stripped bookings, where it means nothing any more; this one comes back, so its bookings take the tombstone
+(`deletedUserId`). Apple asks that deletion exist in the app (guideline 5.1.1(v)), and here the reviewer can
 test it to the end. Pro's account had to refuse it ([demo-account-deletion-lock.md](demo-account-deletion-lock.md)).
 
 ### 5.6 The bookings left behind
@@ -204,6 +199,8 @@ and **made more than 3 hours ago**, is cancelled, and the salon is told as when 
 - **The service cancels and tells the salon itself,** waiting for both (`AppointmentLifecycleService.cancel`, then
   `SalonNotifier`). Today the notice is sent by the route of the client's own « Annuler », not by the service. The client's side
   is not told: there is nobody to tell.
+- **Twenty at a time,** because each one waits for its notices and the task has three minutes; the next run takes the rest. One that
+  cannot be cancelled is one line and keeps none of the others.
 - **It runs whether or not the code is set.** If the account is closed for abuse, its bookings must still go.
 - It reads only the bookings made by this identifier, never those matched by a phone number.
 - Bookings whose time has passed are left: the salon closes them as it wants.
@@ -224,14 +221,15 @@ and lost. `BookingNotifier` finds no recipient for this identifier, from this bu
 |---|---|
 | `backend/lib/src/auth/demo_seam.dart` | the address, the identifier, the name, the number, `isDemoClient`, `DemoClientSeam` (the code) |
 | `backend/lib/src/demo/demo_client_service.dart` | new: the sign-in, and the cancelling |
-| `backend/lib/src/auth/auth_repository.dart` and its Postgres twin | the method that puts the account back |
+| `backend/lib/src/auth/auth_repository.dart` and its Postgres twin | `loginReserved`: the account put back and its session, in one transaction |
+| `backend/lib/src/privacy/user_erasure_service.dart`, the appointment repositories | a deletion moves its old bookings to the tombstone |
 | `backend/routes/auth/email/otp/request.dart`, `verify.dart` | the branch for this address |
 | `backend/lib/src/auth/email_change_service.dart`, `backend/lib/src/reviews_service.dart` | the refusals; their three routes answer 403 |
 | `backend/lib/src/clients/clients_service.dart`, `backend/lib/src/messaging/booking_notifier.dart` | what a salon reads; no message to the number |
 | `backend/lib/src/messaging/reminders_cron.dart`, `dependencies.dart`, `routes/_middleware.dart` | the step, the wiring, the boot line |
 | `infra/gcp/service.yaml`, `backend/.env.example` | the secret, pinned |
-| `mobile/lib/services/api/api_auth_service.dart`, `api_review_service.dart` | `demo_account_locked` → the sentence Pro already says, moved where both apps find it |
-| `web/components/account/ReviewForm.tsx` | the same sentence. The website has no address change |
+| `mobile/lib/services/api/api_auth_service.dart`, `api_review_service.dart` | `demo_account_locked` → the sentence Pro already says |
+| `web/components/account/ReviewForm.tsx`, `web/lib/demo-account.ts` | the same sentence, shared with the Pro pages. The website has no address change |
 
 ## 6. Security
 
@@ -280,16 +278,17 @@ Each guard is watched red on the committed code.
 
 - **The seam** (`demo_seam_test.dart`, extended): absent when unset or not six digits; one address, exactly, whatever its case;
   **Pro's code does not open the client's address, nor the client's code Pro's.**
-- **The routes:** a request sends nothing, spends no e-mail budget and leaves the resend allowance whole after twenty of them;
-  the fixed code signs in; another is « Code incorrect. »; five wrong ones, then the right one, signs in; with the code unset,
+- **The routes:** twenty requests in a row send nothing, spend no e-mail budget and make no code; the fixed code signs in; another is « Code incorrect. »; five wrong ones, then the right one, signs in; with the code unset,
   nothing opens the address, not even a code the repository made; **a real address with this code is refused as today.**
 - **The account** (contract, both twins): made when absent; put back when its name, number or photo changed; the photo is a real
   null; `status` untouched, so a banned one answers « Compte suspendu. »; the old photo's file erased, another account's kept.
-- **The refusals:** through their routes, with nothing written, no code sent, no photo moved; this address refused as another
-  account's new one, and its allowance untouched; an ordinary account's control beside each.
+- **The refusals:** through their routes, with nothing written, no code sent, no photo moved; an ordinary account's control beside each.
+- **Two at once:** forty deletions, each racing two sign-ins, on both twins: every sign-in is the same account, and no other holds
+  the address.
 - **What a salon reads:** renamed and renumbered before the first booking, the card and the booking still say « Test MyWeli » and
   the fictional number; another client's are their own.
-- **The deletion:** with a booking to come, 409; without, 204, the session dead, and the next sign-in makes the account again.
+- **The deletion:** with a booking to come, 409; without, 204, the session dead, and the next sign-in makes the account again, with no
+  booking in it.
   **The booking limit is still spent after it.** On both twins.
 - **The cancelling:** made 3 h 01 ago, cancelled and the salon told once; 2 h 59, kept; at 6:59 and 21:01, nothing; already past,
   kept; another client's, and a walk-in with the same number, never touched; done with the code unset; a failure says so and the
@@ -307,9 +306,9 @@ Each guard is watched red on the committed code.
 
 1. The owner's answers (§11, given 2026-12-03); this spec merged.
 2. **One PR:** the server, the sentence in the app and on the website, the contract, T90, BACKEND.md.
-3. **The secret, before the deploy,** on the owner's word: `DEMO_CLIENT_CODE` made from six random digits, piped into Secret
-   Manager without being shown, and readable by the server's service account. Without it the deploy fails, because the manifest
-   pins its version 1.
+3. **The secret, before the merge,** on the owner's word: `DEMO_CLIENT_CODE` made from six random digits, piped into Secret
+   Manager without being shown, and readable by the server's service account. The manifest pins its version 1: without it the
+   deploy fails, and from the merge on the daily check of the pins is red.
 4. Merge, then the server's deploy, on the owner's word and approval. No migration. The merge redeploys myweli.com first, which is
    harmless: it only learns a sentence. Rolling back is the previous revision, **with the account banned**: that revision has
    neither the two refusals nor the cancelling for a session still open.
@@ -426,10 +425,45 @@ in the code and is folded in above.
 |---|---|
 | **Blocker.** The nightly rule (« made over 24 h ago, still to come ») missed the likeliest booking: one made in the afternoon for the next morning | cancelled after 3 hours, every 15 minutes, in the day (§5.6) |
 | **Blocker.** « Strictly less than a new account » was false: deleting it gave a new identifier, and ten more bookings each time | one constant identifier (§5.1) |
-| Any account could spend the review address's resend allowance by naming it as its own new address, and lock the reviewer out | refused as a target (§5.4) |
+| Any account could spend the review address's resend allowance by naming it as its own new address, and lock the reviewer out | refused as a target; then, with the build, no allowance left to spend (§15.1) |
 | « Unset the code » ended no session, and a ban could be undone by a deletion | closing is two steps, in order; a rollback bans too (§6, §9.1) |
 | A reviewer's typed name stayed for good on the salon's client card | the salon's side does not read the profile (§5.3) |
 | The service that cancels tells nobody, and the night task would have rung the salon at 3:30 | the new service tells the salon itself, in the day (§5.6) |
 | « No photo » could not be written: the profile write keeps a null and stores an empty text | one statement writes the whole row (§5.3) |
 | The inventory test would not have seen the client's refusals | extended, with its own list (§8) |
 | Two questions were missing: where the account can book, and at what hour a salon may be told | §11 Q3 and Q4 |
+
+## 15. As built (2026-12-03)
+
+On the owner's « Merge all, then build » (the spec merged as #968, `3dd94d15`). Branch `feat/client-review-account`, PR #970. The design above is the one built; §5 was corrected
+where the build changed it.
+
+### 15.1 What a second review changed
+
+The code was read by an independent reviewer told to refute it. One blocker, one point to fix, five small ones, all fixed:
+
+| Found | Now |
+|---|---|
+| **Blocker.** The sign-in was four steps (put the account back, erase the photo, make a code, redeem it). A deletion between two of them left **another** account holding the address for good: every later sign-in failed. Reproduced on a real Postgres, about 45 times in 200 | one transaction, and no e-mail code at all. Whoever else holds the address loses it |
+| After a deletion, « Rendez-vous » showed the previous reviewer's bookings: the identifier was the same | they take the tombstone (§5.5) |
+| At 7:00, a night of test bookings would have been cancelled in one go, each waiting for its notices | twenty at a time |
+| One booking that fails kept the rest | it no longer does |
+| The evening bound, the variable each code is read from, and two people at once had no test | they do |
+| The secret has to exist before the **merge**, not only before the deploy: the daily check reads the manifest | §9.1 |
+
+With no code made for the address, two things of the first design had no reason left and are gone: giving the resend allowance
+back, and refusing the address to everyone else.
+
+### 15.2 Checked
+
+- **62 behaviours removed one at a time,** each caught by a test, from committed code, in a copy: the code, the account on both
+  stores, the refusals, what a salon reads, the cancelling, the two apps' words, the website's. Two passed unseen at first: one was a
+  line that did nothing and is gone, the other got its test.
+- **The suites:** the server's 3,638 tests, on both stores (a real Postgres); the app's 5,770; the website's 3,861, and its 9 browser
+  tests of `salon-live-fallback`.
+- **Not checked:** production. No account, no secret and no booking exist yet (§9.1).
+
+### 15.3 Fixed on the way
+
+- The browser test « 2b. a client navigation to it renders it » (`salon-live-fallback.spec.ts`) called Next's router before the page
+  had set it. It failed a run of #966 on a loaded runner, with the 855 others green. It now waits for it.

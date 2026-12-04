@@ -52,6 +52,10 @@ Future<Response> onRequest(RequestContext context) async {
         HttpStatus.forbidden,
         'account_suspended',
       ),
+      'demo_account_locked' => jsonError(
+        HttpStatus.forbidden,
+        'demo_account_locked',
+      ),
       'email_unchanged' => jsonError(HttpStatus.conflict, 'email_unchanged'),
       'otp_resend_limit' ||
       'rate_limited' => jsonError(HttpStatus.tooManyRequests, r.error!),

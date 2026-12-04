@@ -6,6 +6,7 @@
 
 import { NO_CONNECTION_MESSAGE, writeFailureMessage } from '../api/network';
 import type { components } from '../api/schema';
+import { DEMO_ACCOUNT_LOCKED_MESSAGE } from '../demo-account';
 import { UNNAMED_SALON_IN_SENTENCE, salonNameOr } from '../salon-name';
 
 export type Membership = components['schemas']['Membership'];
@@ -45,14 +46,7 @@ export const ROLE_SUMMARIES: Record<TeamRoleInput, string> = {
   staff: 'Voit uniquement son propre planning.',
 };
 
-/// The demo account's 403 (`demo_account_locked`) — the store-review demo
-/// account is refused the actions a weekly reset cannot undo, account
-/// deletion included (docs/design/demo-account-deletion-lock.md). The SAME
-/// sentence as the app's `demoAccountLockedMessage`
-/// (mobile/lib/core/utils/team_error_messages.dart), which the store review
-/// notes quote word for word; tests/pro-team.test.ts compares the two.
-export const DEMO_ACCOUNT_LOCKED_MESSAGE =
-  'Compte de démonstration — cette action est désactivée.';
+export { DEMO_ACCOUNT_LOCKED_MESSAGE };
 
 /// The sentence « Mes salons » says when a salon switch is refused — the
 /// app's (salon_picker_sheet.dart); also the booking detail's and

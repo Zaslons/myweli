@@ -26,12 +26,14 @@ void main() {
         final body = await runRemindersCron(
           reminders: (_) async => (reminder24h: 3, reminder2h: 1),
           placeChangeSummaries: (_) async => 2,
+          demoClientBookings: (_) async => 5,
           now: now,
         );
         expect(body, {
           'reminder24h': 3,
           'reminder2h': 1,
           'placeChangeSummaries': 2,
+          'demoClientBookingsCancelled': 5,
         });
       },
     );
@@ -50,10 +52,15 @@ void main() {
           seen.add(t);
           return 0;
         },
+        demoClientBookings: (t) async {
+          order.add('demo');
+          seen.add(t);
+          return 0;
+        },
         now: now,
       );
-      expect(order, ['reminders', 'summaries']);
-      expect(seen, [now, now]);
+      expect(order, ['reminders', 'summaries', 'demo']);
+      expect(seen, [now, now, now]);
     });
 
     test('A THROWING SUMMARY STEP never fails the reminders: their counts '
@@ -64,6 +71,7 @@ void main() {
         reminders: (_) async => (reminder24h: 4, reminder2h: 2),
         placeChangeSummaries: (_) async =>
             throw StateError('admin@myweli.com +2250700000009'),
+        demoClientBookings: (_) async => 1,
         now: now,
         log: logs.add,
       );
@@ -71,6 +79,7 @@ void main() {
         'reminder24h': 4,
         'reminder2h': 2,
         'placeChangeSummaries': 0,
+        'demoClientBookingsCancelled': 1,
       });
       expect(logs, [
         'cron_reminders step=place_change_summaries outcome=failed '
@@ -78,14 +87,38 @@ void main() {
       ]);
     });
 
+    // docs/design/client-review-account.md §5.6.
+    test('A THROWING DEMO STEP costs nobody a reminder or a summary', () async {
+      final logs = <String>[];
+      final body = await runRemindersCron(
+        reminders: (_) async => (reminder24h: 4, reminder2h: 2),
+        placeChangeSummaries: (_) async => 3,
+        demoClientBookings: (_) async => throw StateError('db down'),
+        now: now,
+        log: logs.add,
+      );
+      expect(body, {
+        'reminder24h': 4,
+        'reminder2h': 2,
+        'placeChangeSummaries': 3,
+        'demoClientBookingsCancelled': 0,
+      });
+      expect(logs, [
+        'cron_reminders step=demo_client_bookings outcome=failed '
+            'error=StateError',
+      ]);
+    });
+
     test('a failing REMINDERS step still fails the tick, as before — but '
-        'only once the summaries have run: the cap never waits on the '
-        'reminders', () async {
+        'only once the summaries and the demo step have run: the cap never '
+        'waits on the reminders', () async {
       var summaries = 0;
+      var demo = 0;
       await expectLater(
         runRemindersCron(
           reminders: (_) async => throw StateError('db down'),
           placeChangeSummaries: (_) async => ++summaries,
+          demoClientBookings: (_) async => ++demo,
           now: now,
         ),
         throwsA(
@@ -93,6 +126,7 @@ void main() {
         ),
       );
       expect(summaries, 1, reason: 'the summaries ran');
+      expect(demo, 1, reason: 'the demo step ran');
     });
 
     test('BOTH STEPS FAILING: the tick fails with the reminders\' error, '
@@ -103,6 +137,7 @@ void main() {
           reminders: (_) async => throw StateError('db down'),
           placeChangeSummaries: (_) async =>
               throw ArgumentError('+2250700000009'),
+          demoClientBookings: (_) async => 0,
           now: now,
           log: logs.add,
         ),
@@ -183,6 +218,13 @@ void main() {
         contains(
           'placeChangeSummaries: (now) => '
           'context.read<SalonPlaceNoticeService>().tick(now),',
+        ),
+      );
+      expect(
+        flat,
+        contains(
+          'demoClientBookings: (now) => '
+          'context.read<DemoClientService>().cancelForgotten(now),',
         ),
       );
     });

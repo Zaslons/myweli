@@ -327,6 +327,12 @@ spec:
             - name: DEMO_PROVIDER_CODE
               valueFrom:
                 secretKeyRef: { name: DEMO_PROVIDER_CODE, key: '1' }
+            # The same for the CLIENT app (T90, docs/design/client-review-account.md),
+            # its own code so that each account can be closed alone. It stays set
+            # between reviews: Google asks for sign-in details that always work.
+            - name: DEMO_CLIENT_CODE
+              valueFrom:
+                secretKeyRef: { name: DEMO_CLIENT_CODE, key: '1' }
             # The outbound-email ceilings, per hour, per class. Declared here at
             # the code defaults rather than left implicit, because the runbook
             # on both budget alert policies tells the operator to "raise

@@ -52,7 +52,8 @@ Future<Response> onRequest(RequestContext context) async {
   final error = r.error!;
   return switch (error) {
     'email_taken' || 'email_unchanged' => jsonError(HttpStatus.conflict, error),
-    'account_suspended' => jsonError(HttpStatus.forbidden, error),
+    'account_suspended' ||
+    'demo_account_locked' => jsonError(HttpStatus.forbidden, error),
     'not_found' => jsonError(HttpStatus.notFound, error),
     'rate_limited' => jsonError(HttpStatus.tooManyRequests, error),
     // The code's refusals, the new address's or the current one's: each a

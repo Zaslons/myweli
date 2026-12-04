@@ -11,6 +11,7 @@ import '../../core/config/app_config.dart';
 import '../../core/constants/failure_messages.dart';
 import '../../core/utils/logger.dart';
 import '../../core/utils/salon_id.dart';
+import '../../core/utils/team_error_messages.dart';
 import '../../models/api_response.dart';
 import '../../models/email_change_request.dart';
 import '../../models/pro_membership.dart';
@@ -1146,6 +1147,10 @@ class ApiAuthService implements AuthServiceInterface {
         return 'Code de votre adresse actuelle incorrect.';
       case 'rate_limited':
         return 'Trop de tentatives. Réessayez plus tard.';
+      // The stores' review account keeps its address, which is in their notes
+      // (docs/design/client-review-account.md §5.4).
+      case 'demo_account_locked':
+        return demoAccountLockedMessage;
       default:
         return null;
     }

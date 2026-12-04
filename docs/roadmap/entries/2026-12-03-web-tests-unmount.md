@@ -1,4 +1,4 @@
-- 🟡 **Site : un essai qui se termine ne laisse plus rien derrière lui, et la passe « scheduler stress » ne devient plus rouge avec tous ses essais verts (essais · CI · 2026-12-03 — suite de #873).** Branche `fix/web-stress-teardown`, depuis `main` `abeeecae`. Essais seulement : aucune page ne change, rien n’est à déployer.
+- 🟢 **Site : un essai qui se termine ne laisse plus rien derrière lui, et la passe « scheduler stress » ne devient plus rouge avec tous ses essais verts (essais · CI · 2026-12-03 — suite de #873).** Branche `fix/web-stress-teardown`, depuis `main` `abeeecae`. Essais seulement : aucune page ne change, rien n’est à déployer.
   - **Ce qui n’allait pas :** la CI de #964, qui ne touche pas au site, a été rouge une fois (run 47173451384, essai 1) avec 249 fichiers et 3864 essais verts. Vitest signalait quatre erreurs arrivées après la fin de `support-page.test.tsx` : « window is not defined », puis trois fois « Should not already be working. ».
   - **Pourquoi :**
     - Testing Library retire la page d’un essai à la fin de celui-ci, mais seulement si l’outil d’essais lui donne un `afterEach` global. Ici `globals` est éteint : c’était à chaque fichier de le faire, et cinq ne le faisaient pas. `support-page.test.tsx` finissait avec quatre pages encore affichées.
@@ -12,4 +12,4 @@
     - le garde-fou est rouge, dans les deux passes, avec le setup de `main`, et avec un setup qui vide la page sans arrêter React ;
     - le stress mord toujours : le canari est rouge quand l’horloge n’avance plus, et l’essai « heure du salon » de #873, remis dans son ancien état, est rouge sous stress et vert sans ;
     - 3862 essais verts en passe normale (plus le canari, qui n’y tourne pas), 3863 sous stress ; lint et typecheck propres.
-  - Rien n’est fusionné.
+  - **Fusionnée** (#966, `10e4a72f`, 2026-12-03 23:49 UTC) sur le « Merge all, then build » du propriétaire ; l’arbre fusionné est celui de la tête testée, aucune ligne d’attribution. Sa CI a été rouge une fois sur un essai de navigateur sans rapport, « 2b » de `salon-live-fallback.spec.ts`, corrigé avec le compte de revue de l’app cliente.

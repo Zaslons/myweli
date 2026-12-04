@@ -76,7 +76,29 @@ void main() {
     ),
   };
 
-  final answering = RegExp(r'''error:\s*'demo_account_locked'\s*[,)]''');
+  /// The CLIENT app's review account (T90): its own two powers less, in its own
+  /// seam file, docs/design/client-review-account.md §5.4.
+  const clientLocks = <String, List<({String holder, String route})>>{
+    'lib/src/auth/email_change_service.dart': [
+      (
+        holder: 'EmailChangeService.request',
+        route: 'POST /me/email/otp/request',
+      ),
+      (holder: 'EmailChangeService.verify', route: 'POST /me/email/otp/verify'),
+    ],
+    'lib/src/reviews_service.dart': [
+      (
+        holder: 'ReviewsService.submitForAppointment',
+        route: 'POST /appointments/{id}/review',
+      ),
+    ],
+  };
+
+  /// A lock answers with the record, or through the address change's two
+  /// `…Refused(code)` helpers.
+  final answering = RegExp(
+    r"""(?:error:\s*|Refused\(\s*)'demo_account_locked'\s*[,)]""",
+  );
   final classDeclaration = RegExp(
     r'^(?:(?:abstract|final|base|sealed|interface) )*class (\w+)',
     multiLine: true,
@@ -114,15 +136,82 @@ void main() {
       found,
       {
         for (final lock in locks.entries) lock.key: [lock.value.holder],
+        for (final lock in clientLocks.entries)
+          lock.key: [for (final site in lock.value) site.holder],
       },
       reason:
           'a demo lock was added, removed or moved — a new file, a second '
           'site in a listed service, or another method. Update `locks` '
           'above, the header of lib/src/auth/demo_seam.dart, BACKEND.md T69 '
           'and the store review notes (docs/design/app-store-forms.md §8) '
-          'together.',
+          'together — or `clientLocks`, lib/src/auth/demo_client_seam.dart, '
+          'BACKEND.md T90 and the client app\'s notes.',
     );
   });
+
+  test('the client seam\'s header names each of its locks, route and method, '
+      'and says how many capabilities they subtract', () {
+    final source = File(
+      'lib/src/auth/demo_client_seam.dart',
+    ).readAsStringSync();
+    final prose = source
+        .substring(0, source.indexOf('library;'))
+        .split('\n')
+        .map((l) => l.replaceFirst(RegExp(r'^///\s?'), ''))
+        .join(' ')
+        .replaceAll(RegExp(r'\s+'), ' ');
+    final sites = [for (final s in clientLocks.values) ...s];
+    for (final site in sites) {
+      expect(prose, contains('`${site.route}`'));
+      expect(prose, contains('`${site.holder}`'));
+    }
+    final named = RegExp(r'`(\w+(?:Service)\.\w+)`').allMatches(prose);
+    expect(named.map((m) => m.group(1)).toSet(), {
+      for (final site in sites) site.holder,
+      // Named for what it does, not for a lock.
+      'DemoClientService.signIn',
+    }, reason: 'the header names a method that holds no lock');
+    // One per file: the address, the review.
+    expect(clientLocks, hasLength(2));
+    expect(prose, contains('exactly two capabilities subtracted'));
+  });
+
+  test(
+    'the client\'s review account is recognised in a known set of files',
+    () {
+      final reads = RegExp(
+        r'\bisDemoClient\(|\bkDemoClient(?:Email|Id|Name|Phone)\b',
+      );
+      expect(
+        {
+          for (final f in serverSources())
+            if (reads.hasMatch(stripComments(f.readAsStringSync()))) f.path,
+        },
+        {
+          ...clientLocks.keys,
+          // The identity itself.
+          'lib/src/auth/demo_client_seam.dart',
+          // Its sign-in, and the bookings it forgets.
+          'lib/src/demo/demo_client_service.dart',
+          // Its deletion: the old bookings are not the next holder's.
+          'lib/src/privacy/user_erasure_service.dart',
+          // What a salon reads of it: the card's name, the booking's number.
+          'lib/src/clients/clients_service.dart',
+          // No message to a number that rings nowhere.
+          'lib/src/messaging/booking_notifier.dart',
+          // The boot warning when its sign-in is active in production.
+          'lib/src/dependencies.dart',
+          // No mail to it, and one way in.
+          'routes/auth/email/otp/request.dart',
+          'routes/auth/email/otp/verify.dart',
+        },
+        reason:
+            'a new file distinguishes the review account. If it refuses an '
+            'action, it is a lock: in the SERVICE, in `clientLocks` and in the '
+            'seam header. If it does not, list it here with what it does.',
+      );
+    },
+  );
 
   test('the seam header names every one of them — route and method — and '
       'says how many', () {

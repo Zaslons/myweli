@@ -1,0 +1,12 @@
+- 🟡 **Le compte de revue de l’app cliente : Apple et Google peuvent s’y connecter avec un code qui ne change pas (serveur, app cliente, site · 2026-12-03 — BACKLOG B0.10, décisions 301 et 322 à 327).** Branche `feat/client-review-account`, sur le « Merge all, then build » du propriétaire. Spec : [client-review-account.md](../../design/client-review-account.md) §15.
+  - **Ce que le serveur fait :**
+    - `revue.client@myweli.test` ouvre avec un code fixe à six chiffres, gardé dans Secret Manager, et avec rien d’autre. Aucun e-mail ne part, aucun code n’est créé ;
+    - c’est un compte client ordinaire, moins deux choses : il ne change pas d’adresse e-mail et ne publie pas d’avis ;
+    - il se supprime pour de vrai. La connexion suivante le recrée, vide, sous le même identifiant : une suppression ne rend aucune réservation de l’heure ;
+    - un salon lit « Test MyWeli » et un numéro réservé à la fiction, quoi que le testeur ait écrit dans son profil ;
+    - un rendez-vous oublié est annulé 3 heures après, entre 7 h et 21 h, et le salon est prévenu.
+  - **L’app cliente et le site** disent pourquoi une action est refusée : « Compte de démonstration — cette action est désactivée. »
+  - **Trouvé par une relecture indépendante du code, et corrigé :** une suppression tombée pendant une connexion laissait un autre compte tenir l’adresse pour toujours, et plus personne n’entrait. Refait exprès sur un vrai Postgres, environ 45 fois sur 200. La connexion tient maintenant en une seule transaction, sans code par e-mail.
+  - **Vérifié :** 62 comportements retirés un par un, chacun attrapé par un essai ; les suites du serveur (avec Postgres), de l’app et du site.
+  - **Corrigé au passage :** un essai de navigateur du site appelait le routeur avant que la page ne l’ait posé, et a rendu une fois la CI rouge.
+  - **Avant la fusion :** le code doit exister dans Secret Manager, sinon le contrôle quotidien des secrets et la mise en production échouent. Puis la mise en production, sur le mot du propriétaire.

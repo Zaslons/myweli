@@ -1,4 +1,5 @@
 import '../auth/auth_repository.dart';
+import '../auth/demo_client_seam.dart';
 import '../notifications/notification_prefs_repository.dart';
 import '../notifications/notifications_repository.dart';
 import '../providers_repository.dart';
@@ -133,7 +134,9 @@ class BookingNotifier {
     final clientPhone = a['clientPhone'] as String?;
     if (clientPhone != null && clientPhone.isNotEmpty) return clientPhone;
     final userId = a['userId'] as String?;
-    if (userId == null) return null;
+    // The store-review account's number is fiction: a message to it is paid for
+    // and lost (docs/design/client-review-account.md §5.7).
+    if (userId == null || userId == kDemoClientId) return null;
     return (await _users.userById(userId))?.phoneNumber;
   }
 

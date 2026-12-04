@@ -100,6 +100,9 @@ enum RefreshOutcome {
 /// in Postgres, inclusively (`>=` survives), as the grace is.
 typedef SessionLimits = ({Duration idle, Duration absolute});
 
+/// How long a sign-in code lives.
+const Duration kOtpValidity = Duration(minutes: 5);
+
 /// The client app and the website's client side: decisions 306 (90 days) and
 /// 307 (1 year).
 const SessionLimits kClientSessionLimits = (
@@ -355,6 +358,23 @@ abstract interface class AuthRepository {
   });
   Future<bool> deleteUser(String id);
 
+  /// Signs in the account [id], which IS [email]: puts its row exactly so — the
+  /// address proven, [name], [phone] unproven, no photo — made when absent,
+  /// written back when there, and issues its session, **in one transaction**. A
+  /// deletion racing it either ends that session too or finds the account made
+  /// again: there is never another account at this address. Whoever else holds
+  /// it, proven or not, loses it. **`status` is not touched:** a banned account
+  /// answers `account_suspended`. `replacedPhoto` is for the caller to erase.
+  ///
+  /// For the store-review account alone (`DemoClientService`,
+  /// docs/design/client-review-account.md §5.2).
+  Future<({OtpVerifyResult login, String? replacedPhoto})> loginReserved({
+    required String id,
+    required String email,
+    required String name,
+    required String phone,
+  });
+
   // --- An account's e-mail — docs/design/account-email-change.md (B16.3) --
   /// Whether changing [userId]'s address also takes a code sent to its
   /// current one (decision 265): the account has a proven address and no
@@ -405,7 +425,7 @@ class InMemoryAuthRepository implements AuthRepository {
   InMemoryAuthRepository({
     required TokenService tokens,
     required bool echoDevCode,
-    Duration otpValidity = const Duration(minutes: 5),
+    Duration otpValidity = kOtpValidity,
     int maxAttempts = 5,
     int maxResends = 3,
     DateTime Function()? clock,
@@ -867,6 +887,31 @@ class InMemoryAuthRepository implements AuthRepository {
       }
     }
     return user;
+  }
+
+  @override
+  Future<({OtpVerifyResult login, String? replacedPhoto})> loginReserved({
+    required String id,
+    required String email,
+    required String name,
+    required String phone,
+  }) async {
+    final key = email.trim().toLowerCase();
+    final holder = _usersByEmail[key];
+    if (holder != null && holder.id != id) _take(holder);
+    final user =
+        _usersById[id] ?? AuthUser(id: id, createdAt: DateTime.now().toUtc());
+    final photo = user.avatarUrl;
+    if (user.phoneNumber != null) _usersByPhone.remove(user.phoneNumber);
+    user
+      ..email = key
+      ..emailVerified = true
+      ..authProvider = 'email'
+      ..name = name
+      ..phoneNumber = phone
+      ..phoneVerified = false
+      ..avatarUrl = null;
+    return (login: _loginAs(_addUser(user)), replacedPhoto: photo);
   }
 
   @override

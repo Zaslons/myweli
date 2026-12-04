@@ -210,6 +210,20 @@ describe('L’avis — the review, its photo, its report', () => {
     expect(screen.getByRole('button', { name: 'Envoyer l’avis' })).toBeEnabled();
   });
 
+  // docs/design/client-review-account.md §5.4.
+  it('« Envoyer l’avis » by the stores’ review account: the sentence, not « Réessayez »', async () => {
+    mockFetch({
+      'POST /api/appointments/a1/review': { status: 403, body: { error: 'demo_account_locked' } },
+    });
+    render(<ReviewForm appointmentId="a1" />);
+    fireEvent.click(screen.getByRole('radio', { name: '5 étoiles' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Envoyer l’avis' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Compte de démonstration — cette action est désactivée.',
+    );
+  });
+
   it('« Ajouter une photo » without network: the photo sentence, and the button stops spinning', async () => {
     mockFetch({ '*': 'throw' });
     render(<ReviewForm appointmentId="a1" />);

@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import '../../core/config/app_config.dart';
 import '../../core/utils/salon_id.dart';
+import '../../core/utils/team_error_messages.dart';
 import '../../models/api_response.dart';
 import '../../models/review.dart';
 import '../../models/review_page.dart';
@@ -60,7 +61,15 @@ class ApiReviewService implements ReviewServiceInterface {
       ),
     );
     if (res == null) return networkError();
-    if (res.statusCode != 201) return errorFromResponse(res);
+    if (res.statusCode != 201) {
+      return errorFromResponse(
+        res,
+        // The stores' review account publishes none: it would be a false one, on
+        // a real salon (docs/design/client-review-account.md §5.4).
+        messageFor: (code) =>
+            code == 'demo_account_locked' ? demoAccountLockedMessage : null,
+      );
+    }
     return ApiResponse.success(
       Review.fromJson(jsonDecode(res.body) as Map<String, dynamic>),
       message: 'Merci pour votre avis',

@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import '../appointments/appointment_repository.dart';
 import '../auth/apple_tokens.dart';
 import '../auth/auth_repository.dart';
+import '../auth/demo_client_seam.dart';
 import '../clients/clients_service.dart';
 import '../favorites_repository.dart';
 import '../idempotency/idempotency_store.dart';
@@ -11,6 +12,7 @@ import '../notifications/notifications_repository.dart';
 import '../push/device_token_repository.dart';
 import '../reviews_repository.dart';
 import '../storage/storage_service.dart';
+import 'anonymized_identity.dart';
 
 /// How long one storage call of an erasure may take before it counts as
 /// failed (B2's review): `PATCH /me` awaits the replaced photo's erase before
@@ -157,7 +159,12 @@ class UserErasureService {
     // 5. The bookings are stripped, not deleted: the salon keeps its book.
     //    Returns the deposit keys it just cleared, which is the only place they
     //    can still be read.
-    final depositKeys = await _appointments.anonymizeUser(userId);
+    //    The store-review account's identifier comes back at its next sign-in
+    //    (T90): its old bookings must not be there.
+    final depositKeys = await _appointments.anonymizeUser(
+      userId,
+      becomes: userId == kDemoClientId ? deletedUserId : null,
+    );
 
     // 6. Module `clients` T48 — the identity disappears from every salon's
     //    client base (rows unlink, aggregates survive). Unchanged behaviour,

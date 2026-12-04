@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'appointments/appointment_repository.dart';
 import 'auth/auth_repository.dart';
+import 'auth/demo_client_seam.dart';
 import 'privacy/anonymized_identity.dart';
 import 'providers_repository.dart';
 import 'reviews_repository.dart';
@@ -72,6 +73,13 @@ class ReviewsService {
     required String? text,
     Object? photoUrls,
   }) async {
+    // The store-review account's bookings are tests, and a salon that marks one
+    // « Terminé » would open a public review of itself to whoever reads the
+    // stores' notes (docs/design/client-review-account.md §5.4, T90).
+    if (userId == kDemoClientId) {
+      return (ok: false, error: 'demo_account_locked', review: null);
+    }
+
     // Validate client-supplied fields.
     if (rating is! num ||
         rating < 1 ||

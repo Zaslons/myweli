@@ -161,7 +161,7 @@ export interface paths {
         put?: never;
         /**
          * Reminder cron tick — dispatch due 24h/2h reminders (internal)
-         * @description Hit by Cloud Scheduler (~every 15 min). Authenticated ONLY by the Google-signed OIDC token in `Authorization: Bearer`, verified against `CRON_OIDC_AUDIENCE` with the principal pinned to `CRON_SERVICE_ACCOUNT`. 404 when that pair is unconfigured (the surface does not exist), 403 otherwise. Idempotent per tick. The transitional `X-Cron-Secret` header was retired on 2026-08-18, and the `?secret=` query form before it — see docs/design/infra-cron-oidc-evidence.md. After the reminders, the same tick sends the admin's place-change summaries that are due (B0.18, decision 133 — docs/design/salon-go-live-approval.md §5.1): a validated salon's changes recorded in the hour after a place-change e-mail, in one e-mail once that hour has passed. Each summary is claimed by one tick only. Best effort: a failed summary step answers `placeChangeSummaries: 0` and never fails the reminders.
+         * @description Hit by Cloud Scheduler (~every 15 min). Authenticated ONLY by the Google-signed OIDC token in `Authorization: Bearer`, verified against `CRON_OIDC_AUDIENCE` with the principal pinned to `CRON_SERVICE_ACCOUNT`. 404 when that pair is unconfigured (the surface does not exist), 403 otherwise. Idempotent per tick. The transitional `X-Cron-Secret` header was retired on 2026-08-18, and the `?secret=` query form before it — see docs/design/infra-cron-oidc-evidence.md. After the reminders, the same tick sends the admin's place-change summaries that are due (B0.18, decision 133 — docs/design/salon-go-live-approval.md §5.1): a validated salon's changes recorded in the hour after a place-change e-mail, in one e-mail once that hour has passed. Each summary is claimed by one tick only. Then it cancels the bookings the store-review account of the client app left at real salons (T90, decision 324 — docs/design/client-review-account.md §5.6): made more than 3 hours ago and still to come, between 7:00 and 21:00 UTC; the salon is told. Best effort: a failed step answers 0 in its place and never fails the reminders.
          */
         post: {
             parameters: {
@@ -185,6 +185,8 @@ export interface paths {
                             reminder2h: number;
                             /** @description Place-change summaries claimed and handed to the admin notifier this tick (decision 133). */
                             placeChangeSummaries: number;
+                            /** @description Forgotten test bookings cancelled this tick (T90). */
+                            demoClientBookingsCancelled: number;
                         };
                     };
                 };
@@ -856,7 +858,7 @@ export interface paths {
                 };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
-                /** @description `forbidden` (not a consumer token) · `account_suspended` */
+                /** @description `forbidden` (not a consumer token) · `account_suspended` · `demo_account_locked` (T90: the store-review account keeps its address) */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -931,7 +933,7 @@ export interface paths {
                 };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
-                /** @description `forbidden` (not a consumer token) · `account_suspended` */
+                /** @description `forbidden` (not a consumer token) · `account_suspended` · `demo_account_locked` (T90: the store-review account keeps its address) */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -5039,7 +5041,15 @@ export interface paths {
                 };
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
-                403: components["responses"]["Forbidden"];
+                /** @description `forbidden` (not the caller's, or not a consumer token) · `not_completed` · `demo_account_locked` (T90: the store-review account publishes no review) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 404: components["responses"]["NotFound"];
                 429: components["responses"]["RateLimited"];
                 503: components["responses"]["StorageUnavailable"];

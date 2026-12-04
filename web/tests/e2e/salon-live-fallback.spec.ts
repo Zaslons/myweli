@@ -68,6 +68,11 @@ test('2b. a client navigation to it renders it, with no reload', async ({ page }
   await page.evaluate(() => {
     (window as unknown as { __b18: string }).__b18 = 'same document';
   });
+  // Once it is there: Next sets it as the page hydrates, after the load event
+  // `goto` waits for. Called at once it failed a run in 856 on a loaded runner.
+  await page.waitForFunction(
+    () => 'router' in ((window as unknown as { next?: object }).next ?? {}),
+  );
   await page.evaluate((slug) => {
     (window as unknown as { next: { router: { push: (h: string) => void } } }).next.router.push(
       `/${slug}`,
