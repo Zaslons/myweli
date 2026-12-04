@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Module** | release engineering (`mobile/ios`, `mobile/android`) |
-| **Status** | Repo side **done**; the account side is a runbook (§5). *2026-09-24: for the Pro app, the form-by-form packet and the upload commands are [app-store-forms.md](app-store-forms.md); §4 is superseded there for Pro.* |
+| **Status** | Repo side **done**; the account side is a runbook (§5). *2026-09-24: for the Pro app, the form-by-form packet and the upload commands are [app-store-forms.md](app-store-forms.md); §4 is superseded there for Pro.* *2026-12-04: for the client app, [app-store-forms-client.md](app-store-forms-client.md).* |
 | **Related** | [mobile-ios-first-run.md](mobile-ios-first-run.md) · [mobile-ios-flavours.md](mobile-ios-flavours.md) · [DEPLOYMENT.md](../DEPLOYMENT.md) |
 
 ## 1. Three things made submission impossible
@@ -237,7 +237,8 @@ nothing here should be handed credentials.
 - **The upload itself**, and everything App Store Connect / Play Console
   validates on receipt.
 - **R8**, per §2.
-- **Store assets** — screenshots, descriptions, age rating. Not started.
+- **Store assets** — screenshots, descriptions, age rating. Not started when this was written. *2026-12-04: the client app's texts
+  and answers are in [app-store-forms-client.md](app-store-forms-client.md); its screenshots are B4.*
   *2026-09-24: for the Pro app all of it is pre-derived in
   [app-store-forms.md](app-store-forms.md) §4–§10; the typing and the
   screenshots remain.*

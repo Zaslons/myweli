@@ -585,6 +585,11 @@ Each question has a recommendation. Answers unblock the item named in brackets.
 326. Reviews from the review account? [B0.10, B3] — ✅ **Answered (2026-12-03): « Approve as recommended »**: refused, with the sentence of the demo accounts.
 327. The review account's code? [B0.10, B3] — ✅ **Answered (2026-12-03): « Approve as recommended »**: its own, apart from MyWeli Pro's, so that each account can be closed alone.
 
+**MyWeli (client)'s store packets (batch 0, B0.10, B3)** — asked on 2026-12-04, after the review of PR 1 ([consumer-store-packet.md](design/consumer-store-packet.md) §15.1).
+
+328. The App Store privacy label also declares what Google's, Firebase's and Sentry's libraries say they collect (Coarse Location « linked », Other Usage Data, Other Data Types, Other Diagnostic Data, and « Analytics » on two identifiers), and « Product Interaction », not linked, for the request logs? Or only what our own code does? *Recommended: declare them.* Apple asks for the practices of the third parties whose code is in the app, and the files are in the binary it reviews. MyWeli Pro's published label has the same gap: the same answer, with its next version. [B0.10, B3] — **Open.** Needed before the label is typed.
+329. On the map, the line « Voir les salons autour de vous ? » offers « Activer » and « Plus tard » before iOS asks. Keep « Plus tard », or leave « Activer » alone? Apple wants one button there, the one that opens its question, and refuses a « not now » (5.1.1(iv); from memory, to be read again before building). *Recommended: only « Activer » on iPhone; the line can still be closed after the question.* [B0.10, F10] — **Open.** Needed before the client app's first build for review.
+
 ---
 
 ## 3. The batches

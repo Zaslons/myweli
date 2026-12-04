@@ -1024,15 +1024,15 @@ Choisir « **Tout ou partie des fonctionnalités sont restreintes** ».
   lit et le tape lui-même ([app-store-forms-client.md](app-store-forms-client.md) §6 dit où). C'est le même que pour Apple.
 
 **Instructions de connexion de MyWeli** (coller telles quelles, en anglais, dans « Toute autre information requise pour
-accéder à votre appli » ; 408 caractères sur 500) :
+accéder à votre appli » ; 447 caractères sur 500) :
 
 ```text
-Browsing needs no account. To sign in: person icon at the top right of « Accueil » > « Se connecter ». Enter the user name under « Votre e-mail », tap « Continuer avec e-mail », enter the password in « Code à 6 chiffres », tap « Se connecter ». The code is fixed and reusable; no e-mail is sent. A booking stays « en attente de confirmation du salon » until the salon accepts it. Please cancel it afterwards.
+Browsing needs no account. To sign in: person icon at the top right of « Accueil » > « Se connecter ». Enter the user name under « Votre e-mail », tap « Continuer avec e-mail », enter the password in « Code à 6 chiffres », tap « Se connecter ». The code is fixed and reusable; no e-mail is sent. A booking shows « En attente » until the salon accepts it; please cancel it afterwards. The salons are all in Abidjan: from elsewhere, refuse location.
 ```
 
 Google demande un accès qui marche toujours, de partout, réutilisable et sans code à usage unique. C'est ce que fait ce
 compte ([client-review-account.md](client-review-account.md)). Un rendez-vous que le relecteur oublie est annulé tout
-seul 3 heures après.
+seul, au plus tard le lendemain matin, et le salon est prévenu.
 
 ### 8.3 Classification du contenu (questionnaire IARC)
 
@@ -1076,16 +1076,20 @@ Résultat attendu : **Tout public / PEGI 3**, avec la mention « Interaction ent
 | Position → **Position approximative** | Facultatif | Fonctionnalités de l'appli | décision 300 : la commune trouvée par « Près de moi » reste 30 jours dans les journaux de requêtes ; CARTO voit la zone de la carte |
 | Photos et vidéos → **Photos** | Facultatif | Fonctionnalités de l'appli | photo de profil, photos d'avis, preuve d'acompte |
 | Activité dans les applis → **Historique des recherches via une appli** | Facultatif | Fonctionnalités de l'appli | le texte cherché, 30 jours dans les journaux de requêtes, sans le compte |
+| Activité dans les applis → **Interactions avec l'appli** | Obligatoire | Fonctionnalités de l'appli | les journaux de requêtes gardent 30 jours l'adresse de chaque salon ouvert et une ligne à chaque lancement (la version de l'app), sans le compte (décision 328, proposée) |
 | Activité dans les applis → **Autre contenu généré par l'utilisateur** | Facultatif | Fonctionnalités de l'appli | le texte et la note d'un avis, les notes d'une réservation, le motif d'un signalement |
 | Infos et performances des applis → **Journaux de plantage** | Obligatoire | **Analyses** | Sentry, sans utilisateur, fil d'Ariane, requête ni extras |
-| Infos et performances des applis → **Diagnostics** | Obligatoire | **Analyses** | les blocages de l'app que Sentry envoie quand il en survient |
+| Infos et performances des applis → **Diagnostics** | Obligatoire | **Analyses** | les blocages de l'app que Sentry envoie ; Firebase note le modèle du téléphone et la version de son code, sans les relier à personne |
 | Appareil ou autres ID → **Appareil ou autres ID** | Obligatoire | Fonctionnalités de l'appli | le jeton de notification (FCM) ; l'identifiant d'installation de Firebase, créé au lancement |
 
 **Non collectées :** position exacte, adresse, infos de paiement, contacts, messages, fichiers audio, fichiers et documents,
 agenda (l'app y écrit, rien n'en sort), santé, navigation Web, applis installées, identifiant publicitaire.
 
 **Avant de valider :** relire l'aperçu de Play à côté de la politique et de l'étiquette App Store
-([app-store-forms-client.md](app-store-forms-client.md) §5). Chaque ligne de l'une est dans l'autre, et un essai le vérifie.
+([app-store-forms-client.md](app-store-forms-client.md) §5). Chaque ligne de l'une est dans l'autre, et un essai le vérifie,
+**sauf deux, sur iPhone seulement :** « Other Usage Data » et « Other Data Types » sont ce que déclare la bibliothèque de connexion
+de Google (§5.4 de l'autre dossier). Sur Android, la connexion passe par les services Google du téléphone, et aucune page de
+Google ne dit que l'app collecte ces données (NON VÉRIFIÉ : aucune trouvée le 2026-12-04).
 Apple range les plantages sous « App Functionality », Google sous « Analyses » : chacun sa définition, comme pour Pro.
 
 ### 8.5 Les autres déclarations du « Contenu de l'application »

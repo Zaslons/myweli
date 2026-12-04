@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:myweli/core/config/app_config.dart';
 import 'package:myweli/core/constants/salon_categories.dart';
 
-import '../support/dart_source.dart';
+import '../support/client_labels.dart';
 
 /// docs/design/play-store-forms.md — what the owner (or Claude, in the browser
 /// pane) types into the Play Console for MyWeli Pro (BACKLOG B0.10).
@@ -705,37 +705,14 @@ void main() {
       final name = codeSpanAfter(part(2), '**Nom** de l');
       expect(name.runes.length, inInclusiveRange(1, 60));
 
-      const login = 'lib/screens/auth/login_screen.dart';
-      const shownBy = <String, List<String>>{
-        'Accueil': ['lib/widgets/common/consumer_bottom_nav.dart'],
-        'Se connecter': ['lib/screens/profile/profile_screen.dart', login],
-        'Votre e-mail': [login],
-        'Continuer avec e-mail': [login],
-        'Code à 6 chiffres': [login],
-      };
-      const state = 'en attente de confirmation du salon';
-      expect(
-        {for (final m in RegExp('« ([^»]+) »').allMatches(text)) m.group(1)!},
-        {...shownBy.keys, state},
-        reason: 'a label quoted to Google has no file here, or one left',
-      );
-      for (final e in shownBy.entries) {
-        for (final path in e.value) {
-          expect(
-            stripDartComments(File(path).readAsStringSync()),
-            contains("'${e.key}'"),
-            reason: '« ${e.key} » is quoted to Google and is not in $path',
-          );
-        }
-      }
-      expect(
-        stripDartComments(
-          File(
-            'lib/screens/booking/booking_confirmation_screen.dart',
-          ).readAsStringSync(),
-        ),
-        contains("'Réservation envoyée · $state'"),
-      );
+      expect(expectClientLabels(text), {
+        'Accueil',
+        'Se connecter',
+        'Votre e-mail',
+        'Continuer avec e-mail',
+        'Code à 6 chiffres',
+        'En attente',
+      });
     });
 
     test('the account is the App Store packet\'s; its code is nowhere', () {
@@ -758,9 +735,16 @@ void main() {
       'Purchase History': 'Historique des achats',
       'Coarse Location': 'Position approximative',
       'Search History': 'Historique des recherches via une appli',
+      'Product Interaction': 'Interactions avec l’appli',
       'Crash Data': 'Journaux de plantage',
       'Performance Data': 'Diagnostics',
+      'Other Diagnostic Data': 'Diagnostics',
     };
+
+    /// What only the iPhone app declares: Google's sign-in library and Firebase
+    /// say so in files that app carries (§5.4 of its packet). §8.4 says why Play
+    /// has no row for them.
+    const iPhoneOnly = {'Other Usage Data', 'Other Data Types'};
 
     /// The rows of §8.4: the type, then « Obligatoire ? » and the purposes.
     Map<String, ({String required, String purposes})> rows() => {
@@ -782,9 +766,12 @@ void main() {
         ).allMatches(section(client, '## 5 · ')))
           m.group(1)!,
       ];
-      expect(apple, hasLength(13), reason: apple.join(' | '));
-      expect(apple, unorderedEquals(toPlay.keys));
-      expect(rows().keys, unorderedEquals(toPlay.values));
+      expect(apple, hasLength(17), reason: apple.join(' | '));
+      expect(apple, unorderedEquals([...toPlay.keys, ...iPhoneOnly]));
+      expect(rows().keys, unorderedEquals(toPlay.values.toSet()));
+      for (final type in iPhoneOnly) {
+        expect(part(4), contains('« $type »'), reason: 'and §8.4 says why');
+      }
     });
 
     test('what is required, and why each is collected', () {
@@ -803,6 +790,7 @@ void main() {
           'Position approximative': 'Facultatif',
           'Photos': 'Facultatif',
           'Historique des recherches via une appli': 'Facultatif',
+          'Interactions avec l’appli': 'Obligatoire',
           'Autre contenu généré par l’utilisateur': 'Facultatif',
           'Journaux de plantage': 'Obligatoire',
           'Diagnostics': 'Obligatoire',

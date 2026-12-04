@@ -84,7 +84,7 @@ Aucune publicité, aucun profilage.
 |---|---|
 | « à Abidjan » | `LocalityProvider` ne liste que les communes d'Abidjan. Une autre ville, et le texte change |
 | les cinq métiers | `salon_categories.dart` |
-| « demandez », « Le salon confirme votre demande, et vous en êtes prévenu » | une réservation naît `pending` ; le serveur prévient quand le salon accepte (`bookingAccepted`) |
+| « demandez », « Le salon confirme votre demande, et vous en êtes prévenu » | une réservation naît `pending` ; le serveur prévient quand le salon accepte (`bookingConfirmed`) |
 | « Les créneaux affichés sont ceux du salon, en temps réel », « la personne qui s'occupera de vous » | la page de réservation, `booking_hub_screen.dart` |
 | « Photos, réalisations avant/après, avis, équipe, tarifs en FCFA, carte : chaque salon se présente » | la page du salon, `provider_detail_screen.dart`. Chaque partie s'affiche quand le salon l'a remplie |
 | « avis de clients venus au salon » | un avis demande un rendez-vous terminé |
@@ -143,10 +143,15 @@ l'étiquette de Pro : ce n'est pas la même app.
 
 Les règles :
 
-- **« Collecter »** = quitter le téléphone et être gardé au-delà de la requête. Les prestataires comptent.
+- **« Collecter »** = quitter le téléphone et être gardé au-delà de la requête. Nos journaux de requêtes gardent chaque
+  adresse demandée 30 jours : ils comptent.
+- **Les bibliothèques des autres comptent aussi.** Apple demande les pratiques des « third-party partners whose code you
+  integrate into your app » ([App privacy details](https://developer.apple.com/app-store/app-privacy-details/), lu le
+  2026-12-04). Google, Firebase et Sentry déclarent les leurs dans un fichier que l'app contient : le §5.4 les reprend.
 - **Suivi (tracking) : aucun, pour toute ligne.** Pas de SDK de publicité, d'analyse ni d'attribution ;
-  `NSPrivacyTracking = false`.
-- **Finalité : « App Functionality » partout.**
+  `NSPrivacyTracking = false`, chez nous comme dans les 35 fichiers de l'app.
+- **Finalité : « App Functionality »**, et « Analytics » seulement là où Google le déclare pour ses propres bibliothèques.
+  MyWeli ne mesure rien.
 
 « Do you or your third-party partners collect data from this app? » → **Yes**.
 
@@ -158,34 +163,54 @@ Les règles :
 | Contact Info | **Email Address** | Oui | Oui | Non | App Functionality | l'adresse de connexion (une adresse relais avec Apple) |
 | Contact Info | **Phone Number** | Oui | Oui | Non | App Functionality | demandé après toute connexion ; le salon où l'on réserve le lit sur ce rendez-vous, pour joindre le client (décision 297) |
 | Financial Info | **Other Financial Info** | Oui | Oui | Non | App Functionality | le contenu de la preuve d'acompte : un transfert Mobile Money, avec son numéro et son montant |
+| Location | **Coarse Location** | Oui | Oui | Non | App Functionality | la commune trouvée par « Près de moi », 30 jours dans les journaux de requêtes, sans le compte (décision 300) ; CARTO voit la zone de la carte. **« Lié » à cause de Google :** sa connexion peut estimer une région d'après l'adresse IP, contre la fraude |
 | User Content | **Photos or Videos** | Oui | Oui | Non | App Functionality | photo de profil, photos d'avis, preuve d'acompte |
 | User Content | **Other User Content** | Oui | Oui | Non | App Functionality | le texte et la note d'un avis, les notes d'une réservation, le motif d'un signalement |
-| Identifiers | **User ID** | Oui | Oui | Non | App Functionality | l'identifiant du compte, celui de Google ou d'Apple |
-| Identifiers | **Device ID** | Oui | Oui | Non | App Functionality | le jeton de notification (FCM) ; l'identifiant d'installation de Firebase |
+| Identifiers | **User ID** | Oui | Oui | Non | App Functionality · Analytics | l'identifiant du compte, celui de Google ou d'Apple ; « Analytics » : la connexion Google |
+| Identifiers | **Device ID** | Oui | Oui | Non | App Functionality · Analytics | le jeton de notification (FCM), l'identifiant d'installation de Firebase ; « Analytics » : la connexion Google |
 | Purchases | **Purchase History** | Oui | Oui | Non | App Functionality | chaque réservation : salon, prestations, prix, acompte |
+| Usage Data | **Other Usage Data** | Oui | Oui | Non | Analytics | la connexion Google seulement |
+| Other Data | **Other Data Types** | Oui | Oui | Non | App Functionality · Analytics | la connexion Google et Firebase seulement |
 
 ### 5.2 Données non liées à l'utilisateur
 
 | Catégorie Apple | Type | Collecté | Lié | Suivi | Finalité | Dans l'app cliente |
 |---|---|---|---|---|---|---|
-| Location | **Coarse Location** | Oui | **Non** | Non | App Functionality | décision 300 : la commune trouvée par « Près de moi » reste 30 jours dans les journaux de requêtes, sans le compte ; CARTO voit la zone de la carte |
 | Search History | **Search History** | Oui | **Non** | Non | App Functionality | le texte cherché, 30 jours dans les journaux de requêtes, envoyé sans le compte |
+| Usage Data | **Product Interaction** | Oui | **Non** | Non | App Functionality | les mêmes journaux gardent l'adresse de chaque salon ouvert et une ligne à chaque lancement (la version de l'app), sans le compte |
 | Diagnostics | **Crash Data** | Oui | **Non** | Non | App Functionality | Sentry ; `beforeSend` retire l'utilisateur, le fil d'Ariane, la requête et les extras |
 | Diagnostics | **Performance Data** | Oui | **Non** | Non | App Functionality | les blocages de l'app (app hangs) de Sentry |
+| Diagnostics | **Other Diagnostic Data** | Oui | **Non** | Non | App Functionality · Analytics | Sentry ; Firebase et son module d'envoi, qui notent le modèle du téléphone et la version de leur code |
 
-**Ce qui tient « non lié » :** la recherche part par le client sans session, sans coordonnées ni en-tête, et un
-essai le lit dans le code. Pour Sentry, `beforeSend` vaut pour les erreurs du code Dart ; ce que le SDK natif met dans
-un plantage natif est UNVERIFIED (§10), comme pour l'étiquette publiée de Pro.
+**Ce qui tient « non lié » :** la recherche et les pages de salon partent par le client sans session, sans coordonnées ni
+en-tête, et un essai le lit à la sortie de l'app. Pour Sentry, `beforeSend` vaut pour les erreurs du code Dart ; ce que le SDK
+natif met dans un plantage natif est UNVERIFIED (§10), comme pour l'étiquette publiée de Pro.
 
 ### 5.3 Non déclaré, et pourquoi
 
 - **Precise Location :** les coordonnées ne quittent jamais le téléphone.
 - **Physical Address :** jamais demandée.
 - **Payment Info :** ni carte ni compte. Le transfert est dans « Other Financial Info ».
-- **Product Interaction :** les favoris et les « lu » sont des fonctions, pas une mesure d'usage (INFERRED, même
-  réponse que Pro).
 - **Health, Fitness, Contacts, Emails or Text Messages, Audio, Gameplay, Customer Support, Browsing History,
-  Advertising Data, Other Usage Data, Sensitive Info, Other Diagnostic Data, Other Data Types :** rien.
+  Advertising Data, Sensitive Info :** rien.
+
+### 5.4 Ce que déclarent les bibliothèques, et notre réponse
+
+Lu le 2026-12-04 dans les 35 `PrivacyInfo.xcprivacy` de l'app cliente construite depuis `55bd8628` (non signée). Aucun ne déclare
+de suivi. Les autres ne déclarent aucune collecte.
+
+| Bibliothèque | Ce que son fichier déclare | Notre ligne |
+|---|---|---|
+| Google Sign-In | liés : Name, Email Address, Phone Number, Coarse Location (App Functionality) ; User ID, Other Data Types (App Functionality, Analytics) ; Device ID, Other Usage Data (Analytics) | §5.1 |
+| Firebase Messaging | non liés : Device ID, Other Diagnostic Data (App Functionality) ; Other Data Types (Analytics) | §5.1, §5.2 |
+| Firebase Installations · Google Data Transport | non lié : Other Diagnostic Data (Analytics) | §5.2 |
+| Sentry | non liés : Crash Data, Performance Data, Other Diagnostic Data (App Functionality) | §5.2 |
+
+Quand un type est lié chez l'un et pas chez l'autre, l'étiquette n'a qu'une ligne : « lié ». Le §9 relit ces fichiers dans
+l'IPA signée et refuse tout type qui n'est pas ici.
+
+**Décision 328, proposée, à confirmer par le propriétaire avant la saisie :** déclarer ces types, comme ci-dessus. L'autre choix
+était de s'en tenir à ce que fait notre code, ce que l'étiquette publiée de MyWeli Pro fait encore.
 
 ---
 
@@ -206,15 +231,19 @@ dans le panneau Terminal de Claude**, que Claude peut lire :
 gcloud secrets versions access latest --secret=DEMO_CLIENT_CODE --project myweli
 ```
 
+Le Terminal peut afficher un `%` après le code : il n'en fait pas partie.
+
 **Il reste en place entre deux revues :** Google demande un accès qui marche toujours. Pour fermer le compte :
 [client-review-account.md](client-review-account.md) §6.
 
 **Avant de coller les notes :**
 
-1. le salon est d'accord, et il est public. Remplacer `<SALON>` par son nom, tel qu'il s'affiche dans l'app ;
-2. se connecter avec ce compte sur le build de TestFlight, et faire le chemin des notes jusqu'au bout.
+1. le salon est public, il est d'accord, et **il ne demande pas d'acompte** : sinon le relecteur ne trouve que « Payer
+   l'acompte » ;
+2. remplacer `<SALON>` par son nom, tel qu'il s'affiche dans l'app, **dans App Store Connect, pas dans ce fichier** ;
+3. se connecter avec ce compte sur le build de TestFlight, et faire le chemin des notes jusqu'au bout.
 
-**Notes** (à coller une fois `<SALON>` remplacé). Poids : **2 566 octets** (2 516 caractères) sur 4 000,
+**Notes** (à coller une fois `<SALON>` remplacé). Poids : **2 808 octets** (2 753 caractères) sur 4 000,
 `<SALON>` compris :
 
 ```text
@@ -227,22 +256,22 @@ SIGN-IN (to book, keep favourites, see bookings)
 Tap the person icon at the top right of « Accueil », then « Se connecter ». Enter the user name above under « Votre e-mail », tap « Continuer avec e-mail », enter the password above in « Code à 6 chiffres », tap « Se connecter ». The code is fixed and reusable; no e-mail is sent. This account cannot change its e-mail address or publish a review: the app answers « Compte de démonstration — cette action est désactivée. » Everything else works. « Continuer avec Apple » and « Continuer avec Google » open an ordinary account; the app then asks for a phone number, which the booked salon uses to reach the client. No SMS is sent.
 
 BOOKING
-Please book at <SALON>, which knows about the review. The request stays « en attente de confirmation du salon » until the salon accepts it in its own app. Please cancel it afterwards: « Rendez-vous », the booking, « Annuler le rendez-vous ». A test booking left there is cancelled automatically after a few hours.
+Please book at <SALON>, which knows about the review. The booking shows « En attente » until the salon accepts it in its own app. Please cancel it afterwards: « Rendez-vous », the booking, « Annuler le rendez-vous ». A test booking left there is cancelled automatically, by the next morning in Abidjan (UTC) at the latest.
 
 PAYMENTS
-MyWeli sells nothing in the app. Some salons ask for a deposit for the service, paid outside the app directly to the salon by Mobile Money; MyWeli never handles the money. The client may attach a screenshot of the transfer as proof. These are services used in person, in the salon (guideline 3.1.3(e)).
+MyWeli sells nothing in the app. Some salons ask for a deposit for the service, paid outside the app directly to the salon by Mobile Money; MyWeli never handles the money. The client may attach a screenshot of the transfer as proof. These are services used in person, in the salon (guideline 3.1.3(e)). The salon above asks for no deposit.
 
 USER CONTENT
-Reviews come only from clients whose booking was completed. Each review has « Signaler »; MyWeli's team reads the reports and hides reviews that break the rules in our terms (myweli.com/cgu). There is no messaging between users, so there is nothing to block. Clients reach us from the profile > « Aide & Support ».
+Reviews come only from clients whose booking was completed. Each review has « Signaler »; MyWeli's team reads the reports and hides reviews that break the rules in our terms (myweli.com/cgu). There is no messaging between users, so there is nothing to block. Clients reach us from Profil > « Aide & Support ».
 
 LOCATION
-Location is asked only when the client taps « Près de moi » or the map's location button. The coordinates never leave the phone: the app picks the nearest commune itself and sends only the commune's name.
+Location is asked only when the client taps « Près de moi », « Activer » on the map, or the map's location button. The coordinates never leave the phone: the app picks the nearest commune itself and sends only the commune's name. The salons are all in Abidjan: from elsewhere, please refuse location, or the map opens on your own position, with no salon around it.
 
 ACCOUNT DELETION
-Profile (the person icon) > « Supprimer mon compte », then type SUPPRIMER. A future booking must be cancelled first. The review account can be deleted for real: signing in again with the same details opens a new one. Also at https://myweli.com/suppression-compte.
+Profil (the person icon) > « Supprimer mon compte », then type SUPPRIMER and tap « Supprimer définitivement ». A future booking must be cancelled first. The review account can be deleted for real: signing in again with the same details opens a new one. Also at https://myweli.com/suppression-compte.
 ```
 
-Chaque « … » de ces notes est comparé au fichier de l'app qui l'affiche. Un bouton renommé fait échouer l'essai.
+Chaque « … » de ces notes est comparé au bouton, au champ ou à l'onglet de l'app qui le porte. Renommé, il fait échouer l'essai.
 
 ---
 
@@ -277,16 +306,18 @@ consumer`.
 ```bash
 cd "/Users/sadreddinedaher/beauty app/mobile"
 IPA=build/ios/ipa/MyWeli-consumer.ipa
-unzip -p "$IPA" Payload/Runner.app/Info.plist | plutil -p - | grep -E -A3 \
-  'CFBundleIdentifier|CFBundleName|CFBundleShortVersionString|CFBundleVersion|CFBundleLocalizations|CFBundleDevelopmentRegion|CFBundleURLSchemes|UISupportedInterfaceOrientations"|UIDeviceFamily|UsageDescription|ITSAppUsesNonExempt'
-unzip -l "$IPA" | grep -oE 'Payload/Runner\.app/[^/]+\.lproj/' | sort -u               # Base.lproj et fr.lproj, rien d'autre
-unzip -l "$IPA" | grep -c PrivacyInfo.xcprivacy                          # plus de 30
-unzip -l "$IPA" | grep -cE 'DKImagePickerController|DKPhotoGallery'     # doit afficher 0
+test -f "$IPA" && echo "IPA : $(stat -f '%Sm' "$IPA")" || echo "ÉCHEC : pas d’IPA, rien de ce qui suit ne compte"
+unzip -p "$IPA" Payload/Runner.app/Info.plist | plutil -p - | grep -E -A3 'CFBundleIdentifier|CFBundleName|CFBundleShortVersionString|CFBundleVersion|CFBundleLocalizations|CFBundleDevelopmentRegion|CFBundleURLSchemes|UISupportedInterfaceOrientations"|UIDeviceFamily|UsageDescription|ITSAppUsesNonExempt'
+unzip -l "$IPA" | grep -oE 'Payload/Runner\.app/[^/]+\.lproj/' | sort -u
+unzip -l "$IPA" | grep -cE 'DKImagePickerController|DKPhotoGallery'
 D=$(mktemp -d) && unzip -q "$IPA" -d "$D" && codesign -d --entitlements - "$D/Payload/Runner.app"
 ```
 
-Puis les textes du binaire. Les phrases de MyWeli Pro n'y sont pas, celles de l'app cliente y sont, et `myweli.com` n'y paraît
-que pour les cinq pages :
+*Sans commentaire dans le bloc, exprès : le Terminal du Mac (zsh) ne les comprend pas, et une apostrophe dans l'un d'eux
+arrêtait tout le reste sans rien dire.*
+
+Puis les textes du binaire. Les phrases de MyWeli Pro n'y sont pas, celles de l'app cliente y sont, et `https://myweli.com` n'y
+paraît que pour les cinq pages :
 
 ```bash
 unzip -p "$IPA" Payload/Runner.app/Frameworks/App.framework/App | python3 -c '
@@ -307,6 +338,49 @@ print("ÉCHEC :", bad) if bad else print("OK :", len(gone), "phrases à 0,", len
 '
 ```
 
+Enfin, ce que déclarent les bibliothèques (§5.4). Tout type absent de notre étiquette, ou déclaré « lié » ou « Analytics » sans
+l'être chez nous, est refusé :
+
+```bash
+python3 - "$IPA" <<'FIN'
+import plistlib, sys, zipfile
+label = {
+    "Name": "lié AppFunctionality",
+    "EmailAddress": "lié AppFunctionality",
+    "PhoneNumber": "lié AppFunctionality",
+    "OtherFinancialInfo": "lié AppFunctionality",
+    "CoarseLocation": "lié AppFunctionality",
+    "PhotosorVideos": "lié AppFunctionality",
+    "OtherUserContent": "lié AppFunctionality",
+    "UserID": "lié AppFunctionality Analytics",
+    "DeviceID": "lié AppFunctionality Analytics",
+    "PurchaseHistory": "lié AppFunctionality",
+    "OtherUsageData": "lié Analytics",
+    "OtherDataTypes": "lié AppFunctionality Analytics",
+    "SearchHistory": "AppFunctionality",
+    "ProductInteraction": "AppFunctionality",
+    "CrashData": "AppFunctionality",
+    "PerformanceData": "AppFunctionality",
+    "OtherDiagnosticData": "AppFunctionality Analytics",
+}
+key = "NSPrivacyCollectedDataType"
+bad, read = set(), 0
+z = zipfile.ZipFile(sys.argv[1])
+for name in z.namelist():
+    if not name.endswith("PrivacyInfo.xcprivacy"): continue
+    read += 1
+    d = plistlib.loads(z.read(name))
+    if d.get("NSPrivacyTracking"): bad.add("suivi : " + name)
+    for t in d.get(key + "s") or []:
+        kind = t[key].replace(key, "")
+        if kind not in label: bad.add("non déclaré : " + kind); continue
+        if t[key + "Linked"] and "lié" not in label[kind].split(): bad.add("lié : " + kind)
+        for p in t.get(key + "Purposes") or []:
+            if p.replace(key + "Purpose", "") not in label[kind].split(): bad.add("finalité : " + kind + " " + p)
+print("ÉCHEC :", sorted(bad)) if bad or read < 30 else print("OK :", read, "fichiers lus, tout est dans l’étiquette")
+FIN
+```
+
 | Attendu | Valeur |
 |---|---|
 | `CFBundleIdentifier` · `CFBundleName` | `com.myweli.app` · `MyWeli` |
@@ -317,24 +391,27 @@ print("ÉCHEC :", bad) if bad else print("OK :", len(gone), "phrases à 0,", len
 | orientations de l'iPhone | portrait seul |
 | position, « pendant l'utilisation » | « MyWeli utilise votre position pour afficher les salons autour de vous sur la carte et trouver votre commune. » |
 | position, « toujours » | présente, jamais demandée : Apple refuse l'envoi sans elle |
-| appareil photo · photos | les phrases de l'app cliente (avis, profil, justificatif d'acompte), jamais « galerie de votre salon » |
+| appareil photo | « MyWeli utilise l’appareil photo pour vos photos d’avis, votre photo de profil et la photo de votre justificatif d’acompte. » |
+| photos | « MyWeli accède à vos photos pour vos photos d’avis, votre photo de profil et votre justificatif d’acompte. » |
 | calendrier | les deux clés, « MyWeli ajoute vos rendez-vous à votre calendrier. » |
 | `CFBundleURLSchemes` | `com.googleusercontent.apps.731308991240-ah75c2bvv4ojfipa7crlj38n7rdg60fv`, celui de l'app cliente |
 | `ITSAppUsesNonExemptEncryption` | `false` |
 | DK… | **0** |
 | textes du binaire | `OK : 9 phrases à 0, 9 témoins présents` |
+| fichiers des bibliothèques | `OK : 35 fichiers lus, tout est dans l’étiquette` (le nombre peut bouger avec une mise à jour) |
 | droits (entitlements) | `aps-environment = production`, `com.apple.developer.applesignin`, `get-task-allow = false` |
 | icône | celle de l'app cliente, regardée sur l'iPhone |
 | symboles Sentry | envoyés (`release_build.sh` imprime les commandes) |
 
-**Ce qui a été vu le 2026-12-04,** sur deux builds **non signés** faits depuis `198df834` (`flutter build ios --release
---no-codesign`, avec les *defines* de l'API, `--obfuscate`) ; rien n'a été envoyé :
+**Ce qui a été vu le 2026-12-04,** sur des builds **non signés** (`flutter build ios --release --no-codesign`, avec les *defines*
+de l'API, `--obfuscate`) ; rien n'a été envoyé :
 
-- **l'app cliente : `OK`**, et toutes les valeurs du tableau, sauf les droits, l'icône et les symboles, qui demandent le
-  build signé. Avant ce jour, `UIDeviceFamily` valait `[1, 2]` ;
-- **MyWeli Pro : `ÉCHEC`**, sur ses cinq phrases et sur la phrase de réservation qui manque ;
+- **l'app cliente** (`198df834`, puis `55bd8628`) **: `OK`** aux deux scripts, et toutes les valeurs du tableau, sauf les droits,
+  l'icône et les symboles, qui demandent le build signé. Avant ce jour, `UIDeviceFamily` valait `[1, 2]` ;
+- **MyWeli Pro : `ÉCHEC`** au script des textes, sur ses cinq phrases et sur la phrase de réservation qui manque ;
 - **`ÉCHEC`** aussi sur un fichier tronqué, et sur le fichier de l'app cliente avec une sixième page du site et « Espace Pro »
-  ajoutés à la fin.
+  ajoutés à la fin ;
+- **l'étiquette d'avant la revue : `ÉCHEC`** au script des bibliothèques, sur les types que Google, Firebase et Sentry déclarent.
 
 Ce n'est pas la lecture qui compte : celle-là se fait sur l'IPA signée, avant l'envoi.
 
