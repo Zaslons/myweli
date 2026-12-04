@@ -1,4 +1,4 @@
-- 🟡 **Registre : le compte de revue de l’app cliente est en production (documentation · 2026-12-04 — BACKLOG B0.10, décisions 301 et 322 à 327).** Branche `docs/records-client-review-account`, depuis `main` `3b46f17b`. Documentation seulement : rien n’est construit ni déployé. Spec : [client-review-account.md](../../design/client-review-account.md) §16.
+- 🟢 **Registre : le compte de revue de l’app cliente est en production (documentation · 2026-12-04 — BACKLOG B0.10, décisions 301 et 322 à 327).** Branche `docs/records-client-review-account`, depuis `main` `3b46f17b`. Documentation seulement : rien n’est construit ni déployé. Spec : [client-review-account.md](../../design/client-review-account.md) §16.
   - **Dans l’ordre, chacun sur le mot du propriétaire :** le code dans Secret Manager, la fusion de #970, puis la mise en production du serveur, sans changement de base de données.
   - **Vérifié sur le vrai serveur, le code jamais affiché :**
     - personne ne tenait l’adresse avant ;
@@ -9,3 +9,4 @@
   - **Pas encore vu, dit comme tel :** un rendez-vous oublié annulé pour de vrai, la phrase de refus sur un écran, et le parcours du testeur dans l’app, qui attend la prochaine version cliente.
   - **Le paquet des stores de l’app cliente** ne dit plus qu’il n’existe pas de compte de revue.
   - **Passée à 🟢 :** l’entrée de #970.
+  - **Fusionné** (#971, `5f054693`, 2026-12-04 11:16 UTC) sur le « Merge, then B3 » du propriétaire : l’arbre fusionné est celui de la tête testée, aucune ligne d’attribution.
