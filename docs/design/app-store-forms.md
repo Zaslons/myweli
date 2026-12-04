@@ -64,8 +64,8 @@ en test, puis sur l'IPA (la seule chose qui voit un `$(SETTING)` résolu).
    (§11). *À vérifier sur appareil* : choisir une image **et** un PDF dans
    Profil → « Vérification » — l'API a changé.
 2. **Pro en iPhone uniquement** (`TARGETED_DEVICE_FAMILY = 1` au niveau
-   *cible* des trois configurations Pro ; le consommateur reste `"1,2"`,
-   écrit explicitement). *Pourquoi* : `"1,2"` hérité du gabarit Flutter
+   *cible* des trois configurations Pro ; le consommateur restait `"1,2"`,
+   écrit explicitement, et passe à `1` le 2026-12-04, décision 162). *Pourquoi* : `"1,2"` hérité du gabarit Flutter
    rendait obligatoires les captures iPad 13 pouces et faisait relire sur iPad
    une mise en page jamais testée ; une famille d'appareils livrée ne se
    retire pas, elle s'ajoute (rapports de développeurs, pas un texte Apple —

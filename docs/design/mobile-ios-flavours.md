@@ -171,7 +171,8 @@ the entitlement is baked into the signed binary.*
   marketing icon without alpha (checked on the asset set with `sips`) — and
   the signed IPA carries it.*
 - *Added 2026-09-24:* `setup_flavours.rb` now also writes, per flavour, the
-  **device family** (Pro `1`, iPhone-only; consumer `"1,2"`) and the three
+  **device family** (Pro `1`, iPhone-only; consumer `"1,2"`, then `1` too
+  since 2026-12-04, decision 162) and the three
   **purpose strings** (location, camera, photos) as build settings read by
   `Info.plist`, pinned by `mobile/test/infra/ios_store_readiness_test.dart` —
   [app-store-forms.md](app-store-forms.md) §1.

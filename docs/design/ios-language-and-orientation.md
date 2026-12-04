@@ -52,7 +52,8 @@ deux n'a été essayée en paysage.
   fonctionnalité `android.hardware.screen.portrait` est aussi déclarée
   facultative, pour que Play ne cache pas l'app aux tablettes
   ([android-play-release.md](android-play-release.md) §11).
-- **iPad** (l'app consommateur seule ; Pro est iPhone seul) :
+- **iPad** (aucune app ne le déclare : Pro est iPhone seul depuis le 2026-09-24,
+  l'app cliente depuis le 2026-12-04, décision 162) :
   `UISupportedInterfaceOrientations~ipad` garde ses quatre orientations. Le
   multitâche iPad les exige toutes, sauf à déclarer `UIRequiresFullScreen`.
 - Une traduction anglaise.

@@ -522,7 +522,7 @@ taller than such a window (927px at 1023 wide), so a floating « Carte » that s
 above it had left the screen by the page's end (y −255 at 1023×768, −572 at
 844×390); beside the list there is no button to lose. Portrait windows keep the
 list and « Carte ». The apps' phones are portrait (Android's manifest, the
-iPhone's orientations; the iPad build turns), so this layout has no app twin.
+iPhone's orientations; no app declares iPad, decision 162), so this layout has no app twin.
 **The ordering trap:** Tailwind writes every `md:landscape:` rule after every
 `lg:` rule, so in a landscape window from `lg` the `md:landscape:` twin is the one
 that applies, and each pair must carry the same value. `RechercheClient`'s comment
