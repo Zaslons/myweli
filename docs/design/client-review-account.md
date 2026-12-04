@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Status** | **Approved 2026-12-03** (§11, decisions 322–327: « Approve as recommended »). Written the same day on the owner's « Yes, write the spec », then read against the code by an independent reviewer told to refute it, and redesigned (§14). **Built 2026-12-03** (§15), on the owner's « Merge all, then build ». Next, each on the owner's word: the secret, the build's merge, the server's deploy (§9.1) |
+| **Status** | **Approved 2026-12-03** (§11, decisions 322–327: « Approve as recommended »). Written the same day on the owner's « Yes, write the spec », then read against the code by an independent reviewer told to refute it, and redesigned (§14). **Built 2026-12-03** (§15), on the owner's « Merge all, then build ». **In production since 2026-12-04** (§16), each step on the owner's word: the secret, the merge (#970), the server's deploy. Left: the owner's own pass in the next client build (§9.1 step 6) |
 | **Owner** | the project owner: the answers, the build's go, the merge, the secret, the deploy and the console entries, each on the owner's word |
-| **Last updated** | 2026-12-03 |
+| **Last updated** | 2026-12-04 |
 | **PRD ref / phase** | store submission of the client app (B3) · V1 |
 | **ROADMAP entry** | [2026-12-03-client-review-account-spec.md](../roadmap/entries/2026-12-03-client-review-account-spec.md) |
 | **Related** | [consumer-store-packet.md](consumer-store-packet.md) (§4.6, §5.3, §12 Q5 and Q6: where decisions 301 and 302 come from) · [backend-demo-review-account.md](backend-demo-review-account.md) (MyWeli Pro's account, threat T69) · [demo-account-deletion-lock.md](demo-account-deletion-lock.md) · [client-phone-for-salon.md](client-phone-for-salon.md) (decision 297) · [account-email-change.md](account-email-change.md) |
@@ -435,7 +435,7 @@ in the code and is folded in above.
 
 ## 15. As built (2026-12-03)
 
-On the owner's « Merge all, then build » (the spec merged as #968, `3dd94d15`). Branch `feat/client-review-account`, PR #970. The design above is the one built; §5 was corrected
+On the owner's « Merge all, then build » (the spec merged as #968, `3dd94d15`). Branch `feat/client-review-account`, PR #970, merged 2026-12-04 (`3b46f17b`). The design above is the one built; §5 was corrected
 where the build changed it.
 
 ### 15.1 What a second review changed
@@ -461,9 +461,45 @@ back, and refusing the address to everyone else.
   line that did nothing and is gone, the other got its test.
 - **The suites:** the server's 3,638 tests, on both stores (a real Postgres); the app's 5,770; the website's 3,861, and its 9 browser
   tests of `salon-live-fallback`.
-- **Not checked:** production. No account, no secret and no booking exist yet (§9.1).
+- **Not checked at the build:** production. It was read on 2026-12-04, after the deploy (§16).
 
 ### 15.3 Fixed on the way
 
 - The browser test « 2b. a client navigation to it renders it » (`salon-live-fallback.spec.ts`) called Next's router before the page
   had set it. It failed a run of #966 on a loaded runner, with the 855 others green. It now waits for it.
+
+## 16. In production (2026-12-04)
+
+Each step on the owner's own word: « Yes, create it », « Yes, merge 970 », « Yes, deploy it », « Yes, approve it ».
+
+| When (UTC) | What |
+|---|---|
+| 02:37 | the secret `DEMO_CLIENT_CODE`, version 1: six random digits piped into Secret Manager, never displayed; readable by the server's service account alone, as Pro's. The check of the pins: 21 of 21 |
+| 10:01 | #970 merged (`3b46f17b`); myweli.com redeployed at 10:04, and the review form it serves knows `demo_account_locked` |
+| 10:31 | the server: run 47316233694, `image_tag=3b46f17`, revision `myweli-api-00071-fwt`, no migration. The previous one is `myweli-api-00070-6ch` |
+
+**Read on the live server** at 10:34, with the codes read into memory and never printed, and no booking made:
+
+| Read | Answer |
+|---|---|
+| before the deploy: who holds the address, the number or the identifier | nobody, of 9 client accounts; no Pro account has the address |
+| asking for a code | 202, no code in the answer; no code was stored |
+| a wrong code; Pro's code | 400 `otp_invalid`, both |
+| the code | 200: `user_revue_client`, « Test MyWeli », `+12025550123` |
+| changing the address, both steps | 403 `demo_account_locked` |
+| a review | 403 `demo_account_locked` |
+| signing out, then renewing that session | 204, then 401 |
+| Pro's review sign-in, its salon, its sign-out | 200, 200, 204 |
+| nine public answers, before and after | identical |
+| the reminders task, 10:45 | 200, and 32 bytes longer than on the previous revision: the length of `,"demoClientBookingsCancelled":0`. Its body is logged nowhere, so it was not read itself |
+| the server's log since the deploy | no 5xx, no error line; the code in no message, the address only in the start-up warning |
+| the account, in the database | one row, active, no photo, no session left, no booking |
+
+**Left open by the reads:** one session of Pro's demo account. The first run of the check stopped on its own mistake, after the
+sign-in and before the sign-out. It ends by itself.
+
+**Not seen yet:**
+
+- a forgotten booking cancelled on the live server: there was none, and making one would tell a real salon;
+- the sentence on a screen: the form's code is live, no one has read it there;
+- the app itself: the reviewer's path of §3, by the owner, in the next client build (§9.1 step 6).
