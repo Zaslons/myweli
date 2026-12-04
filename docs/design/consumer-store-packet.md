@@ -823,4 +823,14 @@ or on the built app before it was fixed.
 | Two buttons could be renamed with every test green: the same word is also the title of a dialog | each label is looked for on its own button or field |
 | A header added in the shared HTTP layer was invisible to the « not linked » test | the test reads the request where it leaves the app |
 
+**A second review,** of these corrections and of PR 2, the same day:
+
+| Found | Now |
+|---|---|
+| The favourites, kept with the account, were declared in neither store, nor named in the policy | « Other Usage Data » is ours too, and the policy says « Vos favoris » (#972). With them, the notifications marked read |
+| « Other Data Types: Google and Firebase only » forgot the server's fingerprint of the IP address | said |
+| A booking made for the same day is not cancelled by the task: it takes only what is still to come | the notes ask for a later day, at 9:00 or after |
+| The libraries' script read the file's own « tracking » and not each type's, nor the domains, and refused a short IPA without saying why | it reads the three, and says how many files it read |
+| Decision 328 mixed what our server keeps with what the libraries declare, and did not say what the public page would show | it asks about the libraries alone, and says it |
+
 **Not taken:** nothing. **Left for the owner:** decisions 328 (the label) and 329 (the map's banner).

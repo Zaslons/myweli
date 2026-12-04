@@ -318,13 +318,19 @@ void main() {
         contains('const Duration kDemoBookingLife = Duration(hours: 3);'),
       );
       expect(service, contains('if (at.hour < 7 || at.hour >= 21) return 0;'));
+      // « for a later day, at 9:00 or after »: the task only takes a booking
+      // still to come, so one made for the same noon would stay at the salon.
       expect(
-        block(notesAnchor).replaceAll('\n', ' '),
-        contains(
-          'is cancelled automatically, by the next morning in Abidjan (UTC) at '
-          'the latest.',
+        block(notesAnchor),
+        allOf(
+          contains('for a later day, at 9:00 or after. '),
+          contains(
+            'is cancelled automatically, by the next morning in Abidjan (UTC) '
+            'at the latest.',
+          ),
         ),
       );
+      expect(service, contains('date.isAfter(at) &&'));
     });
 
     test('the account is the server\'s, and its code is in no document', () {
@@ -499,7 +505,7 @@ void main() {
           'User ID': 'Oui | Oui | Non | $both',
           'Device ID': 'Oui | Oui | Non | $both',
           'Purchase History': 'Oui | Oui | Non | $app',
-          'Other Usage Data': 'Oui | Oui | Non | Analytics',
+          'Other Usage Data': 'Oui | Oui | Non | $both',
           'Other Data Types': 'Oui | Oui | Non | $both',
         },
       );

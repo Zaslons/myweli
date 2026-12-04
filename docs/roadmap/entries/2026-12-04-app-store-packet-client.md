@@ -11,5 +11,6 @@
     - aucun nombre à six chiffres dans le dossier : le code du compte de revue n’y est pas.
   - **Vu sur deux vrais builds non signés :** la lecture accepte l’app cliente et refuse MyWeli Pro ; celle des bibliothèques accepte cette étiquette et refuse la première.
   - **Relu par un regard indépendant, qui a trouvé un bloquant et sept points, tous corrigés** (spec §15.1) : l’étiquette oubliait ce que déclarent les bibliothèques de Google, Firebase et Sentry ; les notes se trompaient sur la carte et sur l’heure d’annulation ; une commande s’arrêtait à mi-chemin dans le Terminal du Mac ; trois essais se laissaient tromper.
+  - **Relu une seconde fois, les corrections seulement :** les favoris n’étaient déclarés nulle part, et un rendez-vous pris pour le jour même n’était pas annulé tout seul. Corrigé.
   - **Deux questions pour le propriétaire :** la décision 328 (l’étiquette déclare aussi ces bibliothèques, recommandé) et la 329 (« Plus tard » sur la carte, avant la question de l’iPhone).
   - **Reste avant de soumettre :** les salons publics, les captures, le build signé, et la phrase de la politique sur la commune (#972) en ligne avant l’étiquette.
