@@ -209,10 +209,16 @@ export default function Page() {
         <strong>Votre position</strong> — si vous l’autorisez, l’application et le
         site l’utilisent pour centrer la carte et vous proposer les salons
         proches. Les coordonnées d’un client ne nous sont jamais transmises, et
-        nous n’en conservons aucune. Pour dessiner la carte autour de vous,
-        votre appareil demande à CARTO les images de ce quartier&nbsp;: CARTO
-        voit donc la zone affichée, avec votre adresse IP. Vous pouvez refuser, ou la retirer à tout moment dans les réglages de votre
-        téléphone — la recherche par commune continue de fonctionner. Un
+        nous n’en conservons aucune. Dans l’application, «&nbsp;Près de
+        moi&nbsp;» cherche sur votre téléphone la commune la plus proche. Comme
+        une commune que vous choisissez dans la liste, son nom figure ensuite
+        dans l’adresse de vos recherches, sans rien qui désigne votre compte, et
+        reste 30&nbsp;jours dans les journaux de requêtes décrits plus haut. Pour
+        dessiner la carte autour de vous, votre appareil demande à CARTO les
+        images de ce quartier&nbsp;: CARTO voit donc la zone affichée, avec votre
+        adresse IP. Vous pouvez refuser, ou la retirer à tout moment dans les
+        réglages de votre téléphone — la recherche par commune continue de
+        fonctionner. Un
         professionnel qui place le point de son salon nous transmet, lui, cette
         position&nbsp;: elle est publique, puisqu’elle sert à vous y conduire.
       </P>
