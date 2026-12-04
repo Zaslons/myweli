@@ -1,4 +1,4 @@
-- 🟡 **Le compte de revue de l’app cliente : Apple et Google peuvent s’y connecter avec un code qui ne change pas (serveur, app cliente, site · 2026-12-03 — BACKLOG B0.10, décisions 301 et 322 à 327).** Branche `feat/client-review-account`, sur le « Merge all, then build » du propriétaire. Spec : [client-review-account.md](../../design/client-review-account.md) §15.
+- 🟢 **Le compte de revue de l’app cliente : Apple et Google peuvent s’y connecter avec un code qui ne change pas (serveur, app cliente, site · 2026-12-03 — BACKLOG B0.10, décisions 301 et 322 à 327).** Branche `feat/client-review-account`, sur le « Merge all, then build » du propriétaire. Spec : [client-review-account.md](../../design/client-review-account.md) §15.
   - **Ce que le serveur fait :**
     - `revue.client@myweli.test` ouvre avec un code fixe à six chiffres, gardé dans Secret Manager, et avec rien d’autre. Aucun e-mail ne part, aucun code n’est créé ;
     - c’est un compte client ordinaire, moins deux choses : il ne change pas d’adresse e-mail et ne publie pas d’avis ;
@@ -10,3 +10,4 @@
   - **Vérifié :** 62 comportements retirés un par un, chacun attrapé par un essai ; les suites du serveur (avec Postgres), de l’app et du site.
   - **Corrigé au passage :** un essai de navigateur du site appelait le routeur avant que la page ne l’ait posé, et a rendu une fois la CI rouge.
   - **Avant la fusion :** le code doit exister dans Secret Manager, sinon le contrôle quotidien des secrets et la mise en production échouent. Puis la mise en production, sur le mot du propriétaire.
+  - **Fusionné** (#970, `3b46f17b`, 2026-12-04 10:01 UTC) sur le « Yes, merge 970 » du propriétaire : l’arbre fusionné est celui de la tête testée, aucune ligne d’attribution. **En production** le même jour, révision `myweli-api-00071-fwt` : ce qui a été lu est au §16 de la spec.

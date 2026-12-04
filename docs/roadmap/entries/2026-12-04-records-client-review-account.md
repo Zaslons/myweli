@@ -1,0 +1,11 @@
+- 🟡 **Registre : le compte de revue de l’app cliente est en production (documentation · 2026-12-04 — BACKLOG B0.10, décisions 301 et 322 à 327).** Branche `docs/records-client-review-account`, depuis `main` `3b46f17b`. Documentation seulement : rien n’est construit ni déployé. Spec : [client-review-account.md](../../design/client-review-account.md) §16.
+  - **Dans l’ordre, chacun sur le mot du propriétaire :** le code dans Secret Manager, la fusion de #970, puis la mise en production du serveur, sans changement de base de données.
+  - **Vérifié sur le vrai serveur, le code jamais affiché :**
+    - personne ne tenait l’adresse avant ;
+    - la connexion répond avec « Test MyWeli » et le numéro de fiction ;
+    - un mauvais code, le code de MyWeli Pro, un changement d’adresse et un avis sont refusés ;
+    - le compte de revue de MyWeli Pro s’ouvre comme avant ;
+    - la réponse de la tâche des rappels s’est allongée d’exactement la longueur du nouveau champ (son texte n’est écrit dans aucun journal).
+  - **Pas encore vu, dit comme tel :** un rendez-vous oublié annulé pour de vrai, la phrase de refus sur un écran, et le parcours du testeur dans l’app, qui attend la prochaine version cliente.
+  - **Le paquet des stores de l’app cliente** ne dit plus qu’il n’existe pas de compte de revue.
+  - **Passée à 🟢 :** l’entrée de #970.

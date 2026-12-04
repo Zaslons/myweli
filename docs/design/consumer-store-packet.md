@@ -154,8 +154,9 @@ rest on.
 - **Sign-in methods:** « Continuer avec Google », « Continuer avec Apple » (iOS only) and an e-mail
   code. Phone sign-in is off: `AUTH_METHODS=google,apple,email` in the production manifest
   (`infra/gcp/service.yaml:127-128`).
-- **No review account:** there is no client demo account with a fixed code. That seam is Pro's alone
-  (`be/auth/demo_seam.dart`).
+- **The review account, since 2026-12-04** (decision 301; there was none when this was written):
+  `revue.client@myweli.test` signs in with a fixed code ([client-review-account.md](client-review-account.md)
+  §16). The texts for both stores are in its §9.3.
 - **Account deletion:** Profil → « Supprimer mon compte », then type `SUPPRIMER`
   (`m/screens/profile/profile_screen.dart:236`). A future booking blocks it (409 `future_bookings`).
 
@@ -525,7 +526,8 @@ Each has its own roadmap entry, a records follow-up, and the owner's merge. Neit
    - decision 297: the salon sees the phone the client gave, on that client's bookings, marked not
      verified (backend, MyWeli Pro, the policy's sentence);
    - decision 301: a client review account with a fixed code, through Pro's demo seam (backend, a
-     deploy). *Its spec, with the texts for both stores: [client-review-account.md](client-review-account.md).*
+     deploy). *Its spec, with the texts for both stores: [client-review-account.md](client-review-account.md).
+     In production since 2026-12-04.*
 
    And the policy's coarse-location sentence (decision 300), in a web text PR with the legal date.
 3. PR 1, then PR 2, each reviewed and merged on the owner's word.
@@ -720,8 +722,9 @@ these do. The phone step, the largest, is §3.5 and §12 Q1.
 ## 13. Definition of done
 
 - [x] The owner's answers (§12), recorded as decisions 297–305; this spec → Approved (2026-12-01).
-- [ ] Decision 297's spec and PR merged, and 301's review account deployed, before PR 1's notes are
-      marked paste-ready; decision 300's policy sentence live before the label is entered.
+- [ ] Decision 297's spec and PR merged (done 2026-12-03), and 301's review account deployed (done
+      2026-12-04), before PR 1's notes are marked paste-ready; decision 300's policy sentence live
+      before the label is entered (not yet).
 - [ ] PR 1: the packet, iPhone only, §9.1's guards each watched red; analyze 0; reviewed; merged.
 - [ ] PR 2: §8 rewritten, §9.2's guards watched red; reviewed; merged.
 - [ ] mobile-store-submission §4 and the audit's B3 row, gap 4's packet half and gap 5's label half
