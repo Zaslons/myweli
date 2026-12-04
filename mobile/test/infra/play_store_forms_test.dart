@@ -1,6 +1,10 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:myweli/core/config/app_config.dart';
+import 'package:myweli/core/constants/salon_categories.dart';
+
+import '../support/client_labels.dart';
 
 /// docs/design/play-store-forms.md — what the owner (or Claude, in the browser
 /// pane) types into the Play Console for MyWeli Pro (BACKLOG B0.10).
@@ -52,6 +56,12 @@ import 'package:flutter_test/flutter_test.dart';
 ///    `invitation_card.dart` also writes « Rejoindre » into the text it
 ///    measures, so renaming only the button left the guard green (a mutation
 ///    tried on 2026-10-28). It goes red once no literal holds the word.
+///
+/// **§8 is MyWeli, the client app** (B3, docs/design/consumer-store-packet.md
+/// §9.2), and has its own group at the end: the same four kinds of fact, read
+/// against the client's App Store packet (`app-store-forms-client.md`) and the
+/// client's screens. It cannot see the console: the owner's entry is read back
+/// by hand, as for Pro.
 void main() {
   final play = File('../docs/design/play-store-forms.md').readAsStringSync();
   final ios = File('../docs/design/app-store-forms.md').readAsStringSync();
@@ -630,6 +640,205 @@ void main() {
           reason: '$p reaches a tester and §6.2 never says what replaces it',
         );
       }
+    });
+  });
+
+  group('§8 — MyWeli, the client app', () {
+    final client = File(
+      '../docs/design/app-store-forms-client.md',
+    ).readAsStringSync();
+    String packet() => section(play, '## 8 · ');
+
+    /// « ### 8.n … », up to the next one.
+    String part(int n) {
+      final s = packet();
+      final start = s.indexOf('\n### 8.$n ');
+      expect(start, isNonNegative, reason: 'no §8.$n');
+      final next = s.indexOf('\n### ', start + 5);
+      return s.substring(start, next == -1 ? s.length : next);
+    }
+
+    String fullDescription() =>
+        fencedAfter(part(1), '**Description complète de MyWeli**');
+    String instructions() =>
+        fencedAfter(part(2), '**Instructions de connexion de MyWeli**');
+
+    test('the listing fits Play, and its counts are the real ones', () {
+      final name = codeSpanAfter(part(1), "**Nom de l'app**");
+      final short = codeSpanAfter(part(1), '**Description courte**');
+      final full = fullDescription();
+      expect(name, startsWith('MyWeli — '));
+      expect(name.runes.length, lessThanOrEqualTo(30));
+      expect(short.runes.length, lessThanOrEqualTo(80));
+      expect(full.runes.length, lessThanOrEqualTo(4000));
+      expect(part(1), contains('(${name.runes.length} caractères sur 30)'));
+      expect(part(1), contains('(${short.runes.length} caractères sur 80)'));
+      expect(part(1), contains('\n(${full.runes.length} caractères.)\n'));
+    });
+
+    test('the full description is the App Store one, word for word '
+        '(decision 113)', () {
+      final appStore = fencedAfter(
+        client,
+        '**Description** (coller telle quelle',
+      );
+      expect(appStore.length, greaterThan(500), reason: 'anti-vacuity');
+      expect(fullDescription(), appStore);
+    });
+
+    test('the short description names the app\'s trades, and the city', () {
+      final trades = discoveryCategories
+          .map((c) => c.chipLabel.toLowerCase())
+          .join(', ');
+      expect(
+        codeSpanAfter(part(1), '**Description courte**').toLowerCase(),
+        allOf(startsWith('$trades : '), endsWith(' à abidjan.')),
+        reason: 'salon_categories.dart changed: the short description follows',
+      );
+    });
+
+    test('the sign-in instructions fit, and quote labels the app shows', () {
+      final text = instructions();
+      // Room left for the salon's real name, longer than `<SALON>`.
+      expect(text.runes.length, inInclusiveRange(200, 460));
+      expect(
+        part(2).replaceAll('\n', ' '),
+        contains(
+          '; ${text.runes.length} caractères sur 500, `<SALON>` compris)',
+        ),
+      );
+      // The salon of decision 302: without a name, the reviewer picks any, not
+      // warned, perhaps with a deposit. One blank, and §8.2 says to fill it.
+      expect(
+        RegExp(r'<[^>]*>|\[[^\]]*\]').allMatches(text).map((m) => m.group(0)),
+        ['<SALON>'],
+      );
+      expect(text, contains('Please book at <SALON>, for a later day,'));
+      expect(part(2), contains('**sans acompte**'));
+      expect(text, isNot(contains('\n')), reason: 'one paragraph, as pasted');
+      final name = codeSpanAfter(part(2), '**Nom** de l');
+      expect(name.runes.length, inInclusiveRange(1, 60));
+
+      expect(expectClientLabels(text), {
+        'Accueil',
+        'Se connecter',
+        'Votre e-mail',
+        'Continuer avec e-mail',
+        'Code à 6 chiffres',
+        'En attente',
+      });
+    });
+
+    test('the account is the App Store packet\'s; its code is nowhere', () {
+      final user = codeSpanAfter(part(2), "**Nom d'utilisateur**");
+      expect(user, 'revue.client@myweli.test');
+      expect(client, contains("| **Nom d'utilisateur** | `$user` |"));
+      expect(packet(), isNot(contains(RegExp(r'(?<!\d)\d{6}(?!\d)'))));
+    });
+
+    /// Apple's type → Play's type, as named in the French Play Console.
+    const toPlay = {
+      'Name': 'Nom',
+      'Email Address': 'Adresse e-mail',
+      'Phone Number': 'Numéro de téléphone',
+      'Other Financial Info': 'Autres infos financières',
+      'Photos or Videos': 'Photos',
+      'Other User Content': 'Autre contenu généré par l’utilisateur',
+      'User ID': 'ID utilisateur',
+      'Device ID': 'Appareil ou autres ID',
+      'Purchase History': 'Historique des achats',
+      'Coarse Location': 'Position approximative',
+      'Search History': 'Historique des recherches via une appli',
+      'Product Interaction': 'Interactions avec l’appli',
+      'Other Usage Data': 'Autres actions',
+      'Crash Data': 'Journaux de plantage',
+      'Performance Data': 'Diagnostics',
+      'Other Diagnostic Data': 'Diagnostics',
+    };
+
+    /// Declared to Apple with no row of its own at Google; §8.4 says where its
+    /// parts are, and what is the iPhone's alone (Google's sign-in library).
+    const noRowOfItsOwn = {'Other Data Types'};
+
+    /// The rows of §8.4: the type, then « Obligatoire ? » and the purposes.
+    Map<String, ({String required, String purposes})> rows() => {
+      for (final m in RegExp(
+        r'^\| [^|]*→ \*\*([^*]+)\*\* \| ([^|]+) \| ([^|]+) \|',
+        multiLine: true,
+      ).allMatches(part(4)))
+        m.group(1)!.replaceAll("'", '’'): (
+          required: m.group(2)!,
+          purposes: m.group(3)!.replaceAll('**', ''),
+        ),
+    };
+
+    test('the App Store label and Play\'s form say the same, both ways', () {
+      final apple = [
+        for (final m in RegExp(
+          r'^\| [^|]+ \| \*\*([^*]+)\*\* \| Oui \|',
+          multiLine: true,
+        ).allMatches(section(client, '## 5 · ')))
+          m.group(1)!,
+      ];
+      expect(apple, hasLength(17), reason: apple.join(' | '));
+      expect(apple, unorderedEquals([...toPlay.keys, ...noRowOfItsOwn]));
+      expect(rows().keys, unorderedEquals(toPlay.values.toSet()));
+      for (final type in noRowOfItsOwn) {
+        expect(part(4), contains('« $type »'), reason: 'and §8.4 says why');
+      }
+    });
+
+    test('what is required, and why each is collected', () {
+      const app = 'Fonctionnalités de l\'appli';
+      const account = '$app · Gestion du compte';
+      const fraud = 'Prévention des fraudes, sécurité et conformité';
+      final r = rows();
+      expect(
+        {for (final e in r.entries) e.key: e.value.required},
+        {
+          'Nom': 'Obligatoire',
+          'Adresse e-mail': 'Obligatoire',
+          'ID utilisateur': 'Obligatoire',
+          'Numéro de téléphone': 'Obligatoire',
+          'Historique des achats': 'Obligatoire',
+          'Autres infos financières': 'Facultatif',
+          'Position approximative': 'Facultatif',
+          'Photos': 'Facultatif',
+          'Historique des recherches via une appli': 'Facultatif',
+          'Interactions avec l’appli': 'Obligatoire',
+          'Autres actions': 'Facultatif',
+          'Autre contenu généré par l’utilisateur': 'Facultatif',
+          'Journaux de plantage': 'Obligatoire',
+          'Diagnostics': 'Obligatoire',
+          'Appareil ou autres ID': 'Obligatoire',
+        },
+      );
+      for (final e in r.entries) {
+        expect(e.value.purposes, switch (e.key) {
+          'Nom' ||
+          'Adresse e-mail' ||
+          'ID utilisateur' ||
+          'Numéro de téléphone' => account,
+          'Journaux de plantage' || 'Diagnostics' => 'Analyses',
+          // The request logs « servent au diagnostic et à la sécurité ».
+          'Position approximative' ||
+          'Historique des recherches via une appli' ||
+          'Interactions avec l’appli' => '$app · Analyses · $fraud',
+          'Appareil ou autres ID' => '$app · $fraud',
+          _ => app,
+        }, reason: e.key);
+      }
+    });
+
+    test('the addresses are the app\'s', () {
+      expect(part(4), contains('`${AppConfig.accountDeletionUrl}`'));
+      expect(
+        part(5),
+        contains(
+          '| Politique de confidentialité | `${AppConfig.privacyUrl}` |',
+        ),
+      );
+      expect(part(1), contains('**Site Web** : `${AppConfig.supportUrl}`'));
     });
   });
 }
