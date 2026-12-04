@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Module** | Store release, MyWeli (client) `com.myweli.app`. Docs: a new `app-store-forms-client.md`, [play-store-forms.md](play-store-forms.md) §8 rewritten. Code: the client iOS target drops iPad (decision 162). Tests: guards like Pro's |
-| **Status** | **Merged 2026-12-01 (#946, `38269fe9`). Approved 2026-12-01: the owner answered §12's nine questions « Approve as recommended », decisions 297–305.** Written the same day on the owner's « Start B3 », with « Spec, then two PRs », « iPhone only » (decision 162) and « 0.0.x, rename the record » (decision 163). Read once by an independent reviewer told to refute it: 2 blockers, 13 should-fix and about 20 nits, all taken in or answered (§14). Nothing built. **Decision 297 (the phone step) and 301 (a client review account) each needed their own spec first;** both are live (2026-12-03 and 2026-12-04). **PR 1, the App Store packet, is built (2026-12-04, §15):** [app-store-forms-client.md](app-store-forms-client.md). PR 2, Play's, is next |
+| **Status** | **Merged 2026-12-01 (#946, `38269fe9`). Approved 2026-12-01: the owner answered §12's nine questions « Approve as recommended », decisions 297–305.** Written the same day on the owner's « Start B3 », with « Spec, then two PRs », « iPhone only » (decision 162) and « 0.0.x, rename the record » (decision 163). Read once by an independent reviewer told to refute it: 2 blockers, 13 should-fix and about 20 nits, all taken in or answered (§14). **Decision 297 (the phone step) and 301 (a client review account) each needed their own spec first;** both are live (2026-12-03 and 2026-12-04). **PR 1, the App Store packet, is built (2026-12-04, §15):** [app-store-forms-client.md](app-store-forms-client.md). PR 2, Play's, is next |
 | **Owner** | the project owner: the answers (§12), each merge, and every console entry (later, Track C) |
 | **Last updated** | 2026-12-04 |
 | **PRD ref / phase** | Store release of the V1 client app · V1 |
@@ -237,7 +237,7 @@ Aucune publicité, aucun profilage.
 - **« Demandez », « Le salon confirme … vous en êtes prévenu »:** a booking is created `pending`
   (`booking_service.dart:308`). The app says « en attente de confirmation du salon »
   (`m/screens/booking/booking_confirmation_screen.dart:184`), and the server notifies the acceptance
-  (`be/messaging/messaging_models.dart`, `bookingAccepted`).
+  (`backend/routes/appointments/[id]/accept.dart`, `bookingConfirmed`; this said `bookingAccepted`, which nothing sends).
 - **« Les créneaux … en temps réel » and choosing a staff member:** the booking hub, A5.
 - **« Avant/après »:** `provider_detail_screen.dart:991-995`, when the salon has pairs, hence
   « chaque salon se présente » and not « en entier ».
@@ -291,6 +291,10 @@ Expected rating: 4+ (INFERRED: Apple computes it). User-generated content may ra
 is accepted.
 
 ### 4.5 The privacy label
+
+*2026-12-04: **[app-store-forms-client.md](app-store-forms-client.md) §5 replaces this section.** The review of PR 1 read what
+Google's, Firebase's and Sentry's own libraries declare inside the app, which this section never did. Four types are added
+and « Coarse Location » becomes linked (decision 328, proposed).*
 
 **The principles are Pro's** (app-store-forms §7):
 - « collect » = sent off the phone and kept beyond the request;
@@ -649,6 +653,11 @@ these do. The phone step, the largest, is §3.5 and §12 Q1.
 - **F9. Pro's label and « Purchase History ».** By Pro's own rule (its clients' data counts), Pro
   arguably owes Purchase History for the bookings a salon enters (§4.5).
 
+- **F10. The map asks before iOS does, with a way out** (found by the review of PR 1, 2026-12-04). The banner « Voir les salons
+  autour de vous ? » has « Activer » and « Plus tard » (`m/screens/map/map_screen.dart:706-715`). Apple's guidelines want a
+  message shown before the system's question to have one button, which opens it (INFERRED, from memory: read the page before
+  deciding), and App Review has refused apps for a « Not now » there (5.1.1(iv)). Decision 329 asks.
+
 ## 11. Not verified — and how each would be checked
 
 | Item | How |
@@ -727,8 +736,7 @@ these do. The phone step, the largest, is §3.5 and §12 Q1.
       before the label is entered (not yet).
 - [ ] PR 1: the packet, iPhone only, §9.1's guards each watched red; analyze 0; reviewed; merged.
 - [ ] PR 2: §8 rewritten, §9.2's guards watched red; reviewed; merged.
-- [ ] mobile-store-submission §4 (done in PR 1) and the audit's B3 row, gap 4's packet half and gap 5's
-      label half (their App Store halves done in PR 1) updated.
+- [ ] mobile-store-submission §4 and the audit's B3 row (done in PR 1); its gaps 4 and 5 (PR 2).
 - [ ] Feature branches and PRs; CI green; no attribution line.
 
 ## 14. Independent review (2026-12-01)
@@ -785,16 +793,34 @@ On the owner's « Merge, then B3 ». Branch `feat/app-store-packet-client`.
   unchanged, counted by a script. The notes are §4.6 with client-review-account §9.3's three paragraphs.
 - **iPhone only (§4.7):** the six client configurations are `1`; the project file was regenerated by the script, and those six
   lines are the only ones that moved.
-- **The guards (§9.1):** `app_store_forms_client_test.dart` (17 tests), `consumer_site_links_test.dart` (10),
-  `ios_store_readiness_test.dart`.
+- **The guards (§9.1):** `app_store_forms_client_test.dart` (21 tests), `consumer_site_links_test.dart` (10),
+  `ios_store_readiness_test.dart`. The labels quoted to both stores are in one list, `test/support/client_labels.dart`.
 
 **Where the build differs from this spec:**
 
 | This spec | Built |
 |---|---|
-| the notes are « coller tel quel » | they wait for a name: `<SALON>`, the salon of decision 302. One blank, counted by the test, with 1,400 bytes to spare |
+| the notes are « coller tel quel » | they wait for a name: `<SALON>`, the salon of decision 302. One blank, counted by the test, with 1,100 bytes to spare |
 | the notes' guard goes in `app_review_notes_test.dart` | it is in the new file, with the rest of this packet. Pro's test reads Pro's document |
 | the +225 digit count is pinned | the notes no longer say it: the review account has a number already |
 | « It stays on the phone » (location) | « The coordinates never leave the phone »: the map's area does, with the tiles |
 | the IPA scan's shape | a script, run on two real unsigned builds: it accepts the client's, and refuses Pro's, a truncated file, and a sixth page of the site |
 | `app_store_forms_client_test` lists | two more checks: the script's words against the code, and no six-digit number anywhere in the packet (the review account's code) |
+
+### 15.1 What an independent review changed (2026-12-04)
+
+Read by a reviewer told to refute it, on their own copy: one blocker, seven to fix, about fifteen small ones. Each was checked again in the code
+or on the built app before it was fixed.
+
+| Found | Now |
+|---|---|
+| **Blocker for the label.** It said « nothing » for types that Google Sign-In, Firebase and Sentry declare in files the app carries, and « not linked » for a location Google links. Apple asks for the practices of « third-party partners whose code you integrate » | the label has them (§5.1, §5.2 of the packet), a table says where each comes from (§5.4), and a third script reads them in the IPA and refuses a type the label does not have. It was run on the built app: it accepts this label and refuses the first one |
+| « Product Interaction: no » against the packet's own rule on the request logs | declared, not linked: the salons opened and the app's launches are in the same logs |
+| The notes: location is also asked from the map's banner, and from outside Abidjan the map opens on an empty place | said, with the way round it |
+| The notes: « cancelled after a few hours » is false for a booking made in California's morning | « by the next morning in Abidjan at the latest », tied to the server's hours |
+| A salon that asks for a deposit leaves a reviewer with « Payer l'acompte » and nothing else | the salon must ask for none: said to the owner and in the notes |
+| §9's first block stopped halfway in the Mac's Terminal: zsh knows no comment, and an apostrophe in one opened a quote | no comment in a pasted block, held by a test; a missing file says so. Pro's §11.3 had the same line, and is corrected |
+| Two buttons could be renamed with every test green: the same word is also the title of a dialog | each label is looked for on its own button or field |
+| A header added in the shared HTTP layer was invisible to the « not linked » test | the test reads the request where it leaves the app |
+
+**Not taken:** nothing. **Left for the owner:** decisions 328 (the label) and 329 (the map's banner).

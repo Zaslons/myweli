@@ -627,6 +627,12 @@ déjà déclarés.
 > appli » dans `toPlay`, dans la même PR. D'ici là, les tableaux décrivent
 > l'étiquette publiée, qui dit encore « non ».
 
+> **2026-12-04 — ce que déclarent les bibliothèques n'a jamais été repris ici.** Google Sign-In, Firebase et Sentry déclarent leurs
+> propres données dans des fichiers que l'app contient (lu dans l'app cliente, qui a les mêmes versions) : Coarse Location et
+> Other Usage Data liés, Other Data Types avec « Analytics », Other Diagnostic Data. L'étiquette publiée de Pro ne les a pas, ni
+> « Product Interaction » ([app-store-forms-client.md](app-store-forms-client.md) §5.4). **Rien n'est changé dans App Store
+> Connect :** la décision 328 le demande pour l'app cliente, et la réponse vaudra pour la prochaine version de Pro.
+
 L'étiquette de l'app **cliente** est différente (sa position ne quitte pas
 l'appareil) : [app-store-forms-client.md](app-store-forms-client.md) §5. Ne pas la dériver de ce tableau.
 
@@ -1103,13 +1109,17 @@ cd "/Users/sadreddinedaher/beauty app/mobile"
 IPA=build/ios/ipa/MyWeli-pro.ipa
 unzip -p "$IPA" Payload/Runner.app/Info.plist | plutil -p - | grep -E -A3 \
   'CFBundleIdentifier|CFBundleName|CFBundleShortVersionString|CFBundleVersion|CFBundleLocalizations|CFBundleDevelopmentRegion|UISupportedInterfaceOrientations"|UIDeviceFamily|NSLocationWhenInUse|NSCameraUsage|NSPhotoLibraryUsage|ITSAppUsesNonExempt'
-unzip -l "$IPA" | grep -oE 'Payload/Runner\.app/[^/]+\.lproj/' | sort -u               # Base.lproj et fr.lproj, rien d'autre
+unzip -l "$IPA" | grep -oE 'Payload/Runner\.app/[^/]+\.lproj/' | sort -u
 unzip -l "$IPA" | grep -c PrivacyInfo.xcprivacy
-unzip -l "$IPA" | grep -cE 'DKImagePickerController|DKPhotoGallery'     # doit afficher 0
-unzip -l "$IPA" | grep -i 'file_picker' | grep PrivacyInfo               # le manifeste de file_picker est là
-unzip -p "$IPA" Payload/Runner.app/Frameworks/App.framework/App | LC_ALL=C grep -a -c '/pro/dashboard'   # > 0 : c'est l'app Pro
+unzip -l "$IPA" | grep -cE 'DKImagePickerController|DKPhotoGallery'
+unzip -l "$IPA" | grep -i 'file_picker' | grep PrivacyInfo
+unzip -p "$IPA" Payload/Runner.app/Frameworks/App.framework/App | LC_ALL=C grep -a -c '/pro/dashboard'
 D=$(mktemp -d) && unzip -q "$IPA" -d "$D" && codesign -d --entitlements - "$D/Payload/Runner.app"
 ```
+
+Dans l'ordre : `Base.lproj` et `fr.lproj`, rien d'autre ; plus de 30 ; **0** ; une ligne ; plus de 0, c'est l'app Pro. *Ces notes étaient
+des commentaires dans le bloc jusqu'au 2026-12-04 : le Terminal du Mac (zsh) ne les comprend pas, et l'apostrophe de « rien
+d'autre » arrêtait la suite sans rien dire.*
 
 *Ajouté le 2026-10-05 — la voie compagnon, vérifiée dans le binaire*
 ([pro-companion-path.md](pro-companion-path.md) §8, qui explique la liste, les

@@ -6,10 +6,13 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:myweli/core/config/app_config.dart';
 import 'package:myweli/core/constants/salon_categories.dart';
+import 'package:myweli/core/net/app_http_transport.dart';
+import 'package:myweli/core/utils/salon_id.dart';
 import 'package:myweli/core/utils/team_error_messages.dart';
 import 'package:myweli/services/api/api_provider_service.dart';
 import 'package:myweli/services/interfaces/provider_service_interface.dart';
 
+import '../support/client_labels.dart';
 import '../support/dart_source.dart';
 import '../support/pro_closure.dart';
 
@@ -276,66 +279,52 @@ void main() {
       );
     });
 
-    test('every « label » is a literal of the file that shows it', () {
-      const login = 'lib/screens/auth/login_screen.dart';
-      const tabs = 'lib/widgets/common/consumer_bottom_nav.dart';
-      const profile = 'lib/screens/profile/profile_screen.dart';
-      const shownBy = <String, List<String>>{
-        'Accueil': [tabs],
-        'Carte': [tabs],
-        'Rendez-vous': [tabs],
-        'Actu': [tabs],
-        // Signed out, the profile's button; then the code step's.
-        'Se connecter': [profile, login],
-        'Votre e-mail': [login],
-        'Continuer avec e-mail': [login],
-        'Code à 6 chiffres': [login],
-        'Continuer avec Apple': [login],
-        'Continuer avec Google': [login],
-        'Annuler le rendez-vous': [
-          'lib/screens/appointments/appointment_detail_screen.dart',
-        ],
-        'Signaler': ['lib/widgets/review/review_tile.dart'],
-        'Aide & Support': [profile],
-        'Près de moi': ['lib/widgets/common/commune_picker_sheet.dart'],
-        'Supprimer mon compte': [profile],
-      };
-      const state = 'en attente de confirmation du salon';
-      final quoted = {
-        for (final m in RegExp(
-          r'«\s*([^»]*?)\s*»',
-        ).allMatches(block(notesAnchor)))
-          m.group(1)!,
-      };
-      expect(
-        quoted,
-        unorderedEquals([...shownBy.keys, demoAccountLockedMessage, state]),
-        reason:
-            'a label the notes quote has no file here, or one of these left '
-            'the notes',
+    test('every « label » is on the button, field or tab that has it', () {
+      final quoted = expectClientLabels(
+        block(notesAnchor),
+        sentences: {demoAccountLockedMessage},
       );
-      String code(String path) =>
-          stripDartComments(File(path).readAsStringSync());
-      for (final e in shownBy.entries) {
-        for (final path in e.value) {
-          expect(
-            code(path),
-            contains("'${e.key}'"),
-            reason:
-                '« ${e.key} » is in the notes and not in $path. The reviewer '
-                'follows these words.',
-          );
-        }
-      }
+      // All of them: a label that leaves the notes is a step that left.
+      expect(quoted, {...clientLabels.keys, demoAccountLockedMessage});
       expect(
-        code('lib/screens/booking/booking_confirmation_screen.dart'),
-        allOf(
-          contains("'Réservation envoyée · $state'"),
-          contains("'Acompte envoyé · $state'"),
+        block(notesAnchor),
+        contains('then type SUPPRIMER and tap « Supprimer définitivement ».'),
+      );
+      expect(
+        oneLine('lib/screens/profile/profile_screen.dart'),
+        contains("confirmWord: 'SUPPRIMER',"),
+      );
+    });
+
+    test('the salon named asks for no deposit, and the notes say so', () {
+      // With one, « Confirmer » offers « Payer l’acompte » and nothing else.
+      expect(
+        block(notesAnchor),
+        contains('The salon above asks for no deposit.'),
+      );
+      expect(section(6), contains("**il ne demande pas d'acompte**"));
+    });
+
+    test('a forgotten booking is gone « by the next morning in Abidjan »', () {
+      // Three hours after it was made, and only between 7:00 and 21:00 UTC: one
+      // made in California's morning waits for the next day.
+      final service = stripDartComments(
+        File(
+          '../backend/lib/src/demo/demo_client_service.dart',
+        ).readAsStringSync(),
+      );
+      expect(
+        service,
+        contains('const Duration kDemoBookingLife = Duration(hours: 3);'),
+      );
+      expect(service, contains('if (at.hour < 7 || at.hour >= 21) return 0;'));
+      expect(
+        block(notesAnchor).replaceAll('\n', ' '),
+        contains(
+          'is cancelled automatically, by the next morning in Abidjan (UTC) at '
+          'the latest.',
         ),
       );
-      expect(block(notesAnchor), contains('then type SUPPRIMER.'));
-      expect(code(profile), contains("confirmWord: 'SUPPRIMER',"));
     });
 
     test('the account is the server\'s, and its code is in no document', () {
@@ -417,6 +406,28 @@ void main() {
       );
     });
 
+    test('its commands paste into the Mac\'s Terminal', () {
+      // zsh, interactive, knows no comment: « # … rien d'autre » opened a quote,
+      // and every read after it silently did not run (found by the review of
+      // 2026-12-04, which pasted it).
+      final blocks = [
+        for (final m in RegExp(
+          r'```bash\n(.*?)\n```',
+          dotAll: true,
+        ).allMatches(section(9)))
+          m.group(1)!,
+      ];
+      expect(blocks, hasLength(3));
+      for (final line in blocks.expand((b) => b.split('\n'))) {
+        expect(line, isNot(contains(RegExp(r'(^|\s)#'))), reason: line);
+      }
+      expect(
+        blocks.first,
+        contains('test -f "\$IPA" &&'),
+        reason: 'a missing file reads as « 0 », which is also a good answer',
+      );
+    });
+
     test('its purpose strings and its URL scheme are the project\'s', () {
       final script = File('ios/tool/setup_flavours.rb').readAsStringSync();
       final consumer = RegExp(
@@ -425,7 +436,16 @@ void main() {
       ).firstMatch(script)!.group(1)!;
       String value(String key) =>
           RegExp("\\b$key: '([^']+)'").firstMatch(consumer)!.group(1)!;
-      expect(section(9), contains('« ${value('location_usage')} »'));
+      for (final key in ['location_usage', 'camera_usage', 'photos_usage']) {
+        expect(section(9), contains('« ${value(key)} »'), reason: key);
+      }
+      final calendar = RegExp(
+        r'<key>(NSCalendars\w+)</key>\s*<string>([^<]+)</string>',
+      ).allMatches(File('ios/Runner/Info.plist').readAsStringSync()).toList();
+      expect(calendar, hasLength(2), reason: 'the two calendar keys');
+      for (final m in calendar) {
+        expect(section(9), contains('« ${m.group(2)} »'), reason: m.group(1));
+      }
       expect(
         section(9),
         contains(
@@ -439,16 +459,17 @@ void main() {
 
   group('§5 — the privacy label', () {
     /// The rows of one table: category, type, then collected, linked, tracking,
-    /// purpose.
+    /// purposes. **Every** row, bold or not: an extra line nobody meant to
+    /// declare would be typed into the console all the same.
     List<List<String>> rows(String heading) {
       final s = section(5);
       final start = s.indexOf('\n### $heading');
       expect(start, isNonNegative, reason: heading);
       final next = s.indexOf('\n### ', start + 5);
-      return [
+      final lines = [
         for (final line
             in s.substring(start, next == -1 ? s.length : next).split('\n'))
-          if (line.startsWith('| ') && line.contains('| **'))
+          if (line.startsWith('|'))
             line
                 .split('|')
                 .map((c) => c.replaceAll('**', '').trim())
@@ -456,43 +477,81 @@ void main() {
                 .take(6)
                 .toList(),
       ];
+      expect(lines.first.first, 'Catégorie Apple', reason: 'the header');
+      expect(lines[1].first, '---');
+      return lines.sublist(2);
     }
 
-    test('nine linked types, four unlinked, no tracking, one purpose', () {
-      final linked = rows('5.1 ');
-      final unlinked = rows('5.2 ');
-      expect(linked.map((r) => r[1]), [
-        'Name',
-        'Email Address',
-        'Phone Number',
-        'Other Financial Info',
-        'Photos or Videos',
-        'Other User Content',
-        'User ID',
-        'Device ID',
-        'Purchase History',
-      ]);
-      expect(unlinked.map((r) => r[1]), [
-        'Coarse Location',
-        'Search History',
-        'Crash Data',
-        'Performance Data',
-      ]);
-      for (final r in linked) {
-        expect(r.skip(2), ['Oui', 'Oui', 'Non', 'App Functionality']);
-      }
-      for (final r in unlinked) {
-        expect(r.skip(2), ['Oui', 'Non', 'Non', 'App Functionality']);
-      }
+    const app = 'App Functionality';
+    const both = '$app · Analytics';
+
+    test('twelve linked types, five unlinked, no tracking', () {
+      expect(
+        {for (final r in rows('5.1 ')) r[1]: r.skip(2).join(' | ')},
+        {
+          'Name': 'Oui | Oui | Non | $app',
+          'Email Address': 'Oui | Oui | Non | $app',
+          'Phone Number': 'Oui | Oui | Non | $app',
+          'Other Financial Info': 'Oui | Oui | Non | $app',
+          'Coarse Location': 'Oui | Oui | Non | $app',
+          'Photos or Videos': 'Oui | Oui | Non | $app',
+          'Other User Content': 'Oui | Oui | Non | $app',
+          'User ID': 'Oui | Oui | Non | $both',
+          'Device ID': 'Oui | Oui | Non | $both',
+          'Purchase History': 'Oui | Oui | Non | $app',
+          'Other Usage Data': 'Oui | Oui | Non | Analytics',
+          'Other Data Types': 'Oui | Oui | Non | $both',
+        },
+      );
+      expect(
+        {for (final r in rows('5.2 ')) r[1]: r.skip(2).join(' | ')},
+        {
+          'Search History': 'Oui | Non | Non | $app',
+          'Product Interaction': 'Oui | Non | Non | $app',
+          'Crash Data': 'Oui | Non | Non | $app',
+          'Performance Data': 'Oui | Non | Non | $app',
+          'Other Diagnostic Data': 'Oui | Non | Non | $both',
+        },
+      );
+      expect(rows('5.1 '), hasLength(12), reason: 'a type written twice');
+      expect(rows('5.2 '), hasLength(5), reason: 'a type written twice');
+    });
+
+    test('the check of the libraries (§9) holds this label, word for word', () {
+      // What Google, Firebase and Sentry declare is in files the app carries:
+      // no test here can read them, the script does, in the signed IPA. It can
+      // only refuse what THIS label does not say if its copy is this label.
+      final script = section(9);
+      final start = script.indexOf('label = {\n');
+      expect(start, isNonNegative);
+      expect(
+        {
+          for (final m in RegExp(
+            '"([A-Za-z]+)": "([^"]+)",',
+          ).allMatches(script.substring(start, script.indexOf('\n}\n', start))))
+            m.group(1)!: m.group(2)!,
+        },
+        {
+          for (final r in [...rows('5.1 '), ...rows('5.2 ')])
+            r[1].replaceAll(' ', ''): [
+              if (r[3] == 'Oui') 'lié',
+              for (final p in r[5].split(' · ')) p.replaceAll(' ', ''),
+            ].join(' '),
+        },
+      );
     });
 
     test('no request for salons carries a position or the account', () async {
-      // « Precise Location » is not declared, and « Search History » and
-      // « Coarse Location » are « Non lié »: the three rest on this.
+      // « Precise Location » is not declared; « Search History » and « Product
+      // Interaction » are « Non lié »: the three rest on this. Read where a
+      // request LEAVES the app, under the shared transport: a header added there
+      // is on every request, and the service above would never see it.
       final sent = <http.BaseRequest>[];
-      final service = ApiProviderService(
-        baseUrl: 'https://api.test',
-        client: MockClient((request) async {
+      final transport = AppHttpTransport(
+        isAndroid: false,
+        apiBaseUrl: 'https://api.test',
+        buildCronet: (_) => throw StateError('not on iOS'),
+        buildPlatformClient: () => MockClient((request) async {
           sent.add(request);
           return http.Response(
             jsonEncode({
@@ -504,9 +563,15 @@ void main() {
             200,
           );
         }),
+        readUserAgent: () async => 'never read on iOS',
+      );
+      final service = ApiProviderService(
+        baseUrl: 'https://api.test',
+        client: transport.sharedClient,
       );
       await service.getNearbyProviders(latitude: 5.3456, longitude: -4.0123);
       await service.getFeaturedProviders();
+      await service.getProviderById(SalonId('salon_1'));
       await service.searchProviders(
         const ProviderQuery(
           text: 'tresses',
@@ -516,7 +581,8 @@ void main() {
           availableToday: true,
         ),
       );
-      expect(sent, hasLength(3));
+      expect(sent, hasLength(4));
+      expect(sent[2].url.toString(), 'https://api.test/providers/salon_1');
       expect(sent.last.url.queryParameters.keys, [
         'category',
         'q',
@@ -529,7 +595,7 @@ void main() {
       for (final request in sent) {
         expect(request.url.toString(), isNot(contains('5.34')));
         expect(request.url.toString(), isNot(contains('4.01')));
-        expect(request.headers, isEmpty);
+        expect(request.headers, isEmpty, reason: '${request.url}');
       }
     });
 

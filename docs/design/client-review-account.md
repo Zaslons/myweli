@@ -325,6 +325,10 @@ has its « Sign-in required ». It does not wait for the public salons of decisi
 
 ### 9.3 The texts for the stores
 
+*2026-12-04: the texts to paste are in the two packets, [app-store-forms-client.md](app-store-forms-client.md) §6 and
+[play-store-forms.md](play-store-forms.md) §8.2. They start from these and correct them: the booking shows « En attente », and a
+forgotten one is gone by the next morning in Abidjan, not « after a few hours ».*
+
 **App Store:** « Sign-in required » checked; user name `revue.client@myweli.test`; password: the code, read by the owner from
 Secret Manager and typed by them, never in the repository or the chat. In the notes of B3 §4.6, these paragraphs replace the
 bracketed ones:
