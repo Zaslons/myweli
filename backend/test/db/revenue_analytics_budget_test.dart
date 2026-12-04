@@ -36,14 +36,64 @@ class _Owner extends MembershipService {
       Future.value(true);
 }
 
+/// Postgres alone, the processor alone: no table, no index, no disk (a
+/// `generate_series` in FROM would spill to a temporary file), and timed by
+/// Postgres itself, so nothing of the server's code or driver is in it.
+const _yardstick =
+    'SELECT count(md5(g::text)), '
+    '(extract(epoch FROM clock_timestamp() - statement_timestamp()) '
+    '* 1000000)::int '
+    'FROM (SELECT generate_series(1, 120000) AS g) t';
+
+/// What [_yardstick] takes on the machine §11's milliseconds are counted on.
+/// Measured on 28 of CI's runners, in the suite, on 2026-12-03: 61–88 ms on the
+/// ordinary ones, 99–122 ms on the slow ones.
+const kReferenceYardstick = Duration(milliseconds: 90);
+
+/// The most a slow machine may stretch a budget. Past it the machine is not the
+/// explanation, or cannot measure this.
+const kMaxStretch = 2.0;
+
+/// [budget] on a machine that takes [yardstick] for [_yardstick]: itself at the
+/// reference speed or faster, longer in proportion on a slower one.
+Duration budgetOn(Duration yardstick, Duration budget) =>
+    budget *
+    (yardstick.inMicroseconds / kReferenceYardstick.inMicroseconds).clamp(
+      1.0,
+      kMaxStretch,
+    );
+
 /// The budget of docs/design/pro-revenue-analytics.md §11, on a real
 /// Postgres: a salon of 40 bookings a day, « Année » with a year comparison
 /// (≈ 29 000 rows read) under 500 ms p95 server-side, « Mois » under 200 ms,
 /// a ledger page under 200 ms. Over budget, the fold moves into SQL behind
 /// the same service API (§9.1) — this test is the line that says when.
 ///
+/// The budgets are the service's, and GitHub's machines differ by a factor of
+/// two: the same code took 228 to 533 ms over 154 runs, and 533 was red. So a
+/// fixed piece of work that is nothing of the service's ([_yardstick]) is timed
+/// between the calls, and on a machine slower than [kReferenceYardstick] the
+/// budget stretches by as much ([budgetOn], §20.3).
+///
 /// Its own database, so the 29 280 rows never meet another test's.
 void main() {
+  group('a budget on a machine', () {
+    const budget = Duration(milliseconds: 500);
+
+    test('is the spec\'s own at the reference speed, and on a faster one', () {
+      expect(budgetOn(kReferenceYardstick, budget), budget);
+      expect(budgetOn(kReferenceYardstick * 0.5, budget), budget);
+    });
+
+    test('stretches by as much as the machine is slower', () {
+      expect(budgetOn(kReferenceYardstick * 1.4, budget), budget * 1.4);
+    });
+
+    test('never more than twice', () {
+      expect(budgetOn(kReferenceYardstick * 10, budget), budget * 2);
+    });
+  });
+
   final url = Platform.environment['DATABASE_URL'];
   if (url == null || url.isEmpty) {
     test(
@@ -132,18 +182,45 @@ SELECT 'bench-' || g,
     await admin.close();
   });
 
-  /// The p95 of [runs] timed calls, after two untimed ones.
-  Future<Duration> p95(Future<void> Function() call, {int runs = 20}) async {
+  /// The p95 of [runs] timed calls, after two untimed ones, against [budget] on
+  /// this machine: [_yardstick] runs after each call, so it meets the same
+  /// neighbours (`dart test` runs another file beside this one).
+  Future<void> expectWithin(
+    Duration budget,
+    String name,
+    Future<void> Function() call, {
+    int runs = 20,
+  }) async {
     await call();
     await call();
     final times = <int>[];
+    final yardsticks = <int>[];
     for (var i = 0; i < runs; i++) {
       final sw = Stopwatch()..start();
       await call();
       times.add(sw.elapsedMicroseconds);
+      final row = (await pool.execute(_yardstick)).first;
+      expect(row[0], 120000, reason: 'the yardstick did all its work');
+      yardsticks.add(row[1]! as int);
     }
     times.sort();
-    return Duration(microseconds: times[(runs * 0.95).ceil() - 1]);
+    yardsticks.sort();
+    final p95 = Duration(microseconds: times[(runs * 0.95).ceil() - 1]);
+    final yardstick = Duration(microseconds: yardsticks[runs ~/ 2]);
+    final limit = budgetOn(yardstick, budget);
+    final line =
+        '$name p95: ${p95.inMilliseconds} ms '
+        '(median ${times[runs ~/ 2] ~/ 1000}), limit ${limit.inMilliseconds} '
+        'on this machine: yardstick ${yardstick.inMilliseconds} ms, '
+        '${kReferenceYardstick.inMilliseconds} at the reference speed';
+    stdout.writeln(line);
+    expect(
+      p95,
+      lessThan(limit),
+      reason:
+          '$line. The machine is already counted: the service is slower '
+          '(docs/design/pro-revenue-analytics.md §20.3)',
+    );
   }
 
   test('« Année » with the year before: ~29 000 rows, < 500 ms p95', () async {
@@ -168,16 +245,20 @@ SELECT 'bench-' || g,
     );
     expect(read, greaterThan(28000));
 
-    final t = await p95(() => service.revenue('owner', 'p_bench', q));
-    stdout.writeln('revenue year+year p95: ${t.inMilliseconds} ms');
-    expect(t, lessThan(const Duration(milliseconds: 500)));
+    await expectWithin(
+      const Duration(milliseconds: 500),
+      'revenue year+year',
+      () => service.revenue('owner', 'p_bench', q),
+    );
   });
 
   test('« Mois »: < 200 ms p95', () async {
     const q = RevenueQuery(kind: RevenuePeriodKind.month);
-    final t = await p95(() => service.revenue('owner', 'p_bench', q));
-    stdout.writeln('revenue month p95: ${t.inMilliseconds} ms');
-    expect(t, lessThan(const Duration(milliseconds: 200)));
+    await expectWithin(
+      const Duration(milliseconds: 200),
+      'revenue month',
+      () => service.revenue('owner', 'p_bench', q),
+    );
   });
 
   test('a ledger page, filtered by prestation: < 200 ms p95', () async {
@@ -195,7 +276,9 @@ SELECT 'bench-' || g,
     );
     expect(first.error, isNull);
     expect(first.data!['total'], greaterThan(1000));
-    final t = await p95(
+    await expectWithin(
+      const Duration(milliseconds: 200),
+      'ledger page',
       () => service.ledger(
         'owner',
         'p_bench',
@@ -205,7 +288,5 @@ SELECT 'bench-' || g,
         pageSize: 50,
       ),
     );
-    stdout.writeln('ledger page p95: ${t.inMilliseconds} ms');
-    expect(t, lessThan(const Duration(milliseconds: 200)));
   });
 }

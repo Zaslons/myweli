@@ -865,6 +865,7 @@ jobs:
           java-version: '17'
 
       - name: Set up Flutter
+        id: flutter
         uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.47.9
@@ -873,6 +874,24 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
+
+      # The build reads some 2,200 files from the Maven repositories, the same
+      # ones every time, and Maven Central blocks addresses that ask too much: it
+      # answered 429 to 11 of the 46 builds GitHub ran at AWS from 2026-11-25 to
+      # 12-03, and to none of the 340 at Azure. This is Gradle's own store of
+      # those files: with it, the build downloads none. Not a retry: a blocked
+      # runner was still blocked after 11 minutes, and asking again makes a block
+      # longer (https://central.sonatype.org/faq/429-error/).
+      # `restore-keys` may give back another lockfile's files, never another
+      # Flutter's, Gradle's, AGP's or Kotlin's.
+      # Guarded: backend/test/infra/android_gradle_cache_test.dart.
+      - name: Restore what Gradle downloads
+        id: gradle
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: gradle-apk-${{ steps.flutter.outputs.VERSION }}-${{ hashFiles('mobile/android/settings.gradle.kts', 'mobile/android/gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('mobile/pubspec.lock', 'mobile/android/build.gradle.kts', 'mobile/android/app/build.gradle.kts', 'mobile/android/gradle.properties') }}
+          restore-keys: gradle-apk-${{ steps.flutter.outputs.VERSION }}-${{ hashFiles('mobile/android/settings.gradle.kts', 'mobile/android/gradle/wrapper/gradle-wrapper.properties') }}-
 
       # The build needs an NDK the runner image does not carry and downloads it
       # itself, once: a cut download lost the job twice on 2026-12-03. This
@@ -887,6 +906,16 @@ jobs:
       # a universal APK's number is not the one a user downloads.
       - name: Build release APK (consumer, arm64)
         run: flutter build apk --release --flavor consumer --target-platform android-arm64
+
+      # On `main` only, where every pull request can read it. Written from a pull
+      # request it would serve that one alone, and at 1 GB each they would push
+      # the other caches out of the repository's 10 GB.
+      - name: Save what Gradle downloaded
+        if: github.ref == 'refs/heads/main' && steps.gradle.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: ${{ steps.gradle.outputs.cache-primary-key }}
 
       # GHSA-frr6-h895-5pxp. On Android, `dart:io` verifies TLS with the
       # BoringSSL inside libflutter.so, so the pins above prove nothing about
