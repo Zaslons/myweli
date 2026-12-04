@@ -37,7 +37,8 @@ l'application (§2 à §5) → Test fermé (§6)**.
   - `targetSdkVersion` **36**, ce que Play exige depuis le 2026-08-31 ;
   - permissions : `INTERNET`, `ACCESS_FINE_LOCATION`/`COARSE`,
     `POST_NOTIFICATIONS`, `WAKE_LOCK`, `ACCESS_NETWORK_STATE`, `VIBRATE`,
-    `USE_BIOMETRIC`/`USE_FINGERPRINT`, et la réception FCM ;
+    `USE_BIOMETRIC`/`USE_FINGERPRINT` (retirées le 2026-12-04, pour les
+    builds suivants), et la réception FCM ;
   - **aucune** permission de photos ou de médias (le sélecteur du système
     suffit), **aucun** `AD_ID`, aucune alarme exacte, aucun service au
     premier plan. Aucune déclaration de permission n'est donc due (§5).
@@ -1138,7 +1139,7 @@ Les lectures de Pro ([android-play-release.md](android-play-release.md)), avec c
 |---|---|
 | Le paquet | `com.myweli.app` |
 | Les permissions | `ACCESS_COARSE_LOCATION` seule pour la position, jamais `ACCESS_FINE_LOCATION` ; pas d'`AD_ID` |
-| `USE_BIOMETRIC` / `USE_FINGERPRINT` | présentes aujourd'hui, apportées par une bibliothèque et inutiles : retirées ou expliquées (défaut F5 de la spec) |
+| `USE_BIOMETRIC` / `USE_FINGERPRINT` | absentes : une bibliothèque les apportait, retirées le 2026-12-04 (défaut F5 de la spec). `tool/verify_android_permissions.sh` compare toute la liste, sur un APK tiré de l'AAB |
 | L'écran en portrait | facultatif (`tool/verify_android_portrait_optional.sh`), pour que Play ne cache pas l'app aux tablettes |
 | La version minimale | `GET https://api.myweli.com/client-version?app=com.myweli.app&platform=android&build=<N>` répond `ok` pour le numéro du build |
 | Le reste | la ligne TLS, la marque R8, `proguard.map`, les pages de 16 Ko, `libapp.so` sans ses symboles, comme Pro |
@@ -1146,4 +1147,4 @@ Les lectures de Pro ([android-play-release.md](android-play-release.md)), avec c
 
 **Vu le 2026-12-04,** sur le manifeste fusionné de la version de production (`processConsumerReleaseMainManifest`, depuis
 `55bd8628`) : `com.myweli.app`, API 36, `ACCESS_COARSE_LOCATION` seule pour la position, aucun `AD_ID`, et les deux permissions
-biométriques. Ce n'est pas l'AAB signé : celui-là se relit avant l'envoi.
+biométriques, retirées le jour même (F5). Ce n'est pas l'AAB signé : celui-là se relit avant l'envoi.
