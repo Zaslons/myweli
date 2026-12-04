@@ -140,7 +140,9 @@ export default function Page() {
         l’adresse e-mail ou le numéro auquel il a été envoyé. Si vous vous
         connectez avec Apple, nous pouvons aussi garder le jeton qu’Apple nous
         remet, pour lui demander de révoquer votre autorisation quand vous
-        supprimez votre compte.
+        supprimez votre compte. Si vous vous connectez avec Google, Google reçoit
+        aussi votre adresse IP, et peut s’en servir pour estimer votre région,
+        contre la fraude.
       </P>
       <P>
         <strong>Vos rendez-vous</strong> — date, salon, prestations, montants, et
@@ -163,6 +165,10 @@ export default function Page() {
         s’est occupée de vous et la mention «&nbsp;Réservation vérifiée&nbsp;».
         Si vous signalez un avis, nous gardons votre signalement, avec le motif
         que vous indiquez, pour l’examiner.
+      </P>
+      <P>
+        <strong>Vos favoris</strong> — les salons que vous gardez en favori, liés
+        à votre compte et effacés avec lui.
       </P>
       <P>
         <strong>Votre fiche chez le salon</strong> — nom, historique de visites,
@@ -209,10 +215,16 @@ export default function Page() {
         <strong>Votre position</strong> — si vous l’autorisez, l’application et le
         site l’utilisent pour centrer la carte et vous proposer les salons
         proches. Les coordonnées d’un client ne nous sont jamais transmises, et
-        nous n’en conservons aucune. Pour dessiner la carte autour de vous,
-        votre appareil demande à CARTO les images de ce quartier&nbsp;: CARTO
-        voit donc la zone affichée, avec votre adresse IP. Vous pouvez refuser, ou la retirer à tout moment dans les réglages de votre
-        téléphone — la recherche par commune continue de fonctionner. Un
+        nous n’en conservons aucune. Dans l’application, «&nbsp;Près de
+        moi&nbsp;» cherche sur votre téléphone la commune la plus proche. Comme
+        une commune que vous choisissez dans la liste, son nom figure ensuite
+        dans l’adresse de vos recherches, sans rien qui désigne votre compte, et
+        reste 30&nbsp;jours dans les journaux de requêtes décrits plus haut. Pour
+        dessiner la carte autour de vous, votre appareil demande à CARTO les
+        images de ce quartier&nbsp;: CARTO voit donc la zone affichée, avec votre
+        adresse IP. Vous pouvez refuser, ou la retirer à tout moment dans les
+        réglages de votre téléphone — la recherche par commune continue de
+        fonctionner. Un
         professionnel qui place le point de son salon nous transmet, lui, cette
         position&nbsp;: elle est publique, puisqu’elle sert à vous y conduire.
       </P>
