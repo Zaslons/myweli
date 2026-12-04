@@ -1077,7 +1077,7 @@ deleted with the old screen) · `screens/provider/earnings/` rebuilt:
 
 | Budget | Value | How it is held |
 |---|---|---|
-| `/analytics/revenue` p95 server-side | **< 500 ms** for 366 days + a year comparison on a salon of **40 bookings a day** (≈ 29 000 rows read); < 200 ms for a month | a DB-gated benchmark test seeds that salon and fails over budget; over it → the fold moves to SQL (§9.1) |
+| `/analytics/revenue` p95 server-side | **< 500 ms** for 366 days + a year comparison on a salon of **40 bookings a day** (≈ 29 000 rows read); < 200 ms for a month | a DB-gated benchmark test seeds that salon and fails over budget; over it → the fold moves to SQL (§9.1). The milliseconds are counted on a machine of ordinary speed: a slower runner stretches them by as much as it is slower, at most twice (§20.3) |
 | `/analytics/revenue/appointments` p95 | < 200 ms | `LIMIT/OFFSET` on the index |
 | Response size | < 40 KB gzipped for a salon of 50 collaborateurs and 200 prestations | rows are bounded by the salon's roster and catalogue (plus removed ones that sold in either range); the series has ≤ 31 points (days), ≤ 14 (weeks) or ≤ 13 (months) per range (§3.5) |
 | App | one request per period change; the ledger paginated; no chart package (APK unchanged); 60 fps scrolling | `ListView.builder`, `const`, plain widgets |
@@ -1561,6 +1561,43 @@ by digit (`parseRevenueInstant`; any other shape goes to `DateTime.parse`).
 The fold went from ~49 to ~27 ms, the whole answer from ~240 to ~165 ms.
 The fold itself is now about 27 ms of the 165; if a busier salon ever crosses the line, the next step is still §9.1's
 (the fold into SQL behind the same service API).
+
+**The machine is counted (2026-12-03).** The test went red at 533 ms on a PR
+that changed only website tests and docs (run 47201624103). Nothing in the
+service had moved: over 154 runs of the CI job the same read took 228 to
+533 ms (median 291), and it follows the runner's speed, not the code. It is
+0.95 correlated with the time the same machine took for `dart analyze`, a step
+that knows nothing of it. Two causes multiply. GitHub lends different
+processors (alone on the machine: 224–295 ms on most, 312–341 on the slow
+ones), and `dart test` runs another Postgres file beside this one (up to
+456 ms). It is not a few slow calls: within a run the p95 is about 1.1 times
+the median.
+
+So the test times, after each call, a fixed piece of Postgres work that is
+nothing of the service's: 120 000 `md5`, no table, no disk, timed by Postgres
+itself. On a machine that does it in **90 ms or less the budget is §11's,
+unchanged**; on a slower one it stretches by as much, and never past twice. The
+ordinary runners take 61–88 ms, the slow ones 99–122. One way only: a fast
+machine does not get a smaller budget, because the service does not follow the
+yardstick closely enough for that (a fast runner would have come as close to red
+as the slow ones do with the old test).
+
+Measured on GitHub's runners, the old test and this one side by side:
+
+| | Old test | This test |
+|---|---|---|
+| The service as it is, the machine slowed by 2 to 4 busy loops | red 32 of 48 | red 1 of 48 (586 ms for 571, at 4 loops) |
+| The first draft's service (one driver row per booking, the ranges one after the other, the dates rebuilt in Dart), in the whole suite | red 11 of 14 | red 10 of 14 (between 455 and 550 ms on the fast runners: the budget itself) |
+| One driver row per booking and the ranges one after the other, on a machine slowed by 3 loops | not run | red 12 of 12 (as it is, same load: 0 of 12) |
+
+In the whole suite, the service as it is was green on 14 runners of 14; the
+closest was 466 ms for 651. **What the test cannot see** is what it could not
+see before: on the fast runners a slowdown of less than about twice stays under
+500 ms. And Postgres itself getting slower would slow the yardstick too, which
+is what the limit of twice is for.
+
+« Mois » and the ledger page are far from their 200 ms (worst of 154 runs: 41
+and 53 ms); they are held the same way.
 
 ### 20.4 Beyond §13.1's list
 
