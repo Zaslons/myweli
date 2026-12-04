@@ -1,0 +1,6 @@
+- 🟡 **Les deux apps Android ne demandent plus l’empreinte digitale (apps cliente et Pro, CI · 2026-12-04 — BACKLOG B0.10, décision 305, F5).** Branche `fix/android-no-fingerprint`, sur le « Yes, start them » du propriétaire. Spec : [consumer-store-packet.md](../../design/consumer-store-packet.md) §10, F5.
+  - **Pourquoi :** les deux apps déclaraient `USE_BIOMETRIC` et `USE_FINGERPRINT` sans s’en servir. C’est la bibliothèque de la connexion Google qui les apportait.
+  - **Ce qui change :** les deux permissions sont retirées. Rien d’autre ne change dans les apps.
+  - **Lu avant de retirer :** l’app de production ne contient plus aucune classe de cette bibliothèque. Le seul code qui parle encore d’empreinte est celui qui garde la session, dans un mode que nous n’utilisons pas ; un essai refuse qu’on l’active sans remettre la permission.
+  - **Pour la suite :** la CI compare toutes les permissions de l’app construite avec une liste, dans les deux sens. Une bibliothèque qui en ajoute une est refusée.
+  - **À vérifier sur un vrai téléphone,** au prochain build Android de chaque app : se connecter avec Google, fermer l’app, la rouvrir et être encore connecté.

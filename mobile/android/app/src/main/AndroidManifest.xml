@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Required in release for the API client + push (debug adds its own). -->
     <uses-permission android:name="android.permission.INTERNET"/>
 
@@ -19,6 +20,21 @@
          requestPermission() raises the dialog; without this it can't.
          Design: docs/design/push-notifications-app.md -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Google sign-in's library brings these two (androidx.credentials pulls
+         androidx.biometric), and neither app reads a fingerprint or a face:
+         R8 drops the whole library from the release build. The one caller left
+         is the optional mode of flutter_secure_storage, which we never turn on
+         (mobile/test/infra/android_biometric_permission_test.dart says so). To
+         use it one day, take these two lines out first: without the permission
+         Android refuses the call, and the session would not open.
+         (docs/design/consumer-store-packet.md §10 F5, decision 305). CI reads
+         the built APK: tool/verify_android_permissions.sh. -->
+    <uses-permission
+        android:name="android.permission.USE_BIOMETRIC"
+        tools:node="remove" />
+    <uses-permission
+        android:name="android.permission.USE_FINGERPRINT"
+        tools:node="remove" />
     <!-- The portrait lock on MainActivity (below) makes Play infer this
          feature as REQUIRED, and Play then hides the app from every device
          that does not report it: 27 devices at build 785, and the closed
