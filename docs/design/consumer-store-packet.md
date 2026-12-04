@@ -825,6 +825,16 @@ or on the built app before it was fixed.
 | Two buttons could be renamed with every test green: the same word is also the title of a dialog | each label is looked for on its own button or field |
 | A header added in the shared HTTP layer was invisible to the « not linked » test | the test reads the request where it leaves the app |
 
+**A second review,** of these corrections and of PR 2, the same day:
+
+| Found | Now |
+|---|---|
+| The favourites, kept with the account, were declared in neither store, nor named in the policy | « Other Usage Data » is ours too, and the policy says « Vos favoris » (#972). With them, the notifications marked read |
+| « Other Data Types: Google and Firebase only » forgot the server's fingerprint of the IP address | said |
+| A booking made for the same day is not cancelled by the task: it takes only what is still to come | the notes ask for a later day, at 9:00 or after |
+| The libraries' script read the file's own « tracking » and not each type's, nor the domains, and refused a short IPA without saying why | it reads the three, and says how many files it read |
+| Decision 328 mixed what our server keeps with what the libraries declare, and did not say what the public page would show | it asks about the libraries alone, and says it |
+
 **Not taken:** nothing. **Left for the owner:** decisions 328 (the label) and 329 (the map's banner).
 
 ## 16. As built — PR 2, the Play packet (2026-12-04)
@@ -835,7 +845,7 @@ Branch `feat/play-packet-client`, on top of PR 1: its description and its label 
   and the AAB's reads (§7.2). The 2026-08-28 texts are gone.
 - **The guards (§9.2):** nine tests in `play_store_forms_test.dart`. The description is the App Store's, word for word; the limits
   and the counts; the labels quoted to Google, in the file that shows them; the account, and no code; the two labels row by row,
-  both ways but two; what is required and why.
+  both ways but one; what is required and why; one blank, the salon.
 
 **Where the build differs from this spec:**
 
@@ -844,5 +854,13 @@ Branch `feat/play-packet-client`, on top of PR 1: its description and its label 
 | Crash logs · Diagnostics: « Analytics · App functionality » | « Analyses » alone, as Pro's form in the console says since 2026-10-28. Google's own definition of Analytics names crashes |
 | the sign-in text of §5.3 | client-review-account §9.3's: the review account already has a number, so no step asks for one |
 | « support page (as Pro) » | the support page, but Pro's field has the home page. The client's keeps the approved one |
-| « every App Store label row has its Play row, and the reverse » | after PR 1's review (§15.1), but for « Other Usage Data » and « Other Data Types »: on iPhone they are what Google's sign-in library declares. On Android the sign-in goes through the phone's own Google services, and no page of Google's says the app collects them (UNVERIFIED: none was found) |
-| — | « Interactions avec l'appli », for the request logs, as « Product Interaction » on the App Store |
+| « every App Store label row has its Play row, and the reverse » | but for « Other Data Types »: our part and Firebase's are in two other rows, and the rest is what Google's sign-in library declares on iPhone. On Android the sign-in goes through the phone's own Google services, and no page of Google's says the app collects it (UNVERIFIED: none was found) |
+| — | « Interactions avec l'appli » for the request logs and « Autres actions » for the favourites, as on the App Store (§15.1) |
+| « App functionality » alone for the search and the location | with « Analyses » and « Prévention des fraudes, sécurité et conformité »: the policy says the request logs serve diagnosis and security |
+| the sign-in text names no salon | it waits for `<SALON>`, like Apple's, and asks for a later day |
+
+### 16.1 The second review (2026-12-04)
+
+Found here, and fixed: « before typing anything, public salons » would have made the recommended answer to decision 161 impossible,
+since Data safety is due from the closed test; the Play text sent a reviewer to any salon; the purposes and the favourites above;
+Pro's own form says « no » to facts declared here, and now has a dated note; §8.7 forgot two of Pro's reads.

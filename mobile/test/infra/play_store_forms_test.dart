@@ -699,8 +699,22 @@ void main() {
 
     test('the sign-in instructions fit, and quote labels the app shows', () {
       final text = instructions();
-      expect(text.runes.length, inInclusiveRange(200, 500));
-      expect(part(2), contains('; ${text.runes.length} caractères sur 500)'));
+      // Room left for the salon's real name, longer than `<SALON>`.
+      expect(text.runes.length, inInclusiveRange(200, 460));
+      expect(
+        part(2).replaceAll('\n', ' '),
+        contains(
+          '; ${text.runes.length} caractères sur 500, `<SALON>` compris)',
+        ),
+      );
+      // The salon of decision 302: without a name, the reviewer picks any, not
+      // warned, perhaps with a deposit. One blank, and §8.2 says to fill it.
+      expect(
+        RegExp(r'<[^>]*>|\[[^\]]*\]').allMatches(text).map((m) => m.group(0)),
+        ['<SALON>'],
+      );
+      expect(text, contains('Please book at <SALON>, for a later day,'));
+      expect(part(2), contains('**sans acompte**'));
       expect(text, isNot(contains('\n')), reason: 'one paragraph, as pasted');
       final name = codeSpanAfter(part(2), '**Nom** de l');
       expect(name.runes.length, inInclusiveRange(1, 60));
@@ -736,15 +750,15 @@ void main() {
       'Coarse Location': 'Position approximative',
       'Search History': 'Historique des recherches via une appli',
       'Product Interaction': 'Interactions avec l’appli',
+      'Other Usage Data': 'Autres actions',
       'Crash Data': 'Journaux de plantage',
       'Performance Data': 'Diagnostics',
       'Other Diagnostic Data': 'Diagnostics',
     };
 
-    /// What only the iPhone app declares: Google's sign-in library and Firebase
-    /// say so in files that app carries (§5.4 of its packet). §8.4 says why Play
-    /// has no row for them.
-    const iPhoneOnly = {'Other Usage Data', 'Other Data Types'};
+    /// Declared to Apple with no row of its own at Google; §8.4 says where its
+    /// parts are, and what is the iPhone's alone (Google's sign-in library).
+    const noRowOfItsOwn = {'Other Data Types'};
 
     /// The rows of §8.4: the type, then « Obligatoire ? » and the purposes.
     Map<String, ({String required, String purposes})> rows() => {
@@ -767,9 +781,9 @@ void main() {
           m.group(1)!,
       ];
       expect(apple, hasLength(17), reason: apple.join(' | '));
-      expect(apple, unorderedEquals([...toPlay.keys, ...iPhoneOnly]));
+      expect(apple, unorderedEquals([...toPlay.keys, ...noRowOfItsOwn]));
       expect(rows().keys, unorderedEquals(toPlay.values.toSet()));
-      for (final type in iPhoneOnly) {
+      for (final type in noRowOfItsOwn) {
         expect(part(4), contains('« $type »'), reason: 'and §8.4 says why');
       }
     });
@@ -777,6 +791,7 @@ void main() {
     test('what is required, and why each is collected', () {
       const app = 'Fonctionnalités de l\'appli';
       const account = '$app · Gestion du compte';
+      const fraud = 'Prévention des fraudes, sécurité et conformité';
       final r = rows();
       expect(
         {for (final e in r.entries) e.key: e.value.required},
@@ -791,6 +806,7 @@ void main() {
           'Photos': 'Facultatif',
           'Historique des recherches via une appli': 'Facultatif',
           'Interactions avec l’appli': 'Obligatoire',
+          'Autres actions': 'Facultatif',
           'Autre contenu généré par l’utilisateur': 'Facultatif',
           'Journaux de plantage': 'Obligatoire',
           'Diagnostics': 'Obligatoire',
@@ -804,6 +820,11 @@ void main() {
           'ID utilisateur' ||
           'Numéro de téléphone' => account,
           'Journaux de plantage' || 'Diagnostics' => 'Analyses',
+          // The request logs « servent au diagnostic et à la sécurité ».
+          'Position approximative' ||
+          'Historique des recherches via une appli' ||
+          'Interactions avec l’appli' => '$app · Analyses · $fraud',
+          'Appareil ou autres ID' => '$app · $fraud',
           _ => app,
         }, reason: e.key);
       }

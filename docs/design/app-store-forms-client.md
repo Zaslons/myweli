@@ -123,7 +123,7 @@ Le même questionnaire que Pro ([app-store-forms.md](app-store-forms.md) §6), p
 | Social Media · Social Media Disabled for Users Under 13 | **No** · **No** | aucun fil ; un avis reste sur la page du salon |
 | Messaging and Chat | **No** | aucune messagerie entre utilisateurs |
 | Advertising | **No** | aucune publicité |
-| **Shared Location** | **No** | la position du client n'est jamais envoyée, donc partagée avec personne |
+| **Shared Location** | **No** | les coordonnées du client ne sont jamais envoyées, donc partagées avec personne |
 | **Dating and Relationships** | **No** | — |
 | Profanity or Crude Humor · Horror/Fear · Alcohol, Tobacco, or Drug Use | **None** | — |
 | Medical or Treatment Information · Health or Wellness Topics | **None** · **No** | « Massage & bien-être » est une prestation vendue par un salon ; l'app ne donne aucun conseil |
@@ -169,8 +169,8 @@ Les règles :
 | Identifiers | **User ID** | Oui | Oui | Non | App Functionality · Analytics | l'identifiant du compte, celui de Google ou d'Apple ; « Analytics » : la connexion Google |
 | Identifiers | **Device ID** | Oui | Oui | Non | App Functionality · Analytics | le jeton de notification (FCM), l'identifiant d'installation de Firebase ; « Analytics » : la connexion Google |
 | Purchases | **Purchase History** | Oui | Oui | Non | App Functionality | chaque réservation : salon, prestations, prix, acompte |
-| Usage Data | **Other Usage Data** | Oui | Oui | Non | Analytics | la connexion Google seulement |
-| Other Data | **Other Data Types** | Oui | Oui | Non | App Functionality · Analytics | la connexion Google et Firebase seulement |
+| Usage Data | **Other Usage Data** | Oui | Oui | Non | App Functionality · Analytics | les favoris et les notifications lues, gardés avec le compte ; « Analytics » : la connexion Google |
+| Other Data | **Other Data Types** | Oui | Oui | Non | App Functionality · Analytics | la connexion Google et Firebase ; une empreinte de l'adresse IP, deux jours au plus, contre les tentatives de connexion répétées |
 
 ### 5.2 Données non liées à l'utilisateur
 
@@ -209,8 +209,10 @@ de suivi. Les autres ne déclarent aucune collecte.
 Quand un type est lié chez l'un et pas chez l'autre, l'étiquette n'a qu'une ligne : « lié ». Le §9 relit ces fichiers dans
 l'IPA signée et refuse tout type qui n'est pas ici.
 
-**Décision 328, proposée, à confirmer par le propriétaire avant la saisie :** déclarer ces types, comme ci-dessus. L'autre choix
-était de s'en tenir à ce que fait notre code, ce que l'étiquette publiée de MyWeli Pro fait encore.
+**Décision 328, proposée, à confirmer par le propriétaire avant la saisie :** déclarer aussi ce que déclarent ces bibliothèques. Cela met
+« Analytics » et une position « liée » sur la fiche publique, alors que MyWeli ne mesure rien : c'est Google qui le fait, à sa
+connexion, et la politique le dit. L'autre choix était de s'en tenir à ce que fait notre code, comme l'étiquette publiée de
+MyWeli Pro. Les favoris, l'empreinte de l'adresse IP et « Product Interaction » sont dans l'étiquette de toute façon : c'est nous.
 
 ---
 
@@ -243,7 +245,7 @@ Le Terminal peut afficher un `%` après le code : il n'en fait pas partie.
 2. remplacer `<SALON>` par son nom, tel qu'il s'affiche dans l'app, **dans App Store Connect, pas dans ce fichier** ;
 3. se connecter avec ce compte sur le build de TestFlight, et faire le chemin des notes jusqu'au bout.
 
-**Notes** (à coller une fois `<SALON>` remplacé). Poids : **2 808 octets** (2 753 caractères) sur 4 000,
+**Notes** (à coller une fois `<SALON>` remplacé). Poids : **2 843 octets** (2 788 caractères) sur 4 000,
 `<SALON>` compris :
 
 ```text
@@ -256,7 +258,7 @@ SIGN-IN (to book, keep favourites, see bookings)
 Tap the person icon at the top right of « Accueil », then « Se connecter ». Enter the user name above under « Votre e-mail », tap « Continuer avec e-mail », enter the password above in « Code à 6 chiffres », tap « Se connecter ». The code is fixed and reusable; no e-mail is sent. This account cannot change its e-mail address or publish a review: the app answers « Compte de démonstration — cette action est désactivée. » Everything else works. « Continuer avec Apple » and « Continuer avec Google » open an ordinary account; the app then asks for a phone number, which the booked salon uses to reach the client. No SMS is sent.
 
 BOOKING
-Please book at <SALON>, which knows about the review. The booking shows « En attente » until the salon accepts it in its own app. Please cancel it afterwards: « Rendez-vous », the booking, « Annuler le rendez-vous ». A test booking left there is cancelled automatically, by the next morning in Abidjan (UTC) at the latest.
+Please book at <SALON>, which knows about the review, for a later day, at 9:00 or after. The booking shows « En attente » until the salon accepts it in its own app. Please cancel it afterwards: « Rendez-vous », the booking, « Annuler le rendez-vous ». A test booking left there is cancelled automatically, by the next morning in Abidjan (UTC) at the latest.
 
 PAYMENTS
 MyWeli sells nothing in the app. Some salons ask for a deposit for the service, paid outside the app directly to the salon by Mobile Money; MyWeli never handles the money. The client may attach a screenshot of the transfer as proof. These are services used in person, in the salon (guideline 3.1.3(e)). The salon above asks for no deposit.
@@ -355,7 +357,7 @@ label = {
     "UserID": "lié AppFunctionality Analytics",
     "DeviceID": "lié AppFunctionality Analytics",
     "PurchaseHistory": "lié AppFunctionality",
-    "OtherUsageData": "lié Analytics",
+    "OtherUsageData": "lié AppFunctionality Analytics",
     "OtherDataTypes": "lié AppFunctionality Analytics",
     "SearchHistory": "AppFunctionality",
     "ProductInteraction": "AppFunctionality",
@@ -370,14 +372,16 @@ for name in z.namelist():
     if not name.endswith("PrivacyInfo.xcprivacy"): continue
     read += 1
     d = plistlib.loads(z.read(name))
-    if d.get("NSPrivacyTracking"): bad.add("suivi : " + name)
+    if d.get("NSPrivacyTracking") or d.get("NSPrivacyTrackingDomains"): bad.add("suivi : " + name)
     for t in d.get(key + "s") or []:
         kind = t[key].replace(key, "")
         if kind not in label: bad.add("non déclaré : " + kind); continue
-        if t[key + "Linked"] and "lié" not in label[kind].split(): bad.add("lié : " + kind)
+        if t.get(key + "Tracking"): bad.add("suivi : " + kind)
+        if t.get(key + "Linked") and "lié" not in label[kind].split(): bad.add("lié : " + kind)
         for p in t.get(key + "Purposes") or []:
             if p.replace(key + "Purpose", "") not in label[kind].split(): bad.add("finalité : " + kind + " " + p)
-print("ÉCHEC :", sorted(bad)) if bad or read < 30 else print("OK :", read, "fichiers lus, tout est dans l’étiquette")
+if read < 30: bad.add("trop peu de fichiers lus : " + str(read))
+print("ÉCHEC :", sorted(bad)) if bad else print("OK :", read, "fichiers lus, tout est dans l’étiquette")
 FIN
 ```
 

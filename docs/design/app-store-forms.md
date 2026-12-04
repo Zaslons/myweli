@@ -630,7 +630,7 @@ déjà déclarés.
 > **2026-12-04 — ce que déclarent les bibliothèques n'a jamais été repris ici.** Google Sign-In, Firebase et Sentry déclarent leurs
 > propres données dans des fichiers que l'app contient (lu dans l'app cliente, qui a les mêmes versions) : Coarse Location et
 > Other Usage Data liés, Other Data Types avec « Analytics », Other Diagnostic Data. L'étiquette publiée de Pro ne les a pas, ni
-> « Product Interaction » ([app-store-forms-client.md](app-store-forms-client.md) §5.4). **Rien n'est changé dans App Store
+> « Product Interaction », ni l'empreinte de l'adresse IP ([app-store-forms-client.md](app-store-forms-client.md) §5.4). **Rien n'est changé dans App Store
 > Connect :** la décision 328 le demande pour l'app cliente, et la réponse vaudra pour la prochaine version de Pro.
 
 L'étiquette de l'app **cliente** est différente (sa position ne quitte pas

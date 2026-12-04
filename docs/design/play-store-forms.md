@@ -647,6 +647,12 @@ façon éphémère seulement.
   applis installées, identifiant publicitaire** (aucun `AD_ID` dans le
   manifeste) : **Non**.
 
+> **2026-12-04 — trois « non » à revoir pour Pro.** En écrivant le §8 (l'app cliente), les mêmes journaux de requêtes ont été comptés :
+> ils gardent 30 jours la commune choisie, chaque adresse demandée et une ligne à chaque lancement, et le serveur garde une
+> empreinte de l'adresse IP deux jours au plus. Là-bas, « Position approximative », « Interactions avec l'appli » et la finalité
+> « Prévention des fraudes » de l'identifiant sont déclarées. **Rien n'est changé dans la console de Pro :** la réponse à la
+> décision 328 vaudra pour elle aussi.
+
 **Avant de valider** : Play affiche un aperçu de la section. Le relire à côté
 de `/politique-confidentialite` et de l'étiquette App Store relue le
 2026-10-28 (app-store-forms §7) : les trois doivent raconter la même histoire.
@@ -976,11 +982,13 @@ Feedback or a bug? Write to support@myweli.com (English is fine), or leave priva
 Store : [app-store-forms-client.md](app-store-forms-client.md). **Les sections 1 à 7 sont celles de MyWeli Pro :** ne rien
 en recopier ici.
 
-**Avant de saisir quoi que ce soit :**
+**Avant le test fermé** (la décision 161 dira quand ; la Sécurité des données est due dès ce moment-là) :
 
-1. des salons publics (décision 164) et le feu vert du propriétaire ;
+1. le feu vert du propriétaire, et sa réponse à la décision 328, qui touche au §8.4 ;
 2. la politique de confidentialité en ligne avec la phrase sur la commune trouvée par « Près de moi » (décision 300) ;
 3. l'AAB client signé, lu avec le §8.7 : si sa lecture contredit une réponse, c'est la réponse qui change.
+
+**Avant la production,** en plus : des salons publics (décision 164), dont un d'accord pour la revue (§8.2).
 
 ### 8.1 Fiche du Play Store
 
@@ -1023,16 +1031,19 @@ Choisir « **Tout ou partie des fonctionnalités sont restreintes** ».
 - **Mot de passe** : le code à 6 chiffres `DEMO_CLIENT_CODE`, **jamais dans ce dépôt ni dans un chat**. Le propriétaire le
   lit et le tape lui-même ([app-store-forms-client.md](app-store-forms-client.md) §6 dit où). C'est le même que pour Apple.
 
-**Instructions de connexion de MyWeli** (coller telles quelles, en anglais, dans « Toute autre information requise pour
-accéder à votre appli » ; 447 caractères sur 500) :
+**Avant de coller :** remplacer `<SALON>` par le nom du salon prévenu, **dans la console, pas dans ce fichier**. Le même que pour Apple :
+public, d'accord, et **sans acompte**.
+
+**Instructions de connexion de MyWeli** (en anglais, dans « Toute autre information requise pour accéder à votre appli » ;
+441 caractères sur 500, `<SALON>` compris) :
 
 ```text
-Browsing needs no account. To sign in: person icon at the top right of « Accueil » > « Se connecter ». Enter the user name under « Votre e-mail », tap « Continuer avec e-mail », enter the password in « Code à 6 chiffres », tap « Se connecter ». The code is fixed and reusable; no e-mail is sent. A booking shows « En attente » until the salon accepts it; please cancel it afterwards. The salons are all in Abidjan: from elsewhere, refuse location.
+Browsing needs no account. To sign in: person icon at the top right of « Accueil » > « Se connecter ». Enter the user name under « Votre e-mail », tap « Continuer avec e-mail », enter the password in « Code à 6 chiffres », tap « Se connecter ». The code is fixed; no e-mail is sent. Please book at <SALON>, for a later day, then cancel: it shows « En attente » until the salon accepts. Salons are in Abidjan only: elsewhere, refuse location.
 ```
 
 Google demande un accès qui marche toujours, de partout, réutilisable et sans code à usage unique. C'est ce que fait ce
-compte ([client-review-account.md](client-review-account.md)). Un rendez-vous que le relecteur oublie est annulé tout
-seul, au plus tard le lendemain matin, et le salon est prévenu.
+compte ([client-review-account.md](client-review-account.md)). Un rendez-vous pris pour un autre jour, à 9 h ou
+après, est annulé tout seul si le relecteur l'oublie, au plus tard le lendemain matin, et le salon est prévenu.
 
 ### 8.3 Classification du contenu (questionnaire IARC)
 
@@ -1042,7 +1053,7 @@ Catégorie **« Utilitaire, productivité, communication ou autre »**, comme Pr
 |---|---|
 | Violence, contenu sexuel, langage grossier, substances, jeux d'argent | **Non** partout |
 | L'app permet-elle aux utilisateurs d'interagir ou d'échanger du contenu ? | **Oui.** Des avis publics, avec texte et photos, après un rendez-vous terminé. Aucune messagerie |
-| Partage-t-elle la position actuelle de l'utilisateur avec d'autres ? | **Non.** La position ne quitte pas le téléphone |
+| Partage-t-elle la position actuelle de l'utilisateur avec d'autres ? | **Non.** Les coordonnées ne quittent pas le téléphone |
 | Achats numériques dans l'app ? | **Non.** L'acompte va du client au salon, hors de l'app |
 | Contenu généré par les utilisateurs : modération | « Signaler » sur chaque avis ; notre équipe lit les signalements et masque les avis contraires aux règles |
 
@@ -1073,23 +1084,31 @@ Résultat attendu : **Tout public / PEGI 3**, avec la mention « Interaction ent
 | Informations personnelles → **Numéro de téléphone** | Obligatoire | Fonctionnalités de l'appli · Gestion du compte | demandé après toute connexion ; le salon où l'on réserve le lit sur ce rendez-vous (décision 297) |
 | Informations financières → **Historique des achats** | Obligatoire | Fonctionnalités de l'appli | chaque réservation : salon, prestations, prix, acompte |
 | Informations financières → **Autres infos financières** | Facultatif | Fonctionnalités de l'appli | le contenu de la preuve d'acompte : un transfert Mobile Money |
-| Position → **Position approximative** | Facultatif | Fonctionnalités de l'appli | décision 300 : la commune trouvée par « Près de moi » reste 30 jours dans les journaux de requêtes ; CARTO voit la zone de la carte |
+| Position → **Position approximative** | Facultatif | Fonctionnalités de l'appli · Analyses · Prévention des fraudes, sécurité et conformité | décision 300 : la commune trouvée par « Près de moi » reste 30 jours dans les journaux de requêtes ; CARTO voit la zone de la carte |
 | Photos et vidéos → **Photos** | Facultatif | Fonctionnalités de l'appli | photo de profil, photos d'avis, preuve d'acompte |
-| Activité dans les applis → **Historique des recherches via une appli** | Facultatif | Fonctionnalités de l'appli | le texte cherché, 30 jours dans les journaux de requêtes, sans le compte |
-| Activité dans les applis → **Interactions avec l'appli** | Obligatoire | Fonctionnalités de l'appli | les journaux de requêtes gardent 30 jours l'adresse de chaque salon ouvert et une ligne à chaque lancement (la version de l'app), sans le compte (décision 328, proposée) |
+| Activité dans les applis → **Historique des recherches via une appli** | Facultatif | Fonctionnalités de l'appli · Analyses · Prévention des fraudes, sécurité et conformité | le texte cherché, 30 jours dans les journaux de requêtes, sans le compte |
+| Activité dans les applis → **Interactions avec l'appli** | Obligatoire | Fonctionnalités de l'appli · Analyses · Prévention des fraudes, sécurité et conformité | les journaux de requêtes gardent 30 jours l'adresse de chaque salon ouvert et une ligne à chaque lancement (la version de l'app), sans le compte |
+| Activité dans les applis → **Autres actions** | Facultatif | Fonctionnalités de l'appli | les favoris et les notifications lues, gardés avec le compte |
 | Activité dans les applis → **Autre contenu généré par l'utilisateur** | Facultatif | Fonctionnalités de l'appli | le texte et la note d'un avis, les notes d'une réservation, le motif d'un signalement |
 | Infos et performances des applis → **Journaux de plantage** | Obligatoire | **Analyses** | Sentry, sans utilisateur, fil d'Ariane, requête ni extras |
 | Infos et performances des applis → **Diagnostics** | Obligatoire | **Analyses** | les blocages de l'app que Sentry envoie ; Firebase note le modèle du téléphone et la version de son code, sans les relier à personne |
-| Appareil ou autres ID → **Appareil ou autres ID** | Obligatoire | Fonctionnalités de l'appli | le jeton de notification (FCM) ; l'identifiant d'installation de Firebase, créé au lancement |
+| Appareil ou autres ID → **Appareil ou autres ID** | Obligatoire | Fonctionnalités de l'appli · Prévention des fraudes, sécurité et conformité | le jeton de notification (FCM) ; l'identifiant d'installation de Firebase, créé au lancement ; une empreinte de l'adresse IP, deux jours au plus, contre les tentatives de connexion répétées |
 
 **Non collectées :** position exacte, adresse, infos de paiement, contacts, messages, fichiers audio, fichiers et documents,
 agenda (l'app y écrit, rien n'en sort), santé, navigation Web, applis installées, identifiant publicitaire.
 
 **Avant de valider :** relire l'aperçu de Play à côté de la politique et de l'étiquette App Store
 ([app-store-forms-client.md](app-store-forms-client.md) §5). Chaque ligne de l'une est dans l'autre, et un essai le vérifie,
-**sauf deux, sur iPhone seulement :** « Other Usage Data » et « Other Data Types » sont ce que déclare la bibliothèque de connexion
-de Google (§5.4 de l'autre dossier). Sur Android, la connexion passe par les services Google du téléphone, et aucune page de
-Google ne dit que l'app collecte ces données (NON VÉRIFIÉ : aucune trouvée le 2026-12-04).
+**sauf une :** « Other Data Types » n'a pas de ligne à elle chez Google. La part de Firebase et l'empreinte de l'adresse IP sont dans
+« Appareil ou autres ID » et « Diagnostics ». Le reste est ce que déclare la bibliothèque de connexion de Google **sur iPhone**
+(§5.4 de l'autre dossier) ; sur Android, la connexion passe par les services Google du téléphone, et aucune page de Google ne dit
+que l'app collecte ces données (NON VÉRIFIÉ : aucune trouvée le 2026-12-04).
+
+**Pourquoi trois finalités aux données des journaux de requêtes :** la politique dit qu'ils « servent au diagnostic et à la sécurité ».
+Chez Google, le diagnostic est « Analyses ». Chez Apple, les deux sont dans « App Functionality ».
+
+Les libellés « Autres actions », « Interactions avec l'appli » et « Position approximative » sont ceux de l'aide de Google en
+français (INFÉRÉ) : les relire à l'écran en saisissant.
 Apple range les plantages sous « App Functionality », Google sous « Analyses » : chacun sa définition, comme pour Pro.
 
 ### 8.5 Les autres déclarations du « Contenu de l'application »
@@ -1120,6 +1139,8 @@ Les lectures de Pro ([android-play-release.md](android-play-release.md)), avec c
 | Le paquet | `com.myweli.app` |
 | Les permissions | `ACCESS_COARSE_LOCATION` seule pour la position, jamais `ACCESS_FINE_LOCATION` ; pas d'`AD_ID` |
 | `USE_BIOMETRIC` / `USE_FINGERPRINT` | présentes aujourd'hui, apportées par une bibliothèque et inutiles : retirées ou expliquées (défaut F5 de la spec) |
+| L'écran en portrait | facultatif (`tool/verify_android_portrait_optional.sh`), pour que Play ne cache pas l'app aux tablettes |
+| La version minimale | `GET https://api.myweli.com/client-version?app=com.myweli.app&platform=android&build=<N>` répond `ok` pour le numéro du build |
 | Le reste | la ligne TLS, la marque R8, `proguard.map`, les pages de 16 Ko, `libapp.so` sans ses symboles, comme Pro |
 | Sentry | symboles et table R8 envoyés |
 
