@@ -192,7 +192,10 @@ export function legalRoute(slug: string): LegalRoute {
 /// docs/design/consumer-store-packet.md §12 Q4): « Votre position » says that
 /// the commune « Près de moi » found is in the logged address of the searches.
 /// The client app's two store forms declare an approximate location for that
-/// reason, so this sentence is online before they are filled in. **This date is
+/// reason, so this sentence is online before they are filled in. Two more, found
+/// while reviewing those forms (decision 328): the favourites, which the forms
+/// declare too, and what Google says its sign-in does with an IP address
+/// (developers.google.com/identity/sign-in/ios/app-privacy). **This date is
 /// the merge day,** under the same rule as above.
 export const LEGAL_UPDATED_AT = {
   iso: '2026-12-04',

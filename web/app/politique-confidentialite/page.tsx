@@ -140,7 +140,9 @@ export default function Page() {
         l’adresse e-mail ou le numéro auquel il a été envoyé. Si vous vous
         connectez avec Apple, nous pouvons aussi garder le jeton qu’Apple nous
         remet, pour lui demander de révoquer votre autorisation quand vous
-        supprimez votre compte.
+        supprimez votre compte. Si vous vous connectez avec Google, Google reçoit
+        aussi votre adresse IP, et peut s’en servir pour estimer votre région,
+        contre la fraude.
       </P>
       <P>
         <strong>Vos rendez-vous</strong> — date, salon, prestations, montants, et
@@ -163,6 +165,10 @@ export default function Page() {
         s’est occupée de vous et la mention «&nbsp;Réservation vérifiée&nbsp;».
         Si vous signalez un avis, nous gardons votre signalement, avec le motif
         que vous indiquez, pour l’examiner.
+      </P>
+      <P>
+        <strong>Vos favoris</strong> — les salons que vous gardez en favori, liés
+        à votre compte et effacés avec lui.
       </P>
       <P>
         <strong>Votre fiche chez le salon</strong> — nom, historique de visites,

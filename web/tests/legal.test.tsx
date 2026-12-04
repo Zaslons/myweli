@@ -946,8 +946,19 @@ describe('B2 — the policy and /suppression-compte tell a client the truth', ()
 
   it('« Votre connexion »: codes gone within two days, Apple’s token kept when given, to revoke (P3, decision 296)', () => {
     expect(policyItem('Votre connexion')).toBe(
-      'Votre connexion — l’identifiant technique fourni par Google ou Apple, et les codes à usage unique — conservés sous forme d’empreinte irréversible, jamais en clair, et valables cinq minutes. Chaque code est ensuite effacé au plus tard deux jours après, avec l’adresse e-mail ou le numéro auquel il a été envoyé. Si vous vous connectez avec Apple, nous pouvons aussi garder le jeton qu’Apple nous remet, pour lui demander de révoquer votre autorisation quand vous supprimez votre compte.',
+      'Votre connexion — l’identifiant technique fourni par Google ou Apple, et les codes à usage unique — conservés sous forme d’empreinte irréversible, jamais en clair, et valables cinq minutes. Chaque code est ensuite effacé au plus tard deux jours après, avec l’adresse e-mail ou le numéro auquel il a été envoyé. Si vous vous connectez avec Apple, nous pouvons aussi garder le jeton qu’Apple nous remet, pour lui demander de révoquer votre autorisation quand vous supprimez votre compte. Si vous vous connectez avec Google, Google reçoit aussi votre adresse IP, et peut s’en servir pour estimer votre région, contre la fraude.',
     );
+  });
+
+  it('« Vos favoris »: kept with the account, gone with it (decision 328’s review)', () => {
+    expect(policyItem('Vos favoris')).toBe(
+      'Vos favoris — les salons que vous gardez en favori, liés à votre compte et effacés avec lui.',
+    );
+    // « effacés avec lui »: the one service every account deletion goes through.
+    expect(dartCode('backend/lib/src/privacy/user_erasure_service.dart')).toMatch(
+      /await _favorites\.\w+\(userId\);/,
+    );
+    expect(deletionBlocks(/ce qui est supprimé/i)).toContain('vos favoris ;');
   });
 
   it('« au plus tard deux jours »: a day’s grace, a daily tick, every code table (P3)', () => {
