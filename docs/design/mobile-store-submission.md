@@ -79,41 +79,24 @@ dependency reaches one of these from Dart, add it with the caller named.**
 
 `NSPrivacyCollectedDataTypes` is **absent by owner decision**. The App Store
 Connect questionnaire is the authoritative declaration; a second copy in the
-repo that drifts from it is worse than one copy. Draft answers, derived from
-what the code actually sends, for §5 step 6:
+repo that drifts from it is worse than one copy.
 
-> **Superseded for the Pro app on 2026-09-24 by
-> [app-store-forms.md](app-store-forms.md) §7** — do not fill the Pro label
-> from this table. It is one table for two apps and under-declares Pro: no
-> physical address, no Mobile Money receiving number (Other Financial Info),
-> no KYC documents (Other Data Types), no salon-client records, no push token
-> (Device ID), and no Performance Data (Sentry app hangs). It stays as the
-> starting point for the **consumer** label, with the location row corrected
-> below.
-
-| Data | Collected? | Linked to identity | Used for tracking | Where in the code |
-|---|---|---|---|---|
-| Email address | Yes | Yes | No | auth (Google/Apple/OTP) |
-| Name | Yes | Yes | No | Google/Apple credential |
-| Phone number | Yes | Yes | No | mandatory contact phone |
-| User ID | Yes | Yes | No | account id |
-| Precise location | **Consumer: No** — never sent to MyWeli; the map's tiles come from CARTO, which sees the area shown (policy since B2w: « Les coordonnées d’un client ne nous sont jamais transmises, et nous n’en conservons aucune ») · **Pro: Yes** — the salon pin | Pro: Yes | No | consumer « Près de moi » only centres the map; Pro « Utiliser ma position » sends the salon's latitude/longitude. *Corrected 2026-09-24: this row said « Yes » for both, citing « Près de moi », contradicting [play-store-forms.md](play-store-forms.md) §4.1 and the policy. B2w ([consumer-privacy-truth.md](consumer-privacy-truth.md) P7): the quoted sentence replaced; « No » stays, since Apple counts only data kept beyond serving the request (INFERRED from Apple's definition; B3 re-reads it).* |
-| Photos | Yes | Yes | No | salon gallery, review photos, deposit screenshot |
-| Purchase history | **No** | — | — | MyWeli holds no funds (PRD OQ-1) |
-| Usage / diagnostics — **crash data** | **Yes** | **No** | No | `sentry_flutter` (`main.dart`), only when a mobile DSN is defined |
-| Usage / diagnostics — anything else | **No** | — | — | no analytics SDK in the tree |
-| Diagnostics — **performance data** *(added 2026-09-24)* | **Yes** | **No** | No | Sentry app-hang events (`enableAppHangTracking = true`, pinned); release-health **sessions are off** (`enableAutoSessionTracking = false`), so no Other Diagnostic Data — [app-store-forms.md](app-store-forms.md) §1.5 |
+> **Superseded, for both apps.** The answers are in each app's packet, and nowhere else:
+> [app-store-forms.md](app-store-forms.md) §7 for MyWeli Pro (2026-09-24),
+> [app-store-forms-client.md](app-store-forms-client.md) §5 for MyWeli (2026-12-04, B3). The table that was
+> here held one set of answers for two apps. It missed, for Pro, the salon's address and the KYC documents;
+> for the client app, the search text, the push token, the reviews and the bookings. It is in the history of
+> this file.
 
 **Tracking is `false` across the board** and the manifest says so: there is no
-ad, analytics or attribution SDK in the tree. Confirm each row before answering
-— this table is derived from code, not from a lawyer.
+ad, analytics or attribution SDK in the tree.
 
 **The crash row was wrong until 2026-08-18** and read "no analytics or crash
-SDK". `sentry_flutter` shipped in the app afterwards and nothing brought this
-table with it. It is declared **unlinked** because `beforeSend` strips the user,
+SDK". `sentry_flutter` shipped in the app afterwards and nothing brought the
+table that was here with it. It is declared **unlinked** because `beforeSend` strips the user,
 the breadcrumbs and the query string before the event leaves the device — that
 is what makes the "No" in the *linked* column true, so the scrubbing must not be
-weakened without changing this row back. Apple treats a privacy answer that
+weakened without changing that answer, in both packets. Apple treats a privacy answer that
 contradicts the binary as a misrepresentation, not a typo. The same drift made
 the public privacy policy state the opposite of the truth (LAUNCH.md §4).
 
@@ -212,8 +195,8 @@ nothing here should be handed credentials.
    build runs without it; it just runs blind, which for a **staged rollout is
    the same as not being able to do one** (LAUNCH.md §1.4 is watched on the
    crash-free rate).
-6. **The privacy questionnaire** — §4's table; for the Pro app,
-   [app-store-forms.md](app-store-forms.md) §7 *(2026-09-24)*.
+6. **The privacy questionnaire** — for MyWeli Pro, [app-store-forms.md](app-store-forms.md) §7; for MyWeli,
+   [app-store-forms-client.md](app-store-forms-client.md) §5.
 7. **Sign in with Apple** — **the repo half is done (2026-08-18); the account
    half is yours.** `com.apple.developer.applesignin` is now in **both**
    `Runner.entitlements` and `RunnerRelease.entitlements`, and

@@ -1,0 +1,13 @@
+- 🟡 **MyWeli (l’app cliente) a son dossier App Store, et n’est plus déclarée pour l’iPad (app cliente, documentation · 2026-12-04 — BACKLOG B0.10, B3, décisions 162, 163 et 297 à 303).** Branche `feat/app-store-packet-client`, sur le « Merge, then B3 » du propriétaire. Spec : [consumer-store-packet.md](../../design/consumer-store-packet.md) §15. Rien n’est saisi dans App Store Connect, rien n’est envoyé.
+  - **Le dossier :** [app-store-forms-client.md](../../design/app-store-forms-client.md). Tout ce que le propriétaire aura à saisir : la fiche, les textes comptés, la classification par âge, l’étiquette de confidentialité, les notes de revue en anglais, et la lecture du fichier avant l’envoi.
+  - **Les notes de revue attendent un nom :** celui du salon où le relecteur réserve (décision 302).
+  - **iPhone seulement,** pour les six configurations de l’app cliente : aucune capture d’iPad à fournir.
+  - **Tenu par des essais :**
+    - les limites d’Apple et les comptes écrits ;
+    - les métiers et la ville, lus dans le code ;
+    - chaque libellé cité dans les notes, dans le fichier qui l’affiche ;
+    - les cinq pages du site que l’app ouvre, et toutes ses autres sorties ;
+    - une recherche de salon sans position ni compte, ce qui tient l’étiquette ;
+    - aucun nombre à six chiffres dans le dossier : le code du compte de revue n’y est pas.
+  - **Vu sur deux vrais builds non signés :** la lecture accepte l’app cliente et refuse MyWeli Pro.
+  - **Reste avant de soumettre :** les salons publics, les captures, le build signé, et la phrase de la politique sur la commune (#972) en ligne avant l’étiquette.
