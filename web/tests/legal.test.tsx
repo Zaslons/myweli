@@ -946,8 +946,19 @@ describe('B2 — the policy and /suppression-compte tell a client the truth', ()
 
   it('« Votre connexion »: codes gone within two days, Apple’s token kept when given, to revoke (P3, decision 296)', () => {
     expect(policyItem('Votre connexion')).toBe(
-      'Votre connexion — l’identifiant technique fourni par Google ou Apple, et les codes à usage unique — conservés sous forme d’empreinte irréversible, jamais en clair, et valables cinq minutes. Chaque code est ensuite effacé au plus tard deux jours après, avec l’adresse e-mail ou le numéro auquel il a été envoyé. Si vous vous connectez avec Apple, nous pouvons aussi garder le jeton qu’Apple nous remet, pour lui demander de révoquer votre autorisation quand vous supprimez votre compte.',
+      'Votre connexion — l’identifiant technique fourni par Google ou Apple, et les codes à usage unique — conservés sous forme d’empreinte irréversible, jamais en clair, et valables cinq minutes. Chaque code est ensuite effacé au plus tard deux jours après, avec l’adresse e-mail ou le numéro auquel il a été envoyé. Si vous vous connectez avec Apple, nous pouvons aussi garder le jeton qu’Apple nous remet, pour lui demander de révoquer votre autorisation quand vous supprimez votre compte. Si vous vous connectez avec Google, Google reçoit aussi votre adresse IP, et peut s’en servir pour estimer votre région, contre la fraude.',
     );
+  });
+
+  it('« Vos favoris »: kept with the account, gone with it (decision 328’s review)', () => {
+    expect(policyItem('Vos favoris')).toBe(
+      'Vos favoris — les salons que vous gardez en favori, liés à votre compte et effacés avec lui.',
+    );
+    // « effacés avec lui »: the one service every account deletion goes through.
+    expect(dartCode('backend/lib/src/privacy/user_erasure_service.dart')).toMatch(
+      /await _favorites\.\w+\(userId\);/,
+    );
+    expect(deletionBlocks(/ce qui est supprimé/i)).toContain('vos favoris ;');
   });
 
   it('« au plus tard deux jours »: a day’s grace, a daily tick, every code table (P3)', () => {
@@ -998,12 +1009,42 @@ describe('B2 — the policy and /suppression-compte tell a client the truth', ()
     );
   });
 
-  it('« Votre position »: never sent to us, but CARTO sees the area shown (P7)', () => {
-    const text = policyItem('Votre position');
-    expect(text).toContain(
-      'Les coordonnées d’un client ne nous sont jamais transmises, et nous n’en conservons aucune. Pour dessiner la carte autour de vous, votre appareil demande à CARTO les images de ce quartier : CARTO voit donc la zone affichée, avec votre adresse IP.',
+  it('« Votre position »: never sent to us, the commune found is logged, CARTO sees the area shown (P7, decision 300)', () => {
+    expect(policyItem('Votre position')).toBe(
+      'Votre position — si vous l’autorisez, l’application et le site l’utilisent pour centrer la carte et vous proposer les salons proches. Les coordonnées d’un client ne nous sont jamais transmises, et nous n’en conservons aucune. Dans l’application, « Près de moi » cherche sur votre téléphone la commune la plus proche. Comme une commune que vous choisissez dans la liste, son nom figure ensuite dans l’adresse de vos recherches, sans rien qui désigne votre compte, et reste 30 jours dans les journaux de requêtes décrits plus haut. Pour dessiner la carte autour de vous, votre appareil demande à CARTO les images de ce quartier : CARTO voit donc la zone affichée, avec votre adresse IP. Vous pouvez refuser, ou la retirer à tout moment dans les réglages de votre téléphone — la recherche par commune continue de fonctionner. Un professionnel qui place le point de son salon nous transmet, lui, cette position : elle est publique, puisqu’elle sert à vous y conduire.',
     );
-    expect(text).not.toMatch(/ne quitte jamais votre appareil/);
+    // « décrits plus haut »: the request logs, and their 30 days, come before it.
+    const { container } = render(<ConfidentialitePage />);
+    const page = norm(container.textContent);
+    expect(page.indexOf('Journaux de requêtes.')).toBeGreaterThan(-1);
+    expect(page.indexOf('Votre position —')).toBeGreaterThan(page.indexOf('Journaux de requêtes.'));
+    expect(policyItem('Journaux de requêtes.')).toContain('supprimés automatiquement au bout de 30 jours');
+  });
+
+  it('what the client app does with a position, as that paragraph says it (decision 300)', () => {
+    // The button's words, and the commune chosen on the phone.
+    const sheet = dartCode('mobile/lib/widgets/common/commune_picker_sheet.dart');
+    expect(sheet).toContain("title: const Text('Près de moi')");
+    expect(sheet).toMatch(/case Located\(:final position\):\s+final nearest = context\.read<LocalityProvider>\(\)\.nearestArea\(/);
+    // The whole address of a search: a commune, and no coordinate.
+    const search = dartCode('mobile/lib/services/api/api_provider_service.dart').match(
+      /searchProviders\(ProviderQuery query\) async \{([\s\S]*?)\n {2}\}/,
+    )?.[1];
+    expect(search, 'searchProviders').toBeTruthy();
+    expect([...search!.matchAll(/'(\w+)': /g)].map((m) => m[1])).toEqual([
+      'category',
+      'q',
+      'commune',
+      'sort',
+      'availableToday',
+      'page',
+      'pageSize',
+    ]);
+    // « sans rien qui désigne votre compte »: no header, on the client that has no session.
+    expect(search).toContain('res = await _client.get(uri);');
+    expect(dartCode('mobile/lib/core/di/dependency_injection.dart')).toContain(
+      'ApiProviderService(client: AppHttpTransport.client)',
+    );
   });
 
   it('/suppression-compte « Ce qui est supprimé »: Apple, the profile photos, three file erasures (D1)', () => {
