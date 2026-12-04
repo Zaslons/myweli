@@ -525,7 +525,7 @@ Each has its own roadmap entry, a records follow-up, and the owner's merge. Neit
    - decision 297: the salon sees the phone the client gave, on that client's bookings, marked not
      verified (backend, MyWeli Pro, the policy's sentence);
    - decision 301: a client review account with a fixed code, through Pro's demo seam (backend, a
-     deploy).
+     deploy). *Its spec, with the texts for both stores: [client-review-account.md](client-review-account.md).*
 
    And the policy's coarse-location sentence (decision 300), in a web text PR with the legal date.
 3. PR 1, then PR 2, each reviewed and merged on the owner's word.

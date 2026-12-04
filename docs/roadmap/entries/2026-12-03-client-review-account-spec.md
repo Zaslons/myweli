@@ -1,0 +1,13 @@
+- 🟡 **L’app cliente, le compte de revue des stores : la spec, avant tout code (documentation · 2026-12-03 — BACKLOG B0.10, décision 301).** Branche `docs/client-review-account`, depuis `main` `abeeecae`, sur le « Yes, write the spec » du propriétaire. Spec : [client-review-account.md](../../design/client-review-account.md).
+  - **Le problème :** Apple et Google testent une app en s’y connectant. L’app cliente connecte avec Google, Apple ou un code envoyé par e-mail, et rien de tout cela ne peut être donné à un testeur. Google demande des identifiants qui marchent toujours, sans code à usage unique.
+  - **Ce que la spec propose :**
+    - une adresse réservée, `revue.client@myweli.test`, et un code qui ne change pas, gardé dans Secret Manager ;
+    - derrière, un compte client ordinaire, moins deux pouvoirs : changer d’adresse e-mail, et publier un avis ;
+    - il peut être supprimé pour de vrai, ce qu’Apple veut pouvoir tester, et la connexion suivante le recrée ;
+    - les salons le voient sous le nom « Test MyWeli », avec un numéro réservé à la fiction, qui ne sonne chez personne ;
+    - un rendez-vous qu’il oublie d’annuler l’est 3 heures après, en journée, et le salon est prévenu.
+  - **Rien à préparer ni à remettre en état,** au contraire du compte de revue de MyWeli Pro, qui a un salon, une copie et une remise à zéro chaque semaine.
+  - **Relue par un regard indépendant** chargé de la réfuter dans le code : deux bloquants et sept points à corriger. L’annulation de nuit manquait le cas le plus probable, un rendez-vous pris l’après-midi pour le lendemain matin ; et supprimer le compte lui rendait ses dix réservations de l’heure. La spec a été redessinée.
+  - **Trouvé en la lisant, hors de cette spec :** une personne bannie garde son dernier jeton jusqu’à 15 minutes, et peut supprimer son compte puis se réinscrire.
+  - **Les six réponses du propriétaire, le 2026-12-03 : « Approve as recommended »** (décisions 322 à 327) : le compte se supprime pour de vrai ; les salons voient « Test MyWeli » et un numéro de fiction ; un rendez-vous oublié est annulé 3 heures après, entre 7 h et 21 h ; il réserve dans tout salon public ; il ne publie pas d’avis ; son code est à lui. Rien n’est construit.
+  - **Les notes des deux fusions du jour** (#965 et #964) sont dans la même PR.

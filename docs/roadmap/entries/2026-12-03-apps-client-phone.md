@@ -1,4 +1,4 @@
-- 🟡 **MyWeli Pro et MyWeli : le numéro du client sur son rendez-vous, et sur « Confirmer » (2026-12-03 — BACKLOG B0.10, décisions 297 et 317 à 321 ; FR-PAY-005).** Branche `feat/apps-client-phone`, depuis `main` `bca64078`, sur le « Merge, then the apps » du propriétaire. Spec : [client-phone-for-salon.md](../../design/client-phone-for-salon.md) §17. La fusion redéploie myweli.com ; les apps le reçoivent avec leurs prochaines versions.
+- 🟢 **MyWeli Pro et MyWeli : le numéro du client sur son rendez-vous, et sur « Confirmer » (2026-12-03 — BACKLOG B0.10, décisions 297 et 317 à 321 ; FR-PAY-005).** Branche `feat/apps-client-phone`, depuis `main` `bca64078`, sur le « Merge, then the apps » du propriétaire. Spec : [client-phone-for-salon.md](../../design/client-phone-for-salon.md) §17. La fusion redéploie myweli.com ; les apps le reçoivent avec leurs prochaines versions.
   - **MyWeli Pro, la page d’un rendez-vous :**
     - un bloc « Téléphone » avec « Appeler » et « WhatsApp », pour un client de l’app comme pour un client de passage, et la ligne « Donné par le client, non vérifié » quand rien ne l’a prouvé ;
     - la page lit le seul rendez-vous, plus toute la liste du salon. Ouverte depuis la liste ou « Ma journée », elle s’affiche tout de suite, et le numéro arrive ensuite ;
@@ -13,3 +13,4 @@
   - **Deux relectures indépendantes** avant la PR ont trouvé onze défauts, dont un plantage sur la capture d’un acompte. Tous corrigés (spec §17.5).
   - **Trouvé, pas corrigé ici :** sur cette page, un « Accepter » refusé par le serveur ne dit rien.
   - **Pas vu sur un vrai téléphone :** l’appel, WhatsApp, VoiceOver et TalkBack attendent les prochaines versions.
+  - **Fusionnée** (#965, `08841bcb`, 2026-12-03 20:36 UTC) sur le « Yes, merge both » du propriétaire : l’arbre fusionné est celui de la tête testée, aucune ligne d’attribution. myweli.com redéployé à 20:38 UTC, et le code en ligne relu : un rendez-vous refusé est « introuvable », la relecture de la liste n’y est plus.
