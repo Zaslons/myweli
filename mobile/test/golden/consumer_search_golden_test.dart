@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -240,6 +241,30 @@ void main() {
         expect(find.text('Activer'), findsOneWidget);
         expect(phone.count('requestPermission'), 0);
         await expectGolden(tester, 'consumer_map_location_ask${at.tag}');
+      });
+
+      // §16, decision 329: one button before iOS's question. The override is
+      // put back in a `finally`: the binding checks it before tearDowns run.
+      testWidgets('on an iPhone, the map asks with one button${at.tag}', (
+        tester,
+      ) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        try {
+          final phone = FakePhoneLocation();
+          await pump(
+            tester,
+            const MapScreen(),
+            size: at.size,
+            scale: at.scale,
+            phone: phone,
+          );
+          await settleMocks(tester, rounds: 3);
+          expect(find.text('Continuer'), findsOneWidget);
+          expect(find.text('Plus tard'), findsNothing);
+          await expectGolden(tester, 'consumer_map_location_ask_ios${at.tag}');
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
       });
 
       testWidgets('the map, location blocked${at.tag}', (tester) async {

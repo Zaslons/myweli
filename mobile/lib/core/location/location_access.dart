@@ -59,7 +59,8 @@ class LocationAccess {
   /// ([recent]).
   static const Duration recentAge = Duration(minutes: 15);
 
-  /// `SharedPreferences`: the map's ask banner was answered (§4).
+  /// `SharedPreferences`: the map's ask banner was answered, or on iPhone
+  /// shown (§4, §16.2).
   static const String explainedKey = 'location_explained';
 
   Future<LocationOutcome>? _running;
@@ -204,7 +205,8 @@ class LocationAccess {
     }
   }
 
-  /// Whether the map's ask banner was answered, or the flow ran (§4).
+  /// Whether the map's ask banner was answered (on iPhone: shown), or the flow
+  /// ran (§4, §16.2).
   Future<bool> explained() async {
     try {
       return (await SharedPreferences.getInstance()).getBool(explainedKey) ??
@@ -214,7 +216,8 @@ class LocationAccess {
     }
   }
 
-  /// « Plus tard », and the start of every [locate] that may ask.
+  /// « Plus tard », the ask shown on an iPhone, and the start of every [locate]
+  /// that may ask.
   Future<void> markExplained() async {
     try {
       await (await SharedPreferences.getInstance()).setBool(explainedKey, true);

@@ -43,7 +43,8 @@ class MapScreen extends StatefulWidget {
 }
 
 /// The location line over the map (consumer-location.md §2.1): the ask
-/// before any dialog, then what came of a tap.
+/// before any dialog, then what came of a tap. [refused] is Android's alone
+/// (§16.2).
 enum _LocationBanner {
   ask,
   refused,
@@ -241,6 +242,11 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         final explained = await access.explained();
         if (!mounted || explained) return;
         setState(() => _banner = _LocationBanner.ask);
+        // On iPhone the line has no way out (§16): it is shown once, or a
+        // person who does not want it would find it on every opening.
+        if (defaultTargetPlatform == TargetPlatform.iOS) {
+          unawaited(access.markExplained());
+        }
       case LocationStatus.blocked ||
           LocationStatus.off ||
           LocationStatus.unknown:
@@ -284,14 +290,20 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     if (fromBanner) _refocus();
   }
 
-  /// « Activer », « Autoriser », « Réessayer »: the camera moves to the
-  /// position, but not off a salon the person opened (§2.1).
+  /// « Activer » (« Continuer » on iPhone), « Autoriser », « Réessayer »: the
+  /// camera moves to the position, but not off a salon the person opened
+  /// (§2.1).
   void _readFromBanner() =>
       unawaited(_read(ask: true, recenter: _focused == null, fromBanner: true));
 
   _LocationBanner? _bannerFor(LocationOutcome outcome) => switch (outcome) {
     Located() => null,
-    LocationRefused() => _LocationBanner.refused,
+    // Refused, and the phone may ask again: Android's. On iOS it can only be
+    // « not decided », so the ask, never « Autoriser » (§16.2).
+    LocationRefused() =>
+      defaultTargetPlatform == TargetPlatform.iOS
+          ? _LocationBanner.ask
+          : _LocationBanner.refused,
     LocationBlocked() => _LocationBanner.blocked,
     LocationRestricted() => _LocationBanner.restricted,
     LocationOff() =>
@@ -347,16 +359,15 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   ///   changed is the likelier: the blocked line stays, and « Me localiser »
   ///   still asks (independent review, 2026-11-27);
   /// - from the app's page on iOS, « Demander la prochaine fois »: the
-  ///   dialog can show again, so « Autoriser ».
-  _LocationBanner _undecidedAfterSettings() {
-    if (_settingsPage == _SettingsPage.location) return _LocationBanner.ask;
-    return defaultTargetPlatform == TargetPlatform.android
-        ? _LocationBanner.blocked
-        : _LocationBanner.refused;
-  }
+  ///   dialog can show again, so the ask, with its one button (§16.2).
+  _LocationBanner _undecidedAfterSettings() =>
+      _settingsPage == _SettingsPage.app &&
+          defaultTargetPlatform == TargetPlatform.android
+      ? _LocationBanner.blocked
+      : _LocationBanner.ask;
 
-  /// « Plus tard » and « Fermer »: the banner goes, until the next tap. Only
-  /// « Plus tard » answers the ask for good (§4).
+  /// « Plus tard » (Android) and « Fermer »: the banner goes, until the next
+  /// tap. Only « Plus tard » answers the ask for good (§4).
   void _dismissBanner({bool later = false}) {
     if (later) unawaited(LocationAccess.instance.markExplained());
     setState(() => _banner = null);
@@ -707,13 +718,17 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         text:
             'Autorisez la localisation pour centrer la carte sur votre '
             'position.',
-        actions: [
-          _BannerAction(
-            'Plus tard',
-            idle ? () => _dismissBanner(later: true) : null,
-          ),
-          _BannerAction('Activer', idle ? _readFromBanner : null),
-        ],
+        // Apple wants one button before iOS's own question, one that opens
+        // it, and a word that is not iOS's « Autoriser » (§16.1).
+        actions: defaultTargetPlatform == TargetPlatform.iOS
+            ? [_BannerAction('Continuer', idle ? _readFromBanner : null)]
+            : [
+                _BannerAction(
+                  'Plus tard',
+                  idle ? () => _dismissBanner(later: true) : null,
+                ),
+                _BannerAction('Activer', idle ? _readFromBanner : null),
+              ],
         lastActionFocus: _bannerActionFocus,
       ),
       _LocationBanner.refused => _MapBanner(

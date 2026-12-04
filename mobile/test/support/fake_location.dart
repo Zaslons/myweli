@@ -26,6 +26,10 @@ class FakePhoneLocation {
   /// What `checkPermission` answers.
   int check = denied;
 
+  /// What the next `checkPermission` calls answer, in turn, before [check]:
+  /// a permission that changes between two reads.
+  final List<int> checks = [];
+
   /// What each `requestPermission` answers, in turn; the last repeats. Each
   /// answer becomes the next [check] as each platform reports it: on Android
   /// a refusal for good still checks as `denied` — `checkPermission` never
@@ -74,7 +78,7 @@ class FakePhoneLocation {
       case 'isLocationServiceEnabled':
         return service;
       case 'checkPermission':
-        return check;
+        return checks.isEmpty ? check : checks.removeAt(0);
       case 'requestPermission':
         final hold = holdRequest;
         final answer = hold != null
