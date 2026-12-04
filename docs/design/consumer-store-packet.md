@@ -529,7 +529,11 @@ Each has its own roadmap entry, a records follow-up, and the owner's merge. Neit
      deploy). *Its spec, with the texts for both stores: [client-review-account.md](client-review-account.md).
      In production since 2026-12-04.*
 
-   And the policy's coarse-location sentence (decision 300), in a web text PR with the legal date.
+   And the policy's coarse-location sentence (decision 300), in a web text PR with the legal date. *Written
+   2026-12-04, « Votre position »: « Dans l’application, « Près de moi » cherche sur votre téléphone la commune
+   la plus proche. Comme une commune que vous choisissez dans la liste, son nom figure ensuite dans l’adresse de
+   vos recherches, sans rien qui désigne votre compte, et reste 30 jours dans les journaux de requêtes décrits plus
+   haut. » Pinned whole in `web/tests/legal.test.tsx`, with what makes it true in the app's code.*
 3. PR 1, then PR 2, each reviewed and merged on the owner's word.
 4. **Later, Track C, on the owner's « yes » at each step:**
    - after decision 164's salons, the client IPA and AAB built from `main`;

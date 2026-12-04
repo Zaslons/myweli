@@ -1,0 +1,6 @@
+- 🟡 **La politique de confidentialité dit où reste la commune trouvée par « Près de moi » (site · 2026-12-04 — BACKLOG B0.10, B3, décision 300).** Branche `feat/policy-nearby-commune`, sur le « Merge, then B3 » du propriétaire. La fusion redéploie myweli.com. Spec : [consumer-store-packet.md](../../design/consumer-store-packet.md) §7 et §12 Q4.
+  - **Ce que la page ajoute, dans « Votre position » :** l’app cherche la commune la plus proche sur le téléphone ; son nom figure ensuite dans l’adresse des recherches, sans rien qui désigne le compte, et reste 30 jours dans les journaux de requêtes. Les coordonnées, elles, ne partent toujours pas.
+  - **Pourquoi maintenant :** les deux fiches des stores de l’app cliente déclareront une position approximative pour cette raison. La page doit le dire avant elles.
+  - **Vérifié :** le paragraphe est comparé en entier, et un essai lit dans le code de l’app ce qui le rend vrai (le bouton, la commune choisie sur le téléphone, une recherche sans coordonnées ni compte). Dix changements faits exprès, chacun attrapé.
+  - **La date légale** est celle de la fusion : 4 décembre 2026, à refaire si elle a lieu un autre jour.
+  - **Passée à 🟢 :** l’entrée de #971.

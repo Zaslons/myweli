@@ -223,6 +223,9 @@ A Pro has no profile photo (F1), hence « Un compte client »; « aucun salon ni
 >
 > Après : « Les coordonnées d’un client ne nous sont jamais transmises, et nous n’en conservons aucune. Pour dessiner la carte autour de vous, votre appareil demande à CARTO les images de ce quartier&nbsp;: CARTO voit donc la zone affichée, avec votre adresse IP. »
 
+*Since 2026-12-04 (decision 300), two more sentences between these: the commune « Près de moi » finds, in the logged
+address of the searches ([consumer-store-packet.md](consumer-store-packet.md) §7).*
+
 [mobile-store-submission.md](mobile-store-submission.md):100 quotes the old sentence; it gets the new
 one in the same PR (its « Precise location: No » stays: Apple counts as collected only data kept
 beyond serving the request, INFERRED from Apple's definition, which B3 re-reads).
