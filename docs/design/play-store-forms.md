@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | **Status** | **2026-11-20, le soir : la 794 remplace la 788 dans le test fermé** : promue dans la même piste, envoyée à l'examen et approuvée le même soir (§0.5). **2026-11-20, décision 152 : la description complète gagne un bloc « POUR VOTRE MÉTIER » (§1), pas encore tapé dans la console ; il y entre avant la production.** **2026-11-19 et 20, l'étape 8 : le test fermé est actif.** La piste « Tests fermés - Alpha » vise 178 pays et régions, ses testeurs sont le groupe de Testers Community, et la version 788 y est promue ; envoyée à l'examen, elle est publiée le 19 novembre, « Disponible pour certains testeurs » (§0.5). **2026-11-19, dans la console (l'étape 7 d'[android-play-release.md](android-play-release.md)) : la description, les instructions des relecteurs et la Sécurité des données enregistrées et relues ; le statut de professionnel déclaré pour le compte, puis pour MyWeli Pro et MyWeli ; l'e-mail public du développeur devient `support@myweli.com` ; rien n'est envoyé pour examen (§0.4).** **2026-11-19 : l'inscription revient dans l'app Android (B0.17, décisions 116 à 123)** — la description, les instructions des relecteurs, la sécurité des données et le test fermé ; ce qui a changé est au §0.3. **2026-11-11 : mis à jour après la sortie iOS (décisions 110 à 115)** — l'ordre de la sortie Android, du build à la production, est dans [android-play-release.md](android-play-release.md) ; ce qui a changé ici est au §0.2. **Ré-audité le 2026-10-28 (BACKLOG B0.10)** contre le binaire, la politique publiée, l'étiquette App Store relue ce jour-là et les règles Play en vigueur. **MyWeli Pro seule pour l'instant** (décision 51) ; la saisie se fait dans le volet navigateur, formulaire par formulaire, montré au propriétaire avant chaque enregistrement (décision 53) ; les images, que le volet ne peut pas joindre, importées dans Chrome. **Dans la console le 2026-10-28 : tout le « Contenu de l'application » et la fiche, images comprises, enregistrés et relus ; rien envoyé pour examen (§0.1).** Historique : rédigé 2026-08-28 ; corrigé 2026-09-24 (libellés de connexion, adresse et numéro Mobile Money) ; 2026-10-05 (plus de choix d'offre dans l'app Pro Android) ; 2026-10-13 (texte d'accès amendé, verrou de suppression du compte démo) ; **2026-11-14 (B0.19) : l'URL de suppression devient `https://myweli.com/pro/suppression-compte`, en ligne et lue ce jour-là (§4) ; rien n'est encore saisi dans la console, c'est l'étape 7 d'android-play-release.** |
-| **Portée** | **MyWeli Pro** (`com.myweli.pro`) maintenant. MyWeli (`com.myweli.app`) au §8, à ré-auditer avant sa soumission. |
+| **Portée** | **MyWeli Pro** (`com.myweli.pro`) maintenant. MyWeli, l'app cliente (`com.myweli.app`), au §8, réécrit le 2026-12-04 : prêt, rien n'est saisi. |
 | **Source de vérité** | La politique de confidentialité publiée (`/politique-confidentialite`) et le binaire — un formulaire qui les contredit est un rejet ET une exposition légale (LAUNCH.md §6.3) |
 | **Règle** | Chaque réponse ci-dessous est dérivée du code, du binaire ou de la politique, jamais inventée. En cas de doute en saisissant : STOP, on vérifie. |
-| **Garde-fous** | `mobile/test/infra/play_store_forms_test.dart` (longueurs du §1 contre les limites de Play ; le texte de connexion du §2 sous les 500 caractères que compte la console, et ses libellés contre l'écran de connexion Pro) · `mobile/test/infra/app_review_notes_test.dart` (la phrase du compte démo, le verrou de suppression) · le même test, §1 : la seule phrase qui diffère de l'App Store (décision 121), et le bloc « POUR VOTRE MÉTIER » qui nomme chaque catégorie de `salon_categories.dart` (décision 152) ; §2 : la consigne « do not create a salon » ; §6 : les libellés cités aux testeurs (écran de connexion Pro, carte d'invitation, écrans d'inscription Android), dans les deux guides, et la version d'Android, les jours d'invitation et d'essai, les places, lus dans le code · `web/tests/pro-account-deletion-page.test.tsx` et `web/tests/e2e/pro-account-deletion.spec.ts` (la page de l'URL de suppression du §4) |
+| **Garde-fous** | `mobile/test/infra/play_store_forms_test.dart` (le §8 a son groupe : la description de l'App Store mot pour mot, les limites, les libellés, et les deux étiquettes ligne à ligne ; pour Pro : longueurs du §1 contre les limites de Play ; le texte de connexion du §2 sous les 500 caractères que compte la console, et ses libellés contre l'écran de connexion Pro) · `mobile/test/infra/app_review_notes_test.dart` (la phrase du compte démo, le verrou de suppression) · le même test, §1 : la seule phrase qui diffère de l'App Store (décision 121), et le bloc « POUR VOTRE MÉTIER » qui nomme chaque catégorie de `salon_categories.dart` (décision 152) ; §2 : la consigne « do not create a salon » ; §6 : les libellés cités aux testeurs (écran de connexion Pro, carte d'invitation, écrans d'inscription Android), dans les deux guides, et la version d'Android, les jours d'invitation et d'essai, les places, lus dans le code · `web/tests/pro-account-deletion-page.test.tsx` et `web/tests/e2e/pro-account-deletion.spec.ts` (la page de l'URL de suppression du §4) |
 
 Ordre conseillé dans la console : **Fiche du Play Store → Contenu de
 l'application (§2 à §5) → Test fermé (§6)**.
@@ -969,52 +969,152 @@ Feedback or a bug? Write to support@myweli.com (English is fine), or leave priva
 
 ---
 
-## 8 · MyWeli (client) — plus tard, à ré-auditer avant la soumission
+## 8 · MyWeli (l'app cliente) — réécrit le 2026-12-04, rien n'est saisi
 
-**Pas maintenant** (décision 51) : la production n'a aucun salon public. Les
-textes ci-dessous sont ceux du 2026-08-28. **Avant de les saisir, refaire
-l'audit de ce document**, sur le binaire et sur Play à ce moment-là. Points déjà
-connus :
+`com.myweli.app`. Écrit d'après la spec [consumer-store-packet.md](consumer-store-packet.md) (§5, approuvée le
+2026-12-01, décisions 297 à 305) ; remplace les textes du 2026-08-28, faux sur quatre points. Le pendant App
+Store : [app-store-forms-client.md](app-store-forms-client.md). **Les sections 1 à 7 sont celles de MyWeli Pro :** ne rien
+en recopier ici.
 
-- **La description** dit « Vous êtes un salon ? Téléchargez MyWeli Pro… ».
-  Depuis B0.11, l'app Pro ne crée plus de compte. À dire : « inscrivez-vous sur
-  myweli.com, puis gérez… avec MyWeli Pro ».
-- **Les instructions de connexion** doivent être en anglais. Elles doivent
-  aussi citer l'étape obligatoire « Votre numéro de téléphone » : tout numéro
-  valide, de n'importe quel pays ; 10 chiffres après +225 ; aucun SMS envoyé,
-  `MESSAGING_PROVIDER=disabled`.
-- **La localisation précise : aucune déclaration pour le client.** Depuis A6
-  (2026-11-27, [consumer-location.md](consumer-location.md), décision 272),
-  l'app client ne déclare que la position approximative
-  (`ACCESS_COARSE_LOCATION`). C'est lu dans l'APK client à chaque PR par
-  `tool/verify_android_location.sh`. Une AAB client construite avant A6
-  demanderait la déclaration : à relire sur le binaire soumis.
-- **La Sécurité des données** suit les mêmes corrections que le §4 :
-  - les plantages ont la finalité « Analyses » ;
-  - « ID utilisateur » est à ajouter ;
-  - la photo de profil, l'avatar du client, entre dans « Photos » ;
-  - la recherche de salons (`?q=`) est gardée 30 jours dans les mêmes journaux
-    de requêtes.
+**Avant de saisir quoi que ce soit :**
 
-### 8.1 Fiche (texte du 2026-08-28)
+1. des salons publics (décision 164) et le feu vert du propriétaire ;
+2. la politique de confidentialité en ligne avec la phrase sur la commune trouvée par « Près de moi » (décision 300) ;
+3. l'AAB client signé, lu avec le §8.7 : si sa lecture contredit une réponse, c'est la réponse qui change.
 
-- **Nom** : `MyWeli — Beauté & rendez-vous`
+### 8.1 Fiche du Play Store
+
+- **Nom de l'app** : `MyWeli — Beauté & rendez-vous` (29 caractères sur 30)
 - **Description courte** :
-  `Réservez coiffure, tresses, onglerie et spa près de chez vous, 24h/24.`
-- **Description complète** : celle du 2026-08-28 (historique git de ce
-  fichier), à reprendre en texte brut avec la correction ci-dessus.
-- **Catégorie** : Beauté.
+  `Coiffure, barbier, onglerie, spa, massage : réservez votre salon à Abidjan.` (75 caractères sur 80)
+- **Catégorie** : Appli → **Beauté**.
+- **Adresse e-mail** : `support@myweli.com`. **Site Web** : `https://myweli.com/support`. **Téléphone** : aucun.
+- **Icône, bannière, captures** : le lot B4, pas encore fait.
 
-### 8.2 Sécurité des données (table du 2026-08-28, à corriger comme dit plus haut)
+**Description complète de MyWeli** (coller telle quelle ; celle de l'App Store, mot pour mot, décision 113) :
 
-| Type Play | Collecté ? | Facultatif ? | Finalité |
+```text
+Trouvez un salon de beauté à Abidjan — coiffure, barbier, onglerie, spa, massage — et demandez votre rendez-vous en quelques secondes, sans appel.
+
+RÉSERVEZ QUAND VOUS VOULEZ
+Les créneaux affichés sont ceux du salon, en temps réel. Choisissez vos prestations, la personne qui s’occupera de vous si vous le souhaitez, et votre horaire. Le salon confirme votre demande, et vous en êtes prévenu.
+
+COMPAREZ AVANT DE CHOISIR
+Photos, réalisations avant/après, avis de clients venus au salon, équipe, tarifs en FCFA et position sur la carte : chaque salon se présente.
+
+SUIVEZ VOS RENDEZ-VOUS
+Vos réservations, leurs rappels et l’historique de vos visites, au même endroit. Reportez ou annulez selon les règles du salon.
+
+PAYEZ COMME D’HABITUDE
+Si le salon demande un acompte, vous le réglez directement au salon par Mobile Money, puis vous joignez la preuve dans l’app. MyWeli ne détient jamais votre argent.
+
+SANS PUBLICITÉ
+Aucune publicité, aucun profilage.
+```
+
+(953 caractères.)
+
+### 8.2 Informations de connexion
+
+Choisir « **Tout ou partie des fonctionnalités sont restreintes** ».
+
+- **Nom** de l'ensemble (60 caractères au plus) : `Client review account`
+- **Nom d'utilisateur** : `revue.client@myweli.test`
+- **Mot de passe** : le code à 6 chiffres `DEMO_CLIENT_CODE`, **jamais dans ce dépôt ni dans un chat**. Le propriétaire le
+  lit et le tape lui-même ([app-store-forms-client.md](app-store-forms-client.md) §6 dit où). C'est le même que pour Apple.
+
+**Instructions de connexion de MyWeli** (coller telles quelles, en anglais, dans « Toute autre information requise pour
+accéder à votre appli » ; 408 caractères sur 500) :
+
+```text
+Browsing needs no account. To sign in: person icon at the top right of « Accueil » > « Se connecter ». Enter the user name under « Votre e-mail », tap « Continuer avec e-mail », enter the password in « Code à 6 chiffres », tap « Se connecter ». The code is fixed and reusable; no e-mail is sent. A booking stays « en attente de confirmation du salon » until the salon accepts it. Please cancel it afterwards.
+```
+
+Google demande un accès qui marche toujours, de partout, réutilisable et sans code à usage unique. C'est ce que fait ce
+compte ([client-review-account.md](client-review-account.md)). Un rendez-vous que le relecteur oublie est annulé tout
+seul 3 heures après.
+
+### 8.3 Classification du contenu (questionnaire IARC)
+
+Catégorie **« Utilitaire, productivité, communication ou autre »**, comme Pro :
+
+| Question | Réponse |
+|---|---|
+| Violence, contenu sexuel, langage grossier, substances, jeux d'argent | **Non** partout |
+| L'app permet-elle aux utilisateurs d'interagir ou d'échanger du contenu ? | **Oui.** Des avis publics, avec texte et photos, après un rendez-vous terminé. Aucune messagerie |
+| Partage-t-elle la position actuelle de l'utilisateur avec d'autres ? | **Non.** La position ne quitte pas le téléphone |
+| Achats numériques dans l'app ? | **Non.** L'acompte va du client au salon, hors de l'app |
+| Contenu généré par les utilisateurs : modération | « Signaler » sur chaque avis ; notre équipe lit les signalements et masque les avis contraires aux règles |
+
+Résultat attendu : **Tout public / PEGI 3**, avec la mention « Interaction entre utilisateurs » (INFÉRÉ, comme Pro).
+
+### 8.4 Sécurité des données
+
+**Les questions générales :**
+
+- **Collecte ou partage de données requises** : **Oui**.
+- **Toutes les données sont-elles chiffrées en transit ?** **Oui**.
+- **Les utilisateurs peuvent-ils demander la suppression de leurs données ?** **Oui** : `https://myweli.com/suppression-compte`,
+  et dans l'app, Profil → « Supprimer mon compte ».
+- **La création de compte** : « Nom d'utilisateur et autre authentification » et « OAuth ». Sur Android, l'app propose Google
+  et un code reçu par e-mail.
+- **« Partagées » au sens de Play** : **Non, pour toutes les données.** Google Cloud, Firebase, Sentry, Resend, Cloudflare et
+  CARTO traitent pour notre compte. Le salon où l'on réserve reçoit le rendez-vous à la demande du client, ce que Play ne
+  compte pas comme un partage.
+- **Aucune donnée n'a la finalité** « Publicité ou marketing », « Personnalisation » ni « Communications du développeur ».
+
+**Les données collectées.** Aucune n'est partagée, aucune n'est traitée de façon éphémère seulement.
+
+| Catégorie → type Play | Obligatoire ? | Finalités | Ce que c'est, dans l'app cliente |
 |---|---|---|---|
-| Nom | Oui | Non (compte) | Gestion du compte |
-| E-mail | Oui | Non | Gestion du compte |
-| N° de téléphone | Oui | Non (contact réservation) | Fonctionnement |
-| Position (approximative ET précise) | **Non collectée** — uniquement sur l'appareil | — | — |
-| Photos | Oui — photos d'avis, preuve d'acompte | Oui | Fonctionnement |
-| Contenu généré par l'utilisateur | Oui — avis, notes de réservation | Oui | Fonctionnement |
-| Journaux de plantage, Diagnostics | Oui (Sentry) | Non | **Analyses** |
-| Appareil ou autres ID | Oui — FCM | Oui | Fonctionnement |
-| Infos financières | **Non** — la preuve d'acompte est une image (Photos) | — | — |
+| Informations personnelles → **Nom** | Obligatoire | Fonctionnalités de l'appli · Gestion du compte | le nom du compte, public sur un avis, lu par le salon où l'on réserve |
+| Informations personnelles → **Adresse e-mail** | Obligatoire | Fonctionnalités de l'appli · Gestion du compte | l'adresse de connexion |
+| Informations personnelles → **ID utilisateur** | Obligatoire | Fonctionnalités de l'appli · Gestion du compte | l'identifiant du compte, celui de Google |
+| Informations personnelles → **Numéro de téléphone** | Obligatoire | Fonctionnalités de l'appli · Gestion du compte | demandé après toute connexion ; le salon où l'on réserve le lit sur ce rendez-vous (décision 297) |
+| Informations financières → **Historique des achats** | Obligatoire | Fonctionnalités de l'appli | chaque réservation : salon, prestations, prix, acompte |
+| Informations financières → **Autres infos financières** | Facultatif | Fonctionnalités de l'appli | le contenu de la preuve d'acompte : un transfert Mobile Money |
+| Position → **Position approximative** | Facultatif | Fonctionnalités de l'appli | décision 300 : la commune trouvée par « Près de moi » reste 30 jours dans les journaux de requêtes ; CARTO voit la zone de la carte |
+| Photos et vidéos → **Photos** | Facultatif | Fonctionnalités de l'appli | photo de profil, photos d'avis, preuve d'acompte |
+| Activité dans les applis → **Historique des recherches via une appli** | Facultatif | Fonctionnalités de l'appli | le texte cherché, 30 jours dans les journaux de requêtes, sans le compte |
+| Activité dans les applis → **Autre contenu généré par l'utilisateur** | Facultatif | Fonctionnalités de l'appli | le texte et la note d'un avis, les notes d'une réservation, le motif d'un signalement |
+| Infos et performances des applis → **Journaux de plantage** | Obligatoire | **Analyses** | Sentry, sans utilisateur, fil d'Ariane, requête ni extras |
+| Infos et performances des applis → **Diagnostics** | Obligatoire | **Analyses** | les blocages de l'app que Sentry envoie quand il en survient |
+| Appareil ou autres ID → **Appareil ou autres ID** | Obligatoire | Fonctionnalités de l'appli | le jeton de notification (FCM) ; l'identifiant d'installation de Firebase, créé au lancement |
+
+**Non collectées :** position exacte, adresse, infos de paiement, contacts, messages, fichiers audio, fichiers et documents,
+agenda (l'app y écrit, rien n'en sort), santé, navigation Web, applis installées, identifiant publicitaire.
+
+**Avant de valider :** relire l'aperçu de Play à côté de la politique et de l'étiquette App Store
+([app-store-forms-client.md](app-store-forms-client.md) §5). Chaque ligne de l'une est dans l'autre, et un essai le vérifie.
+Apple range les plantages sous « App Functionality », Google sous « Analyses » : chacun sa définition, comme pour Pro.
+
+### 8.5 Les autres déclarations du « Contenu de l'application »
+
+| Déclaration | Réponse | Pourquoi |
+|---|---|---|
+| Politique de confidentialité | `https://myweli.com/politique-confidentialite` | aussi liée dans l'app (Profil → « À propos ») |
+| Annonces | **Non** | aucun SDK publicitaire |
+| Identifiant publicitaire | **Non** | aucun `AD_ID` dans le manifeste fusionné ; relu sur l'AAB (§8.7) |
+| Public cible et contenu | **18 ans et plus** ; pas destinée aux enfants | décision 304 |
+| Actualités · Applications gouvernementales · COVID-19 | **Non** | — |
+| Fonctionnalités financières | **Aucune** de la liste | aucun paiement traité |
+| Applications de santé | **Aucune** fonctionnalité de santé | la beauté n'est pas la santé au sens de Play |
+| **Localisation précise** (due le 2027-01-27) | **aucune déclaration** | l'app cliente n'a que `ACCESS_COARSE_LOCATION` (décision 272), lu dans l'APK à chaque PR par `tool/verify_android_location.sh` |
+| **Statut de professionnel** | **déclaré** le 2026-11-19 pour les deux apps (décision 150) | il attend dans la vue d'ensemble de la publication de l'app |
+
+### 8.6 Le test fermé
+
+Il est probablement dû pour cette app aussi : **12 testeurs pendant 14 jours**, sur un compte personnel (§6 ; l'aide de Google parle
+d'un test « pour leur appli », INFÉRÉ). Quand le commencer est la décision 161, qui attend le propriétaire.
+
+### 8.7 Lire l'AAB avant l'envoi
+
+Les lectures de Pro ([android-play-release.md](android-play-release.md)), avec ces valeurs :
+
+| Lecture | Attendu |
+|---|---|
+| Le paquet | `com.myweli.app` |
+| Les permissions | `ACCESS_COARSE_LOCATION` seule pour la position, jamais `ACCESS_FINE_LOCATION` ; pas d'`AD_ID` |
+| `USE_BIOMETRIC` / `USE_FINGERPRINT` | présentes aujourd'hui, apportées par une bibliothèque et inutiles : retirées ou expliquées (défaut F5 de la spec) |
+| Le reste | la ligne TLS, la marque R8, `proguard.map`, les pages de 16 Ko, `libapp.so` sans ses symboles, comme Pro |
+| Sentry | symboles et table R8 envoyés |

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Module** | Store release, MyWeli (client) `com.myweli.app`. Docs: a new `app-store-forms-client.md`, [play-store-forms.md](play-store-forms.md) §8 rewritten. Code: the client iOS target drops iPad (decision 162). Tests: guards like Pro's |
-| **Status** | **Merged 2026-12-01 (#946, `38269fe9`). Approved 2026-12-01: the owner answered §12's nine questions « Approve as recommended », decisions 297–305.** Written the same day on the owner's « Start B3 », with « Spec, then two PRs », « iPhone only » (decision 162) and « 0.0.x, rename the record » (decision 163). Read once by an independent reviewer told to refute it: 2 blockers, 13 should-fix and about 20 nits, all taken in or answered (§14). Nothing built. **Decision 297 (the phone step) and 301 (a client review account) each needed their own spec first;** both are live (2026-12-03 and 2026-12-04). **PR 1, the App Store packet, is built (2026-12-04, §15):** [app-store-forms-client.md](app-store-forms-client.md). PR 2, Play's, is next |
+| **Status** | **Merged 2026-12-01 (#946, `38269fe9`). Approved 2026-12-01: the owner answered §12's nine questions « Approve as recommended », decisions 297–305.** Written the same day on the owner's « Start B3 », with « Spec, then two PRs », « iPhone only » (decision 162) and « 0.0.x, rename the record » (decision 163). Read once by an independent reviewer told to refute it: 2 blockers, 13 should-fix and about 20 nits, all taken in or answered (§14). Nothing built. **Decision 297 (the phone step) and 301 (a client review account) each needed their own spec first;** both are live (2026-12-03 and 2026-12-04). **PR 1, the App Store packet, is built (2026-12-04, §15):** [app-store-forms-client.md](app-store-forms-client.md). **PR 2, Play's, is built the same day (§16)** |
 | **Owner** | the project owner: the answers (§12), each merge, and every console entry (later, Track C) |
 | **Last updated** | 2026-12-04 |
 | **PRD ref / phase** | Store release of the V1 client app · V1 |
@@ -481,7 +481,8 @@ and nothing leaves), health, web history.
 no one-time code. The e-mail code is a one-time code. Whether Play's reviewers use their own Google
 account is UNVERIFIED. So this field depends on §12 Q5.
 
-**Draft, with a review account:**
+**Draft, replaced on 2026-12-04 by [play-store-forms.md](play-store-forms.md) §8.2,** which uses
+client-review-account §9.3's text:
 
 ```
 Browsing needs no account. To book: tap « Se connecter », enter [review address] under e-mail, then the code [fixed code]. Next, at « Votre numéro de téléphone », enter any valid number (+225 then 10 digits; tap the flag for another country). No SMS is sent. A booking stays « en attente de confirmation du salon » until the salon accepts it.
@@ -727,8 +728,8 @@ these do. The phone step, the largest, is §3.5 and §12 Q1.
       before the label is entered (not yet).
 - [ ] PR 1: the packet, iPhone only, §9.1's guards each watched red; analyze 0; reviewed; merged.
 - [ ] PR 2: §8 rewritten, §9.2's guards watched red; reviewed; merged.
-- [ ] mobile-store-submission §4 (done in PR 1) and the audit's B3 row, gap 4's packet half and gap 5's
-      label half (their App Store halves done in PR 1) updated.
+- [x] mobile-store-submission §4 (PR 1) and the audit's B3 row, gap 4's packet half and gap 5's label half
+      (PR 1, then PR 2) updated.
 - [ ] Feature branches and PRs; CI green; no attribution line.
 
 ## 14. Independent review (2026-12-01)
@@ -798,3 +799,21 @@ On the owner's « Merge, then B3 ». Branch `feat/app-store-packet-client`.
 | « It stays on the phone » (location) | « The coordinates never leave the phone »: the map's area does, with the tiles |
 | the IPA scan's shape | a script, run on two real unsigned builds: it accepts the client's, and refuses Pro's, a truncated file, and a sixth page of the site |
 | `app_store_forms_client_test` lists | two more checks: the script's words against the code, and no six-digit number anywhere in the packet (the review account's code) |
+
+## 16. As built — PR 2, the Play packet (2026-12-04)
+
+Branch `feat/play-packet-client`, on top of PR 1: its description and its label are read from PR 1's packet.
+
+- **[play-store-forms.md](play-store-forms.md) §8 is rewritten** from §5, with the French names the console uses (read there for Pro),
+  and the AAB's reads (§7.2). The 2026-08-28 texts are gone.
+- **The guards (§9.2):** nine tests in `play_store_forms_test.dart`. The description is the App Store's, word for word; the limits
+  and the counts; the labels quoted to Google, in the file that shows them; the account, and no code; the two labels row by row,
+  both ways; what is required and why.
+
+**Where the build differs from this spec:**
+
+| This spec | Built |
+|---|---|
+| Crash logs · Diagnostics: « Analytics · App functionality » | « Analyses » alone, as Pro's form in the console says since 2026-10-28. Google's own definition of Analytics names crashes |
+| the sign-in text of §5.3 | client-review-account §9.3's: the review account already has a number, so no step asks for one |
+| « support page (as Pro) » | the support page, but Pro's field has the home page. The client's keeps the approved one |
