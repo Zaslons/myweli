@@ -632,6 +632,8 @@ these do. The phone step, the largest, is §3.5 and §12 Q1.
 - **F1. « en cas de litige » is narrower than the code.** The policy says our team sees a deposit
   proof in a dispute (`web/app/politique-confidentialite/page.tsx:151-152`), but any admin token can
   read any proof (`be/deposit_service.dart:156-210`). Fix the access (a dispute only) or the sentence.
+  **The owner chose the access** (2026-12-04, « Yes, start them »): its spec is
+  [deposit-proof-admin-access.md](deposit-proof-admin-access.md).
 - **F2. The salon's client card and the phone (policy).** The policy says the card holds your phone,
   but it holds it only when verified (§3.5). Q1's answer changes this sentence either way.
   **Closed 2026-12-03** (#962, decision 320): the policy now says when a card holds a number.
