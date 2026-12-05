@@ -23,7 +23,7 @@
 # SDK out of the built binary (.github/scripts/verify-image-dart-sdk.sh). To
 # bump, change the tag, the digest and ci.yml together.
 # Design: docs/design/backend-dart-sdk-pin.md
-FROM dart:3.13.7@sha256:854f3c50b1cbd4a5a54c9fa67d4f5b6702ac49b4a26d21a80e7712a72528b215 AS build
+FROM dart:3.14.1@sha256:03af67a8d531455f8389a37a5cc58db468406d85e4cbb14d320aa4dabb030c70 AS build
 
 WORKDIR /app
 
