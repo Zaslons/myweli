@@ -35,7 +35,11 @@ class ReviewTile extends StatelessWidget {
             children: [
               InteractiveViewer(
                 child: Center(
-                  child: TimedCachedImage(imageUrl: url, fit: BoxFit.contain),
+                  child: TimedCachedImage(
+                    imageUrl: url,
+                    fit: BoxFit.contain,
+                    semanticLabel: 'Photo de l’avis',
+                  ),
                 ),
               ),
               Positioned(
@@ -176,17 +180,21 @@ class ReviewTile extends StatelessWidget {
                         const SizedBox(width: AppTheme.spacingS),
                     itemBuilder: (context, index) {
                       final url = review.photoUrls[index];
-                      return GestureDetector(
-                        onTap: () => _openPhoto(context, url),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(
-                            AppTheme.radiusMedium,
-                          ),
-                          child: TimedCachedImage(
-                            imageUrl: url,
-                            width: 64,
-                            height: 64,
-                            fit: BoxFit.cover,
+                      return Semantics(
+                        button: true,
+                        label: 'Agrandir la photo ${index + 1}',
+                        child: GestureDetector(
+                          onTap: () => _openPhoto(context, url),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(
+                              AppTheme.radiusMedium,
+                            ),
+                            child: TimedCachedImage(
+                              imageUrl: url,
+                              width: 64,
+                              height: 64,
+                              fit: BoxFit.cover,
+                            ),
                           ),
                         ),
                       );

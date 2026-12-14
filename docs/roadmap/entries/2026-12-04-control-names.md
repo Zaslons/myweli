@@ -1,0 +1,11 @@
+- 🟡 **Chaque bouton dit son nom au lecteur d’écran (apps cliente et Pro · 2026-12-04 — BACKLOG B0.10, décision 305, F8).** Branche `fix/profile-button-label`, sur le « Yes, start them » du propriétaire. Règle : [SYSTEM.md](../../design/SYSTEM.md) §13.4, registre ligne 102.
+  - **Pourquoi :** sur l’accueil de l’app cliente, le bouton du profil n’est qu’une icône. VoiceOver et TalkBack n’avaient rien à dire.
+  - **Quatre autres trouvés en cherchant les mêmes :**
+    - les photos d’un avis (app cliente) ;
+    - les sept interrupteurs des pauses et des horaires d’un collaborateur (Pro) : « activé », sans dire quel jour ;
+    - la capture de l’acompte sur un rendez-vous (Pro) ;
+    - le réglage de l’acompte (Pro) : pour un acompte de 30 %, il annonçait « 33% ».
+  - **Ce qui change :** chacun a son nom, et le réglage annonce le vrai pourcentage. Rien ne change à l’écran.
+  - **Pour la suite :** le contrôle est dans l’outil qui dessine les écrans des tests. Un nouvel écran est couvert dès qu’un test le dessine.
+  - **Reste ouvert :** deux images de la console d’administration, au registre.
+  - **Pas encore entendu sur un vrai téléphone :** ce sera avec les prochains builds des deux apps.
