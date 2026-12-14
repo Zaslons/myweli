@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Status** | **Draft, 2026-12-04.** Written on the owner's « Yes, start them », which chose to close the access and keep the policy's sentence. Waits for approval (§9). Nothing is built |
+| **Status** | **Approved 2026-12-14** on the owner's « Merge all, then build », with §9's answer as recommended (decision 331: a resolved dispute keeps its proof). **Built 2026-12-14** (branch `fix/deposit-proof-admin-access`, §11). **Not deployed:** production changes only on the owner's word |
 | **Owner** | the project owner: the answer, the merge and the deploy, each on their word |
-| **Last updated** | 2026-12-04 |
+| **Last updated** | 2026-12-14 |
 | **PRD ref / phase** | FR-WEB-AD-003 (disputes) · V1 |
 | **ROADMAP entry** | [2026-12-04-deposit-proof-spec.md](../roadmap/entries/2026-12-04-deposit-proof-spec.md) |
 | **Related** | [consumer-store-packet.md](consumer-store-packet.md) §10 F1 · decision 305 · [consumer-deposit.md](consumer-deposit.md) §6 · [admin-console.md](admin-console.md) §12 · threats T16 and T17 of [BACKEND.md](../BACKEND.md) §7 |
@@ -66,9 +66,12 @@ the dispute only (`GET /admin/disputes/{id}`) ». The codes are already right.
 - **T17:** « admins are authorized on `DepositService.screenshotUrl` » is replaced by the dispute.
 - **What this does not stop:** an admin can open a dispute on any booking, with any reason, and then see
   its proof. That is decided (admin-console.md §12.1, item 3) and recorded each time, which is the point:
-  no proof is read without a name and a reason in the log.
+  no proof is read without a dispute, and every dispute's opening is in the log with its admin and reason.
 - **No line is added to the audit log when the page is opened.** `dispute.open` is already there before
-  any proof can be.
+  any proof can be. **So the log does not say who looked** (the independent review, 2026-12-14): it names
+  the admin who opened the dispute, and any other admin can open the same page with no new line.
+  `DisputeService.detail` keeps its `adminId` parameter unused. Recording each view would be a separate
+  change, not made here.
 
 ## 7. Tests (each watched red before the fix)
 
@@ -96,9 +99,61 @@ the dispute only (`GET /admin/disputes/{id}`) ». The codes are already right.
 1. **Once a dispute is resolved, can our team still open its proof?** *Recommended: yes,* as today (§4).
    The other answer, hiding it, is as short to build; a client who comes back would then need a new
    dispute before we can look again.
+   **Answered 2026-12-14 (decision 331): yes**, by « Merge all, then build ».
 
 ## 10. Definition of done
 
-- [ ] `dart format` clean, `dart analyze` at 0, the suite green, the new tests watched red first
-- [ ] the contract, T16, T17 and the two specs say the same thing as the code
+- [x] `dart format` clean, `dart analyze` at 0, the suite green, the new tests watched red first (§11)
+- [x] the contract, T16, T17 and the two specs say the same thing as the code
 - [ ] deployed on the owner's word, and read back (§8)
+
+## 11. As built (2026-12-14)
+
+- **`DepositService.screenshotUrl`** authorizes `role == 'provider'` (the salon's `journal.viewAll`) and
+  `role == 'user'` (the booking's client). Every other role is `forbidden`. That is a little stricter than
+  §3 says: an unknown role used to be compared with the client's id, and now it is refused outright.
+- **`DepositService.disputeProofUrl(appointmentId)`** and `screenshotUrl` end in one private function,
+  `_presignOwnProof`, which holds the own-file check unchanged.
+- **`DisputeService.detail`** calls `disputeProofUrl` once it has read the dispute. Its `adminId` is no
+  longer used there; the signature stays, because the route passes it.
+- **The contract** says it on both paths, and `web/lib/api/schema.ts` is regenerated (two comment lines).
+- **Tests:** `backend/test/deposit_proof_access_test.dart`, 11 tests. They check five things:
+  - the address with real tokens: the client and the salon get 200 and an admin 403, with and without an
+    open dispute;
+  - deny by default, with the client's own id under another role;
+  - a dispute's page, open, resolved, without a proof, and with someone else's file (the test without a
+    proof pins today's behaviour: it passed before the fix too);
+  - two source guards over `lib/`, `routes/` and `main.dart`:
+    - the name `disputeProofUrl` appears in code twice, its declaration and `DisputeService`; a
+      tear-off counts, a comment does not;
+    - the shared presign function has its declaration and two callers, and the server presigns a read
+      link in two places only, the deposit bucket once and the KYC bucket once, each bucket written at
+      the call;
+  - the comment stripper itself: it keeps strings, so a `//` inside `'https://…'` hides nothing.
+
+  `deposit_claim_test.dart` now says « its two parties and a dispute ».
+- **The independent review (2026-12-14)** found no way around the fix and no broken caller. It found two
+  holes in the first source guard, both closed in the same PR:
+  - the guard counted a name, so a new method calling the shared presign, plus a route using it, was a
+    second road with every test green;
+  - its regex comment stripper read the `//` of a URL as a comment, so a call written after a URL on the
+    same line was invisible.
+- **Watched red** on a copy of the commit: 13 mutations, each red.
+  - M1: the admin branch put back;
+  - M2: the old « else » that compared any role's id;
+  - M3: the dispute road without the own-file check;
+  - M4: the page asking the parties' address as admin, as before;
+  - M5: a second caller in the route;
+  - M6: a tear-off;
+  - M8: a resolved dispute hiding its proof;
+  - M9: the parties' road without the own-file check;
+  - M10: the review's bypass, a new method on the shared presign;
+  - M11: a presign of the deposit bucket in a route;
+  - M12: a call written after a URL on one line;
+  - M13: the KYC presign switched to the deposit bucket;
+  - M14: a tear-off in `main.dart`.
+
+  Two controls stayed green: M0, nothing changed, and M7, a comment naming the method. A first run of
+  M12–M14 failed to compile because the script restored M11's two edits in the wrong order. That counted
+  as no result, and they were run again.
+- **Not checked:** the refusal against production. It needs an admin's session (§8.3).

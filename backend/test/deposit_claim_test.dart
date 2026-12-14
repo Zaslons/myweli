@@ -29,10 +29,10 @@ import 'http/observed.dart';
 /// **The deposit proof, claimed.**
 ///
 /// `POST /appointments` accepted `depositScreenshotUrl` as an opaque string and
-/// wrote it to the column that `DepositService.screenshotUrl` later presigns —
-/// for the consumer, the salon AND admins — while that endpoint authorizes on
-/// the *appointment* and never on the key. So owning a booking was enough to
-/// have the server presign a key you do not own.
+/// wrote it to the column that `DepositService.screenshotUrl` later presigned —
+/// for the consumer, the salon AND, until F1, admins — while that endpoint
+/// authorized on the *appointment* and never on the key. So owning a booking
+/// was enough to have the server presign a key you do not own.
 ///
 /// The certain damage was the honest path: the app attaches the key it was just
 /// signed, which is a PENDING one, nothing promoted it, and production expires
@@ -234,7 +234,10 @@ void main() {
       });
     }
 
-    test('its own proof presigns for all three audiences', () async {
+    test('its own proof presigns for its two parties and a dispute', () async {
+      // It said « all three audiences » and counted an admin's token among
+      // them: the defect F1 closed. Our team reads a proof from a dispute's
+      // page only (docs/design/deposit-proof-admin-access.md).
       await seed('deposit/$uid/x.jpg');
       expect(
         (await deposits.screenshotUrl('a1', sub: uid, role: 'user')).ok,
@@ -248,9 +251,14 @@ void main() {
         )).ok,
         isTrue,
       );
+      expect((await deposits.disputeProofUrl('a1')).ok, isTrue);
       expect(
-        (await deposits.screenshotUrl('a1', sub: 'admin1', role: 'admin')).ok,
-        isTrue,
+        (await deposits.screenshotUrl(
+          'a1',
+          sub: 'admin1',
+          role: 'admin',
+        )).error,
+        'forbidden',
       );
     });
 
@@ -258,12 +266,11 @@ void main() {
       // The defence-in-depth half. Every authorization check above answers
       // "may you see this booking's proof"; none of them answers "is this the
       // booking's own proof". If any write path ever regresses, this is what
-      // stops the read from serving it — to the owner, the salon or an admin.
+      // stops the read from serving it — to the owner, the salon or a dispute.
       await seed('deposit/$other/x.jpg');
       for (final who in [
         (sub: uid, role: 'user'),
         (sub: salonAccountId, role: 'provider'),
-        (sub: 'admin1', role: 'admin'),
       ]) {
         final r = await deposits.screenshotUrl(
           'a1',
@@ -273,6 +280,9 @@ void main() {
         expect(r.ok, isFalse, reason: '${who.role} must not get a URL');
         expect(r.error, 'not_found');
       }
+      final viaDispute = await deposits.disputeProofUrl('a1');
+      expect(viaDispute.ok, isFalse, reason: 'a dispute must not get a URL');
+      expect(viaDispute.error, 'not_found');
     });
 
     test('a still-pending key presigns for nobody either', () async {

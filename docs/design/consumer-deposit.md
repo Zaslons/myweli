@@ -49,7 +49,7 @@ applies the SAME prefix check, size verification and promotion; before that it s
 string verbatim, which made the read endpoint presign keys the booking did not own and let
 production's daily `pending/` expiry delete every honestly-attached proof.** This endpoint
 enables pay-later/replace.)
-- **`GET /appointments/{id}/deposit-screenshot`** — authorized to the booking's **consumer** (`userId == sub`) **or** the booking's **salon** (provider account's `providerId == appointment.providerId`); returns `{ "url": "<short-lived signed GET URL>" }`. 404 if no screenshot.
+- **`GET /appointments/{id}/deposit-screenshot`** — authorized to the booking's **consumer** (`userId == sub`) **or** the booking's **salon** (since the access module: a member of the salon with `journal.viewAll`; at first, the provider account's `providerId == appointment.providerId`); returns `{ "url": "<short-lived signed GET URL>" }`. 404 if no screenshot. **Anyone else gets 403, an admin's token included (F1, 2026-12):** our team reads a proof from a dispute's page only (`GET /admin/disputes/{id}` → `DepositService.disputeProofUrl`), as the privacy policy says. Until then this address also answered any admin's token, for any booking ([deposit-proof-admin-access.md](deposit-proof-admin-access.md)).
 
 Errors: 400 `invalid_input` (foreign/missing key, wrong content-type), 401, 403, 404, 405. No new money endpoints (Myweli moves nothing).
 
@@ -92,7 +92,8 @@ None new. `appointments.deposit_screenshot_url` now holds a **private object key
 - **`UploadSigningService.sign`** learns `purpose=deposit`: prefix `deposit/{accountId}` where `accountId` is the consumer's `sub` (no provider lookup), `private: true`, image content-types. The `/uploads/sign` route gates role **per purpose** (`deposit` → `user`; `gallery`/`kyc` → `provider`).
 - **`DepositService`** (new; `AppointmentRepository` + `ProviderAuthRepository` + `StorageService`):
   - `submit(userId, appointmentId, key)` → `byId`; owner + `pending` + key-prefix (`deposit/{userId}/`) checks → `update(depositScreenshotUrl)`.
-  - `screenshotUrl(appointmentId, {sub, role})` → load + authorize (consumer owner **or** owning salon) → `presignGet(key)` → `{url}` (or `not_found`).
+  - `screenshotUrl(appointmentId, {sub, role})` → load + authorize (consumer owner **or** owning salon; any other role `forbidden`) → `presignGet(key)` → `{url}` (or `not_found`).
+  - `disputeProofUrl(appointmentId)` (F1) → the same last check and presign, for `DisputeService.detail` only (a source guard pins the one caller).
 - **`AppointmentRepository.update`** handles a `depositScreenshotUrl` change (in-memory + Postgres `SET deposit_screenshot_url`).
 - **Routes** (thin): `routes/appointments/[id]/deposit.dart` (POST) + `routes/appointments/[id]/deposit-screenshot.dart` (GET); `/uploads/sign` extended. DI + middleware provide `DepositService`.
 - **App (B2):**
