@@ -130,8 +130,8 @@ class BookingService {
     final artist = _artistOrNone(artistId);
     // **The deposit proof is a CLAIM, and it was never treated as one.** This
     // field arrived as an opaque string and went straight into the column, from
-    // where `DepositService.screenshotUrl` presigns it for the consumer, the
-    // salon and admins — while that endpoint authorizes on the APPOINTMENT
+    // where `DepositService` presigns it for the consumer, the salon and a
+    // dispute's page — while those reads authorize on the APPOINTMENT
     // (`appt['userId'] == sub`), never on the key. So owning a booking was
     // enough to have the server presign a key you do not own. (Bounded to the
     // deposit bucket, which is a compile-time constant at the presign call

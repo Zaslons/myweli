@@ -150,9 +150,16 @@ class DepositService {
     return (ok: true, error: null, data: updated, replayed: false);
   }
 
-  /// A short-lived signed view URL for the booking's screenshot — only the
-  /// booking's consumer, its salon, or an **admin** (dispute evidence) may
-  /// request it.
+  /// A short-lived signed view URL for the booking's screenshot, for the two
+  /// parties to the payment: the booking's consumer and its salon. Anyone
+  /// else gets `forbidden`, **an admin included**.
+  ///
+  /// It used to answer any admin's token for any booking, with no dispute and
+  /// no record, while the privacy policy says our team sees a proof « en cas de
+  /// litige » and the contract says only the two parties may read it. No screen
+  /// of ours asked that way; an admin's session could. Our team now reads a
+  /// proof from a dispute only, through [disputeProofUrl].
+  /// docs/design/deposit-proof-admin-access.md.
   Future<DepositResult> screenshotUrl(
     String appointmentId, {
     required String sub,
@@ -162,32 +169,53 @@ class DepositService {
     if (appt == null) return (ok: false, error: 'not_found', data: null);
 
     final bool authorized;
-    if (role == 'admin') {
-      authorized = true; // admins review deposit proof for disputes
-    } else if (role == 'provider') {
+    if (role == 'provider') {
       // Module `access` R1: the booking's salon journal is the boundary.
       authorized = await _members.can(
         sub,
         appt['providerId'] as String? ?? '',
         Cap.journalViewAll,
       );
-    } else {
+    } else if (role == 'user') {
       authorized = appt['userId'] == sub;
+    } else {
+      // Deny by default. An admin's token lands here: the dispute's page is
+      // its one road to a proof.
+      authorized = false;
     }
     if (!authorized) return (ok: false, error: 'forbidden', data: null);
+    return _presignOwnProof(appt);
+  }
 
+  /// The proof of a booking under dispute, for the dispute's page. **Only
+  /// `DisputeService.detail` calls it**, after it has read the dispute: the
+  /// dispute is the permission (its opening is audited, with the admin and
+  /// the reason), and `/admin/*` already refuses everyone but an admin. It
+  /// takes no role on purpose, so no other caller can make itself one.
+  /// A source guard pins the single caller (test/deposit_proof_access_test.dart).
+  ///
+  /// A resolved dispute keeps its proof: the case stays complete if a client
+  /// or a salon comes back (decision 331).
+  Future<DepositResult> disputeProofUrl(String appointmentId) async {
+    final appt = await _appointments.byId(appointmentId);
+    if (appt == null) return (ok: false, error: 'not_found', data: null);
+    return _presignOwnProof(appt);
+  }
+
+  /// The last check both roads share, then the signed URL.
+  DepositResult _presignOwnProof(Map<String, dynamic> appt) {
     final key = appt['depositScreenshotUrl'];
     if (key is! String || key.isEmpty) {
       return (ok: false, error: 'not_found', data: null);
     }
-    // **Authorization above is about the APPOINTMENT; this is about the KEY.**
-    // Every check above answers "may you see this booking's proof", and none of
-    // them answers "is this the booking's own proof" — so the moment any write
-    // path stores a foreign key, this endpoint presigns it for three different
-    // audiences. Both writers now guarantee `deposit/{userId}/…`, and this
-    // makes that a property the READ enforces rather than one it assumes,
-    // which is the same posture erasure already takes (`UserErasureService`
-    // skips any object outside the user's own prefix).
+    // **Authorization is about the APPOINTMENT; this is about the KEY.**
+    // Every check before this answers "may you see this booking's proof", and
+    // none of them answers "is this the booking's own proof" — so the moment
+    // any write path stores a foreign key, both roads would presign it. Both
+    // writers now guarantee `deposit/{userId}/…`, and this makes that a
+    // property the READ enforces rather than one it assumes, which is the same
+    // posture erasure already takes (`UserErasureService` skips any object
+    // outside the user's own prefix).
     //
     // A manual salon booking has a null `userId` and never carries a proof, so
     // it exits at the empty-key check above and never reaches this.

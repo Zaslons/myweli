@@ -134,7 +134,7 @@ _None open._
 - `POST /admin/providers/{id}/suspend` `{reason}` · `/restore` — audited.
 - `POST /admin/users/{id}/ban` `{reason}` · `/unban` — audited.
 - `POST /admin/providers/{id}/feature` `{featured: bool}` — audited.
-- **(A4)** `POST /admin/disputes` `{appointmentId, reason}` · `GET /admin/disputes?status=` · `GET /admin/disputes/{id}` · `POST /admin/disputes/{id}/resolve` `{resolution}` — audited; admin gains read access to the deposit screenshot (extend `DepositService.screenshotUrl` to authorize `role=admin`).
+- **(A4)** `POST /admin/disputes` `{appointmentId, reason}` · `GET /admin/disputes?status=` · `GET /admin/disputes/{id}` · `POST /admin/disputes/{id}/resolve` `{resolution}` — audited; admin gains read access to the deposit screenshot ~~(extend `DepositService.screenshotUrl` to authorize `role=admin`)~~. **Amended by F1 (2026-12, [deposit-proof-admin-access.md](deposit-proof-admin-access.md)):** extending that method let an admin's token read any booking's proof from the parties' address, with no dispute and no record. The dispute's page now asks `DepositService.disputeProofUrl`, which only `DisputeService.detail` calls; the parties' address answers an admin 403. A resolved dispute keeps its proof (decision 331).
 
 ### 12.4 Enforcement
 - **Discovery** (`ProvidersRepository.query`) excludes `status='suspended'` and orders **featured first**. `featured` is exposed in the provider DTO; `status` is admin-only.

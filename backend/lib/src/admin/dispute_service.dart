@@ -75,14 +75,17 @@ class DisputeService {
 
   /// Dispute + its booking + (if any) a signed deposit-screenshot URL — the
   /// evidence an admin needs to adjudicate.
+  ///
+  /// **The one road from our team to a payment proof.** The dispute read above
+  /// is the permission, so the proof is asked for only once it exists, open or
+  /// resolved (decision 331). `GET /appointments/{id}/deposit-screenshot`
+  /// refuses an admin's token. docs/design/deposit-proof-admin-access.md.
   Future<AdminResult> detail(String adminId, String id) async {
     final dispute = await _disputes.byId(id);
     if (dispute == null) return (ok: false, error: 'not_found', data: null);
     final appt = await _appointments.byId(dispute['appointmentId'] as String);
-    final shot = await _deposit.screenshotUrl(
+    final shot = await _deposit.disputeProofUrl(
       dispute['appointmentId'] as String,
-      sub: adminId,
-      role: 'admin',
     );
     return (
       ok: true,
