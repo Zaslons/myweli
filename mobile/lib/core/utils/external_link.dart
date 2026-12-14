@@ -59,6 +59,44 @@ Future<void> openExternalUrl(
   }
 }
 
+/// Open one of OUR site's pages (`AppConfig.siteBaseUrl`: the privacy policy,
+/// the CGU, the mentions légales, account deletion, support) in a browser tab
+/// over the app — a Chrome Custom Tab on Android, Safari's view on iPhone
+/// (tester-findings-fixes.md §2.3, decision 332). Its ✕ or « OK » brings the
+/// user back to the screen they left, as they left it; a half-filled sign-up
+/// keeps its fields. The closed test's testers found the privacy policy
+/// throwing them out to the browser.
+///
+/// On Android `url_launcher` itself falls back from the tab to its own web
+/// view; if the in-app open still fails, the system browser is tried, then
+/// the sentence. Links to other APPS (WhatsApp, `tel:`, maps, the stores,
+/// Mobile Money) stay on [openExternalUrl] and its siblings.
+Future<void> openSitePage(BuildContext context, String url) async {
+  const failureMessage = 'Impossible d’ouvrir le lien.';
+  final messenger = ScaffoldMessenger.of(context);
+  final uri = Uri.tryParse(url);
+  if (uri == null) {
+    AppSnackBar.showOn(messenger, failureMessage, kind: SnackKind.error);
+    return;
+  }
+  var ok = false;
+  try {
+    ok = await launchUrl(uri, mode: LaunchMode.inAppBrowserView);
+  } catch (_) {
+    ok = false;
+  }
+  if (!ok) {
+    try {
+      ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      ok = false;
+    }
+  }
+  if (!ok) {
+    AppSnackBar.showOn(messenger, failureMessage, kind: SnackKind.error);
+  }
+}
+
 /// Call [number] — every « Appeler » in both apps (B7.11,
 /// docs/design/pro-app-batch7.md §2.11).
 ///

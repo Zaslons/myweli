@@ -329,6 +329,85 @@ void main() {
           'keeps whichever is non-null, so its message used to win',
     );
   });
+
+  /// tester-findings-fixes.md §2.1 — the closed test's testers typed letters
+  /// into « Téléphone du salon »: the counter counted them as digits, reached
+  /// 10/10, and the submit then said « 10 chiffres ». Only digits, separators
+  /// and a leading `+` reach the number now.
+  group('a phone number takes digits only (tester findings)', () {
+    testWidgets('letters typed are refused; the counter counts the digits', (
+      tester,
+    ) async {
+      String? last;
+      await tester.pumpWidget(
+        wrapApp(
+          home: Scaffold(body: PhoneNumberField(onChanged: (v) => last = v)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Nine digits and three letters.
+      await tester.enterText(input(), '07a0b7c12345');
+      await tester.pump();
+      expect(tester.widget<TextField>(input()).controller!.text, '070712345');
+      expect(find.text('9/10'), findsOneWidget);
+      expect(last, '+225070712345');
+    });
+
+    testWidgets('a pasted number keeps its digits and its leading +', (
+      tester,
+    ) async {
+      String? last;
+      await tester.pumpWidget(
+        wrapApp(
+          home: Scaffold(body: PhoneNumberField(onChanged: (v) => last = v)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(input(), 'Tél : +225 07 07 12 34 56');
+      await tester.pump();
+      expect(last, '+2250707123456');
+      expect(find.text('10/10'), findsOneWidget);
+    });
+
+    testWidgets('a + after a digit is refused', (tester) async {
+      String? last;
+      await tester.pumpWidget(
+        wrapApp(
+          home: Scaffold(body: PhoneNumberField(onChanged: (v) => last = v)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(input(), '07+07123456');
+      await tester.pump();
+      expect(last, '+2250707123456');
+      expect(find.text('10/10'), findsOneWidget);
+    });
+
+    test('the cursor stays after the last character kept', () {
+      const formatter = PhoneCharactersFormatter();
+      final out = formatter.formatEditUpdate(
+        TextEditingValue.empty,
+        const TextEditingValue(
+          text: '07ab',
+          selection: TextSelection.collapsed(offset: 4),
+        ),
+      );
+      expect(out.text, '07');
+      expect(out.selection, const TextSelection.collapsed(offset: 2));
+    });
+
+    test('a value already clean is returned as it is', () {
+      const formatter = PhoneCharactersFormatter();
+      const value = TextEditingValue(
+        text: '+225 07-07 (12) 34.56',
+        selection: TextSelection.collapsed(offset: 21),
+      );
+      expect(formatter.formatEditUpdate(TextEditingValue.empty, value), value);
+    });
+  });
 }
 
 void _noop(String _) {}
