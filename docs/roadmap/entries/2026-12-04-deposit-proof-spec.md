@@ -1,0 +1,5 @@
+- 🟡 **Spec : la preuve d’acompte, vue par notre équipe en cas de litige seulement (serveur, documentation · 2026-12-04 — BACKLOG B0.10, décision 305, F1 ; décision 331 posée).** Branche `docs/deposit-proof-access`, sur le « Yes, start them » du propriétaire. Spec : [deposit-proof-admin-access.md](../../design/deposit-proof-admin-access.md).
+  - **Pourquoi :** la politique de confidentialité dit que notre équipe voit cette preuve en cas de litige. La console d’administration fait bien ainsi, mais le serveur la donnerait à toute session d’administrateur, sans litige et sans trace.
+  - **Ce qui est proposé :** fermer cet accès. La page d’un litige garde sa preuve, et le texte de la politique ne change pas.
+  - **Rien n’est construit :** la spec attend son accord, puis le serveur sa mise en ligne, chacun sur son mot.
+  - **Aussi ici :** la décision 330 a sa réponse, et l’entrée de #975 passe à 🟢.

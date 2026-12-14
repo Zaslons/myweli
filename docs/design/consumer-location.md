@@ -761,7 +761,7 @@ into a consent. It does not name this button. The refusals for a « Not now » t
 
 - **« Continuer », not « Activer ».** Decision 329 said « Activer alone », written before Apple's page
   was read again. « Activer » is close to iOS's own « Autoriser »; « Continuer » is the word Apple asks
-  for. *Put to the owner with the PR: decision 330.*
+  for. *Put to the owner with the PR: decision 330, answered by its merge on 2026-12-04 (#975, `f3a1b744`).*
 - **Shown once.** With no « Plus tard », a person who does not want it could never close the line, and
   it covers the top of the map. So the flag of §4 is set as soon as the line is shown, not only when it
   is answered. « Me localiser » stays, and asks whenever the person wants.
