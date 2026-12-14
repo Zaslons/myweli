@@ -195,7 +195,10 @@ void _scan(
       // `cond ? 'https://myweli.$tld/x' : AppConfig.supportUrl`, a local copy.
       // Each of those reads the getter in another shape, or a second time.
       final open = RegExp(
-        r'\bopenExternalUrl\(\s*\w+\s*,\s*AppConfig\s*\.\s*(\w+)\s*,?\s*\)',
+        // Our five pages open over the app (decision 332,
+        // tester-findings-fixes.md §2.3): `openSitePage`, never the browser's
+        // `openExternalUrl`.
+        r'\bopenSitePage\(\s*\w+\s*,\s*AppConfig\s*\.\s*(\w+)\s*,?\s*\)',
       );
       Map<String, List<String>> found(RegExp pattern) {
         final files = <String, List<String>>{};
@@ -374,13 +377,15 @@ void _scan(
       // Not a list of URLs: most of these are `tel:`, `wa.me` or a map. It is
       // the class the checks above cannot see — a link that names neither our
       // domain nor a getter. A new line here means someone reads what it opens.
-      final out = RegExp(r'\b(?:openExternalUrl|launchUrlString|launchUrl)\b');
+      final out = RegExp(
+        r'\b(?:openExternalUrl|openSitePage|launchUrlString|launchUrl)\b',
+      );
       final calls = {
         for (final e in closure.entries)
           if (out.hasMatch(e.value)) e.key: out.allMatches(e.value).length,
       };
       expect(calls, {
-        'lib/core/utils/external_link.dart': 5, // the helpers themselves
+        'lib/core/utils/external_link.dart': 8, // the helpers themselves
         'lib/core/utils/helpers.dart': 2, // map apps
         'lib/screens/profile/about_screen.dart': 4, // the four legal pages
         'lib/screens/provider/profile/pro_profile_screen.dart': 1, // support

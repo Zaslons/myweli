@@ -125,7 +125,10 @@ void main() {
       );
       // And each is the WHOLE of what is opened there.
       final open = RegExp(
-        r'\bopenExternalUrl\(\s*\w+\s*,\s*AppConfig\s*\.\s*(\w+)\s*,?\s*\)',
+        // Our five pages open over the app (decision 332,
+        // tester-findings-fixes.md §2.3): `openSitePage`, never the browser's
+        // `openExternalUrl`.
+        r'\bopenSitePage\(\s*\w+\s*,\s*AppConfig\s*\.\s*(\w+)\s*,?\s*\)',
       );
       expect(
         {
@@ -217,7 +220,7 @@ void main() {
     test('the calls that leave the app, file by file', () {
       // A new line here means someone reads what it opens.
       final out = RegExp(
-        r'\b(?:openExternalUrl|launchUrlString|launchUrl|callPhone|'
+        r'\b(?:openExternalUrl|openSitePage|launchUrlString|launchUrl|callPhone|'
         r'chatOnWhatsApp|openWhatsApp)\b',
       );
       expect(
@@ -226,7 +229,7 @@ void main() {
             if (out.hasMatch(e.value)) e.key: out.allMatches(e.value).length,
         },
         {
-          'lib/core/utils/external_link.dart': 8, // the helpers themselves
+          'lib/core/utils/external_link.dart': 11, // the helpers themselves
           'lib/core/utils/helpers.dart': 2, // map apps
           'lib/screens/appointments/appointment_detail_screen.dart':
               2, // tel, wa

@@ -297,7 +297,7 @@ class _ProProfileScreenState extends State<ProProfileScreen> {
                     title: const Text('Aide & Support'),
                     subtitle: const Text('Nous écrire'),
                     trailing: const Icon(Icons.chevron_right),
-                    onTap: () => openExternalUrl(context, AppConfig.supportUrl),
+                    onTap: () => openSitePage(context, AppConfig.supportUrl),
                   ),
                 ),
                 const SizedBox(height: AppTheme.spacingM),

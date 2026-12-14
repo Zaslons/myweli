@@ -312,9 +312,16 @@ void main() {
 
       // `"abc"` is the literal value A7's review found saving fine, rendering
       // verbatim in the client's deposit sheet and going into the Wave deep
-      // link — the whole path's only transformation was `.trim()`.
+      // link — the whole path's only transformation was `.trim()`. Since the
+      // closed test's findings (tester-findings-fixes.md §2.1) it cannot even
+      // be typed: the field keeps digits only.
       await scrollTo(tester, numberLabel);
       await tester.enterText(numberInput(), 'abc');
+      await tester.pump();
+      expect(tester.widget<TextField>(numberInput()).controller!.text, isEmpty);
+
+      // A number still too short is what can be typed wrong now.
+      await tester.enterText(numberInput(), '07071');
       await tester.pump();
 
       // Rule 5 keeps the button live, so the press MUST answer rather than

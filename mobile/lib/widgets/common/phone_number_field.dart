@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl_phone_field/countries.dart';
 import 'package:intl_phone_field/intl_phone_field.dart';
 
@@ -175,11 +176,69 @@ class _PhoneNumberFieldState extends State<PhoneNumberField> {
         errorText: widget.errorText,
         counterText: _counter,
       ),
+      // Digits, separators and one leading `+` — nothing else reaches the
+      // number (tester-findings-fixes.md §2.1). Testers on the closed test
+      // typed letters into « Téléphone du salon »: the counter counted them as
+      // digits, reached 10/10, and the submit then said « 10 chiffres ».
+      inputFormatters: const [PhoneCharactersFormatter()],
       onChanged: (_) => _emit(),
       onCountryChanged: (country) {
         _country = country;
         _emit();
       },
+    );
+  }
+}
+
+/// Keeps what a phone number may hold while it is typed, pasted or autofilled:
+/// the digits 0–9, the separators [PhoneNumbering] already strips (spaces,
+/// `-`, `(`, `)`, `.`), and a `+` only before any digit — so a pasted
+/// « +225 07 07 12 34 56 » still reaches `PhoneNumbering.compose`, which drops
+/// the field's own calling code. Everything else is removed and the rest is
+/// kept, the cursor moving with it (tester-findings-fixes.md §2.1).
+///
+/// Only ASCII digits: the server's rule is `^\d+$` on ASCII, so another
+/// script's digits would pass the counter and fail the submit.
+class PhoneCharactersFormatter extends TextInputFormatter {
+  const PhoneCharactersFormatter();
+
+  static final RegExp _kept = RegExp(r'[0-9\s\-().]');
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final text = newValue.text;
+    final out = StringBuffer();
+    var plusTaken = false;
+    var anyDigit = false;
+    // Where each original offset lands once characters are removed.
+    final landing = List<int>.filled(text.length + 1, 0);
+    for (var i = 0; i < text.length; i++) {
+      landing[i] = out.length;
+      final ch = text[i];
+      final isDigit = ch.codeUnitAt(0) >= 0x30 && ch.codeUnitAt(0) <= 0x39;
+      if (_kept.hasMatch(ch)) {
+        out.write(ch);
+        if (isDigit) anyDigit = true;
+      } else if (ch == '+' && !plusTaken && !anyDigit) {
+        out.write(ch);
+        plusTaken = true;
+      }
+    }
+    landing[text.length] = out.length;
+    final filtered = out.toString();
+    if (filtered == text) return newValue;
+
+    int move(int offset) =>
+        offset < 0 ? offset : landing[offset.clamp(0, text.length)];
+    return TextEditingValue(
+      text: filtered,
+      selection: TextSelection(
+        baseOffset: move(newValue.selection.baseOffset),
+        extentOffset: move(newValue.selection.extentOffset),
+      ),
     );
   }
 }

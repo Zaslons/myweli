@@ -84,7 +84,7 @@ class AboutScreen extends StatelessWidget {
                 Icons.open_in_new,
                 color: AppColors.textTertiary,
               ),
-              onTap: () => openExternalUrl(context, AppConfig.privacyUrl),
+              onTap: () => openSitePage(context, AppConfig.privacyUrl),
             ),
             SettingsTile(
               icon: Icons.gavel_outlined,
@@ -94,7 +94,7 @@ class AboutScreen extends StatelessWidget {
                 Icons.open_in_new,
                 color: AppColors.textTertiary,
               ),
-              onTap: () => openExternalUrl(context, AppConfig.termsUrl),
+              onTap: () => openSitePage(context, AppConfig.termsUrl),
             ),
             SettingsTile(
               icon: Icons.business_outlined,
@@ -104,7 +104,7 @@ class AboutScreen extends StatelessWidget {
                 Icons.open_in_new,
                 color: AppColors.textTertiary,
               ),
-              onTap: () => openExternalUrl(context, AppConfig.legalNoticeUrl),
+              onTap: () => openSitePage(context, AppConfig.legalNoticeUrl),
             ),
             SettingsTile(
               icon: Icons.person_remove_outlined,
@@ -114,8 +114,7 @@ class AboutScreen extends StatelessWidget {
                 Icons.open_in_new,
                 color: AppColors.textTertiary,
               ),
-              onTap: () =>
-                  openExternalUrl(context, AppConfig.accountDeletionUrl),
+              onTap: () => openSitePage(context, AppConfig.accountDeletionUrl),
             ),
           ],
         ),

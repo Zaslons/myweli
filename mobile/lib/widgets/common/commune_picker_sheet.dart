@@ -40,6 +40,10 @@ Future<CommuneChoice?> showCommunePicker(
   return showModalBottomSheet<CommuneChoice?>(
     context: context,
     isScrollControlled: true,
+    // Below the status bar. Without it the route REMOVES the top padding, so
+    // the sheet, lifted by the keyboard (§2.2 below), could climb under the
+    // clock and the battery — and the sheet could not even see by how much.
+    useSafeArea: true,
     backgroundColor: Colors.transparent,
     builder: (_) => _CommunePickerSheet(selected: selected, allowAll: allowAll),
   );
@@ -171,7 +175,15 @@ class _CommunePickerSheetState extends State<_CommunePickerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final maxHeight = MediaQuery.of(context).size.height * 0.75;
+    // The keyboard. A modal sheet is NOT lifted by it: nothing in the route
+    // pads for `viewInsets`, so the search field's own keyboard covered the
+    // list it filters — the closed test's testers could not see the communes
+    // they were typing (tester-findings-fixes.md §2.2). The sheet now stands
+    // on the keyboard. Its height stays 75 % of the screen at most; with the
+    // keyboard open the route bounds it to the space between the status bar
+    // (`useSafeArea` above) and the keyboard, and the list scrolls in it.
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final maxHeight = MediaQuery.sizeOf(context).height * 0.75;
     final locality = context.watch<LocalityProvider>();
     // The `Material` is not decoration — it is what makes the tap visible.
     //
@@ -185,76 +197,79 @@ class _CommunePickerSheetState extends State<_CommunePickerSheet> {
     // `MaterialType.transparency` paints nothing, so the surface above is
     // untouched and no golden moves; it exists only to give the ink somewhere
     // to land, above the background instead of behind it.
-    return Container(
-      constraints: BoxConstraints(maxHeight: maxHeight),
-      decoration: const BoxDecoration(
-        color: AppColors.secondary,
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppTheme.radiusXXL),
+    return Padding(
+      padding: EdgeInsets.only(bottom: keyboard),
+      child: Container(
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        decoration: const BoxDecoration(
+          color: AppColors.secondary,
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppTheme.radiusXXL),
+          ),
         ),
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: SafeArea(
-          top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: AppTheme.spacingS),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppTheme.spacingM,
+        child: Material(
+          type: MaterialType.transparency,
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: AppTheme.spacingS),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppTheme.spacingM,
+                  ),
+                  child: InlineFeedback(_error, action: _errorAction),
                 ),
-                child: InlineFeedback(_error, action: _errorAction),
-              ),
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.divider,
-                    borderRadius: BorderRadius.circular(AppTheme.radiusPill),
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.divider,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusPill),
+                    ),
                   ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppTheme.spacingM,
-                  AppTheme.spacingM,
-                  AppTheme.spacingS,
-                  AppTheme.spacingS,
-                ),
-                child: Row(
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        'Choisir une commune',
-                        style: AppTextStyles.titleMedium,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppTheme.spacingM,
+                    AppTheme.spacingM,
+                    AppTheme.spacingS,
+                    AppTheme.spacingS,
+                  ),
+                  child: Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Choisir une commune',
+                          style: AppTextStyles.titleMedium,
+                        ),
                       ),
-                    ),
-                    IconButton(
-                      tooltip: 'Fermer',
-                      icon: const Icon(Icons.close),
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppTheme.spacingM,
-                ),
-                child: TextField(
-                  onChanged: (value) => setState(() => _query = value),
-                  decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.search),
-                    hintText: 'Rechercher une commune',
+                      IconButton(
+                        tooltip: 'Fermer',
+                        icon: const Icon(Icons.close),
+                        onPressed: () => Navigator.of(context).pop(),
+                      ),
+                    ],
                   ),
                 ),
-              ),
-              const SizedBox(height: AppTheme.spacingS),
-              Flexible(child: _list(locality)),
-            ],
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppTheme.spacingM,
+                  ),
+                  child: TextField(
+                    onChanged: (value) => setState(() => _query = value),
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(Icons.search),
+                      hintText: 'Rechercher une commune',
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppTheme.spacingS),
+                Flexible(child: _list(locality)),
+              ],
+            ),
           ),
         ),
       ),
@@ -293,6 +308,9 @@ class _CommunePickerSheetState extends State<_CommunePickerSheet> {
     final areas = _filtered(locality);
     return ListView(
       shrinkWrap: true,
+      // Dragging the list puts the keyboard away (§2.2): the rows under it
+      // come back without hunting for the system's own button.
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: [
         ListTile(
           leading: _locating
