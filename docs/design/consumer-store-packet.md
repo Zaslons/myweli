@@ -658,6 +658,8 @@ these do. The phone step, the largest, is §3.5 and §12 Q1.
 - **F8. The Profil button has no label.** It is an icon-only `InkWell` with no tooltip or `Semantics`
   (`m/screens/home/home_screen.dart:129-149`). SYSTEM.md §13 requires a tooltip on icon-only
   controls; a screen-reader user hears nothing, and a reviewer may not find the profile.
+  **Fixed 2026-12-04** (decision 305), with four more controls of the same kind that the check found
+  ([SYSTEM.md](SYSTEM.md) §21 row 102). It ships with each app's next build.
 - **F9. Pro's label and « Purchase History ».** By Pro's own rule (its clients' data counts), Pro
   arguably owes Purchase History for the bookings a salon enters (§4.5).
 

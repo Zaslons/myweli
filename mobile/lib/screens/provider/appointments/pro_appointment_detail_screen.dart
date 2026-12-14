@@ -529,22 +529,33 @@ class _DepositProofState extends State<_DepositProof> {
           );
         }
         final url = res.data!;
-        return GestureDetector(
-          onTap: () => showDialog<void>(
-            context: context,
-            builder: (_) => Dialog(
-              backgroundColor: Colors.transparent,
-              child: InteractiveViewer(
-                child: TimedCachedImage(imageUrl: url, fit: BoxFit.contain),
+        return Semantics(
+          // A node of its own: the card is one, and it would take the tap with
+          // all its text, so the whole card read as a button.
+          container: true,
+          button: true,
+          label: 'Agrandir le justificatif d’acompte',
+          child: GestureDetector(
+            onTap: () => showDialog<void>(
+              context: context,
+              builder: (_) => Dialog(
+                backgroundColor: Colors.transparent,
+                child: InteractiveViewer(
+                  child: TimedCachedImage(
+                    imageUrl: url,
+                    fit: BoxFit.contain,
+                    semanticLabel: 'Justificatif d’acompte',
+                  ),
+                ),
               ),
             ),
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
-            child: TimedCachedImage(
-              imageUrl: url,
-              height: 140,
-              fit: BoxFit.cover,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
+              child: TimedCachedImage(
+                imageUrl: url,
+                height: 140,
+                fit: BoxFit.cover,
+              ),
             ),
           ),
         );
