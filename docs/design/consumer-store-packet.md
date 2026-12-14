@@ -133,8 +133,9 @@ rest on.
   The purpose strings are the client's own since A1.
 - **Android:**
   - declared by the app: `INTERNET`, `ACCESS_COARSE_LOCATION`, `POST_NOTIFICATIONS`;
-  - added by libraries: `WAKE_LOCK`, `ACCESS_NETWORK_STATE`, `VIBRATE`, c2dm, and `USE_BIOMETRIC` /
-    `USE_FINGERPRINT` (§10 F5).
+  - added by libraries: `WAKE_LOCK`, `ACCESS_NETWORK_STATE`, `VIBRATE` and c2dm. `USE_BIOMETRIC` /
+    `USE_FINGERPRINT` came with them until 2026-12-04 (§10 F5). CI compares the built APK with this
+    list (`tool/verify_android_permissions.sh`).
 
 ### 3.4 Content, navigation and sign-in
 
@@ -554,8 +555,8 @@ Each has its own roadmap entry, a records follow-up, and the owner's merge. Neit
 
 - **Package and code:** package `com.myweli.app`, the TLS line, the R8 marker, `proguard.map`, 16 KB
   pages, `libapp.so` without its debug section.
-- **Permissions:** no `ACCESS_FINE_LOCATION`, no `AD_ID`, and `USE_BIOMETRIC` either explained or
-  removed (§10 F5).
+- **Permissions:** `tool/verify_android_permissions.sh` on an APK made from the AAB: our list and no
+  other, so no `ACCESS_FINE_LOCATION`, no `AD_ID` and no `USE_BIOMETRIC` (§10 F5).
 - **Sentry:** symbols and mapping uploaded.
 
 ## 8. Edge cases the packets must not miss
@@ -649,6 +650,17 @@ these do. The phone step, the largest, is §3.5 and §12 Q1.
   (INFERRED) is `google_sign_in_android` pulling `androidx.credentials`, which brings
   `androidx.biometric`. The app uses no biometrics. Removing them with `tools:node="remove"` needs a
   Google sign-in test on a device afterwards.
+  - **Removed 2026-12-04** (decision 305), in both apps. The source was the one INFERRED: Gradle names
+    `androidx.credentials:credentials:1.6.0`, which `google_sign_in_android` brings.
+  - **Read before removing,** on the release APKs of 2026-11-27: R8 drops all 83 `androidx.biometric`
+    classes. The only code left that names Android's own fingerprint classes is
+    `flutter_secure_storage`, which keeps the session. It calls them only when a key is locked behind a
+    fingerprint, and our settings never do that (its default, and a test refuses any other).
+  - **Guards:** the source manifest, and CI's read of the built APK against a full list, both ways
+    ([`verify_android_permissions.sh`](../../tool/verify_android_permissions.sh)): the next library to
+    bring a permission is refused, whatever it is.
+  - **Still to do on a phone,** with each app's next Android build: sign in with Google, close the app,
+    open it again and still be signed in.
 - **F6. Firebase creates an installation id at launch,** before sign-in or the notification
   permission (auto-init is on, an SDK default, INFERRED). It is declared as Device ID either way.
   Turning auto-init off until the permission is granted would match « only when notifications are

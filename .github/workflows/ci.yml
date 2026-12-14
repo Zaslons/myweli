@@ -951,6 +951,15 @@ jobs:
       - name: Play — the client APK asks for approximate location only
         run: bash ../tool/verify_android_location.sh build/app/outputs/flutter-apk/app-consumer-release.apk
 
+      # Every permission, not only location: a library can add one with no line
+      # of ours changing (Google sign-in's brought USE_BIOMETRIC and
+      # USE_FINGERPRINT, unused, until 2026-12-04). The MERGED manifest is
+      # compared with the list in the script, both ways.
+      # docs/design/consumer-store-packet.md §10 F5.
+      # Guarded: backend/test/infra/android_permissions_test.dart.
+      - name: Play — the client APK asks for the permissions we list, no other
+        run: bash ../tool/verify_android_permissions.sh build/app/outputs/flutter-apk/app-consumer-release.apk
+
       - name: Enforce the <30 MB budget (NFR-PERF-002)
         run: |
           APK=build/app/outputs/flutter-apk/app-consumer-release.apk
