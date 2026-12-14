@@ -1,4 +1,4 @@
-- 🟡 **Chaque bouton dit son nom au lecteur d’écran (apps cliente et Pro · 2026-12-04 — BACKLOG B0.10, décision 305, F8).** Branche `fix/profile-button-label`, sur le « Yes, start them » du propriétaire. Règle : [SYSTEM.md](../../design/SYSTEM.md) §13.4, registre ligne 102.
+- 🟢 **Chaque bouton dit son nom au lecteur d’écran (apps cliente et Pro · 2026-12-04 — BACKLOG B0.10, décision 305, F8).** Branche `fix/profile-button-label`, sur le « Yes, start them » du propriétaire. Règle : [SYSTEM.md](../../design/SYSTEM.md) §13.4, registre ligne 102.
   - **Pourquoi :** sur l’accueil de l’app cliente, le bouton du profil n’est qu’une icône. VoiceOver et TalkBack n’avaient rien à dire.
   - **Quatre autres trouvés en cherchant les mêmes :**
     - les photos d’un avis (app cliente) ;
@@ -9,3 +9,4 @@
   - **Pour la suite :** le contrôle est dans l’outil qui dessine les écrans des tests. Un nouvel écran est couvert dès qu’un test le dessine.
   - **Reste ouvert :** deux images de la console d’administration, au registre.
   - **Pas encore entendu sur un vrai téléphone :** ce sera avec les prochains builds des deux apps.
+  - **Fusionné le 2026-12-14** (#976, `15fa67f3`), sur le « Merge all, then build » du propriétaire. Dans les apps au prochain build ; les cinq noms ne sont pas encore entendus sur un vrai téléphone.
