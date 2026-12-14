@@ -635,8 +635,8 @@ these do. The phone step, the largest, is §3.5 and §12 Q1.
   read any proof (`be/deposit_service.dart:156-210`). Fix the access (a dispute only) or the sentence.
   **The owner chose the access** (2026-12-04, « Yes, start them »): its spec is
   [deposit-proof-admin-access.md](deposit-proof-admin-access.md). **Built 2026-12-14** (spec §11): the
-  address answers an admin 403, and a dispute's page keeps the proof. **Not in production yet**, so the
-  sentence becomes true only once it is deployed.
+  address answers an admin 403, and a dispute's page keeps the proof. **Live 2026-12-14** (revision
+  `myweli-api-00072-pph`): the policy's sentence is now true as written.
 - **F2. The salon's client card and the phone (policy).** The policy says the card holds your phone,
   but it holds it only when verified (§3.5). Q1's answer changes this sentence either way.
   **Closed 2026-12-03** (#962, decision 320): the policy now says when a card holds a number.

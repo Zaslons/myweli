@@ -1,0 +1,4 @@
+- 🟡 **Registre : la preuve d’acompte en production (documentation · 2026-12-14 — BACKLOG B0.10, F1).** Branche `docs/deposit-proof-live`. Spec : [deposit-proof-admin-access.md](../../design/deposit-proof-admin-access.md) §12.
+  - **Ce qui est noté :** #981 fusionné puis mis en production (révision `myweli-api-00072-pph`), et relu : tout le trafic, la bonne image, `/health` à 200, aucune erreur dans son journal.
+  - **Mis à jour :** T16 dans BACKEND.md, la spec, la ligne F1 du dossier des stores, l’index des specs, la décision 331 et le journal du BACKLOG ; l’entrée de #981 passe à 🟢.
+  - **Reste au propriétaire :** ouvrir une page de litige dans la console, s’il y en a une, et voir que sa preuve s’affiche.
