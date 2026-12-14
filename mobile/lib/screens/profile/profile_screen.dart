@@ -118,7 +118,7 @@ class ProfileScreen extends StatelessWidget {
                   // A page instead of a `wa.me` link: the number waits on
                   // company registration, and /support can gain a channel
                   // without an app release.
-                  onTap: () => openExternalUrl(context, AppConfig.supportUrl),
+                  onTap: () => openSitePage(context, AppConfig.supportUrl),
                 ),
                 SettingsTile(
                   icon: Icons.info_outline,

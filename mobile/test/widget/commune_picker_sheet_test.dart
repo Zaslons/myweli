@@ -212,4 +212,53 @@ void main() {
       }
     });
   });
+
+  /// tester-findings-fixes.md §2.2 — a modal sheet is not lifted by the
+  /// keyboard: the closed test's testers typed in « Rechercher une commune »
+  /// and the keyboard covered the list it filters. The sheet now stands on
+  /// the keyboard.
+  group('the keyboard (tester findings)', () {
+    // A 360×640 phone with a 24-point status bar and a 300-point keyboard:
+    // its top is at y = 340.
+    const statusBar = 24.0;
+    const keyboardTop = 340.0;
+    void phoneWithKeyboard(WidgetTester tester) {
+      tester.view.devicePixelRatio = 3;
+      tester.view.physicalSize = const Size(1080, 1920);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 900);
+      tester.view.padding = const FakeViewPadding(top: 72);
+      addTearDown(tester.view.reset);
+    }
+
+    testWidgets('the search field and the list sit above the keyboard', (
+      tester,
+    ) async {
+      phoneWithKeyboard(tester);
+      await tester.pumpWidget(host((_) {}));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      final sheet = tester.getRect(find.byType(BottomSheet));
+      final search = tester.getRect(find.byType(TextField));
+      final list = tester.getRect(find.byType(ListView));
+      // The sheet's own edge, not the title (its padding would hide a sheet
+      // that climbed under the status bar): the space above the keyboard,
+      // below the status bar.
+      expect(sheet.top, greaterThanOrEqualTo(statusBar));
+      expect(search.bottom, lessThanOrEqualTo(keyboardTop));
+      expect(list.bottom, lessThanOrEqualTo(keyboardTop));
+      expect(list.height, greaterThan(0));
+    });
+
+    testWidgets('dragging the list puts the keyboard away', (tester) async {
+      await tester.pumpWidget(host((_) {}));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.widget<ListView>(find.byType(ListView)).keyboardDismissBehavior,
+        ScrollViewKeyboardDismissBehavior.onDrag,
+      );
+    });
+  });
 }

@@ -76,7 +76,7 @@ class _LegalLink extends StatelessWidget {
     return Semantics(
       link: true,
       child: InkWell(
-        onTap: () => openExternalUrl(context, url),
+        onTap: () => openSitePage(context, url),
         // §13.2: a real box, not a span. `minHeight` rather than a fixed size
         // so the row still grows at 200% text scale instead of clipping.
         child: ConstrainedBox(
