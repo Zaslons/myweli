@@ -4959,7 +4959,7 @@ export interface paths {
         };
         /**
          * A signed view URL for the deposit screenshot (B-deposit)
-         * @description Returns a short-lived **signed GET** URL for the booking's deposit screenshot. Restricted to the two parties to the transaction: the booking's **consumer** (`userId`) or its **salon** (the provider account's linked `providerId`) — anyone else gets 403. An admin reads a proof from the dispute only (`GET /admin/disputes/{id}`); an admin token gets 403 here. The bytes live in private storage and are never served through the API. 404 if no screenshot has been attached.
+         * @description Returns a short-lived **signed GET** URL for the booking's deposit screenshot. Restricted to the two parties to the transaction: the booking's **consumer** (`userId`) or a member of its **salon** who may see the salon's whole journal (`journal.viewAll`) — anyone else gets 403. An admin reads a proof from the dispute only (`GET /admin/disputes/{id}`); an admin token gets 403 here. The bytes live in private storage and are never served through the API. 404 if no screenshot has been attached.
          */
         get: {
             parameters: {

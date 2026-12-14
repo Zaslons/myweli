@@ -170,36 +170,151 @@ void main() {
   });
 
   group('the source', () {
-    /// Crude on purpose (`//` to end of line, `/* … */`): a comment that names
-    /// the method to explain it must not count as a caller.
-    String stripComments(String source) => source
-        .replaceAll(RegExp(r'/\*.*?\*/', dotAll: true), '')
-        .replaceAll(RegExp(r'//[^\n]*'), '');
+    /// Every Dart file the server runs: `lib/`, `routes/` and `main.dart`.
+    List<File> serverFiles() => [
+      File('main.dart'),
+      for (final dir in ['lib', 'routes'])
+        ...Directory(dir)
+            .listSync(recursive: true)
+            .whereType<File>()
+            .where((f) => f.path.endsWith('.dart')),
+    ];
+
+    String rel(File f) => f.path.replaceAll(r'\', '/');
+
+    /// Mentions of [name] in code, per file. Comments do not count; a string
+    /// does, and a tear-off does.
+    Map<String, int> mentions(String name) {
+      final word = RegExp('\\b$name\\b');
+      final found = <String, int>{};
+      for (final f in serverFiles()) {
+        final n = word.allMatches(codeOf(f.readAsStringSync())).length;
+        if (n > 0) found[rel(f)] = n;
+      }
+      return found;
+    }
+
+    test('the scan reads the tree it is meant to read', () {
+      expect(serverFiles().length, greaterThan(100));
+      expect(File('main.dart').existsSync(), isTrue);
+    });
 
     test('only DisputeService calls disputeProofUrl', () {
-      final files = [
-        for (final dir in ['lib', 'routes'])
-          ...Directory(dir)
-              .listSync(recursive: true)
-              .whereType<File>()
-              .where((f) => f.path.endsWith('.dart')),
-      ];
-      // Not vacuous: the scan reads the tree it is meant to read.
-      expect(files.length, greaterThan(100));
-
-      // Every mention of the name in code, not only `.disputeProofUrl(`: a
-      // tear-off (`deposit.disputeProofUrl`) or a call from inside the class
-      // would be a second road too. The declaration is the one other mention.
-      final mentions = <String, int>{};
-      for (final f in files) {
-        final code = stripComments(f.readAsStringSync());
-        final n = RegExp(r'\bdisputeProofUrl\b').allMatches(code).length;
-        if (n > 0) mentions[f.path.replaceAll(r'\', '/')] = n;
-      }
-      expect(mentions, {
+      // The declaration is the one other mention.
+      expect(mentions('disputeProofUrl'), {
         'lib/src/deposit_service.dart': 1,
         'lib/src/admin/dispute_service.dart': 1,
       });
     });
+
+    test('the proof is presigned on two roads only', () {
+      // A name is not a capability: a new method calling the shared function,
+      // or a presign of the deposit bucket anywhere else, would be a road to a
+      // proof that the guard above cannot see. So: the shared function has
+      // its declaration and two callers (`screenshotUrl`, `disputeProofUrl`),
+      // and the server presigns a read link in two places, each on its own
+      // bucket, written at the call.
+      expect(mentions('_presignOwnProof'), {'lib/src/deposit_service.dart': 3});
+
+      final outsideStorage = {
+        for (final e in mentions('presignGet').entries)
+          if (!e.key.startsWith('lib/src/storage/')) e.key: e.value,
+      };
+      expect(outsideStorage, {
+        'lib/src/deposit_service.dart': 1,
+        'lib/src/admin/admin_kyc_service.dart': 1,
+      });
+      String argsOf(String path) {
+        final code = codeOf(File(path).readAsStringSync());
+        final at = code.indexOf('presignGet(');
+        return code.substring(at, code.indexOf(')', at));
+      }
+
+      expect(
+        argsOf('lib/src/deposit_service.dart'),
+        contains('StorageBucket.deposit'),
+      );
+      expect(
+        argsOf('lib/src/admin/admin_kyc_service.dart'),
+        contains('StorageBucket.kyc'),
+      );
+      expect(
+        argsOf('lib/src/admin/admin_kyc_service.dart'),
+        isNot(contains('StorageBucket.deposit')),
+      );
+    });
+
+    test('the comment stripper keeps strings and code', () {
+      // A `//` inside a string is not a comment: the line's code after it
+      // must still be read.
+      const line = "final r = ('https://x', await d.disputeProofUrl(id)).\$2;";
+      expect(codeOf(line), contains('disputeProofUrl'));
+      expect(codeOf('a(); // disputeProofUrl'), isNot(contains('dispute')));
+      expect(codeOf('a(); /* disputeProofUrl */ b();'), 'a();  b();');
+      expect(codeOf("r'//' + x.disputeProofUrl"), contains('disputeProofUrl'));
+      expect(codeOf("'''//\n''' + y()"), contains('y()'));
+    });
   });
+}
+
+/// The code of a Dart source with its comments removed, strings kept.
+///
+/// A regex stripper read the `//` of `'https://…'` as a comment and dropped
+/// the rest of the line, so a call written after a URL was invisible. This
+/// walks the source once, honouring single, double, triple and raw quotes and
+/// nested block comments. Interpolations stay as they are, inside their
+/// string. Kept small on purpose: it decides only what is a comment.
+String codeOf(String src) {
+  final out = StringBuffer();
+  var i = 0;
+  bool at(String t) => src.startsWith(t, i);
+  while (i < src.length) {
+    if (at('//')) {
+      while (i < src.length && src[i] != '\n') {
+        i++;
+      }
+      continue;
+    }
+    if (at('/*')) {
+      var depth = 0;
+      while (i < src.length) {
+        if (at('/*')) {
+          depth++;
+          i += 2;
+        } else if (at('*/')) {
+          depth--;
+          i += 2;
+          if (depth == 0) break;
+        } else {
+          i++;
+        }
+      }
+      continue;
+    }
+    final raw = at("r'") || at('r"');
+    final q = raw ? i + 1 : i;
+    if (src[q] == "'" || src[q] == '"') {
+      final quote = src.startsWith(src[q] * 3, q) ? src[q] * 3 : src[q];
+      final end = q + quote.length;
+      out.write(src.substring(i, end));
+      i = end;
+      while (i < src.length && !at(quote)) {
+        if (!raw && src[i] == r'\' && i + 1 < src.length) {
+          out.write(src.substring(i, i + 2));
+          i += 2;
+        } else {
+          out.write(src[i]);
+          i++;
+        }
+      }
+      if (i < src.length) {
+        out.write(quote);
+        i += quote.length;
+      }
+      continue;
+    }
+    out.write(src[i]);
+    i++;
+  }
+  return out.toString();
 }

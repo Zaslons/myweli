@@ -66,9 +66,12 @@ the dispute only (`GET /admin/disputes/{id}`) ». The codes are already right.
 - **T17:** « admins are authorized on `DepositService.screenshotUrl` » is replaced by the dispute.
 - **What this does not stop:** an admin can open a dispute on any booking, with any reason, and then see
   its proof. That is decided (admin-console.md §12.1, item 3) and recorded each time, which is the point:
-  no proof is read without a name and a reason in the log.
+  no proof is read without a dispute, and every dispute's opening is in the log with its admin and reason.
 - **No line is added to the audit log when the page is opened.** `dispute.open` is already there before
-  any proof can be.
+  any proof can be. **So the log does not say who looked** (the independent review, 2026-12-14): it names
+  the admin who opened the dispute, and any other admin can open the same page with no new line.
+  `DisputeService.detail` keeps its `adminId` parameter unused. Recording each view would be a separate
+  change, not made here.
 
 ## 7. Tests (each watched red before the fix)
 
