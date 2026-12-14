@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Approved 2026-12-14** on the owner's « Merge all, then build », with §9's answer as recommended (decision 331: a resolved dispute keeps its proof). **Built 2026-12-14** (branch `fix/deposit-proof-admin-access`, §11). **Not deployed:** production changes only on the owner's word |
+| **Status** | **Approved 2026-12-14** on the owner's « Merge all, then build », with §9's answer as recommended (decision 331: a resolved dispute keeps its proof). **Built and merged 2026-12-14** (#981, `c22bf43f`, §11). **Live 2026-12-14 at 15:41 UTC** on the owner's « Deploy it » and « Yes, approve it » (§12) |
 | **Owner** | the project owner: the answer, the merge and the deploy, each on their word |
 | **Last updated** | 2026-12-14 |
 | **PRD ref / phase** | FR-WEB-AD-003 (disputes) · V1 |
@@ -105,7 +105,7 @@ the dispute only (`GET /admin/disputes/{id}`) ». The codes are already right.
 
 - [x] `dart format` clean, `dart analyze` at 0, the suite green, the new tests watched red first (§11)
 - [x] the contract, T16, T17 and the two specs say the same thing as the code
-- [ ] deployed on the owner's word, and read back (§8)
+- [x] deployed on the owner's word, and read back (§8, §12). The owner's look at one dispute page is still owed
 
 ## 11. As built (2026-12-14)
 
@@ -157,3 +157,23 @@ the dispute only (`GET /admin/disputes/{id}`) ». The codes are already right.
   M12–M14 failed to compile because the script restored M11's two edits in the wrong order. That counted
   as no result, and they were run again.
 - **Not checked:** the refusal against production. It needs an admin's session (§8.3).
+
+## 12. In production (2026-12-14)
+
+- **Deployed** by `deploy-backend.yml` run 49324194217, dispatched with `image_tag=c22bf43` on the owner's
+  « Deploy it ». The `backend-production` review was approved through the API on their « Yes, approve it ».
+  The run's log reads `IMAGE_TAG: c22bf43` and verifies the serving digest.
+- **Read back at 15:42 UTC:**
+  - revision `myweli-api-00072-pph` takes 100 % of the traffic;
+  - its image is `c22bf43`'s Linux build (`sha256:d297b7b8…`), the build inside `c22bf43`'s multi-platform
+    digest `sha256:9414a938…`; the run's log shows one resolving to the other;
+  - the image differs from the previous revision's (`sha256:8d660638…`), so the code did change;
+  - `/health` answers 200, and the revision's log holds no error.
+- **Read again at 16:02 UTC:** still 100 %, health 200, no error. 57 requests answered 200; the only
+  401s were the two probes below. No client or salon asked for a proof in those 20 minutes, so a real
+  party's 200 is not observed in production either.
+- **Rollback:** `myweli-api-00071-fwt`, live from 2026-12-04 until this deploy. Nothing is stored
+  differently.
+- **Not observed in production:** the 403 itself. It needs an admin's session, which only the owner has.
+  A request without a token answers 401 before and after, so it proves nothing about this change. The tests
+  hold the refusal (§11). The owner's look at one dispute page in the console is the remaining check.
