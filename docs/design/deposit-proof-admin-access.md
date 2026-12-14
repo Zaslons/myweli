@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Status** | **Draft, 2026-12-04.** Written on the owner's « Yes, start them », which chose to close the access and keep the policy's sentence. Waits for approval (§9). Nothing is built |
+| **Status** | **Approved 2026-12-14** on the owner's « Merge all, then build », with §9's answer as recommended (decision 331: a resolved dispute keeps its proof). **Built 2026-12-14** (branch `fix/deposit-proof-admin-access`, §11). **Not deployed:** production changes only on the owner's word |
 | **Owner** | the project owner: the answer, the merge and the deploy, each on their word |
-| **Last updated** | 2026-12-04 |
+| **Last updated** | 2026-12-14 |
 | **PRD ref / phase** | FR-WEB-AD-003 (disputes) · V1 |
 | **ROADMAP entry** | [2026-12-04-deposit-proof-spec.md](../roadmap/entries/2026-12-04-deposit-proof-spec.md) |
 | **Related** | [consumer-store-packet.md](consumer-store-packet.md) §10 F1 · decision 305 · [consumer-deposit.md](consumer-deposit.md) §6 · [admin-console.md](admin-console.md) §12 · threats T16 and T17 of [BACKEND.md](../BACKEND.md) §7 |
@@ -96,9 +96,42 @@ the dispute only (`GET /admin/disputes/{id}`) ». The codes are already right.
 1. **Once a dispute is resolved, can our team still open its proof?** *Recommended: yes,* as today (§4).
    The other answer, hiding it, is as short to build; a client who comes back would then need a new
    dispute before we can look again.
+   **Answered 2026-12-14 (decision 331): yes**, by « Merge all, then build ».
 
 ## 10. Definition of done
 
-- [ ] `dart format` clean, `dart analyze` at 0, the suite green, the new tests watched red first
-- [ ] the contract, T16, T17 and the two specs say the same thing as the code
+- [x] `dart format` clean, `dart analyze` at 0, the suite green, the new tests watched red first (§11)
+- [x] the contract, T16, T17 and the two specs say the same thing as the code
 - [ ] deployed on the owner's word, and read back (§8)
+
+## 11. As built (2026-12-14)
+
+- **`DepositService.screenshotUrl`** authorizes `role == 'provider'` (the salon's `journal.viewAll`) and
+  `role == 'user'` (the booking's client). Every other role is `forbidden`. That is a little stricter than
+  §3 says: an unknown role used to be compared with the client's id, and now it is refused outright.
+- **`DepositService.disputeProofUrl(appointmentId)`** and `screenshotUrl` end in one private function,
+  `_presignOwnProof`, which holds the own-file check unchanged.
+- **`DisputeService.detail`** calls `disputeProofUrl` once it has read the dispute. Its `adminId` is no
+  longer used there; the signature stays, because the route passes it.
+- **The contract** says it on both paths, and `web/lib/api/schema.ts` is regenerated (two comment lines).
+- **Tests:** `backend/test/deposit_proof_access_test.dart`, 8 tests. They check four things:
+  - the address with real tokens: the client and the salon get 200 and an admin 403, with and without an
+    open dispute;
+  - deny by default, with the client's own id under another role;
+  - a dispute's page, open, resolved, without a proof, and with someone else's file;
+  - a source guard: the name `disputeProofUrl` appears in code in two places only, its declaration and
+    `DisputeService`. A tear-off counts as a mention; a comment does not.
+
+  `deposit_claim_test.dart` now says « its two parties and a dispute ».
+- **Watched red** on a copy of the commit, 9 mutations, each red:
+  - M1: the admin branch put back;
+  - M2: the old « else » that compared any role's id;
+  - M3: the dispute road without the own-file check;
+  - M4: the page asking the parties' address as admin, as before;
+  - M5: a second caller in the route;
+  - M6: a tear-off;
+  - M8: a resolved dispute hiding its proof;
+  - M9: the parties' road without the own-file check.
+
+  Both controls stayed green: M0, nothing changed, and M7, a comment naming the method.
+- **Not checked:** the refusal against production. It needs an admin's session (§8.3).
