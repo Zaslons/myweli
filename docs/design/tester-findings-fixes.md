@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Status** | **Approved (2026-12-14)**: « Yes, as recommended » (decision 332); built in the same PR |
+| **Status** | **Approved (2026-12-14)**: « Yes, as recommended » (decision 332); built in the same PR, merged as #982 (`7f38ee39`). In MyWeli Pro's build 956, on the closed test since 2026-12-15 16:45 UTC (§9); not seen on a phone yet (§10) |
 | **Owner** | Sadreddine |
-| **Last updated** | 2026-12-14 |
+| **Last updated** | 2026-12-15 (§9 and §10: build 956) |
 | **PRD ref / phase** | Pro sign-up (B0.17), shared forms, legal pages · V1 |
 | **ROADMAP entry** | `docs/roadmap/entries/2026-12-14-tester-findings-fixes.md` (added with the build) |
 | **Skills checked** | myweli-dev-guardrails ✓ · myweli-verification-guardrails (before any « done ») |
@@ -168,12 +168,20 @@ closed test, then production ([android-play-release.md](android-play-release.md)
 step 10), and the next iPhone builds. Production access's « what changed »
 answer lists these three fixes only once they are in that build.
 
+*2026-12-15:* the first build with them is MyWeli Pro's 956, built from
+`f11276df` and approved on the closed track at 16:45 UTC
+([android-play-release.md](android-play-release.md) §11). So production's
+build carries them. No iPhone build has been made since.
+
 ## 10. Definition of done
 
 The three behaviours above, the tests watched red, analyze 0, CI green, the
 roadmap entry, and on a phone with the next Android build: letters refused in
 « Téléphone du salon », the commune list above the keyboard, the policy in a
 tab over the app.
+
+*2026-12-15:* the three gestures on a phone are still to do, on the Galaxy,
+which runs 956. The device pass's rows 1 and 2 do not reach them.
 
 ## 11. Open questions
 
