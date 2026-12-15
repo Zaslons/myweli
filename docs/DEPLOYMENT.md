@@ -1024,6 +1024,29 @@ the write that triggered it already succeeded. Design:
    digits, `_`, `-`, at least 20): `pbpaste | gcloud secrets create
    CARTO_BASEMAPS_KEY --project=myweli --replication-policy=automatic
    --data-file=-`.
+
+   **Since 2026-12-15, Sentry gets the Dart type names and each release's own
+   commits** ([store-build-sentry.md](design/store-build-sentry.md)).
+   - **`sentry-cli` at build time.** The script now reads each debug file's ID
+     with `sentry-cli debug-files check`, a local read with no token. It is not
+     on `PATH` on the release Mac, so run the script as
+     `SENTRY_CLI=~/.local/sentry-cli/node_modules/@sentry/cli-darwin/bin/sentry-cli
+     ./tool/release_build.sh android pro`. Without a usable one, the build is
+     refused before any secret is read.
+   - **The obfuscation map.** The build writes it to
+     `mobile/build/obfuscation/<platform>-<flavour>/`. A missing or malformed
+     map, a map found inside the AAB or IPA, or no debug file to pair it with
+     refuses the build, and the artifact is renamed `.refused`. The script
+     prints one `sentry-cli dart-symbol-map upload` per debug file, and the
+     debug IDs the server list must show as `dartsymbolmap`.
+   - **The commits.** Each upload a store accepted is recorded as a git tag,
+     `store/<platform>/<flavour>/<build>`, pushed on the owner's yes. The
+     script prints the two commands at the end. The next build's
+     `set-commits` names the range from the previous tag of the same app and
+     platform, plus the `commitCount` the server must show. With no earlier
+     tag, it prints no `set-commits`, because a single commit is what gave
+     build 956 0 commits. A commit already tagged for that app and platform
+     is refused.
 5. Store listings + privacy policy; submit to App Store + Play.
 6. Set `NEXT_PUBLIC_IOS_APP_URL` / `NEXT_PUBLIC_ANDROID_APP_URL` on the web.
 

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -440,7 +441,7 @@ void main() {
       expect(o, isNot(contains('debug-files upload')));
     });
 
-    test('a build that wrote no archive is refused', () {
+    test('a build that wrote no archive is refused, and its IPA renamed', () {
       final r = repo.run('ios', 'pro', env: {'STUB_NO_ARCHIVE': '1'});
       expect(r.exitCode, 1, reason: out(r));
       expect(
@@ -448,10 +449,13 @@ void main() {
         contains('left no build/ios/archive/Runner.xcarchive'),
         reason: 'refused by the check, not by `mv` failing',
       );
+      final ipa = '${repo.work.path}/mobile/build/ios/ipa/MyWeli-pro.ipa';
+      expect(File(ipa).existsSync(), isFalse, reason: 'left uploadable');
+      expect(File('$ipa.refused').existsSync(), isTrue);
     });
 
     test('the Sentry command carries the archive\'s dSYMs and the Dart '
-        'symbols, and names the suspect commits of THIS release', () {
+        'symbols, and creates THIS release', () {
       final r = repo.run('ios', 'pro');
       final o = out(r);
       expect(r.exitCode, 0, reason: o);
@@ -465,18 +469,23 @@ void main() {
         upload,
         contains('mobile/build/ios/archive/Runner-pro-1.xcarchive/dSYMs'),
       );
-      expect(o, contains('set-commits'));
-      expect(o, contains('com.myweli.pro@0.0.1+1'), reason: 'the app release');
-      expect(o, contains('Zaslons/myweli@${repo.head}'));
+      // No store build before this one, so no commits are named: the
+      // ranges are store-build-sentry.md §4's group below.
+      expect(
+        o,
+        contains(
+          'releases -o myweli -p myweli-app new "com.myweli.pro@0.0.1+1"',
+        ),
+        reason: 'the app release',
+      );
     });
 
-    test('Android: no validation step, the same release and commits', () {
+    test('Android: no validation step, the same release', () {
       final r = repo.run('android', 'consumer');
       final o = out(r);
       expect(r.exitCode, 0, reason: o);
       expect(repo.xcrunCalls, isEmpty);
-      expect(o, contains('com.myweli.app@0.0.1+1'));
-      expect(o, contains('Zaslons/myweli@${repo.head}'));
+      expect(o, contains('new "com.myweli.app@0.0.1+1"'));
       expect(o, isNot(contains('dSYMs')));
     });
   });
@@ -704,6 +713,614 @@ void main() {
     });
   });
 
+  // docs/design/store-build-sentry.md §3, §6 (G1–G9). Run for real: the stub
+  // `flutter` writes a map, one `.symbols` per ABI and the iOS dSYM; the REAL
+  // tool/dart_symbol_map.py judges them, the stub `sentry-cli` reading the
+  // debug IDs. Builds 788, 794 and 956 wrote no map, so Sentry titled one
+  // PlatformException « YJ », then « eK ».
+  group('Sentry reads the Dart type names: the obfuscation map (§3)', () {
+    late _ReleaseRepo repo;
+    setUp(() => repo = _ReleaseRepo());
+    tearDown(() => repo.dispose());
+
+    String out(ProcessResult r) => '${r.stdout}${r.stderr}';
+    String mapOption(String call) =>
+        RegExp(
+          r'--extra-gen-snapshot-options=--save-obfuscation-map=(\S+)',
+        ).firstMatch(call)?.group(1) ??
+        '';
+    File map(String platform) => File(
+      '${repo.work.path}/mobile/build/obfuscation/$platform-pro/'
+      'obfuscation.map.json',
+    );
+    File aab() => File(
+      '${repo.work.path}/mobile/build/app/outputs/bundle/proRelease/'
+      'app-pro-release.aab',
+    );
+    File ipa() => File('${repo.work.path}/mobile/build/ios/ipa/MyWeli-pro.ipa');
+    File refused(File f) => File('${f.path}.refused');
+
+    /// A refusal prints nothing that says how to ship.
+    void nothingPrinted(String o) {
+      for (final step in [
+        'debug-files upload',
+        'dart-symbol-map upload',
+        'releases -o',
+        'upload-proguard',
+        '--upload-package',
+        'git tag store/',
+      ]) {
+        expect(o, isNot(contains(step)), reason: 'printed after a refusal');
+      }
+    }
+
+    test('G1: the build keeps --obfuscate and its debug info, and writes the '
+        'map to a folder of its own platform and flavour', () {
+      final paths = <String>[];
+      for (final platform in ['android', 'ios']) {
+        final r = repo.run(platform, 'pro');
+        expect(r.exitCode, 0, reason: out(r));
+        final call = repo.flutterCalls.last;
+        expect(call, contains('--obfuscate'));
+        expect(call, contains('--split-debug-info=build/symbols/pro'));
+        final path = mapOption(call);
+        expect(path, startsWith('/'), reason: 'not absolute: $call');
+        expect(
+          path,
+          endsWith(
+            '/mobile/build/obfuscation/$platform-pro/obfuscation.map.json',
+          ),
+          reason: call,
+        );
+        paths.add(path);
+      }
+      expect(paths.toSet(), hasLength(2), reason: 'two platforms, one map');
+    });
+
+    test('G2: the map\'s folder exists when the build starts — without it '
+        'gen_snapshot fails the build', () {
+      final r = repo.run('android', 'pro');
+      expect(r.exitCode, 0, reason: out(r));
+      expect(out(r), isNot(contains('Unable to write file')));
+      expect(map('android').existsSync(), isTrue);
+    });
+
+    test('G3: a map left by an earlier run is never read as this one', () {
+      map('android')
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync('["Yesterday","a"]');
+      final r = repo.run('android', 'pro', env: {'STUB_MAP': 'none'});
+      expect(r.exitCode, 1, reason: out(r));
+      expect(out(r), contains('no obfuscation map'));
+      expect(refused(aab()).existsSync(), isTrue);
+    });
+
+    for (final bad in ['none', 'odd', 'object', 'empty', 'space', 'numbers']) {
+      test('G4: a map that is « $bad » is refused, the bundle renamed, and '
+          'nothing printed after it', () {
+        final r = repo.run('android', 'pro', env: {'STUB_MAP': bad});
+        final o = out(r);
+        expect(r.exitCode, 1, reason: o);
+        expect(o, contains('REFUSED'));
+        expect(o, contains('obfuscation map was refused'));
+        nothingPrinted(o);
+        expect(aab().existsSync(), isFalse, reason: 'left uploadable');
+        expect(refused(aab()).existsSync(), isTrue);
+      });
+    }
+
+    test('G4: on iOS, a bad map is refused before App Store Connect sees the '
+        'IPA', () {
+      final r = repo.run('ios', 'pro', env: {'STUB_MAP': 'odd'});
+      final o = out(r);
+      expect(r.exitCode, 1, reason: o);
+      expect(o, contains('a map is pairs'));
+      expect(repo.xcrunCalls, isEmpty, reason: 'sent to Apple anyway');
+      nothingPrinted(o);
+      expect(ipa().existsSync(), isFalse, reason: 'left uploadable');
+      expect(refused(ipa()).existsSync(), isTrue);
+    });
+
+    for (final (how, why) in [
+      ('name', 'carries the map as'),
+      ('copy', 'carries a copy of the map as'),
+    ]) {
+      test('G5: the map inside the bundle, by its $how, is refused', () {
+        final r = repo.run('android', 'pro', env: {'STUB_LEAK': how});
+        final o = out(r);
+        expect(r.exitCode, 1, reason: o);
+        expect(o, contains(why));
+        nothingPrinted(o);
+        expect(refused(aab()).existsSync(), isTrue);
+      });
+    }
+
+    test('G5: a copy of the map inside the IPA is refused, before App Store '
+        'Connect', () {
+      final r = repo.run('ios', 'pro', env: {'STUB_LEAK': 'copy'});
+      expect(r.exitCode, 1, reason: out(r));
+      expect(out(r), contains('carries a copy of the map as'));
+      expect(repo.xcrunCalls, isEmpty);
+      expect(refused(ipa()).existsSync(), isTrue);
+    });
+
+    test('G5, the control: R8\'s …/obfuscation/proguard.map is in every '
+        'bundle, and does not refuse it', () {
+      final r = repo.run('android', 'pro');
+      expect(r.exitCode, 0, reason: out(r));
+      expect(
+        _zipNames(aab()),
+        contains(
+          'BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map',
+        ),
+        reason: 'the control must be real',
+      );
+    });
+
+    test('G6: Android pairs the three .symbols THIS build wrote, never an '
+        'older one', () {
+      File('${repo.work.path}/mobile/build/symbols/pro/app.android-x86.symbols')
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync('11111111-1111-1111-1111-111111111111\n')
+        ..setLastModifiedSync(
+          DateTime.now().subtract(const Duration(hours: 1)),
+        );
+      final r = repo.run('android', 'pro');
+      final o = out(r);
+      expect(r.exitCode, 0, reason: o);
+      expect(_mapUploads(o).map((p) => p.$2), [
+        'mobile/build/symbols/pro/app.android-arm.symbols',
+        'mobile/build/symbols/pro/app.android-arm64.symbols',
+        'mobile/build/symbols/pro/app.android-x64.symbols',
+      ]);
+      expect(o, isNot(contains('11111111-1111')));
+    });
+
+    test('G6: a build that wrote no .symbols is refused', () {
+      final r = repo.run('android', 'pro', env: {'STUB_SYMBOLS': 'none'});
+      final o = out(r);
+      expect(r.exitCode, 1, reason: o);
+      expect(o, contains('wrote no mobile/build/symbols/pro/app.android-*'));
+      nothingPrinted(o);
+      expect(refused(aab()).existsSync(), isTrue);
+    });
+
+    test('G7: iOS pairs the parked archive\'s App dSYM', () {
+      final r = repo.run('ios', 'pro');
+      final o = out(r);
+      expect(r.exitCode, 0, reason: o);
+      expect(_mapUploads(o).map((p) => p.$2), [
+        'mobile/build/ios/archive/Runner-pro-1.xcarchive/dSYMs/'
+            'App.framework.dSYM/Contents/Resources/DWARF/App',
+      ]);
+    });
+
+    test('G7: an archive without the App dSYM is refused, before App Store '
+        'Connect', () {
+      final r = repo.run('ios', 'pro', env: {'STUB_NO_DSYM': '1'});
+      final o = out(r);
+      expect(r.exitCode, 1, reason: o);
+      expect(o, contains('holds no App dSYM'));
+      expect(repo.xcrunCalls, isEmpty);
+      nothingPrinted(o);
+      expect(refused(ipa()).existsSync(), isTrue);
+    });
+
+    test('G8: each upload names its own marked copy and its own debug file, '
+        'and the server read names every debug ID', () {
+      final r = repo.run('android', 'pro');
+      final o = out(r);
+      expect(r.exitCode, 0, reason: o);
+      final names = jsonDecode(map('android').readAsStringSync()) as List;
+      final pairs = _mapUploads(o);
+      expect(pairs, hasLength(3), reason: o);
+      final copies = <String>{};
+      for (final (copy, debugFile) in pairs) {
+        // The stub `sentry-cli` answers a file's first line as its debug ID.
+        final id = File('${repo.work.path}/$debugFile').readAsLinesSync().first;
+        expect(copy, 'mobile/build/obfuscation/android-pro/$id.json');
+        final content = File('${repo.work.path}/$copy').readAsStringSync();
+        final list = jsonDecode(content) as List;
+        expect(list.take(2), ['SENTRY_DEBUG_ID_MARKER', id]);
+        expect(list.skip(2), names, reason: 'the map itself, after the pair');
+        expect(
+          o.substring(o.indexOf('symbolType')),
+          contains('  $id\n'),
+          reason: 'the server read does not name $id',
+        );
+        copies.add(content);
+      }
+      expect(
+        copies,
+        hasLength(3),
+        reason: 'identical copies: the server files them under one debug ID',
+      );
+    });
+
+    for (final n in ['0', '2']) {
+      test('G8: a debug file holding $n debug IDs is refused', () {
+        final r = repo.run('android', 'pro', env: {'STUB_DEBUG_IDS': n});
+        final o = out(r);
+        expect(r.exitCode, 1, reason: o);
+        expect(o, contains('holds $n debug IDs'));
+        nothingPrinted(o);
+      });
+    }
+
+    test('G9: no sentry-cli is refused before any secret is read', () {
+      final r = repo.run(
+        'android',
+        'pro',
+        env: {'SENTRY_CLI': '${repo.root.path}/nowhere/sentry-cli'},
+      );
+      expect(r.exitCode, 1, reason: out(r));
+      expect(out(r), contains('no usable sentry-cli'));
+      expect(repo.gcloudCalls, isEmpty, reason: 'a secret was read first');
+      expect(repo.flutterCalls, isEmpty);
+    });
+
+    test('G9: a sentry-cli without dart-symbol-map is refused the same way, '
+        'its error shown', () {
+      final r = repo.run('ios', 'pro', env: {'STUB_SENTRY_OLD': '1'});
+      expect(r.exitCode, 1, reason: out(r));
+      expect(out(r), contains("unrecognized subcommand 'dart-symbol-map'"));
+      expect(out(r), contains('no usable sentry-cli'));
+      expect(repo.gcloudCalls, isEmpty);
+    });
+  });
+
+  // docs/design/store-build-sentry.md §4, §6 (G10–G16). Run for real, with
+  // store tags on the throwaway origin only. Given ONE commit, Sentry starts
+  // the range at the newest release of ANY app in the project: build 956
+  // carried 0 commits instead of 162.
+  group('each release names its own commits, from the previous store build '
+      '(§4)', () {
+    late _ReleaseRepo repo;
+    setUp(() => repo = _ReleaseRepo());
+    tearDown(() => repo.dispose());
+
+    String out(ProcessResult r) => '${r.stdout}${r.stderr}';
+    String range(int from) =>
+        '--commit "Zaslons/myweli@${repo.shaOf(from)}..${repo.head}"';
+
+    /// The single-commit form that gave build 956 zero commits.
+    final singleCommit = RegExp(r'Zaslons/myweli@[0-9a-f]{40}"');
+
+    test('G10: the range starts at the newest store build of THIS app on THIS '
+        'platform; other apps\' and platforms\' tags are ignored', () {
+      repo.advance(5); // HEAD is build 6
+      repo.tag('store/android/pro/2', repo.shaOf(2));
+      repo.tag('store/android/pro/3', repo.shaOf(3));
+      repo.tag('store/ios/pro/4', repo.shaOf(4));
+      repo.tag('store/android/consumer/5', repo.shaOf(5));
+      final r = repo.run('android', 'pro');
+      final o = out(r);
+      expect(r.exitCode, 0, reason: o);
+      expect(o, contains(range(3)));
+      expect(o, contains('store/android/pro/3 (build 3)'));
+      expect(o, contains('commitCount must be 3,'));
+    });
+
+    test('G10: iOS reads its own tags the same way', () {
+      repo.advance(3); // HEAD is build 4
+      repo.tag('store/ios/pro/2', repo.shaOf(2));
+      repo.tag('store/android/pro/3', repo.shaOf(3));
+      final r = repo.run('ios', 'pro');
+      expect(r.exitCode, 0, reason: out(r));
+      expect(out(r), contains(range(2)));
+      expect(out(r), contains('commitCount must be 2,'));
+    });
+
+    test('G11: a store tag that exists on origin only is still found', () {
+      repo.advance(2); // HEAD is build 3
+      repo.tag('store/android/pro/2', repo.shaOf(2), local: false);
+      final r = repo.run('android', 'pro');
+      expect(r.exitCode, 0, reason: out(r));
+      expect(out(r), contains(range(2)));
+    });
+
+    test('G11: a store tag that moved on origin is refused, not followed, '
+        'before any secret is read', () {
+      repo.advance(2);
+      repo.tag(
+        'store/android/pro/2',
+        repo.shaOf(2),
+        local: false,
+        annotated: true,
+      );
+      repo.tag('store/android/pro/2', repo.shaOf(2), remote: false);
+      final r = repo.run('android', 'pro');
+      expect(r.exitCode, 1, reason: out(r));
+      expect(out(r), contains('could not fetch the store tags'));
+      // The « (above) » the refusal points at: git's line naming the tag.
+      expect(out(r), contains('[rejected]'));
+      expect(out(r), contains('store/android/pro/2 -> store/android/pro/2'));
+      expect(repo.gcloudCalls, isEmpty);
+    });
+
+    test('G11: a tag recorded here and not yet pushed is kept, even where '
+        'git prunes on fetch', () {
+      repo.advance(2); // HEAD is build 3
+      repo.tag('store/android/pro/2', repo.shaOf(2), remote: false);
+      final config = Process.runSync('git', [
+        'config',
+        'fetch.prune',
+        'true',
+      ], workingDirectory: repo.work.path);
+      expect(config.exitCode, 0, reason: '${config.stderr}');
+      final r = repo.run('android', 'pro');
+      expect(r.exitCode, 0, reason: out(r));
+      expect(out(r), contains(range(2)));
+    });
+
+    test('G12: a commit this app already shipped on this platform is refused '
+        'before any secret is read', () {
+      repo.advance(1); // HEAD is build 2
+      repo.tag('store/android/pro/2', repo.head);
+      final r = repo.run('android', 'pro');
+      expect(r.exitCode, 1, reason: out(r));
+      expect(out(r), contains('already store build 2 of pro on android'));
+      expect(repo.gcloudCalls, isEmpty);
+      expect(repo.flutterCalls, isEmpty);
+    });
+
+    for (final name in [
+      'store/android/pro/5',
+      'store/android/pro/latest',
+      'store/android/pro/tmp/2', // `*` crosses `/`: its last part is a count
+    ]) {
+      test('G13: a tag whose number is not its commit\'s count is refused: '
+          '$name', () {
+        repo.advance(3);
+        repo.tag(name, repo.shaOf(2));
+        final r = repo.run('android', 'pro');
+        expect(r.exitCode, 1, reason: out(r));
+        expect(out(r), contains('$name does not name a store build'));
+        expect(repo.gcloudCalls, isEmpty);
+      });
+    }
+
+    test('G14: no earlier store build of this app on this platform: the '
+        'release is created, no commits are named, never a single one', () {
+      repo.advance(3); // other apps and platforms have shipped
+      repo.tag('store/ios/pro/2', repo.shaOf(2));
+      repo.tag('store/android/consumer/3', repo.shaOf(3));
+      final r = repo.run('android', 'pro');
+      final o = out(r);
+      expect(r.exitCode, 0, reason: o);
+      expect(
+        o,
+        contains(
+          'releases -o myweli -p myweli-app new "com.myweli.pro@0.0.1+4"',
+        ),
+      );
+      expect(o, contains('No set-commits'));
+      expect(o, isNot(contains('set-commits "')));
+      expect(singleCommit.hasMatch(o), isFalse, reason: o);
+    });
+
+    test('G15: a commit shipped on both platforms is one release: the range '
+        'starts at the OLDER of the two previous builds', () {
+      repo.advance(3); // HEAD is build 4
+      repo.tag('store/ios/pro/2', repo.shaOf(2));
+      repo.tag('store/android/pro/3', repo.shaOf(3));
+      repo.tag('store/ios/pro/4', repo.head); // iOS already shipped HEAD
+      final r = repo.run('android', 'pro');
+      final o = out(r);
+      expect(r.exitCode, 0, reason: o);
+      expect(o, contains(range(2)));
+      expect(o, contains('also shipped as store/ios/pro/4'));
+      expect(o, contains('commitCount must be 2,'));
+    });
+
+    test('G15, the control: the other platform has not shipped this commit, '
+        'so the range is this platform\'s own', () {
+      repo.advance(3);
+      repo.tag('store/ios/pro/2', repo.shaOf(2));
+      repo.tag('store/android/pro/3', repo.shaOf(3));
+      final r = repo.run('android', 'pro');
+      expect(r.exitCode, 0, reason: out(r));
+      expect(out(r), contains(range(3)));
+      expect(out(r), isNot(contains('also shipped as')));
+    });
+
+    test('G15: the other platform shipped this commit as its FIRST build: '
+        'the range is this platform\'s own, and said so', () {
+      repo.advance(3); // HEAD is build 4
+      repo.tag('store/android/pro/2', repo.shaOf(2));
+      repo.tag('store/ios/pro/4', repo.head);
+      final r = repo.run('android', 'pro');
+      final o = out(r);
+      expect(r.exitCode, 0, reason: o);
+      expect(o, contains(range(2)));
+      expect(o, contains('also shipped\nas store/ios/pro/4'));
+      expect(o, contains("that platform's first store build"));
+      expect(o, isNot(contains('older of the two')));
+    });
+
+    test('G15: this platform\'s previous build when it is the older one', () {
+      repo.advance(3);
+      repo.tag('store/android/pro/2', repo.shaOf(2));
+      repo.tag('store/ios/pro/3', repo.shaOf(3));
+      repo.tag('store/ios/pro/4', repo.head);
+      final r = repo.run('android', 'pro');
+      expect(r.exitCode, 0, reason: out(r));
+      expect(out(r), contains(range(2)));
+    });
+
+    test('G16: the tag to record names this platform, app, build and commit, '
+        'and is printed, never pushed', () {
+      repo.advance(2); // HEAD is build 3
+      for (final platform in ['android', 'ios']) {
+        final r = repo.run(platform, 'pro');
+        final o = out(r);
+        expect(r.exitCode, 0, reason: o);
+        expect(o, contains('\n  git tag store/$platform/pro/3 ${repo.head}\n'));
+        expect(
+          o,
+          contains('\n  git push origin refs/tags/store/$platform/pro/3\n'),
+        );
+        final other = platform == 'ios' ? 'android' : 'ios';
+        expect(o, contains('Record it BEFORE building $other from this'));
+      }
+      expect(repo.originTags, isEmpty, reason: 'the script pushed a tag');
+    });
+  });
+
+  // docs/design/store-build-sentry.md §6: the checker itself, each check given
+  // a bad input, with the stub `sentry-cli` of _ReleaseRepo.
+  group('tool/dart_symbol_map.py, given each bad input (§3.2)', () {
+    late _ReleaseRepo repo;
+    late Directory dir;
+    setUpAll(() => repo = _ReleaseRepo());
+    tearDownAll(() => repo.dispose());
+
+    void write(String name, String content) =>
+        File('${dir.path}/$name').writeAsStringSync(content);
+    void zip(String name, Map<String, String> entries) =>
+        _writeZip('${dir.path}/$name', entries);
+    setUp(() {
+      dir = Directory.systemTemp.createTempSync('symbol-map-');
+      write('obfuscation.map.json', _goodMap);
+      write('arm64.symbols', '$_id1\n');
+      write('x64.symbols', '$_id2\n');
+      zip('app.aab', {
+        'base/lib/arm64-v8a/libapp.so': 'code',
+        'BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map':
+            '# R8',
+      });
+    });
+    tearDown(() => dir.deleteSync(recursive: true));
+    ProcessResult check({
+      List<String> files = const ['arm64.symbols'],
+      Map<String, String> env = const {},
+      String cli = '',
+    }) => Process.runSync(
+      'python3',
+      [
+        '-I',
+        '../tool/dart_symbol_map.py',
+        '--map',
+        '${dir.path}/obfuscation.map.json',
+        '--artifact',
+        '${dir.path}/app.aab',
+        '--sentry-cli',
+        cli.isEmpty ? '${repo.stubs.path}/sentry-cli' : cli,
+        for (final f in files) '${dir.path}/$f',
+      ],
+      environment: {'STUB_LOG': '${repo.root.path}/log', ...env},
+    );
+    void refuses(ProcessResult r, String why) {
+      expect(r.exitCode, 1, reason: '${r.stdout}${r.stderr}');
+      expect(r.stderr, contains('REFUSED'));
+      expect(r.stderr, contains(why));
+      expect(r.stdout, isEmpty, reason: 'a pair printed after a refusal');
+    }
+
+    test('a good map, a clean artifact (R8\'s proguard.map in it) and two '
+        'debug files: two marked copies, two pairs', () {
+      final r = check(files: ['arm64.symbols', 'x64.symbols']);
+      expect(r.exitCode, 0, reason: '${r.stderr}');
+      expect(
+        r.stdout,
+        '$_id1\t${dir.path}/arm64.symbols\n$_id2\t${dir.path}/x64.symbols\n',
+      );
+      final names = jsonDecode(_goodMap) as List;
+      for (final id in [_id1, _id2]) {
+        expect(jsonDecode(File('${dir.path}/$id.json').readAsStringSync()), [
+          'SENTRY_DEBUG_ID_MARKER',
+          id,
+          ...names,
+        ]);
+      }
+    });
+
+    final badMaps = {
+      'missing': (null, 'no obfuscation map at'),
+      'with a leading space': (' $_goodMap', 'does not start with "["'),
+      'an object': ('{"a":"b"}', 'does not start with "["'),
+      'cut short': ('["a","b"', 'is not valid JSON'),
+      'not strings': ('[1,2]', 'not a JSON array of strings'),
+      'empty': ('[]', 'is empty'),
+      'odd': ('["a","b","c"]', 'has 3 entries'),
+    };
+    badMaps.forEach((what, bad) {
+      test('a map $what is refused', () {
+        final (content, why) = bad;
+        final f = File('${dir.path}/obfuscation.map.json');
+        content == null ? f.deleteSync() : f.writeAsStringSync(content);
+        refuses(check(), why);
+      });
+    });
+
+    test('an artifact that is not a zip is refused', () {
+      write('app.aab', 'ipa');
+      refuses(check(), 'cannot read');
+    });
+
+    test('an artifact holding a file named like the map, other bytes, is '
+        'refused', () {
+      zip('app.aab', {'base/assets/obfuscation.map.json': '["Older","x"]'});
+      refuses(check(), 'carries the map as base/assets/obfuscation.map.json');
+    });
+
+    test('an artifact holding the map\'s bytes under another name is '
+        'refused', () {
+      zip('app.aab', {'base/assets/NOTICES.Z': _goodMap});
+      refuses(check(), 'carries a copy of the map as base/assets/NOTICES.Z');
+    });
+
+    test('no debug file is refused', () {
+      refuses(check(files: []), 'no debug file to pair');
+    });
+
+    test('a debug file that is not there is refused', () {
+      refuses(check(files: ['arm.symbols']), 'no debug file at');
+    });
+
+    test('a debug file with no debug ID, or two, is refused', () {
+      refuses(check(env: {'STUB_DEBUG_IDS': '0'}), 'holds 0 debug IDs');
+      refuses(check(env: {'STUB_DEBUG_IDS': '2'}), 'holds 2 debug IDs');
+    });
+
+    test('two debug files sharing one debug ID are refused', () {
+      write('x64.symbols', '$_id1\n');
+      refuses(
+        check(files: ['arm64.symbols', 'x64.symbols']),
+        'share the debug ID',
+      );
+    });
+
+    test(
+      'an answer that is not a debug ID is refused: it would name a file',
+      () {
+        write('arm64.symbols', '../../evil\n');
+        // Outside the temporary folder, so it outlives a run: one left by a
+        // run without the check (a mutation) must not decide this one.
+        final escaped = File('${dir.path}/../../evil.json');
+        if (escaped.existsSync()) escaped.deleteSync();
+        refuses(check(), 'is not a debug ID');
+        expect(escaped.existsSync(), isFalse);
+      },
+    );
+
+    test('a debug ID with a trailing newline is refused: it would name a '
+        'file and break the pairs', () {
+      refuses(check(env: {'STUB_DEBUG_IDS': 'nl'}), 'is not a debug ID');
+    });
+
+    test('a file sentry-cli cannot read is refused, its error shown', () {
+      write('arm64.symbols', 'unsupported\n');
+      final r = check();
+      refuses(r, 'could not read');
+      expect(r.stderr, contains('Unsupported file'));
+    });
+
+    test('a sentry-cli that does not run is refused', () {
+      refuses(check(cli: '${repo.root.path}/nowhere/sentry-cli'), 'cannot run');
+    });
+  });
+
   group('the premise: the two entry points are different apps', () {
     /// If these ever converged, `--target` would stop mattering and the test
     /// above would be pinning a flag with no consequence. Stating the reason
@@ -741,8 +1358,9 @@ void main() {
 
 /// A throwaway repository holding `tool/release_build.sh` (the real file), at
 /// its own `origin/main` and clean — the only state the script builds from —
-/// with `gcloud`, `node`, `flutter` and `xcrun` stubbed on PATH. The stubs log
-/// what reached them; `flutter build ipa` leaves an IPA and an archive behind.
+/// with `gcloud`, `node`, `flutter`, `xcrun` and `sentry-cli` stubbed on PATH.
+/// The stubs log what reached them; `flutter build ipa` leaves an IPA and an
+/// archive behind, and both builds an obfuscation map and their debug files.
 class _ReleaseRepo {
   _ReleaseRepo() {
     root = Directory.systemTemp.createTempSync('release-repo-');
@@ -757,6 +1375,11 @@ class _ReleaseRepo {
     File('${work.path}/tool/verify_android_tls.py').writeAsStringSync(
       File('../tool/verify_android_tls.py').readAsStringSync(),
     );
+    // The real map checker too (store-build-sentry.md §3.2): it judges what
+    // the stub `flutter` wrote, with the stub `sentry-cli` reading debug IDs.
+    File(
+      '${work.path}/tool/dart_symbol_map.py',
+    ).writeAsStringSync(File('../tool/dart_symbol_map.py').readAsStringSync());
     Directory('${work.path}/mobile').createSync();
     File(
       '${work.path}/mobile/pubspec.yaml',
@@ -799,9 +1422,32 @@ exit "${STUB_NODE_EXIT:-0}"
     // Logs its arguments, one call per line, so a test can read what a build
     // was GIVEN (`flutterCalls`) — the R8 mapping's UUID, and B0.17's PR A
     // (pro-android-signup.md P9) after it.
+    // gen_snapshot does not create the obfuscation map's folder: the real
+    // build fails without it (store-build-sentry.md §2.1, measured), and so
+    // does this stub. Otherwise it writes what a build leaves for Sentry —
+    // the map, one `.symbols` per ABI, the iOS dSYM — and a zip IPA, through
+    // stub_outputs.py below.
     _stub('flutter', r'''
 echo STUB_FLUTTER_REACHED
 echo "$*" >> "$STUB_LOG/flutter"
+map=''
+symbols=''
+flavor=''
+prev=''
+for a in "$@"; do
+  case "$a" in
+    --extra-gen-snapshot-options=--save-obfuscation-map=*)
+      map="${a#--extra-gen-snapshot-options=--save-obfuscation-map=}" ;;
+    --split-debug-info=*) symbols="${a#--split-debug-info=}" ;;
+  esac
+  [ "$prev" = '--flavor' ] && flavor="$a"
+  prev="$a"
+done
+if [ -n "$map" ] && [ ! -d "$(dirname "$map")" ]; then
+  echo "Error: Unable to write file: $map" >&2
+  echo "Dart snapshot generator failed with exit code 255" >&2
+  exit 1
+fi
 case "$*" in
   *"build ipa"*)
     sleep 1
@@ -809,14 +1455,9 @@ case "$*" in
     if [ -z "$STUB_NO_ARCHIVE" ]; then
       mkdir -p build/ios/archive/Runner.xcarchive/dSYMs
     fi
-    printf 'ipa' > build/ios/ipa/MyWeli.ipa
+    python3 -I "$(dirname "$0")/stub_outputs.py" ios "$map" "$symbols" "$flavor"
     ;;
   *"build appbundle"*)
-    prev=''
-    for a in "$@"; do
-      [ "$prev" = '--flavor' ] && flavor="$a"
-      prev="$a"
-    done
     if [ "${STUB_AAB:-fixed}" != none ]; then
       python3 -I ../tool/verify_android_tls.py --write-fixture \
         "${STUB_AAB:-fixed}" \
@@ -827,7 +1468,45 @@ case "$*" in
       mkdir -p "build/app/outputs/mapping/${flavor}Release"
       printf '# R8 mapping\n' > "build/app/outputs/mapping/${flavor}Release/mapping.txt"
     fi
+    python3 -I "$(dirname "$0")/stub_outputs.py" android "$map" "$symbols" "$flavor"
     ;;
+esac
+''');
+    File('${stubs.path}/stub_outputs.py').writeAsStringSync(_stubOutputs);
+    // Sentry's tool, for the one thing the script asks of it: a debug file's
+    // ID, read locally (`debug-files check --json`). The ID is the first line
+    // of the file the stub `flutter` wrote; STUB_DEBUG_IDS=0 or 2 answers
+    // none or two. STUB_SENTRY_OLD plays a sentry-cli without dart-symbol-map.
+    _stub('sentry-cli', r'''
+echo "$*" >> "$STUB_LOG/sentry-cli"
+case "$1 $2" in
+  'dart-symbol-map upload')
+    if [ -n "$STUB_SENTRY_OLD" ]; then
+      echo "error: unrecognized subcommand 'dart-symbol-map'" >&2
+      exit 2
+    fi
+    echo 'Usage: sentry-cli dart-symbol-map upload [OPTIONS] <MAPPING> <DEBUG_FILE>'
+    ;;
+  'debug-files check')
+    for f; do :; done
+    if [ ! -f "$f" ]; then
+      echo "error: Failed to open file at $f" >&2
+      exit 1
+    fi
+    id="$(head -n 1 "$f")"
+    if [ "$id" = unsupported ]; then
+      printf 'error: Failed to open file at %s\n\nCaused by:\n    Unsupported file\n' "$f" >&2
+      exit 1
+    fi
+    case "${STUB_DEBUG_IDS:-1}" in
+      0) v='' ;;
+      nl) v="{\"debug_id\": \"$id\\n\"}" ;;
+      2) v="{\"debug_id\": \"$id\"}, {\"debug_id\": \"${id%????}0000\"}" ;;
+      *) v="{\"debug_id\": \"$id\", \"arch\": \"arm64\"}" ;;
+    esac
+    printf '{"type": "elf", "variants": [%s]}\n' "$v"
+    ;;
+  *) exit 99 ;;
 esac
 ''');
     _stub('xcrun', r'''
@@ -857,6 +1536,61 @@ exit "${STUB_VALIDATE_EXIT:-0}"
   List<String> get gcloudCalls => _log('gcloud');
   List<String> get xcrunCalls => _log('xcrun');
   List<String> get flutterCalls => _log('flutter');
+
+  /// The commit whose count is [n]: build [n] in this repository.
+  String shaOf(int n) =>
+      (Process.runSync('git', [
+                'rev-list',
+                '--reverse',
+                'HEAD',
+              ], workingDirectory: work.path).stdout
+              as String)
+          .trim()
+          .split('\n')[n - 1];
+
+  /// [n] more commits, merged: origin/main is HEAD again, so a build runs.
+  void advance(int n) {
+    for (var i = 0; i < n; i++) {
+      commit('change $i');
+    }
+    _git(['push', '-q', 'origin', 'main']);
+    _git(['fetch', '-q', 'origin']);
+  }
+
+  /// A store tag (store-build-sentry.md §4), as the owner records one: here
+  /// and on origin, or on origin only (another machine pushed it), or here
+  /// only. [annotated] makes a different ref than a plain tag of the same
+  /// commit — on origin, a tag that MOVED.
+  void tag(
+    String name,
+    String sha, {
+    bool local = true,
+    bool remote = true,
+    bool annotated = false,
+  }) {
+    _git([
+      '-c',
+      'user.name=t',
+      '-c',
+      'user.email=t@t',
+      'tag',
+      if (annotated) ...['-a', '-m', name],
+      name,
+      sha,
+    ]);
+    if (remote) _git(['push', '-q', 'origin', 'refs/tags/$name']);
+    if (!local) _git(['tag', '-d', name]);
+  }
+
+  /// The tags on origin: what the script itself pushed, if anything.
+  String get originTags =>
+      (Process.runSync('git', [
+                'ls-remote',
+                '--tags',
+                'origin',
+              ], workingDirectory: work.path).stdout
+              as String)
+          .trim();
 
   void commit(String message) {
     File(
@@ -930,3 +1664,116 @@ exit "${STUB_VALIDATE_EXIT:-0}"
 
   void dispose() => root.deleteSync(recursive: true);
 }
+
+const _id1 = '457fae7e-fcd2-3578-b5fd-bf2e8b893286';
+const _id2 = 'e3c8b3ee-761e-6564-b5cf-899980f3b58d';
+const _goodMap = '["MyHomePage","a","PlatformException","eK"]';
+
+/// The printed `dart-symbol-map upload` commands: (marked copy, debug file).
+List<(String, String)> _mapUploads(String o) {
+  final lines = o.split('\n');
+  return [
+    for (var i = 0; i + 2 < lines.length; i++)
+      if (lines[i].trimLeft().startsWith('sentry-cli dart-symbol-map upload'))
+        (
+          lines[i + 1].trim().replaceFirst(RegExp(r'\s*\\$'), ''),
+          lines[i + 2].trim(),
+        ),
+  ];
+}
+
+/// A zip of [entries] (name → text), written by Python's zipfile.
+void _writeZip(String path, Map<String, String> entries) {
+  final r = Process.runSync('python3', [
+    '-I',
+    '-c',
+    'import json, sys, zipfile\n'
+        'with zipfile.ZipFile(sys.argv[1], "w") as z:\n'
+        '    for k, v in json.loads(sys.argv[2]).items():\n'
+        '        z.writestr(k, v)\n',
+    path,
+    jsonEncode(entries),
+  ]);
+  if (r.exitCode != 0) throw StateError('zip: ${r.stderr}');
+}
+
+/// The entry names of a zip (an AAB, an IPA).
+List<String> _zipNames(File f) {
+  final r = Process.runSync('python3', [
+    '-I',
+    '-c',
+    'import sys, zipfile\n'
+        'print("\\n".join(zipfile.ZipFile(sys.argv[1]).namelist()))\n',
+    f.path,
+  ]);
+  if (r.exitCode != 0) throw StateError('unzip: ${r.stderr}');
+  return (r.stdout as String).trim().split('\n');
+}
+
+/// The files a build leaves for Sentry, written by the stub `flutter`:
+/// `stub_outputs.py <android|ios> <map> <symbols folder> <flavour>`, run from
+/// mobile/. STUB_MAP picks the map (good, none, odd, object, empty, space,
+/// numbers); STUB_SYMBOLS=none writes no Android `.symbols`; STUB_NO_DSYM
+/// leaves the iOS archive without its App dSYM; STUB_LEAK puts the map in the
+/// artifact, `name` under its own name (other bytes), `copy` byte-identical
+/// under another. Every AAB also gets R8's `…/obfuscation/proguard.map`, the
+/// entry a match on the word « obfuscation » would wrongly refuse. A debug
+/// file's first line is its debug ID, for the stub `sentry-cli`.
+const _stubOutputs = r'''
+import os
+import sys
+import uuid
+import zipfile
+
+kind, map_path, symbols, flavor = sys.argv[1:5]
+env = os.environ
+MAPS = {
+    'good': '["MyHomePage","a","_MyHomePageState","b","PlatformException","eK"]',
+    'odd': '["MyHomePage","a","PlatformException"]',
+    'object': '{"MyHomePage":"a"}',
+    'empty': '[]',
+    'space': ' ["MyHomePage","a"]',
+    'numbers': '[1,2]',
+}
+which = env.get('STUB_MAP', 'good')
+if map_path and which != 'none':
+    with open(map_path, 'w') as f:
+        f.write(MAPS[which])
+
+
+def debug_file(path):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w') as f:
+        f.write(f'{uuid.uuid4()}\n')
+
+
+def leak(z, folder):
+    how = env.get('STUB_LEAK')
+    if not how or not map_path or not os.path.exists(map_path):
+        return
+    if how == 'name':
+        z.writestr(f'{folder}/obfuscation.map.json', '["Older","x"]')
+    else:
+        with open(map_path, 'rb') as f:
+            z.writestr(f'{folder}/NOTICES.Z', f.read())
+
+
+if kind == 'android':
+    if env.get('STUB_SYMBOLS') != 'none':
+        for abi in ('arm', 'arm64', 'x64'):
+            debug_file(f'{symbols}/app.android-{abi}.symbols')
+    aab = f'build/app/outputs/bundle/{flavor}Release/app-{flavor}-release.aab'
+    if os.path.exists(aab):
+        with zipfile.ZipFile(aab, 'a') as z:
+            z.writestr('BUNDLE-METADATA/com.android.tools.build.obfuscation/'
+                       'proguard.map', '# R8 mapping\n')
+            leak(z, 'base/assets/flutter_assets')
+else:
+    debug_file(f'{symbols}/app.ios-arm64.symbols')
+    if not env.get('STUB_NO_ARCHIVE') and not env.get('STUB_NO_DSYM'):
+        debug_file('build/ios/archive/Runner.xcarchive/dSYMs/App.framework.dSYM/'
+                   'Contents/Resources/DWARF/App')
+    with zipfile.ZipFile('build/ios/ipa/MyWeli.ipa', 'w') as z:
+        z.writestr('Payload/Runner.app/Info.plist', 'plist')
+        leak(z, 'Payload/Runner.app/Frameworks/App.framework/flutter_assets')
+''';

@@ -66,6 +66,118 @@ if [[ "$HEAD_SHA" != "$MAIN_SHA" ]]; then
   exit 1
 fi
 
+# **The build number is the identity of a release here, and it was frozen at 1.**
+#
+# `pubspec.yaml`'s build number is `+1` and nothing overrode it, so every
+# artifact this script has ever produced claimed to be build 1. Both stores
+# reject a second upload with a build number already used — but the store is the
+# least of it. `client-version-gate.md` establishes "build numbers, not semver"
+# as the release identity, and three things already key on it: the server-side
+# version floor (`GET /client-version`), the Sentry release string, and the
+# staged-rollout crash-free signal. All three were wired to a constant.
+#
+# The commit count is monotonic on main, reproducible from a commit, and needs
+# nobody to remember anything.
+BUILD_NUMBER="$(git -C "$REPO" rev-list --count HEAD 2>/dev/null || true)"
+
+# Refuse rather than default, exactly as the DSN checks below do. A shallow
+# clone silently returns a SMALLER count, which is the one way this could go
+# backwards — and a build number that goes backwards is unrecoverable: the store
+# will not accept the number again, ever.
+if [[ -z "$BUILD_NUMBER" || ! "$BUILD_NUMBER" =~ ^[0-9]+$ || "$BUILD_NUMBER" -lt 1 ]]; then
+  echo "::error:: could not derive a build number from the git history." >&2
+  echo "          Refusing to build an artifact that would claim build 1 —" >&2
+  echo "          the number both stores use to tell releases apart." >&2
+  exit 1
+fi
+if [[ "$(git -C "$REPO" rev-parse --is-shallow-repository)" != "false" ]]; then
+  echo "::error:: this is a SHALLOW clone, so the commit count is short and the" >&2
+  echo "          build number would go BACKWARDS. Fetch the full history:" >&2
+  echo "            git fetch --unshallow" >&2
+  exit 1
+fi
+
+# **Each release names its own commits: those since the previous store build
+# of the same app on the same platform** (docs/design/store-build-sentry.md
+# §4). Given ONE commit, Sentry starts the range at the newest release of ANY
+# app in the project, Pro or consumer, iOS or Android, so build 956 carried 0
+# commits instead of 162. Each upload a store accepted is recorded as a tag,
+# store/<platform>/<flavour>/<build>, whose commands this script prints last.
+# Fetched without `+`: a store tag never moves, so on a machine that already
+# holds it, one that moved on origin fails the fetch instead of shifting a
+# range (git names it above). A fresh clone has nothing to compare with: there
+# the count check below is the guard. Never pruned, whatever fetch.prune says:
+# a tag recorded here and not yet pushed stays.
+if ! git -C "$REPO" fetch --no-tags --no-prune origin 'refs/tags/store/*:refs/tags/store/*'; then
+  echo "::error:: could not fetch the store tags (above). A tag that moved on" >&2
+  echo "          origin is refused, not followed: a store build never moves." >&2
+  exit 1
+fi
+
+# Every store build of $1 (store/<platform>/<flavour>) that HEAD contains, one
+# `<build> <commit>` per entry of STORE_BUILDS. A tag's number must be its
+# commit's count, the build number this script gave that commit; a tag that
+# says otherwise is refused, since it would shift the range without a word.
+store_builds() {
+  STORE_BUILDS=()
+  local tag n sha
+  while IFS= read -r tag; do
+    n="${tag#"$1"/}"  # all of it: `*` matches across `/`, and tmp/3 is no build
+    sha="$(git -C "$REPO" rev-parse --verify --quiet "$tag^{commit}" || true)"
+    if [[ ! "$n" =~ ^[1-9][0-9]*$ || -z "$sha" ||
+          "$(git -C "$REPO" rev-list --count "$sha")" != "$n" ]]; then
+      echo "::error:: the tag $tag does not name a store build: its number must" >&2
+      echo "          be the commit count of the commit it points at." >&2
+      exit 1
+    fi
+    STORE_BUILDS+=("$n $sha")
+  done < <(git -C "$REPO" tag --list "$1/*" --merged HEAD)
+}
+
+# The previous store build of this app on this platform. This commit must not
+# be one already: the store would refuse its build number again, after a
+# ten-minute build.
+PREVIOUS=''
+store_builds "store/$PLATFORM/$FLAVOUR"
+for b in ${STORE_BUILDS[@]+"${STORE_BUILDS[@]}"}; do
+  if [[ "${b#* }" == "$HEAD_SHA" ]]; then
+    echo "::error:: this commit is already store build ${b%% *} of $FLAVOUR on $PLATFORM" >&2
+    echo "          (store/$PLATFORM/$FLAVOUR/${b%% *}). The store refuses a build number" >&2
+    echo "          it has seen: merge something new to main first." >&2
+    exit 1
+  fi
+  if [[ -z "$PREVIOUS" || "${b%% *}" -gt "${PREVIOUS%% *}" ]]; then
+    PREVIOUS="$b"
+  fi
+done
+START=''
+[[ -n "$PREVIOUS" ]] && START="$PREVIOUS store/$PLATFORM/$FLAVOUR/${PREVIOUS%% *}"
+
+# **A commit shipped on both platforms is ONE Sentry release**: its name is
+# <bundle>@<version>+<build>, and the bundle ids are the same on both. If the
+# other platform already shipped this commit, the range starts at the OLDER of
+# the two previous builds, so each platform's users see every commit new to
+# them. `set-commits` replaces, so the second build's range is the one that
+# stays.
+OTHER=ios
+[[ "$PLATFORM" == ios ]] && OTHER=android
+SHARED=''
+OTHER_PREVIOUS=''
+store_builds "store/$OTHER/$FLAVOUR"
+for b in ${STORE_BUILDS[@]+"${STORE_BUILDS[@]}"}; do
+  if [[ "${b#* }" == "$HEAD_SHA" ]]; then
+    SHARED="store/$OTHER/$FLAVOUR/${b%% *}"
+  elif [[ -z "$OTHER_PREVIOUS" || "${b%% *}" -gt "${OTHER_PREVIOUS%% *}" ]]; then
+    OTHER_PREVIOUS="$b"
+  fi
+done
+if [[ -n "$SHARED" && -n "$OTHER_PREVIOUS" ]] &&
+   [[ -z "$START" || "${OTHER_PREVIOUS%% *}" -lt "${START%% *}" ]]; then
+  START="$OTHER_PREVIOUS store/$OTHER/$FLAVOUR/${OTHER_PREVIOUS%% *}"
+fi
+# START is `<build> <commit> <tag>`, or empty when no earlier store build of
+# this app exists on this platform (nor, for a shared release, on the other).
+
 # **An iOS IPA is validated before anything prints how to upload it**, and the
 # validation needs the App Store Connect API key (app-store-forms.md §11.4).
 # Asked for now rather than after a ten-minute build: build 587's separate
@@ -78,6 +190,23 @@ if [[ "$PLATFORM" == ios ]]; then
     exit 1
   fi
 fi
+
+# **The obfuscation map is paired with each debug file by its debug ID**, read
+# with Sentry's own tool (docs/design/store-build-sentry.md §3.3): a local
+# read, no token, so this script still never holds one. Checked now rather
+# than after a ten-minute build, and its error is shown, not hidden. Not on
+# PATH on the release Mac: SENTRY_CLI names it.
+SENTRY_CLI="${SENTRY_CLI:-sentry-cli}"
+export SENTRY_DISABLE_UPDATE_CHECK=true
+if ! "$SENTRY_CLI" dart-symbol-map upload --help >/dev/null; then
+  echo "::error:: no usable sentry-cli at \"$SENTRY_CLI\" (above): it reads each debug" >&2
+  echo "          file's ID for the obfuscation map. On the release Mac:" >&2
+  echo "            SENTRY_CLI=~/.local/sentry-cli/node_modules/@sentry/cli-darwin/bin/sentry-cli" >&2
+  exit 1
+fi
+# Absolute, since the build runs from mobile/.
+SENTRY_CLI="$(command -v "$SENTRY_CLI")"
+[[ "$SENTRY_CLI" == /* ]] || SENTRY_CLI="$PWD/$SENTRY_CLI"
 
 echo "→ reading MOBILE_SENTRY_DSN from Secret Manager (never printed)…"
 DSN="$(gcloud secrets versions access latest --secret=MOBILE_SENTRY_DSN --project="$PROJECT")"
@@ -173,36 +302,45 @@ case "$FLAVOUR/$PLATFORM" in
   *) ENTRY="lib/main.dart" ;;
 esac
 
-# **The build number is the identity of a release here, and it was frozen at 1.**
-#
-# `pubspec.yaml`'s build number is `+1` and nothing overrode it, so every
-# artifact this script has ever produced claimed to be build 1. Both stores
-# reject a second upload with a build number already used — but the store is the
-# least of it. `client-version-gate.md` establishes "build numbers, not semver"
-# as the release identity, and three things already key on it: the server-side
-# version floor (`GET /client-version`), the Sentry release string, and the
-# staged-rollout crash-free signal. All three were wired to a constant.
-#
-# The commit count is monotonic on main, reproducible from a commit, and needs
-# nobody to remember anything.
-BUILD_NUMBER="$(git -C "$(dirname "$0")/.." rev-list --count HEAD 2>/dev/null || true)"
+# **The obfuscation map: Dart's type names, for Sentry**
+# (docs/design/store-build-sentry.md §3). `--obfuscate` renames Dart classes,
+# and Sentry titles an issue with the exception's type: one PlatformException
+# reached it as « YJ » from builds 788 and 794, then as « eK » from 956, two
+# unreadable issues for one error. Sentry reads the names back only with the
+# map of the build. The option adds that file and changes nothing in the
+# binary (measured on a template app: every libapp.so and the iOS App
+# byte-identical with and without it). gen_snapshot does not create the
+# folder, and the build fails without it (measured too); emptied first, so no
+# earlier run's map is read as this one's. A rebuild of the same commit
+# writes it again (measured on a template app, 2026-12-15): iOS recompiles
+# every time; Android does only because the R8 mapping UUID below is a new
+# define each run. Without one, Gradle skips Dart's compile, writes neither
+# map nor .symbols, and the check below refuses the bundle.
+# Absolute, so the path does not depend on where gen_snapshot runs. Under the
+# git-ignored build/, outside build/symbols/ so the debug-files upload never
+# scans it.
+OBF_DIR="$PWD/build/obfuscation/$PLATFORM-$FLAVOUR"
+OBF_MAP="$OBF_DIR/obfuscation.map.json"
+rm -rf "$OBF_DIR"
+mkdir -p "$OBF_DIR"
 
-# Refuse rather than default, exactly as the DSN checks above do. A shallow
-# clone silently returns a SMALLER count, which is the one way this could go
-# backwards — and a build number that goes backwards is unrecoverable: the store
-# will not accept the number again, ever.
-if [[ -z "$BUILD_NUMBER" || ! "$BUILD_NUMBER" =~ ^[0-9]+$ || "$BUILD_NUMBER" -lt 1 ]]; then
-  echo "::error:: could not derive a build number from the git history." >&2
-  echo "          Refusing to build an artifact that would claim build 1 —" >&2
-  echo "          the number both stores use to tell releases apart." >&2
-  exit 1
-fi
-if [[ "$(git -C "$(dirname "$0")/.." rev-parse --is-shallow-repository)" != "false" ]]; then
-  echo "::error:: this is a SHALLOW clone, so the commit count is short and the" >&2
-  echo "          build number would go BACKWARDS. Fetch the full history:" >&2
-  echo "            git fetch --unshallow" >&2
-  exit 1
-fi
+# **The map is checked before anything says how to ship the artifact** (§3.2):
+# a real map, not inside the artifact (it holds the original names, the key to
+# the obfuscation), and one marked copy per debug file of this build. A
+# refusal renames the artifact, as the TLS gate does, and prints nothing after
+# it. $1 is the artifact, the rest the debug files; the pairs land in PAIRS.
+pair_symbol_map() {
+  local artifact="$1"
+  shift
+  echo "→ python3 -I tool/dart_symbol_map.py (mobile/build/obfuscation/$PLATFORM-$FLAVOUR, $# debug file(s))"
+  if ! PAIRS="$(python3 -I "$REPO/tool/dart_symbol_map.py" --map "$OBF_MAP" \
+      --artifact "$artifact" --sentry-cli "$SENTRY_CLI" "$@")"; then
+    mv "$artifact" "$artifact.refused"
+    echo "::error:: the obfuscation map was refused (above). Renamed to" >&2
+    echo "          mobile/$artifact.refused." >&2
+    exit 1
+  fi
+}
 
 COMMON=(
   --release
@@ -219,6 +357,8 @@ COMMON=(
   # and tells you nothing, which is its own kind of blind.
   --obfuscate
   --split-debug-info=build/symbols/"$FLAVOUR"
+  # The names `--obfuscate` took away, for Sentry's issue titles (above).
+  --extra-gen-snapshot-options=--save-obfuscation-map="$OBF_MAP"
 )
 
 if [[ "$PLATFORM" == ios ]]; then
@@ -260,13 +400,31 @@ if [[ "$PLATFORM" == ios ]]; then
   # Sentry needs to read a native crash. It was copied by hand (§11.2).
   ARCHIVE_DIR="build/ios/archive"
   if [[ ! -d "$ARCHIVE_DIR/Runner.xcarchive" ]]; then
+    mv "$IPA_DIR/MyWeli-$FLAVOUR.ipa" "$IPA_DIR/MyWeli-$FLAVOUR.ipa.refused"
     echo "::error:: this build left no $ARCHIVE_DIR/Runner.xcarchive — nothing to keep." >&2
+    echo "          Without it, Sentry cannot read this build. Renamed to" >&2
+    echo "          mobile/$IPA_DIR/MyWeli-$FLAVOUR.ipa.refused." >&2
     exit 1
   fi
   ARCHIVE="$ARCHIVE_DIR/Runner-$FLAVOUR-$BUILD_NUMBER.xcarchive"
   rm -rf "$ARCHIVE"
   mv "$ARCHIVE_DIR/Runner.xcarchive" "$ARCHIVE"
   echo "→ archive: mobile/$ARCHIVE"
+
+  # **The map pairs with the app's dSYM**, as Sentry's Dart plugin pairs it
+  # on iOS: its debug ID is the App binary's UUID (measured on a template app:
+  # the same ID as build/symbols/<flavour>/app.ios-arm64.symbols). Checked
+  # before App Store Connect sees the IPA, so a refused IPA never reaches
+  # Apple.
+  DSYM_APP="$ARCHIVE/dSYMs/App.framework.dSYM/Contents/Resources/DWARF/App"
+  if [[ ! -f "$DSYM_APP" ]]; then
+    mv "$IPA_DIR/MyWeli-$FLAVOUR.ipa" "$IPA_DIR/MyWeli-$FLAVOUR.ipa.refused"
+    echo "::error:: the archive holds no App dSYM, mobile/$DSYM_APP:" >&2
+    echo "          the obfuscation map has no debug file to pair with. Renamed" >&2
+    echo "          to mobile/$IPA_DIR/MyWeli-$FLAVOUR.ipa.refused." >&2
+    exit 1
+  fi
+  pair_symbol_map "$IPA_DIR/MyWeli-$FLAVOUR.ipa" "$DSYM_APP"
 
   # **Validate before anything says « upload »** (B9.2). A refusal here stops
   # everything: no upload command, no symbol command — an IPA Apple will not
@@ -296,6 +454,8 @@ else
   # — and the mapping too: one left by an earlier build would be filed under
   # this build's UUID and read the wrong classes back.
   rm -f "$AAB" "$AAB.refused" "$MAPPING"
+  # This build's Dart debug files are the ones newer than this marker (below).
+  SYMBOLS_MARK="$(mktemp)"
   flutter build appbundle "${COMMON[@]}" \
     --dart-define=SENTRY_PROGUARD_UUID="$PROGUARD_UUID"
   if [[ ! -f "$AAB" ]]; then
@@ -330,6 +490,26 @@ else
     echo "          keep isMinifyEnabled = true for release." >&2
     exit 1
   fi
+  # **The map pairs with each ABI's debug file, the ones THIS build wrote**:
+  # build/symbols/<flavour>/ keeps every earlier build's files too, and a map
+  # filed under an old debug ID names nothing a phone sends. One map serves
+  # the three ABIs, as Sentry's Dart plugin pairs it: built per ABI, their
+  # maps differ only in library paths, never in a type name (measured on a
+  # template app).
+  DEBUG_FILES=()
+  while IFS= read -r -d '' f; do
+    DEBUG_FILES+=("$f")
+  done < <(find "build/symbols/$FLAVOUR" -maxdepth 1 -name 'app.android-*.symbols' \
+      -newer "$SYMBOLS_MARK" -print0 2>/dev/null | LC_ALL=C sort -z)
+  rm -f "$SYMBOLS_MARK"
+  if [[ ${#DEBUG_FILES[@]} -eq 0 ]]; then
+    mv "$AAB" "$AAB.refused"
+    echo "::error:: this build wrote no mobile/build/symbols/$FLAVOUR/app.android-*.symbols:" >&2
+    echo "          the obfuscation map has no debug file to pair with. Renamed to" >&2
+    echo "          mobile/$AAB.refused." >&2
+    exit 1
+  fi
+  pair_symbol_map "$AAB" "${DEBUG_FILES[@]}"
 fi
 
 # **What is left for the operator**, for THIS build — its symbols, its release,
@@ -346,6 +526,18 @@ SYMBOLS="mobile/build/symbols/$FLAVOUR"
 # unreadable — the Dart symbols cover only Dart frames (B9.2).
 [[ "$PLATFORM" == ios ]] && SYMBOLS="$SYMBOLS mobile/$ARCHIVE/dSYMs"
 
+# One upload per pair: each debug file with its own marked copy of the map.
+MAP_UPLOADS=''
+MAP_IDS=''
+while IFS=$'\t' read -r id file; do
+  MAP_UPLOADS+="  sentry-cli dart-symbol-map upload -o myweli -p myweli-app \\
+      mobile/build/obfuscation/$PLATFORM-$FLAVOUR/$id.json \\
+      mobile/$file
+"
+  MAP_IDS+="  $id
+"
+done <<< "$PAIRS"
+
 cat <<NOTE
 
 This build's symbols: $SYMBOLS.
@@ -361,18 +553,66 @@ the CLI ignores a manual one with a warning). From the repository root:
   sentry-cli debug-files upload --include-sources -o myweli -p myweli-app \\
       $SYMBOLS
 
-Verify against the SERVER, not the upload log:
+**Then the obfuscation map, once per debug file**, or every Dart type name
+stays renamed in Sentry's issue titles (« YJ », « eK »). Each copy starts
+with its own debug ID, so the server cannot file one under another
+(docs/design/store-build-sentry.md §3):
+
+${MAP_UPLOADS}
+Verify against the SERVER, not the upload logs: sentry-cli says « ok » and
+exits 0 even for a map the server filed under another debug ID.
 GET /api/0/projects/myweli/myweli-app/files/dsyms/ must list the new debug
-IDs. Uploads are debug-ID-matched and release-independent — re-uploading is a
-no-op.
+IDs, and for each of these, an entry with symbolType « dartsymbolmap »:
+${MAP_IDS}
+Read the list, not ?query=, which answers empty even for a file that is there
+(app-store-forms.md §12). Debug files are matched by debug ID, not by
+release: uploading one again is a no-op.
+NOTE
+
+# **The commits this release carries: since the previous store build of this
+# app on this platform**, never a single commit (see the tags above).
+if [[ -n "$START" ]]; then
+  read -r START_BUILD START_SHA START_TAG <<< "$START"
+  COMMITS="$(git -C "$REPO" rev-list --count "$START_SHA..$HEAD_SHA")"
+  FROM="the previous store build of this app on this platform"
+  if [[ -n "$SHARED" && -n "$OTHER_PREVIOUS" ]]; then
+    FROM="the older of the two platforms' previous builds: this
+commit also shipped as $SHARED, the same Sentry release, and
+set-commits replaces"
+  elif [[ -n "$SHARED" ]]; then
+    FROM="this platform's previous build: this commit also shipped
+as $SHARED, the same Sentry release and that platform's first store build"
+  fi
+  cat <<COMMITS
 
 **Name the commits this release carries**, so a new issue in it shows its
-suspect commits (B9.4) — the release is the app's own, $RELEASE:
+suspect commits (B9.4). The release is the app's own: $RELEASE.
+The commits start after $START_TAG (build $START_BUILD),
+$FROM:
 
   sentry-cli releases -o myweli -p myweli-app new "$RELEASE"
   sentry-cli releases -o myweli set-commits "$RELEASE" \\
-      --commit "Zaslons/myweli@$HEAD_SHA"
-NOTE
+      --commit "Zaslons/myweli@$START_SHA..$HEAD_SHA"
+
+Verify against the SERVER: the release's commitCount must be $COMMITS, the
+count of git rev-list --count $START_SHA..$HEAD_SHA.
+Fewer means the range was cut short or not fetched; build 956, sent one
+commit, read 0 against 162.
+COMMITS
+else
+  cat <<FIRST
+
+**Create this release**, the app's own, $RELEASE:
+
+  sentry-cli releases -o myweli -p myweli-app new "$RELEASE"
+
+No set-commits: no earlier store build of this app on this platform is
+recorded (no store/$PLATFORM/$FLAVOUR/* tag in this commit's history). Given
+a single commit, Sentry picks the start itself, from the newest release of
+ANY app in the project; that is how build 956 got 0 commits. A first release
+has no earlier build to compare with.
+FIRST
+fi
 
 if [[ "$PLATFORM" == android ]]; then
   cat <<PROGUARD
@@ -403,3 +643,24 @@ if [[ "$PLATFORM" == ios ]]; then
       --api-key "\$ASC_KEY_ID" --api-issuer "\$ASC_ISSUER_ID" --wait --show-progress
 UPLOAD
 fi
+
+# **The record the next build's range starts from** (store-build-sentry.md §4):
+# printed, never run. A tag is pushed to GitHub, so only on the owner's yes,
+# and only once the store has the build: one that was made and never shipped
+# must not move the start of the next range.
+STORE_TAG="store/$PLATFORM/$FLAVOUR/$BUILD_NUMBER"
+cat <<RECORD
+
+**Once the store has ACCEPTED this upload** (iOS: the upload above finished;
+Android: the bundle is saved in a Play release), record it, on the owner's
+yes. The next build of this app on this platform starts its commits here:
+
+  git tag $STORE_TAG $HEAD_SHA
+  git push origin refs/tags/$STORE_TAG
+
+Read it back: git ls-remote --tags origin refs/tags/$STORE_TAG
+
+Record it BEFORE building $OTHER from this same commit: both builds are one
+Sentry release, and the $OTHER build names both platforms' commits only if it
+sees this tag. Without it, its set-commits replaces this one's with its own.
+RECORD

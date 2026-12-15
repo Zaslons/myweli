@@ -533,6 +533,16 @@ Printed, not run, like the symbols upload: it needs the Sentry token. It also
 needs Sentry's GitHub integration to know `Zaslons/myweli` — a console fact
 this repository cannot see (BACKLOG batch 10).
 
+*Corrected 2026-12-15 ([store-build-sentry.md](store-build-sentry.md) §4):*
+one commit is the wrong form for this project. Given one, Sentry starts the
+range at the newest release of **any** app in `myweli-app` (Pro or consumer,
+iOS or Android), so build 956's release carried 0 commits. The script now
+prints `--commit "Zaslons/myweli@<previous>..<sha>"`, starting from the
+previous store build of the same app and platform, and the `commitCount` the
+server must then show. Each store build is recorded as a git tag,
+`store/<platform>/<flavour>/<build>`. With no earlier tag, the script prints
+no `set-commits`.
+
 **Do not block on any of this.** Errors flow without the integration; it is an
 enhancement, and a fiddly one can wait until events are arriving.
 
@@ -556,6 +566,17 @@ The Android obfuscation symbols were uploaded for the first time on
   no-op. Verification is server-side, never the upload log:
   `GET /api/0/projects/myweli/myweli-app/files/dsyms/` listed the 12 new
   entries (3 ABIs × sources+companion × 2 flavours).
+
+- *Added 2026-12-15 ([store-build-sentry.md](store-build-sentry.md) §3):*
+  **the debug files do not give Dart type names back.** Stack frames read,
+  but an issue's title is the exception's type, which `--obfuscate` renames:
+  one `PlatformException` was titled « YJ » on builds 788 and 794, then
+  « eK » on 956. Sentry needs the build's obfuscation map, uploaded with
+  `sentry-cli dart-symbol-map upload` once per debug file. Each copy is
+  marked with its own debug ID, because the server dedupes identical maps
+  and keeps them on the first ID while sentry-cli says « ok »
+  (sentry-dart-plugin#401). The script writes the map and prints these
+  uploads for every build after this change. Builds up to 956 have none.
 
 The exact command is printed by `tool/release_build.sh` at the end of every
 Android build, with real values — no placeholders.
