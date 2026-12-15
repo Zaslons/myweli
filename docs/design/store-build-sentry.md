@@ -331,10 +331,11 @@ The four files of §1 change, each with a dated note rather than a rewrite. Hist
 
 ## 9. Definition of done
 
-- [ ] `flutter analyze` 0 · `flutter test test/infra/` green · CI green.
-- [ ] Every guard in §6 watched red, recorded in the commit message.
-- [ ] The dry-run of §8, step 2, recorded in the PR.
-- [ ] The four docs updated; this spec's status updated; listed in [README.md](README.md).
+- [ ] `flutter analyze` 0 · `flutter test test/infra/` green · CI green. *(2026-12-15: analyze 0 and
+      `test/infra/` 388 green, locally; CI on [#985](https://github.com/Zaslons/myweli/pull/985).)*
+- [x] Every guard in §6 watched red, recorded in the commit message (51 mutations, §11).
+- [x] The dry-run of §8, step 2, recorded in the PR (on the final tree, §11).
+- [x] The four docs updated; this spec's status updated; listed in [README.md](README.md).
 - [ ] Feature branch and PR; commits authored by the owner, with no Claude attribution;
       merged on the owner's word.
 
