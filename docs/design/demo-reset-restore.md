@@ -5,7 +5,7 @@
 | **Module** | backend: the store-review demo (`DemoResetService`, the demo snapshot store) and `providers` (one new writer, `replaceServices`) |
 | **Status** | **Approved 2026-11-25.** The owner answered the five questions of §11 at once, « Approve as recommended »: decisions 250–254 in BACKLOG, batch 16 (#865). **B16.2 built 2026-11-25** (§8.8), on the owner's « Yes, build B16.2 », in its own backend PR, **merged** as `59409ef0` (#869). **Read before the deploy** on 2026-11-25 (§9.1): the live demo equals the snapshot except its hours; the owner chose « Let the reset restore ». **Deployed** on 2026-11-26 (`myweli-api-00060-bwq`, image `59409ef`) and read back. The first fixed reset did not run on 2026-11-30: the tick came 0.39 s short of 7 days, and the cadence has been 8 days on every night the logs still hold (§9.1, step 4). It ran on 2026-12-01 at 03:30 UTC. The read after it, the same day on the owner's word, finds the live demo equal to its snapshot: the buffer is the snapshot's again and the two breaks are gone (§9.1, step 4 again). **B16.2 done.** The cadence is weekly since 2026-11-30 ([demo-reset-cadence.md](demo-reset-cadence.md), #938, deployed as `myweli-api-00067-ffv`). |
 | **Owner** | the project owner: the answers, the build's go, the merge, the read before the deploy, the deploy and the read after it, each on the owner's word |
-| **Last updated** | 2026-12-01 |
+| **Last updated** | 2026-12-15 (§9.1: a store reviewer's change between two resets) |
 | **PRD ref / phase** | the store-review account (threat T69) · V1 |
 | **ROADMAP entry** | [2026-11-25-demo-reset-restore-spec.md](../roadmap/entries/2026-11-25-demo-reset-restore-spec.md) |
 | **Skills checked** | myweli-dev-guardrails · myweli-backend-guardrails · myweli-verification-guardrails · [BACKEND.md](../BACKEND.md) §5 (decision 223), §7 (T69) |
@@ -422,6 +422,11 @@ Branch `fix/b16-2-demo-reset` from `main` (`afd2de97`). Two commits: the tests r
 
 - **Step 4's three checks pass:** the tick answered `ran`; the live demo equals the snapshot (services, hours, pairs); the `rating` column equals the document. The owner's « Let the reset restore » took effect. **B16.2 is done.**
 - **Next:** the reset of 2026-12-08 at 03:30 UTC is the first the weekly rule decides. Its logs are read on the owner's word ([demo-reset-cadence.md](demo-reset-cadence.md) §9.1).
+
+**2026-12-15, a store reviewer's change between two resets.** Google's test emulator signed in to the demo account at 04:35 UTC, an hour after that morning's reset (03:30:04), and set the deposit to 30 % (`depositPercentage` 0 → 0.3).
+- **Read** on the owner's word, read-only (a read-only session and transaction; the probe write refused): the only difference from the snapshot ([android-play-release.md](android-play-release.md) §11).
+- **The demo's limits held:** publishing and adding a member answered 403.
+- **Left to the next reset,** on the owner's « Leave it to the reset »; it restores the profile, so the 0 % comes back. Until then, a reviewer sees a 30 % deposit.
 
 ---
 

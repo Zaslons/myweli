@@ -665,6 +665,10 @@ these do. The phone step, the largest, is §3.5 and §12 Q1.
     bring a permission is refused, whatever it is.
   - **Still to do on a phone,** with each app's next Android build: sign in with Google, close the app,
     open it again and still be signed in.
+  - **2026-12-15, in a store build:** MyWeli Pro's AAB 956 asks for 9 permissions, neither of these
+    two among them (794 asked for 11); Play's bundle page lists 10, its own `CHECK_LICENSE` added
+    ([android-play-release.md](android-play-release.md) §11). The Google sign-in above, on a phone
+    with that build, is not done yet.
 - **F6. Firebase creates an installation id at launch,** before sign-in or the notification
   permission (auto-init is on, an SDK default, INFERRED). It is declared as Device ID either way.
   Turning auto-init off until the permission is granted would match « only when notifications are
