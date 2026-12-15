@@ -1257,6 +1257,16 @@ Connect (INFERRED) : ne pas l'utiliser ici ; le ranger ailleurs en `chmod 600`.
 
 ### 11.5 Valider, envoyer, suivre
 
+*Ajouté le 2026-12-15 ([store-build-sentry.md](store-build-sentry.md)) :*
+`release_build.sh` se lance avec
+`SENTRY_CLI=~/.local/sentry-cli/node_modules/@sentry/cli-darwin/bin/sentry-cli`.
+Il écrit la table d'obfuscation Dart. Avant la validation, il refuse l'IPA
+(renommée `.refused`) si la table manque, est mal formée ou se trouve dans
+l'IPA, ou si l'archive n'a pas le dSYM d'`App`. Il imprime ensuite l'envoi de
+la table pour ce dSYM, et un `set-commits` qui part du précédent tag
+`store/ios/<saveur>/*`. Une fois l'envoi accepté, le `git tag` et le
+`git push` imprimés l'enregistrent, sur le oui du propriétaire.
+
 *Depuis B9.2, la validation est faite par `release_build.sh`, et la commande
 d'envoi n'est imprimée qu'après elle.* À la main, pour mémoire :
 

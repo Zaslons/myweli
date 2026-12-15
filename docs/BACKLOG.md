@@ -596,6 +596,15 @@ Each question has a recommendation. Answers unblock the item named in brackets.
 
 332. Which of our site's pages open inside the app, in a browser tab over it, instead of throwing the user out to the browser? *Recommended: all five* (confidentialité, CGU, mentions légales, suppression de compte, support): one rule, our site inside, other apps outside. The closed test's testers found the privacy policy leaving the app. [B0.10] — ✅ **Answered (2026-12-14): « Yes, as recommended »**: all five, built with the spec's two other fixes (the phone field takes digits only; the commune list stays above the keyboard). Merged in #982 (`7f38ee39`); in MyWeli Pro's build 956, on the closed test since 2026-12-15 16:45 UTC.
 
+**Store builds and Sentry (B9.2, B9.4)** — asked on 2026-12-15: [store-build-sentry.md](design/store-build-sentry.md) §10. Sentry titled one `PlatformException` « YJ » (builds 788, 794), then « eK » (956), and build 956's release had 0 commits.
+
+333. A missing, malformed or leaked obfuscation map, or one with no debug file to pair it with: refuse the build, or warn and go on? *Recommended: refuse*, as a missing R8 mapping does. [B9.4] — ✅ **Answered (2026-12-15): « Approve as recommended »**.
+334. Who reads each debug file's ID: `sentry-cli` at build time (`SENTRY_CLI`, a local read with no token, checked before any secret), or the script in Python? *Recommended: sentry-cli*, Sentry's own reading of ELF and Mach-O IDs. [B9.4] — ✅ **Answered (2026-12-15): « Approve as recommended »**.
+335. How is a store build recorded, so the next one's commits start there? *Recommended: a pushed git tag, `store/<platform>/<flavour>/<build>`, one per upload the store accepted, each pushed on your yes.* [B9.4] — ✅ **Answered (2026-12-15): « Approve as recommended »**.
+336. The first tags: `store/android/pro/956` (`f11276df`) and `store/ios/pro/781` (`29daa5ed`), and none for the consumer app? *Recommended: yes, if 781 is the last iOS Pro upload*, which no record here contradicts. [B9.4] — ✅ **Answered (2026-12-15): « Approve as recommended »**. The tags are pushed after the merge, on your yes; the 781 fact is asked again then.
+337. A commit shipped on both platforms is one Sentry release. Its range: the union, from the older of the two platforms' previous builds? *Recommended: yes.* [B9.4] — ✅ **Answered (2026-12-15): « Approve as recommended »**.
+338. Build 956's map: rebuild `f11276df` with the flag to recover it, or leave it? *Recommended: leave it.* A rebuild is a store-class build with the store secrets, and the next AAB supersedes 956 before production. [B9.4] — ✅ **Answered (2026-12-15): « Approve as recommended »**.
+
 ---
 
 ## 3. The batches

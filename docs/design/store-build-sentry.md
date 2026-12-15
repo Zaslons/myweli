@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Draft (2026-12-15)**, for the owner's review. No code is written before approval |
+| **Status** | **Approved 2026-12-15**, the owner's « Approve as recommended » on §10 (decisions 333–338, [BACKLOG](../BACKLOG.md)). **Built** the same day on `fix/store-build-sentry`; not merged |
 | **Owner** | Sadreddine |
 | **Last updated** | 2026-12-15 |
 | **PRD ref / phase** | Observability, release tooling ([observability-error-reporting.md](observability-error-reporting.md) §9.5, B9.2/B9.4) · V1 |
@@ -224,7 +224,13 @@ These steps run right after the existing `origin/main` check, before any secret 
    such a build shares **one** Sentry release. If the other platform already has a tag at
    HEAD, the start is the **older** of the two platforms' previous builds (the union). Each
    platform's users then see every commit that is new to them. `set-commits` replaces, so
-   the second build's printed range is the one that stays.
+   the second build's printed range is the one that stays. *(Built 2026-12-15:)* when only
+   one of the two platforms has a previous build, the range starts there; when neither has
+   one, no `set-commits` is printed (§4.3). The other platform's build is seen **only
+   through its tag**: two builds of one commit made before either tag is recorded each
+   name their own range, and the last `set-commits` wins. So the record text asks for
+   the tag before the other platform is built from the same commit (found by the
+   independent audit, §11).
 
 ### 4.3 What is printed
 
@@ -271,22 +277,22 @@ no earlier build to compare with.
 All of these run in `release_build_test.dart`'s throwaway repository. The stub `flutter`
 **fails like gen_snapshot** when the map's folder is missing, and otherwise writes a map,
 fresh `.symbols` files, a dSYM, and a zip IPA in place of today's text file. A stub
-`sentry-cli` answers `debug-files check --json` with one debug ID derived from the file's
-path, or zero or two IDs on demand. Tags are pushed to the throwaway `origin` only.
+`sentry-cli` answers `debug-files check --json` with one debug ID, the first line of the
+file, or zero or two IDs on demand. Tags are pushed to the throwaway `origin` only.
 
 | # | Guard | Mutation that must go red |
 |---|---|---|
 | G1 | The build call carries `--obfuscate`, `--split-debug-info=` and the map option, with a map path per platform and flavour | each of the three removed; the same path for `android pro` and `ios pro` |
 | G2 | The map's folder exists before the build | the `mkdir` removed: the stub fails the build |
 | G3 | A map left by an earlier run is never read | the removal before the build skipped |
-| G4 | A missing or malformed map (odd length, not an array, empty, leading space) is refused, `.refused`, with nothing printed | the validation removed |
+| G4 | A missing or malformed map (odd length, not an array, empty, leading space) is refused, `.refused`, with nothing printed; on iOS before App Store Connect validation | each validation removed; the refusal's `exit` or its rename removed; the iOS check moved after validation |
 | G5 | A map copied into the AAB or IPA, under its own name or another name, is refused; R8's `proguard.map` is **not** (control) | the check removed; a substring « obfusc » match (the control goes red) |
 | G6 | Android pairs only the `.symbols` this build wrote; a stale one is left unpaired | `-newer` removed |
 | G7 | iOS pairs the parked archive's `App` dSYM; none means refused | the existence check removed |
 | G8 | Zero or two debug IDs are refused. Each printed upload names its own copy and its own debug file; the copies start with the marker and differ | the marker dropped (copies identical); the pairing swapped |
 | G9 | No usable `sentry-cli` means refused **before any secret is read** | the check removed or moved after the secrets |
 | G10 | The range starts at the highest earlier store build of **this** platform and flavour; other flavours' and platforms' tags are ignored | wrong glob; lowest instead of highest |
-| G11 | A tag that exists on `origin` only is still found | the tag fetch removed |
+| G11 | A tag that exists on `origin` only is still found; a tag that moved on `origin` is refused before secrets | the tag fetch removed; `+` added to its refspec |
 | G12 | HEAD already tagged means refused, before secrets | the check removed |
 | G13 | A tag whose number is not its commit's count means refused | the check removed |
 | G14 | No earlier store build: `releases new` is printed and `set-commits` is not, and the single-SHA form appears nowhere | a fallback to `@<sha>` |
@@ -294,7 +300,8 @@ path, or zero or two IDs on demand. Tags are pushed to the throwaway `origin` on
 | G16 | The printed tag commands name this platform, flavour, build and HEAD; the expected commit count is printed | each part altered |
 
 `tool/dart_symbol_map.py` also gets direct tests (each check given a bad input). The
-dry-run (§8, step 2) runs the real `sentry-cli`.
+dry-run (§8, step 2) runs the real `sentry-cli`. *(Built 2026-12-15: the mutations
+actually run, each checked to have changed the file, are listed in the commit message.)*
 
 ## 7. Docs
 
@@ -333,6 +340,9 @@ The four files of §1 change, each with a dated note rather than a rewrite. Hist
 
 ## 10. Open questions: one answer each, recommendation first
 
+*All six answered on 2026-12-15, « Approve as recommended »: decisions 333–338 in
+[BACKLOG](../BACKLOG.md), in this order.*
+
 - **Q1.** A missing, malformed or leaked map, or one with no debug file to pair, **refuses
   the build**, as a missing R8 mapping does. *Recommended.* The alternative is to print a
   warning and go on.
@@ -342,7 +352,8 @@ The four files of §1 change, each with a dated note rather than a rewrite. Hist
   one per accepted upload, each pushed on the owner's yes. *Recommended.*
 - **Q4.** Bootstrap with `store/android/pro/956` (`f11276df`) and `store/ios/pro/781`
   (`29daa5ed`), and no consumer tag. *Recommended*, if 781 is the last iOS Pro upload. No
-  record here shows a later one: **please confirm**.
+  record here shows a later one: **please confirm**. *(Answered « as recommended »; the
+  781 fact is asked again at the tag push, after the merge, §8 step 4.)*
 - **Q5.** A build shipped on both platforms gets the union range (§4.2, step 4).
   *Recommended.*
 - **Q6.** Build 956's map: **leave it.** *Recommended.* The experiment shows builds are
@@ -350,3 +361,36 @@ The four files of §1 change, each with a dated note rather than a rewrite. Hist
   debug IDs back and let its map be uploaded. But that is a store-class build with the
   store secrets, and the next AAB, which carries #982, supersedes 956 on the way to
   production.
+
+## 11. Build record (2026-12-15)
+
+- **Tests:** `release_build_test.dart` runs the real script in a throwaway repository
+  for every guard of §6, and calls the helper directly with each bad input.
+- **Mutations:** 44 for §6's guards, then 7 for the audit's fixes below, each checked
+  to have changed its file and to parse. All went red; the list is in the commit message.
+- **Dry-run (§8, step 2):** done as written. Every printed `sentry-cli` command,
+  run without a token, stopped at « Auth token is required ». Then Android, the
+  printed tag, iOS taking the union start, and Android again refused. The PR has the
+  record.
+- **Independent audit, told to refute.** No high-severity finding. Each point was
+  checked against the code before any change:
+  - *A rebuild of the same commit writes no map* (guessed for iOS): **measured, not
+    so.** iOS recompiles every time. An identical Android rebuild writes neither map
+    nor `.symbols`, and clearing Flutter's cache does not help (Gradle skips the
+    task). But the script's Android build passes a new R8 mapping UUID define each
+    run, and with one the rebuild wrote both. Recorded in the script's comment; no
+    code change.
+  - *The union depends on the tag order*: true. The record text now asks for the tag
+    before the other platform is built from the same commit (§4.2).
+  - Fixed, each with a test watched red:
+    - git's reason for a moved tag is shown;
+    - the tag fetch never prunes;
+    - `store/android/pro/tmp/3` is no build 3;
+    - the shared-release wording is right when the other platform has no earlier
+      build;
+    - a debug ID with a trailing newline is refused;
+    - the « no archive » refusal renames the IPA, which it did not before this change.
+  - Fixed without a red: the `.symbols` are sorted with `LC_ALL=C`. No locale on the
+    Mac reorders them, so this could not be watched failing. Two comments were
+    corrected: the helper's claim about where a leading `[` is required, and §6's
+    stub description.
