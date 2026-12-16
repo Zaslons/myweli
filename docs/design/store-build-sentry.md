@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Status** | **Approved 2026-12-15**, the owner's « Approve as recommended » on §10 (decisions 333–338, [BACKLOG](../BACKLOG.md)). **Built** the same day on `fix/store-build-sentry`; not merged |
+| **Status** | **Approved 2026-12-15**, the owner's « Approve as recommended » on §10 (decisions 333–338, [BACKLOG](../BACKLOG.md)). **Built** the same day on `fix/store-build-sentry`, **merged** that night in [#985](https://github.com/Zaslons/myweli/pull/985) (`c6274a2a`); the first tags pushed on 2026-12-16 (§12) |
 | **Owner** | Sadreddine |
-| **Last updated** | 2026-12-15 |
+| **Last updated** | 2026-12-16 |
 | **PRD ref / phase** | Observability, release tooling ([observability-error-reporting.md](observability-error-reporting.md) §9.5, B9.2/B9.4) · V1 |
 | **ROADMAP entry** | `docs/roadmap/entries/2026-12-15-store-build-sentry.md` (added with the build) |
 | **Skills checked** | myweli-dev-guardrails ✓ · myweli-verification-guardrails ✓ |
@@ -319,9 +319,10 @@ The four files of §1 change, each with a dated note rather than a rewrite. Hist
    reads the debug IDs. Then each printed `dart-symbol-map upload` and `set-commits` is
    run **without a token**: each must stop at « Auth token is required » after its local
    checks. Nothing reaches Sentry.
-3. **The owner merges.**
+3. **The owner merges.** *Done 2026-12-15 (§12).*
 4. **Bootstrap tags, on the owner's yes (Q4).** `store/android/pro/956` → `f11276df`,
    `store/ios/pro/781` → `29daa5ed`, each read back with `git ls-remote --tags origin`.
+   *Done 2026-12-16 (§12).*
 5. **The next store build** is the first real test.
    - The server lists one `dartsymbolmap` per printed debug ID.
    - The release's `commitCount` equals the printed N.
@@ -331,13 +332,13 @@ The four files of §1 change, each with a dated note rather than a rewrite. Hist
 
 ## 9. Definition of done
 
-- [ ] `flutter analyze` 0 · `flutter test test/infra/` green · CI green. *(2026-12-15: analyze 0 and
-      `test/infra/` 388 green, locally; CI on [#985](https://github.com/Zaslons/myweli/pull/985).)*
+- [x] `flutter analyze` 0 · `flutter test test/infra/` green · CI green. *(2026-12-15: analyze 0 and
+      `test/infra/` 388 green, locally; CI 13/13 on [#985](https://github.com/Zaslons/myweli/pull/985)'s head, then on `main`, §12.)*
 - [x] Every guard in §6 watched red, recorded in the commit message (51 mutations, §11).
 - [x] The dry-run of §8, step 2, recorded in the PR (on the final tree, §11).
 - [x] The four docs updated; this spec's status updated; listed in [README.md](README.md).
-- [ ] Feature branch and PR; commits authored by the owner, with no Claude attribution;
-      merged on the owner's word.
+- [x] Feature branch and PR; commits authored by the owner, with no Claude attribution;
+      merged on the owner's word (« Merge it », §12).
 
 ## 10. Open questions: one answer each, recommendation first
 
@@ -395,3 +396,31 @@ The four files of §1 change, each with a dated note rather than a rewrite. Hist
     Mac reorders them, so this could not be watched failing. Two comments were
     corrected: the helper's claim about where a leading `[` is required, and §6's
     stub description.
+
+## 12. Merge and the first tags (2026-12-15 and 16)
+
+- **Merged** on the owner's « Merge it », 2026-12-15 at 22:35 UTC: [#985](https://github.com/Zaslons/myweli/pull/985)
+  squashed into `main` as `c6274a2a`. Its tree is the tested head's (`8ec82a79`), and its
+  message carries no attribution. On `main`, CI passed. The iOS build's first attempt was
+  cancelled after 15 minutes with no macOS runner, before any step ran; re-run under the
+  owner's standing word on infrastructure failures, it passed.
+- **Q4 checked before the tags.** The owner did not remember whether 781 was the last
+  iOS Pro upload, so it was read from what the repo and the release Mac hold:
+  - the Mac's App Store upload logs (`~/Library/Logs/ContentDelivery`): the last is build
+    781 of `MyWeli-pro`, on 2026-11-17 at 23:03 UTC, « UPLOAD SUCCEEDED ». None is newer,
+    and the Mac holds no iOS archive or IPA;
+  - no workflow in `.github/` uploads to Apple;
+  - [app-store-forms.md](app-store-forms.md) records 781 as built from `29daa5ed`, and
+    `git rev-list --count` gives 781 for `29daa5ed` and 956 for `f11276df`.
+
+  App Store Connect itself was not read: an upload from another machine would not show
+  here.
+- **Pushed** on the owner's « Yes, push both », 2026-12-16, the way the script prints
+  them: lightweight tags on the full commits. Read back with `git ls-remote --tags origin`:
+  `f11276dfc2f86456e959d31da12c5da63c35d6e1 refs/tags/store/android/pro/956` and
+  `29daa5edc79f518f34f42980b470037e2a35e16d refs/tags/store/ios/pro/781`. A fresh clone
+  that fetches them the script's way finds both merged into `main`, each one's commit
+  count equal to its number. From `c6274a2a`, the next Android Pro build names 2 commits
+  (#984, #985) and the next iOS Pro build 177.
+- **Still §8 step 5:** the next store build is the first real test. Until then, the titles
+  and commit counts in Sentry are **UNVERIFIED**.
