@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| **Status** | **2026-12-15 : la 956 remplace la 794 dans le test fermé** ; elle porte les trois corrections des testeurs (#982), promue, envoyée à l'examen et approuvée le même jour, à 16:45 UTC ; l'étape 9 est faite, ses trois conditions cochées dans le tableau de bord (§0.5). **2026-11-20, le soir : la 794 remplace la 788 dans le test fermé** : promue dans la même piste, envoyée à l'examen et approuvée le même soir (§0.5). **2026-11-20, décision 152 : la description complète gagne un bloc « POUR VOTRE MÉTIER » (§1), pas encore tapé dans la console ; il y entre avant la production.** **2026-11-19 et 20, l'étape 8 : le test fermé est actif.** La piste « Tests fermés - Alpha » vise 178 pays et régions, ses testeurs sont le groupe de Testers Community, et la version 788 y est promue ; envoyée à l'examen, elle est publiée le 19 novembre, « Disponible pour certains testeurs » (§0.5). **2026-11-19, dans la console (l'étape 7 d'[android-play-release.md](android-play-release.md)) : la description, les instructions des relecteurs et la Sécurité des données enregistrées et relues ; le statut de professionnel déclaré pour le compte, puis pour MyWeli Pro et MyWeli ; l'e-mail public du développeur devient `support@myweli.com` ; rien n'est envoyé pour examen (§0.4).** **2026-11-19 : l'inscription revient dans l'app Android (B0.17, décisions 116 à 123)** — la description, les instructions des relecteurs, la sécurité des données et le test fermé ; ce qui a changé est au §0.3. **2026-11-11 : mis à jour après la sortie iOS (décisions 110 à 115)** — l'ordre de la sortie Android, du build à la production, est dans [android-play-release.md](android-play-release.md) ; ce qui a changé ici est au §0.2. **Ré-audité le 2026-10-28 (BACKLOG B0.10)** contre le binaire, la politique publiée, l'étiquette App Store relue ce jour-là et les règles Play en vigueur. **MyWeli Pro seule pour l'instant** (décision 51) ; la saisie se fait dans le volet navigateur, formulaire par formulaire, montré au propriétaire avant chaque enregistrement (décision 53) ; les images, que le volet ne peut pas joindre, importées dans Chrome. **Dans la console le 2026-10-28 : tout le « Contenu de l'application » et la fiche, images comprises, enregistrés et relus ; rien envoyé pour examen (§0.1).** Historique : rédigé 2026-08-28 ; corrigé 2026-09-24 (libellés de connexion, adresse et numéro Mobile Money) ; 2026-10-05 (plus de choix d'offre dans l'app Pro Android) ; 2026-10-13 (texte d'accès amendé, verrou de suppression du compte démo) ; **2026-11-14 (B0.19) : l'URL de suppression devient `https://myweli.com/pro/suppression-compte`, en ligne et lue ce jour-là (§4) ; rien n'est encore saisi dans la console, c'est l'étape 7 d'android-play-release.** |
+| **Status** | **2026-12-16, décision 339 : la fiche Play de MyWeli Pro a son propre texte** — une nouvelle description courte et une nouvelle description complète, écrites à partir du rapport ASO de Testers Community et relues contre l'app ; le nom ne change pas ; rien n'est encore saisi dans la console (§1). **2026-12-15 : la 956 remplace la 794 dans le test fermé** ; elle porte les trois corrections des testeurs (#982), promue, envoyée à l'examen et approuvée le même jour, à 16:45 UTC ; l'étape 9 est faite, ses trois conditions cochées dans le tableau de bord (§0.5). **2026-11-20, le soir : la 794 remplace la 788 dans le test fermé** : promue dans la même piste, envoyée à l'examen et approuvée le même soir (§0.5). **2026-11-20, décision 152 : la description complète gagne un bloc « POUR VOTRE MÉTIER » (§1), pas encore tapé dans la console ; il y entre avant la production.** **2026-11-19 et 20, l'étape 8 : le test fermé est actif.** La piste « Tests fermés - Alpha » vise 178 pays et régions, ses testeurs sont le groupe de Testers Community, et la version 788 y est promue ; envoyée à l'examen, elle est publiée le 19 novembre, « Disponible pour certains testeurs » (§0.5). **2026-11-19, dans la console (l'étape 7 d'[android-play-release.md](android-play-release.md)) : la description, les instructions des relecteurs et la Sécurité des données enregistrées et relues ; le statut de professionnel déclaré pour le compte, puis pour MyWeli Pro et MyWeli ; l'e-mail public du développeur devient `support@myweli.com` ; rien n'est envoyé pour examen (§0.4).** **2026-11-19 : l'inscription revient dans l'app Android (B0.17, décisions 116 à 123)** — la description, les instructions des relecteurs, la sécurité des données et le test fermé ; ce qui a changé est au §0.3. **2026-11-11 : mis à jour après la sortie iOS (décisions 110 à 115)** — l'ordre de la sortie Android, du build à la production, est dans [android-play-release.md](android-play-release.md) ; ce qui a changé ici est au §0.2. **Ré-audité le 2026-10-28 (BACKLOG B0.10)** contre le binaire, la politique publiée, l'étiquette App Store relue ce jour-là et les règles Play en vigueur. **MyWeli Pro seule pour l'instant** (décision 51) ; la saisie se fait dans le volet navigateur, formulaire par formulaire, montré au propriétaire avant chaque enregistrement (décision 53) ; les images, que le volet ne peut pas joindre, importées dans Chrome. **Dans la console le 2026-10-28 : tout le « Contenu de l'application » et la fiche, images comprises, enregistrés et relus ; rien envoyé pour examen (§0.1).** Historique : rédigé 2026-08-28 ; corrigé 2026-09-24 (libellés de connexion, adresse et numéro Mobile Money) ; 2026-10-05 (plus de choix d'offre dans l'app Pro Android) ; 2026-10-13 (texte d'accès amendé, verrou de suppression du compte démo) ; **2026-11-14 (B0.19) : l'URL de suppression devient `https://myweli.com/pro/suppression-compte`, en ligne et lue ce jour-là (§4) ; rien n'est encore saisi dans la console, c'est l'étape 7 d'android-play-release.** |
 | **Portée** | **MyWeli Pro** (`com.myweli.pro`) maintenant. MyWeli, l'app cliente (`com.myweli.app`), au §8, réécrit le 2026-12-04 : prêt, rien n'est saisi. |
 | **Source de vérité** | La politique de confidentialité publiée (`/politique-confidentialite`) et le binaire — un formulaire qui les contredit est un rejet ET une exposition légale (LAUNCH.md §6.3) |
 | **Règle** | Chaque réponse ci-dessous est dérivée du code, du binaire ou de la politique, jamais inventée. En cas de doute en saisissant : STOP, on vérifie. |
-| **Garde-fous** | `mobile/test/infra/play_store_forms_test.dart` (le §8 a son groupe : la description de l'App Store mot pour mot, les limites, les libellés, et les deux étiquettes ligne à ligne ; pour Pro : longueurs du §1 contre les limites de Play ; le texte de connexion du §2 sous les 500 caractères que compte la console, et ses libellés contre l'écran de connexion Pro) · `mobile/test/infra/app_review_notes_test.dart` (la phrase du compte démo, le verrou de suppression) · le même test, §1 : la seule phrase qui diffère de l'App Store (décision 121), et le bloc « POUR VOTRE MÉTIER » qui nomme chaque catégorie de `salon_categories.dart` (décision 152) ; §2 : la consigne « do not create a salon » ; §6 : les libellés cités aux testeurs (écran de connexion Pro, carte d'invitation, écrans d'inscription Android), dans les deux guides, et la version d'Android, les jours d'invitation et d'essai, les places, lus dans le code · `web/tests/pro-account-deletion-page.test.tsx` et `web/tests/e2e/pro-account-deletion.spec.ts` (la page de l'URL de suppression du §4) |
+| **Garde-fous** | `mobile/test/infra/play_store_forms_test.dart` (le §8 a son groupe : la description de l'App Store mot pour mot, les limites, les libellés, et les deux étiquettes ligne à ligne ; pour Pro : longueurs du §1 contre les limites de Play ; le texte de connexion du §2 sous les 500 caractères que compte la console, et ses libellés contre l'écran de connexion Pro) · `mobile/test/infra/app_review_notes_test.dart` (la phrase du compte démo, le verrou de suppression) · le même test, §1 : la phrase de la décision 121 et le bloc « POUR VOTRE MÉTIER » qui nomme chaque catégorie de `salon_categories.dart` (décision 152) ; depuis la décision 339, le mot-clé « gestion de salon » dans les trois champs et au plus trois fois dans la description, aucun prix ni moyen de payer, la durée d'essai du serveur et les opérateurs Mobile Money de l'app ; §2 : la consigne « do not create a salon » ; §6 : les libellés cités aux testeurs (écran de connexion Pro, carte d'invitation, écrans d'inscription Android), dans les deux guides, et la version d'Android, les jours d'invitation et d'essai, les places, lus dans le code · `web/tests/pro-account-deletion-page.test.tsx` et `web/tests/e2e/pro-account-deletion.spec.ts` (la page de l'URL de suppression du §4) |
 
 Ordre conseillé dans la console : **Fiche du Play Store → Contenu de
 l'application (§2 à §5) → Test fermé (§6)**.
@@ -385,8 +385,9 @@ description courte 80, description complète 4 000. Le test les relit.
 - **Nom de l'app** : `MyWeli Pro — Gestion de salon` (29 caractères ; le nom
   de l'App Store, §4 d'[app-store-forms.md](app-store-forms.md))
 - **Description courte** :
-  `L'agenda, la clientèle et les réservations de votre salon, en une app.`
-- **Description complète** — la même que sur l'App Store, mot pour mot, en
+  `Gestion de salon : agenda, clients et acomptes Mobile Money, en une seule app.`
+  *Jusqu'au 2026-12-16 : « L'agenda, la clientèle et les réservations de votre salon, en une app. » (décision 339 ci-dessous).*
+- **Description complète** — **depuis le 2026-12-16, son propre texte (décision 339, à la fin de ce paragraphe).** Jusque-là, la même que sur l'App Store, mot pour mot, en
   texte brut (Play n'interprète pas le Markdown : un `**` collé s'afficherait
   tel quel). *2026-11-11, décision 113 : Play prend le texte publié sur l'App
   Store, avec ses quatre changements du 2026-11-03 (décisions 74 et 79 :
@@ -408,32 +409,72 @@ description courte 80, description complète 4 000. Le test les relit.
   sans que le bloc suive. **Pas encore dans la console** : elle garde le
   texte de l'étape 7 (1 100 caractères). Le nouveau (1 289) s'y tape sur le
   oui du propriétaire, relu après rechargement, avant la production (étape
-  10 d'[android-play-release.md](android-play-release.md)).* :
+  10 d'[android-play-release.md](android-play-release.md)).*
+  *2026-12-16, décision 339 : Play a son propre texte.* Le rapport ASO de
+  Testers Community l'a réécrit autour du mot-clé « gestion de salon », choisi
+  par le propriétaire ; ses réponses aux questions de l'outil sont dans le
+  BACKLOG (B0.10). Relu contre le code, le texte du rapport ôtait le bloc de la
+  décision 152 et la phrase de la décision 121, répétait « gestion de salon »
+  six fois et prêtait à l'app ce qu'elle ne fait pas. Le texte retenu garde sa
+  structure, rend le bloc et la phrase, et garde mot pour mot quatre de ses
+  lignes, sur le choix du propriétaire (« The tool's exact words »). L'une
+  décrit plus que l'app d'aujourd'hui : « accès sur mesure » (les rôles sont
+  fixes : manager, réception, collaborateur). Une autre, en partie :
+  « archiver vos statistiques » (l'export « Mes données » contient le compte,
+  la fiche, les prestations, l'équipe, les rendez-vous, les clients, le total
+  des revenus et le nombre de transactions, mais pas le détail de « Revenus »
+  par période, membre, prestation et canal ; le propriétaire : « We will add
+  it later »). Le BACKLOG garde les deux ouvertes (B0.10). L'App Store garde son texte. Le test ne compare plus les deux
+  stores ; il lit des faits : la phrase de la décision 121, le bloc, le
+  mot-clé, ni prix ni moyen de payer, la durée d'essai du serveur, les
+  opérateurs Mobile Money de l'app. **Pas encore dans la console** : elle garde
+  le texte de l'étape 7 (1 100 caractères). Le nouveau (2 792) s'y tape sur le
+  oui du propriétaire, avec la description courte, relu après rechargement,
+  avant la production (étape 10).
 
 **Description complète** (coller tel quel) :
 
 ```text
-L'outil de gestion des salons de beauté de Côte d'Ivoire : recevez des réservations en ligne et pilotez votre activité au quotidien. MyWeli Pro s’adresse aux salons et à leur équipe : créez le compte de votre salon dans l’application, ou rejoignez l’équipe qui vous invite.
+MyWeli Pro, c’est la gestion de salon pensée pour les salons de beauté et de bien-être de Côte d’Ivoire : recevez des réservations en ligne, tenez votre agenda et suivez votre activité au quotidien. MyWeli Pro s’adresse aux salons et à leur équipe : créez le compte de votre salon dans l’application, ou rejoignez l’équipe qui vous invite.
 
 POUR VOTRE MÉTIER
 Salons de coiffure et de tresses, barbiers, onglerie, instituts de beauté, spas, massage et bien-être : créez vos propres prestations, avec leurs tarifs et leurs durées.
 
-VOTRE AGENDA, TENU TOUT SEUL
-Les clients réservent sur vos créneaux réels ; vous ajoutez les rendez-vous pris au téléphone ou au comptoir en quelques gestes. Vue journée et par membre d'équipe.
+AGENDA ET RENDEZ-VOUS
+• Les clients réservent en ligne sur vos créneaux réellement libres, sans double réservation ; vous acceptez ou refusez chaque demande.
+• Ajoutez en quelques gestes les rendez-vous pris au téléphone ou au comptoir.
+• « Ma journée » montre la journée de chaque membre de l’équipe, avec ses créneaux libres.
+• Depuis un rendez-vous, appelez le client, puis marquez-le arrivé, terminé ou absent.
 
-VOTRE VITRINE EN LIGNE
-Photos, avant/après, logo, prestations et tarifs, horaires avec modèles prêts à l'emploi : votre page publique se remplit depuis l'app.
+VOTRE VITRINE SUR MYWELI.COM
+• Votre page se remplit depuis l’app : photos, avant/après, logo, prestations avec leurs tarifs et leurs durées.
+• Horaires d’ouverture avec des modèles prêts à l’emploi.
+• Vos clients vous trouvent sur myweli.com par type de prestation et par commune.
+• Notifiez les clients sur myweli.com vingt-quatre heures et deux heures avant leur rendez-vous.
 
-VOTRE CLIENTÈLE, ENREGISTRÉE D'ELLE-MÊME
-Chaque réservation crée ou retrouve la fiche client — historique de visites, notes, étiquettes.
+VOTRE CLIENTÈLE
+• Chaque réservation crée ou retrouve la fiche client : historique des visites, notes, étiquettes.
 
 VOS ACOMPTES, SANS INTERMÉDIAIRE
-Le client paie l'acompte sur VOTRE Mobile Money et joint sa preuve ; vous confirmez. MyWeli ne touche jamais vos fonds.
+• Choisissez le pourcentage d’acompte et votre compte Mobile Money : Wave, Orange Money, MTN MoMo ou Moov Money.
+• Le client paie l’acompte sur VOTRE Mobile Money et joint sa preuve ; vous confirmez. MyWeli ne touche jamais vos fonds.
 
 VOTRE ÉQUIPE
-Invitez manager, réception et collaborateurs, chacun avec les accès de son rôle.
+• Définissez des accès sur mesure pour le manager, la réception et les collaborateurs de l'établissement.
+• Invitez chaque collaborateur par e-mail afin de configurer ses accès selon son rôle.
+• Restreignez la visibilité des collaborateurs à leur propre journée pour préserver la confidentialité interne.
+• L’équipe est prévenue dans l’app quand un client réserve, reporte, annule ou envoie son acompte, et par e-mail si la notification ne l’atteint pas.
 
-Conçu pour les réalités d'ici : FCFA, communes, réseaux lents et petits téléphones.
+VOS CHIFFRES ET VOS DONNÉES
+• Les revenus, réservés au propriétaire : par période, par membre de l’équipe, par prestation et par canal.
+• Les avis de vos clients.
+• Intégrez votre gestion de salon avec un export de données complet pour archiver vos statistiques.
+• La suppression du compte, depuis l’app.
+
+ESSAI GRATUIT
+90 jours d’essai gratuit pour chaque salon, à partir de sa validation par MyWeli, puis une offre mensuelle pour rester en ligne. Aucun achat dans l’app.
+
+Une gestion de salon simple, pensée pour les réalités d’ici : FCFA, communes, réseaux lents et petits téléphones. Application en français.
 ```
 
 ### 1.1 Catégorie et coordonnées
@@ -466,6 +507,9 @@ python3 tool/app_store_screenshots/play_screenshots.py --raw build/app-store/pro
   alpha.
   - Le symbole, « MyWeli Pro », la description courte, et la capture
     « Ma journée » dans la carte des cadres App Store.
+    *2026-12-16 (décision 339) : la description courte a changé, pas la
+    bannière ; son sous-titre est écrit dans `feature_graphic.py`
+    (`SUBLINE`). La régénérer est au choix du propriétaire.*
   - **La barre d'état de l'iPhone est coupée** (« 09:41 », réseau,
     batterie) : elle n'a rien à faire sur une fiche Android.
 

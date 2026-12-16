@@ -27,6 +27,14 @@ import '../support/client_labels.dart';
 ///    Decision 152 (2026-11-20) adds the same « POUR VOTRE MÉTIER » block to
 ///    both texts. Play searches the description, and the block must name
 ///    every salon category of `salon_categories.dart`, no more, no fewer.
+///    **Decision 339 (2026-12-16) ends the word-for-word rule**: Play gets its
+///    own text, rewritten for its search around « gestion de salon ». So the
+///    test no longer compares the two stores; it reads what each claim stands
+///    on: decision 121's sentence, the block, the keyword (in all three
+///    fields, and at most three times in the description: Play's policy
+///    forbids repeated keywords), no price and no way to pay (nothing is
+///    bought in the app), the trial the server gives, and the Mobile Money
+///    operators the app offers.
 ///    **And the sign-in instructions fit their field**, while still asking
 ///    reviewers to use the demo account and not to create a salon (R6: on
 ///    Android a reviewer could create a real production salon). No help page of
@@ -119,36 +127,91 @@ void main() {
       expect(full.runes.length, lessThanOrEqualTo(4000));
     });
 
-    test('the full description is the App Store one, but for decision '
-        '121\'s one sentence', () {
-      // The App Store's sentence (Apple approved it; iOS signs in only) and
-      // Play's (the Android app creates a salon's account), decision 121.
-      const appStoreSentence =
-          'MyWeli Pro s’adresse aux salons qui ont déjà un compte MyWeli et '
-          'à leur équipe.';
-      const playSentence =
-          'MyWeli Pro s’adresse aux salons et à leur équipe : créez le compte '
-          'de votre salon dans l’application, ou rejoignez l’équipe qui vous '
-          'invite.';
-      final full = fencedAfter(
-        listing(),
-        '**Description complète** (coller tel quel)',
-      );
+    // Decision 121's two sentences: the App Store's (Apple approved it; iOS
+    // signs in only) and Play's (the Android app creates a salon's account).
+    const appStoreSentence =
+        'MyWeli Pro s’adresse aux salons qui ont déjà un compte MyWeli et '
+        'à leur équipe.';
+    const playSentence =
+        'MyWeli Pro s’adresse aux salons et à leur équipe : créez le compte '
+        'de votre salon dans l’application, ou rejoignez l’équipe qui vous '
+        'invite.';
+    String full() =>
+        fencedAfter(listing(), '**Description complète** (coller tel quel)');
+    String short() => codeSpanAfter(listing(), '**Description courte**');
+
+    test('each store keeps its decision-121 sentence, once (decision 339: '
+        'the texts are no longer the same)', () {
       final appStore = fencedAfter(section(ios, '## 4 · '), '**Description**');
       expect(appStore, isNotEmpty, reason: 'anti-vacuity: the App Store text');
+      expect(appStore.split(appStoreSentence), hasLength(2));
       expect(
-        appStore.split(appStoreSentence),
+        full().split(playSentence),
         hasLength(2),
-        reason: 'the App Store text holds its sentence exactly once',
+        reason: 'Play\'s text says who the Android app is for, once',
       );
+      expect(full(), isNot(contains(appStoreSentence)));
+    });
+
+    test('« gestion de salon » is in the name, the short description and the '
+        'description, at most three times there (decision 339)', () {
+      int count(String s) =>
+          'gestion de salon'.allMatches(s.toLowerCase()).length;
+      final name = codeSpanAfter(listing(), "**Nom de l'app**");
+      expect(count(name), 1, reason: name);
+      expect(count(short()), 1, reason: short());
       expect(
-        full,
-        appStore.replaceFirst(appStoreSentence, playSentence),
-        reason:
-            'Play and the App Store differ by more than decision 121\'s '
-            'sentence — copy the App Store text into play-store-forms §1 and '
-            'swap that one sentence',
+        count(full()),
+        inInclusiveRange(1, 3),
+        reason: 'Play\'s metadata policy forbids repeated keywords',
       );
+    });
+
+    test('no price and no way to pay: nothing is bought in the app '
+        '(decision 339; the owner chose « No prices »)', () {
+      for (final text in [short(), full()]) {
+        expect(text, isNot(matches(RegExp(r'\d[\d\s]*FCFA'))), reason: text);
+        expect(text, isNot(contains('/mois')));
+        expect(text.toLowerCase(), isNot(contains('whatsapp')));
+        expect(text.toLowerCase(), isNot(contains('nous contacter')));
+      }
+      expect(full(), contains('Aucun achat dans l’app'));
+    });
+
+    test('the trial in the listing is the trial the server gives', () {
+      final sub = File(
+        '../backend/lib/src/subscription/subscription.dart',
+      ).readAsStringSync();
+      final days = RegExp(r'kProTrialDays = (\d+);').firstMatch(sub);
+      expect(days, isNotNull, reason: 'no kProTrialDays');
+      final promised = RegExp(
+        r'(\d+) jours d’essai gratuit',
+      ).firstMatch(full());
+      expect(promised, isNotNull, reason: 'the listing names no trial');
+      expect(promised!.group(1), days!.group(1));
+    });
+
+    test('the Mobile Money operators named are the ones the app offers in '
+        'Côte d\'Ivoire, no more, no fewer', () {
+      final seed = File(
+        '../backend/lib/src/localities/localities_repository.dart',
+      ).readAsStringSync();
+      final offered = {
+        for (final m in RegExp(
+          r"MomoOperator\(\s*countryCode: 'CI',[^)]*?label: '([^']+)'",
+        ).allMatches(seed))
+          m.group(1)!,
+      };
+      expect(offered, hasLength(greaterThan(1)), reason: 'anti-vacuity');
+      final line = full()
+          .split('\n')
+          .singleWhere((l) => l.contains('compte Mobile Money'));
+      final named = line
+          .substring(line.indexOf('Mobile Money') + 'Mobile Money'.length)
+          .replaceAll(RegExp(r'^[\s:]+|\.$'), '')
+          .split(RegExp(r', | ou '))
+          .toSet();
+      expect(named, offered, reason: line);
     });
 
     test('no Markdown in what is pasted — Play shows it literally', () {
