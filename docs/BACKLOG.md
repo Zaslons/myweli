@@ -605,6 +605,10 @@ Each question has a recommendation. Answers unblock the item named in brackets.
 337. A commit shipped on both platforms is one Sentry release. Its range: the union, from the older of the two platforms' previous builds? *Recommended: yes.* [B9.4] — ✅ **Answered (2026-12-15): « Approve as recommended »**.
 338. Build 956's map: rebuild `f11276df` with the flag to recover it, or leave it? *Recommended: leave it.* A rebuild is a store-class build with the store secrets, and the next AAB supersedes 956 before production. [B9.4] — ✅ **Answered (2026-12-15): « Approve as recommended »**.
 
+**MyWeli Pro's Play listing (B0.10, step 10)** — asked on 2026-12-15 and 16, while answering Testers Community's ASO questions (report 2): [play-store-forms.md](design/play-store-forms.md) §1.
+
+339. Play's listing for MyWeli Pro: keep the App Store's text, or give Play its own, rewritten for Play's search? *Recommended: its own, from the ASO report, checked against the app: decision 152's block and decision 121's sentence restored, « gestion de salon » at most three times, every line something the app does.* [B0.10] — ✅ **Answered (2026-12-15 and 16):** primary keyword « gestion de salon »; « No prices »; then four of the report's lines kept word for word, « The tool's exact words ». One describes more than today's app: « accès sur mesure » (roles are fixed). One only in part: « archiver vos statistiques » (the export holds the revenue total and the number of transactions, not « Revenus »'s breakdowns; « We will add it later »). Both stay open under B0.10. The name stays; the short description and the full description change; the App Store keeps its text.
+
 ---
 
 ## 3. The batches
@@ -779,6 +783,12 @@ Each question has a recommendation. Answers unblock the item named in brackets.
     - **promoted, sent and approved:** live to the testers since 16:45 UTC, 794 replaced;
     - **step 9 done:** Play's dashboard ticks all three conditions (read at about 19:22 UTC), and « Demander à publier en production » is offered;
     - **next, step 10, each on your yes:** the description (report 2's ASO text, checked against the facts, with decision 152's block) typed and read back; « Publication gérée » on (decision 159); the production answers (report 3), true ones only; the application; then 956 promoted to production at 20 %.
+  - **2026-12-16 — Play's own listing for MyWeli Pro (decision 339)**, on your answers to the ASO tool's questions (2026-12-15): primary keyword « gestion de salon »; clients book on myweli.com; reminders reach them in their notifications on myweli.com, no SMS, WhatsApp or e-mail; one 90-day trial, then Pro, Business or Réseau, « No prices »; then the report's text, checked against the code:
+    - **taken in:** a new short description (78 characters) and a new full description (2,792), decision 152's block and decision 121's sentence restored, the keyword three times; the name stays; [play-store-forms.md](design/play-store-forms.md) §1, guarded by `play_store_forms_test.dart`;
+    - **kept on your word, ahead of the app — both open here until the app catches up or the line changes:**
+      - « Définissez des accès sur mesure… »: roles are fixed (manager, reception, collaborator); no per-permission setting exists;
+      - « …un export de données complet pour archiver vos statistiques »: true in part. The « Mes données » export holds the account, the listing, the services, the team, the appointments, the clients, the revenue total and the number of transactions; « Revenus »'s breakdowns (by period, team member, service, channel) are not in it; « We will add it later »;
+    - **not yet in the console:** typed on your yes with step 10, read back after a reload; the banner still shows the old short description (`feature_graphic.py`, `SUBLINE`), regenerated only if you choose.
   - **MyWeli (client):** later (decision 51); play-store-forms §8 lists what to re-audit then.
     - **2026-11-23 — audited, read-only:** [consumer-app-release-audit.md](design/consumer-app-release-audit.md). Verdict: not ready. Its §6 ranks 24 gaps, its §7 proposes the order of work (code, documents, then builds on your word), and its §8 asks you six questions. **§7 approved 2026-11-23 (decision 160)**: A1's spec comes first, before any code. Q1, Q2, Q3 and Q5 are open as decisions 161–164.
     - **2026-11-23 — A1 built** ([consumer-app-truth.md](design/consumer-app-truth.md), decisions 165–170): stories behind a flag, the cancel sentence, « Langue », the purpose strings, the placeholder, the booking's own salon, and « Passés ». Merging deploys nothing; it reaches clients with the next consumer build. A1w, the web half of « Passés », comes next.

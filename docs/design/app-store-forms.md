@@ -396,6 +396,8 @@ garde toujours l'ancien** : il a maintenant quatre changements de retard, et le 
 et rien d'autre. Le propriétaire n'a pas tranché pour Play. *2026-11-11, décision 113 : Play prend ce
 texte, mot pour mot ([play-store-forms.md](play-store-forms.md) §1), et le test n'admet plus d'écart.
 La console Play le reçoit à l'étape 7 d'[android-play-release.md](android-play-release.md).*
+*2026-12-16, décision 339 : ce n'est plus vrai. Play a son propre texte, réécrit pour sa recherche
+([play-store-forms.md](play-store-forms.md) §1) ; celui de l'App Store ne change pas.*
 
 *2026-11-20, décision 152 (« Both stores », « Yes, as written ») :* un bloc « POUR VOTRE MÉTIER »
 suit le premier paragraphe. Il nomme les cinq catégories de salon de l'app (`salon_categories.dart`,
