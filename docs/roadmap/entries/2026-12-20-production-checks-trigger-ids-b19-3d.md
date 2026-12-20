@@ -9,6 +9,7 @@
     - trois essais par lecture : le premier passage à la main est tombé sur un délai réseau, qui aurait ouvert une fausse alarme.
   - **Tests :** 98 dans `production-checks-trigger.test.ts` (63 avant) ; le test de l’alarme côté backend tient la nouvelle condition de `clear`. Typecheck et lint propres.
   - **Mutations :** 50 rouges sur 50, chacune appliquée au code commité, testée, puis retirée. La liste est dans le message du commit.
+  - **Trouvé par la CI :** l’analyse des secrets a pris l’identifiant public de l’App pour une clé. `.gitleaks.toml` excepte cette seule valeur, dans les deux lignes exactes qui la portent.
   - **Registre mis à jour :** DEPLOYMENT.md dit que chaque déploiement de production attend l’approbation du propriétaire, et où vivent les secrets de la console ; l’entrée de #891 passe à 🟢.
   - **Aucune donnée de production n’a été modifiée. Rien n’est déployé :** le Worker n’existe pas encore chez Cloudflare.
   - **Reste, sur le mot du propriétaire :** la fusion, puis B19.3e : le déploiement du Worker et la lecture du lendemain matin.
