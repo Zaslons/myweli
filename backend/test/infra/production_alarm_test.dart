@@ -61,7 +61,7 @@ void main() {
     }
 
     test(
-      'only a fully green scheduled run on main, first attempt, can close it',
+      'only a fully green morning run on main, first attempt, can close it',
       () {
         // A manual run takes a custom `target`, and a green run against another
         // site must not close the production alarm. Exact text because nothing
@@ -71,11 +71,20 @@ void main() {
         // docs/design/infra-production-checks-on-time.md §4.5): a GitHub App
         // can now start and re-run workflows, and re-running `clear` alone on
         // an old green run would otherwise close a live alarm with no check.
+        // The App's own run joins it with the default `target` alone (B19.3d).
         expect(
           jobs['clear']['if'],
           "success() && github.ref == 'refs/heads/main' && "
-          "github.event_name == 'schedule' && github.run_attempt == 1",
+          "(github.event_name == 'schedule' || "
+          "(github.triggering_actor == 'myweli-production-checks[bot]' && "
+          "inputs.target == 'https://myweli.com')) && "
+          'github.run_attempt == 1',
         );
+        // What the App's clause compares with is the input's own default, or a
+        // default changed one day would leave the App's run closing nothing.
+        final dispatch =
+            (workflow['on'] ?? workflow[true])['workflow_dispatch'];
+        expect(dispatch['inputs']['target']['default'], 'https://myweli.com');
       },
     );
 

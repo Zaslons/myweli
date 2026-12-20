@@ -1,4 +1,4 @@
-- 🟡 **B19.3a : le déclencheur de 06 h 00 du contrôle quotidien, et la barrière qui le tient loin des déploiements (CI · Cloudflare · 2026-11-27 — BACKLOG lot 19, décisions 267–270).** Branche `feat/b19-3a-outside-trigger`, créée depuis `main` (`7f08c725`). Spec : [infra-production-checks-on-time.md](../../design/infra-production-checks-on-time.md) §4 et §13.2.
+- 🟢 **B19.3a : le déclencheur de 06 h 00 du contrôle quotidien, et la barrière qui le tient loin des déploiements (CI · Cloudflare · 2026-11-27 — BACKLOG lot 19, décisions 267–270).** Branche `feat/b19-3a-outside-trigger`, créée depuis `main` (`7f08c725`). Spec : [infra-production-checks-on-time.md](../../design/infra-production-checks-on-time.md) §4 et §13.2.
   - **Pourquoi :** la sonde B19.1 a reçu un seul lancement en quinze heures, et aucun entre 06 h 00 et 07 h 00 le 2026-11-27. Un horaire toutes les heures ne vaut pas mieux ici qu’un horaire par jour. L’étape 1 ne suffit pas : décision prise ce matin-là, sur la réponse du propriétaire « Yes, decide tomorrow », puis « Yes, start step 2 ».
   - **Construit :**
     - **la barrière, la partie qu’un fichier peut tenir :**
@@ -31,9 +31,4 @@
 
     **Le premier passage en a laissé huit vertes, examinées une à une :** trois venaient du banc qui lisait les deux mauvaises lignes de la sortie Dart, une lançait le mauvais fichier de test, une ne changeait rien (`return 0 || fail()`), et trois étaient de vrais trous : aucun test ne faisait réessayer `ontime`, aucun ne lisait l’échec d’une lecture des branches ou des secrets dans le script de la barrière. Tests ajoutés, puis les huit et trois de plus relancées en lisant le code de sortie : 11 rouges sur 11.
   - **Aucune donnée de production n’a été modifiée.** Rien n’est déployé, rien n’est réglé dans GitHub ni dans Cloudflare.
-  - **Reste, chacun sur le mot du propriétaire :**
-    - la fusion de cette PR ;
-    - B19.3b : les règles des environnements et les secrets, puis leur relecture ;
-    - B19.3c : l’App et sa clé ;
-    - B19.3d : la PR des identifiants ;
-    - B19.3e : le déploiement du Worker et la lecture du lendemain.
+  - **Fusionnée le 2026-11-27** (#891, `54436565`). `ontime` a ouvert son ticket dès le premier lancement planifié, le même jour à 15 h 50 UTC. La suite : [B19.3d](2026-12-20-production-checks-trigger-ids-b19-3d.md).

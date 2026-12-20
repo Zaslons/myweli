@@ -33,12 +33,12 @@ workers_dev = false
 crons = ["0 6 * * *"]
 
 [vars]
-# Empty until the App exists. The IDs PR (B19.3d) sets both, and the bot login
-# in infra/ci/production-checks-ontime.mjs and in `clear`'s condition, in one
-# change; a wiring test holds them together. With either empty the Worker
-# refuses to run, and the deploy script refuses to deploy.
-GITHUB_APP_CLIENT_ID = ""
-GITHUB_APP_INSTALLATION_ID = ""
+# The App « MyWeli production checks », created by the owner on 2026-12-20
+# (B19.3c). Its bot login is in infra/ci/production-checks-ontime.mjs and in
+# `clear`'s condition; a wiring test holds them together. With either ID empty
+# the Worker refuses to run, and the deploy script refuses to deploy.
+GITHUB_APP_CLIENT_ID = "Iv23likv6r38ueZqQDcd"
+GITHUB_APP_INSTALLATION_ID = "195328920"
 # What it starts, and nothing else. The token it mints is narrowed to this
 # repository and to Actions: write (§4.3).
 GITHUB_REPOSITORY = "Zaslons/myweli"
