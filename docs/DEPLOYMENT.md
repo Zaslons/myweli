@@ -220,7 +220,11 @@ the *previous* platform's cron jobs lived in a dashboard, invisible to review,
 which is how the reminder cron came to be switched off without anyone noticing.
 
 1. **Deploy** — run `.github/workflows/deploy-backend.yml` from the Actions tab
-   (`workflow_dispatch`, type `deploy` to confirm). It authenticates by
+   (`workflow_dispatch`, type `deploy` to confirm). **Then approve it:** since
+   2026-11-27 the run waits on the environment `backend-production`, which needs
+   the owner's approval and accepts `main` only (GitHub → the run → Review
+   deployments; [spec](design/infra-production-checks-on-time.md) §4.4). Nothing
+   deploys before that. It authenticates by
    **Workload Identity Federation**, so there is no service-account key in this
    repo or in GitHub secrets: a leaked repo leaks no credential. It builds
    `backend/Dockerfile` for `linux/amd64`, pushes to Artifact Registry, and
@@ -876,8 +880,10 @@ The admin is a Flutter-Web SPA that calls `api.myweli.com` **directly** (CORS), 
 serves rather than failing silently in the browser).
 - **Build + deploy:** `.github/workflows/deploy-admin.yml` builds
   `lib/main_admin.dart` (`--dart-define=API_BASE_URL=https://api.myweli.com`) and
-  deploys to the **Cloudflare Pages** project `myweli-admin`. Repo secrets:
-  `CLOUDFLARE_API_TOKEN` (Pages:Edit) + `CLOUDFLARE_ACCOUNT_ID`.
+  deploys to the **Cloudflare Pages** project `myweli-admin`. The run waits for the
+  owner's approval on the environment `admin-production`, `main` only. Its two
+  secrets, `CLOUDFLARE_API_TOKEN` (Pages:Edit) and `CLOUDFLARE_ACCOUNT_ID`, live
+  in that environment and no longer in the repository (2026-12-20).
 - **Domain:** in the Pages project → Custom domains → add `admin.myweli.com`
   (Cloudflare auto-creates the DNS record since the zone is on Cloudflare).
 - **Restrict:** put **Cloudflare Access** (Zero Trust) in front of the Pages site —

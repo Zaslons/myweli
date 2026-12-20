@@ -1,0 +1,15 @@
+- 🟡 **B19.3d : les identifiants du déclencheur de 06 h 00, et la surveillance de sa clé (CI · Cloudflare · 2026-12-20 — BACKLOG lot 19, décisions 267–270).** Branche `feat/b19-3d-trigger-ids`, créée depuis `main` (`c3b7d1c3`). Spec : [infra-production-checks-on-time.md](../../design/infra-production-checks-on-time.md) §4.7 et §13.3.
+  - **Avant, par le propriétaire :**
+    - B19.3b : les règles des environnements (2026-11-27), le nouveau jeton Cloudflare et la suppression des deux secrets du dépôt (2026-12-20). La relecture est verte ;
+    - B19.3c : l’App GitHub « MyWeli production checks » et sa clé, rangée dans Secret Manager (2026-12-20).
+  - **Un défaut trouvé en lisant les vrais lancements :** GitHub crée parfois le lancement de secours après minuit. `ontime` a jugé « à l’heure » ceux du 2026-12-01 et du 2026-12-15, arrivés le lendemain à 00 h 44 et 01 h 44, et a fermé son ticket à tort, deux fois. Un lancement créé avant 06 h 30 répond maintenant pour la veille.
+  - **Construit :**
+    - les identifiants de l’App dans le Worker, son nom de robot dans `ontime`, et sa clause dans `clear` : son lancement du matin peut fermer l’alarme, avec la cible par défaut seulement ;
+    - une nouvelle tâche quotidienne, `fence`, en lecture seule. Elle relit les règles des environnements, et nomme tout ce que l’App aurait lancé ou relancé d’autre que ce contrôle, ou tout workflow désactivé ;
+    - trois essais par lecture : le premier passage à la main est tombé sur un délai réseau, qui aurait ouvert une fausse alarme.
+  - **Tests :** 98 dans `production-checks-trigger.test.ts` (63 avant) ; le test de l’alarme côté backend tient la nouvelle condition de `clear`. Typecheck et lint propres.
+  - **Mutations :** 50 rouges sur 50, chacune appliquée au code commité, testée, puis retirée. La liste est dans le message du commit.
+  - **Trouvé par la CI :** l’analyse des secrets a pris l’identifiant public de l’App pour une clé. `.gitleaks.toml` excepte cette seule valeur, dans les deux lignes exactes qui la portent.
+  - **Registre mis à jour :** DEPLOYMENT.md dit que chaque déploiement de production attend l’approbation du propriétaire, et où vivent les secrets de la console ; l’entrée de #891 passe à 🟢.
+  - **Aucune donnée de production n’a été modifiée. Rien n’est déployé :** le Worker n’existe pas encore chez Cloudflare.
+  - **Reste, sur le mot du propriétaire :** la fusion, puis B19.3e : le déploiement du Worker et la lecture du lendemain matin.

@@ -142,8 +142,8 @@ wrangler subcommand appears in it, comments included.
 Needs `wrangler login`. It is not a CI job on purpose — no CI job holds a
 Cloudflare token that can read R2, and giving one such a token would mean a
 token that can reconfigure buckets. CI's only Cloudflare token is
-`deploy-admin.yml`'s, documented as « Cloudflare Pages: Edit » (B19.3b moves it
-into the `admin-production` environment).
+`deploy-admin.yml`'s, documented as « Cloudflare Pages: Edit », held by the
+`admin-production` environment since 2026-12-20 (B19.3b).
 The half that CAN run in CI is that same test, which pins the manifest against
 the backend's own constants.
 
@@ -202,3 +202,9 @@ it deploys with the front door's token, pipes the App's key
 (`GITHUB_APP_PRODUCTION_CHECKS_KEY`, PKCS#8, Secret Manager) into
 `wrangler secret put` over stdin, and reads back the secret's name, the cron
 and the absent `workers.dev` address. Owner-run, like the front door.
+
+**Watched every day** by the `fence` job of `production-checks.yml`: the
+environment rules read back, and `infra/ci/97-verify-trigger-app.mjs`, which
+names any workflow the App started or re-ran beside this one. Red there, and it
+was not you: delete the App's key at once (GitHub → Settings → Developer
+settings → GitHub Apps → « MyWeli production checks »).

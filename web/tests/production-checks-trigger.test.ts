@@ -225,6 +225,7 @@ describe('ontime: did the morning run start on time? (decision 269)', () => {
   let ontime: {
     decide: (o: object) => { action: string; say: string };
     main: (o: object) => Promise<number>;
+    morningOf: (at: Date) => string;
     TRIGGER_BOT: string;
     ISSUE_TITLE: string;
   };
@@ -235,33 +236,18 @@ describe('ontime: did the morning run start on time? (decision 269)', () => {
   const BOT = 'myweli-production-checks[bot]';
   const at = (hhmm: string, day = '2026-11-28') => `${day}T${hhmm}Z`;
   const base = { ref: 'refs/heads/main', startedBy: 'Zaslons' };
-  const botRun = (created: string, branch = 'main', login = BOT) => ({
+  const botRun = (created: string, branch = 'main', login = BOT, reranBy = login) => ({
     event: 'workflow_dispatch',
     head_branch: branch,
-    triggering_actor: { login },
+    actor: { login },
+    triggering_actor: { login: reranBy },
     created_at: created,
   });
 
-  describe('before the App exists: GitHub’s schedule against 07:00 UTC', () => {
+  describe('the App’s own run against 06:30, the backup looks for it', () => {
     it.each([
-      ['06:40:00', 'close'],
-      ['07:00:00', 'close'],
-      ['07:00:59', 'open'],
-      ['16:01:35', 'open'],
-    ])('a scheduled run created at %s → %s', (time, action) => {
-      expect(ontime.decide({ ...base, event: 'schedule', createdAt: at(time), bot: '' }).action).toBe(action);
-    });
-
-    it('says when, and how late', () => {
-      const v = ontime.decide({ ...base, event: 'schedule', createdAt: at('16:01:35'), bot: '' });
-      expect(v.say).toContain('16:01 UTC');
-      expect(v.say).toContain('9 h 02 min after 07:00');
-      expect(v.say).toContain('not running yet');
-    });
-  });
-
-  describe('with the App: its own run against 06:30, the backup looks for it', () => {
-    it.each([
+      ['05:59:59', 'none'],
+      ['06:00:00', 'close'],
       ['06:00:31', 'close'],
       ['06:30:00', 'close'],
       ['06:31:00', 'open'],
@@ -275,25 +261,45 @@ describe('ontime: did the morning run start on time? (decision 269)', () => {
       ['the App’s run on another branch', [botRun(at('06:00:31'), 'feature')], 'open'],
       ['a manual run at 06:05', [botRun(at('06:05:00'), 'main', 'Zaslons')], 'open'],
       ['yesterday’s App run', [botRun(at('06:00:31', '2026-11-27'))], 'open'],
+      ['an App run at 05:10', [botRun(at('05:10:00'))], 'open'],
+      ['the App’s run at 06:00:31, re-run later by the owner', [botRun(at('06:00:31'), 'main', BOT, 'Zaslons')], 'close'],
       ['no run at all', [], 'open'],
     ])('the backup at 16:01, with %s → %s', (_label, dayRuns, action) => {
       const v = ontime.decide({ ...base, event: 'schedule', createdAt: at('16:01:35'), bot: BOT, dayRuns });
       expect(v.action).toBe(action);
       if (action === 'open') expect(v.say).toContain('did not fire on 2026-11-28');
     });
+
+    // GitHub's own backups: the one of 2026-12-01 was created at 00:44 on the 2nd, and
+    // the one of 2026-12-02 at 05:55 on the 3rd. The first version called both on time.
+    it.each([
+      ['2026-12-02T00:44:12Z', '2026-12-01'],
+      ['2026-12-03T05:55:00Z', '2026-12-02'],
+      ['2026-12-16T01:44:48Z', '2026-12-15'],
+      ['2026-12-16T06:30:00Z', '2026-12-15'],
+      ['2026-12-16T06:31:00Z', '2026-12-16'],
+      ['2027-01-01T00:10:00Z', '2026-12-31'],
+    ])('a backup created at %s answers for the morning of %s', (createdAt, morning) => {
+      expect(ontime.morningOf(new Date(createdAt))).toBe(morning);
+      const backup = { ...base, event: 'schedule', createdAt, bot: BOT };
+      const none = ontime.decide({ ...backup, dayRuns: [] });
+      expect(none.action).toBe('open');
+      expect(none.say).toContain(`did not fire on ${morning}`);
+      expect(ontime.decide({ ...backup, dayRuns: [botRun(at('06:00:31', morning))] }).action).toBe('close');
+    });
   });
 
   it.each([
     ['a manual run', { event: 'workflow_dispatch', startedBy: 'Zaslons', bot: BOT }],
-    ['a manual run, before the App', { event: 'workflow_dispatch', startedBy: 'Zaslons', bot: '' }],
-    ['a scheduled run not on main', { event: 'schedule', ref: 'refs/heads/feature', bot: '' }],
+    ['a manual run by nobody GitHub names', { event: 'workflow_dispatch', startedBy: '', bot: BOT }],
+    ['a scheduled run not on main', { event: 'schedule', ref: 'refs/heads/feature', bot: BOT }],
     ['the App’s run not on main', { event: 'workflow_dispatch', ref: 'refs/heads/feature', startedBy: BOT, bot: BOT }],
   ])('%s touches nothing', (_label, o) => {
     expect(ontime.decide({ ...base, createdAt: at('16:01:35'), ...o }).action).toBe('none');
   });
 
   it('refuses an unreadable created_at rather than guess', () => {
-    expect(() => ontime.decide({ ...base, event: 'schedule', createdAt: 'yesterday', bot: '' })).toThrow('unreadable');
+    expect(() => ontime.decide({ ...base, event: 'schedule', createdAt: 'yesterday', bot: BOT })).toThrow('unreadable');
   });
 
   describe('main(), against a stand-in GitHub', () => {
@@ -306,11 +312,14 @@ describe('ontime: did the morning run start on time? (decision 269)', () => {
       REF: 'refs/heads/main',
       STARTED_BY: 'Zaslons',
     };
-    const theRun = (time: string) => ({ status: 200, json: { id: 555, workflow_id: 77, created_at: at(time) } });
+    const theRun = (time: string, day?: string) => ({ status: 200, json: { id: 555, workflow_id: 77, created_at: at(time, day) } });
+    /// The day's dispatches, as the runs API lists them: with the App's run, or without.
+    const fired = { status: 200, json: { workflow_runs: [botRun(at('06:00:40'))] } };
+    const silent = { status: 200, json: { workflow_runs: [] } };
     const search = (...items: object[]) => ({ status: 200, json: { items } });
     const issue = (number: number, state: string, title?: string) => ({ number, state, title: title ?? ontime.ISSUE_TITLE });
 
-    async function check(answers: Answer[], env: Record<string, string> = {}, bot = '') {
+    async function check(answers: Answer[], env: Record<string, string> = {}, bot = BOT) {
       const { calls, fetchImpl } = fakeFetch(answers);
       const log: Log = [];
       const code = await ontime.main({ env: { ...ENV, ...env }, fetchImpl, log: (l: string) => log.push(l), sleep: async () => {}, bot });
@@ -318,12 +327,12 @@ describe('ontime: did the morning run start on time? (decision 269)', () => {
       return { code, calls, writes, log };
     }
 
-    it('ships with no bot login: the IDs PR sets it (B19.3d)', () => {
-      expect(ontime.TRIGGER_BOT).toBe('');
+    it('ships with the App’s bot login, read from GitHub on 2026-12-20 (B19.3d)', () => {
+      expect(ontime.TRIGGER_BOT).toBe(BOT);
     });
 
-    it('a late run and no issue yet: opens it, mentioning the owner, with the run', async () => {
-      const r = await check([theRun('16:01:35'), search(), { status: 201, json: { number: 900 } }]);
+    it('a silent morning and no issue yet: opens it, mentioning the owner, with the run', async () => {
+      const r = await check([theRun('16:01:35'), silent, search(), { status: 201, json: { number: 900 } }]);
       expect(r.code).toBe(0);
       expect(r.writes).toHaveLength(1);
       expect(r.writes[0].url).toBe('https://api.github.com/repos/Zaslons/myweli/issues');
@@ -334,14 +343,14 @@ describe('ontime: did the morning run start on time? (decision 269)', () => {
       expect(body.body).toContain('Production checks are failing');
     });
 
-    it('a late run and the issue already open: no write, no daily e-mail', async () => {
-      const r = await check([theRun('16:01:35'), search(issue(900, 'open'))]);
+    it('a silent morning and the issue already open: no write, no daily e-mail', async () => {
+      const r = await check([theRun('16:01:35'), silent, search(issue(900, 'open'))]);
       expect(r.code).toBe(0);
       expect(r.writes).toEqual([]);
     });
 
-    it('a late run and the issue closed: reopens it, with a comment', async () => {
-      const r = await check([theRun('16:01:35'), search(issue(900, 'closed')), { status: 200, json: {} }, { status: 201, json: {} }]);
+    it('a silent morning and the issue closed: reopens it, with a comment', async () => {
+      const r = await check([theRun('16:01:35'), silent, search(issue(900, 'closed')), { status: 200, json: {} }, { status: 201, json: {} }]);
       expect(r.code).toBe(0);
       expect(r.writes.map((w) => `${w.method} ${w.url.replace('https://api.github.com', '')}`)).toEqual([
         'PATCH /repos/Zaslons/myweli/issues/900',
@@ -350,8 +359,11 @@ describe('ontime: did the morning run start on time? (decision 269)', () => {
       expect(JSON.parse(r.writes[0].body)).toEqual({ state: 'open' });
     });
 
-    it('an on-time run and the issue open: closes it, saying why', async () => {
-      const r = await check([theRun('06:40:00'), search(issue(900, 'open')), { status: 201, json: {} }, { status: 200, json: {} }]);
+    it('the App’s run on time and the issue open: closes it, saying why', async () => {
+      const r = await check([theRun('06:00:40'), search(issue(900, 'open')), { status: 201, json: {} }, { status: 200, json: {} }], {
+        EVENT: 'workflow_dispatch',
+        STARTED_BY: BOT,
+      });
       expect(r.code).toBe(0);
       expect(r.writes[0].url).toContain('/issues/900/comments');
       expect(JSON.parse(r.writes[0].body).body).toMatch(/^@Zaslons /);
@@ -359,7 +371,7 @@ describe('ontime: did the morning run start on time? (decision 269)', () => {
     });
 
     it('a similar title is not the issue', async () => {
-      const r = await check([theRun('16:01:35'), search(issue(700, 'open', 'The morning check starts late on staging')), { status: 201, json: { number: 901 } }]);
+      const r = await check([theRun('16:01:35'), silent, search(issue(700, 'open', 'The morning check starts late on staging')), { status: 201, json: { number: 901 } }]);
       expect(r.writes).toHaveLength(1);
       expect(r.writes[0].url).toMatch(/\/issues$/);
     });
@@ -370,12 +382,8 @@ describe('ontime: did the morning run start on time? (decision 269)', () => {
       expect(r.calls).toHaveLength(1);
     });
 
-    it('with the App, the backup lists that day’s dispatches on main', async () => {
-      const r = await check(
-        [theRun('16:01:35'), { status: 200, json: { workflow_runs: [botRun(at('06:00:40'))] } }, search()],
-        {},
-        BOT,
-      );
+    it('the backup lists its morning’s dispatches on main', async () => {
+      const r = await check([theRun('16:01:35'), fired, search()]);
       expect(r.code).toBe(0);
       expect(r.calls[1].url).toBe(
         'https://api.github.com/repos/Zaslons/myweli/actions/workflows/77/runs?event=workflow_dispatch&branch=main&created=2026-11-28&per_page=100',
@@ -383,8 +391,15 @@ describe('ontime: did the morning run start on time? (decision 269)', () => {
       expect(r.writes).toEqual([]);
     });
 
+    it('a backup created after midnight lists the day before', async () => {
+      const r = await check([theRun('00:44:12', '2026-11-29'), fired, search()]);
+      expect(r.code).toBe(0);
+      expect(r.calls[1].url).toContain('&created=2026-11-28&');
+      expect(r.writes).toEqual([]);
+    });
+
     it('retries a 5xx before deciding: a passing blip is not « nothing was learned »', async () => {
-      const r = await check([{ status: 502 }, theRun('16:01:35'), search(issue(900, 'open'))]);
+      const r = await check([{ status: 502 }, theRun('16:01:35'), silent, search(issue(900, 'open'))]);
       expect(r.code).toBe(0);
       expect(r.calls[0].url).toBe(r.calls[1].url);
       expect(r.calls[1].url).toBe('https://api.github.com/repos/Zaslons/myweli/actions/runs/555');
@@ -458,7 +473,8 @@ describe('the deploy fence (decision 268)', () => {
     expect(first).not.toMatch(/uses:/);
   });
 
-  describe('infra/ci/98-verify-deploy-fence.sh, against a stand-in gh', () => {
+  // Each case starts a real bash, two of them more than one: a slow runner needs the room.
+  describe('infra/ci/98-verify-deploy-fence.sh, against a stand-in gh', { timeout: 20_000 }, () => {
     let dir = '';
     afterEach(() => dir && rmSync(dir, { recursive: true, force: true }));
 
@@ -481,8 +497,13 @@ describe('the deploy fence (decision 268)', () => {
       'actions/secrets': { secrets: [] },
     };
 
-    function fence(answers: Record<string, unknown>) {
+    /// `flaky` paths fail on their first two reads, as a TLS timeout does, then answer.
+    function fence(answers: Record<string, unknown>, args: string[] = [], flaky: string[] = []) {
       dir = mkdtempSync(join(tmpdir(), 'fence-'));
+      for (const path of flaky) writeFileSync(join(dir, `${path.replace(/\//g, '__')}.fails`), 'xx');
+      // No real waiting between two tries.
+      writeFileSync(join(dir, 'sleep'), '#!/usr/bin/env bash\nexit 0\n');
+      chmodSync(join(dir, 'sleep'), 0o755);
       for (const [path, json] of Object.entries(answers)) {
         if (json !== undefined) writeFileSync(join(dir, `${path.replace(/\//g, '__')}.json`), JSON.stringify(json));
       }
@@ -494,13 +515,16 @@ describe('the deploy fence (decision 268)', () => {
 [ "$1" = api ] || { echo "unknown gh command: $*" >&2; exit 64; }
 p=\${2#repos/Zaslons/myweli/}
 f="${dir}/\${p//\\//__}.json"
+echo "$p" >> "${dir}/reads"
+t="\${f%.json}.fails"
+if [ -s "$t" ]; then left=$(cat "$t"); printf %s "\${left%x}" > "$t"; echo 'net/http: TLS handshake timeout' >&2; exit 1; fi
 [ -f "$f" ] || { echo 'gh: Not Found (HTTP 404)' >&2; exit 1; }
 cat "$f"
 `,
       );
       chmodSync(join(dir, 'gh'), 0o755);
       try {
-        const out = execFileSync('bash', [join(REPO, 'infra/ci/98-verify-deploy-fence.sh')], {
+        const out = execFileSync('bash', [join(REPO, 'infra/ci/98-verify-deploy-fence.sh'), ...args], {
           env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, GH_REPO: 'Zaslons/myweli' },
           encoding: 'utf8',
           stdio: ['ignore', 'pipe', 'pipe'],
@@ -516,6 +540,35 @@ cat "$f"
       const r = fence({ ...GREEN, 'environments/backend-production': undefined });
       expect(r.code).toBe(1);
       expect(r.out.match(/✗ cannot read the environment backend-production/g)).toHaveLength(2);
+      // « I could not read it » is not « the rule is gone ».
+      expect(r.out).toContain('the fence is not proven');
+      expect(r.out).not.toContain('NOT in place');
+    });
+
+    it('a read that fails twice and then answers is not a failure', () => {
+      const r = fence(GREEN, [], ['environments/backend-production', 'environments/admin-production/deployment-branch-policies']);
+      expect(r.out).toContain('The fence is in place');
+      expect(r.code).toBe(0);
+    });
+
+    it('--rules-only reads the environment rules and no secret name, and says so', () => {
+      const r = fence(GREEN, ['--rules-only']);
+      expect(r.code).toBe(0);
+      expect(r.out).toContain('The environment rules hold. Secret names were not read.');
+      expect(r.out).not.toContain('The fence is in place');
+      const reads = new Set(readFileSync(join(dir, 'reads'), 'utf8').trim().split('\n'));
+      expect([...reads].sort()).toEqual(Object.keys(GREEN).filter((p) => !p.endsWith('/secrets')).sort());
+
+      const broken = fence({ ...GREEN, 'environments/backend-production': { ...env(), protection_rules: [] } }, ['--rules-only']);
+      expect(broken.code).toBe(1);
+      expect(broken.out).toContain('backend-production has no required reviewer');
+      expect(broken.out).toContain('NOT in place');
+    });
+
+    it('refuses an argument it does not know, rather than read less than asked', () => {
+      const r = fence(GREEN, ['--rules']);
+      expect(r.code).toBe(1);
+      expect(r.out).toContain('unknown argument --rules');
     });
 
     it('passes when every rule holds', () => {
@@ -541,30 +594,173 @@ cat "$f"
       expect(r.code).toBe(1);
       expect(r.out).toContain(expected);
       expect(r.out).toContain('::error::');
-      expect(r.out).toContain('Do not create the GitHub App yet');
+      expect(r.out).toContain(expected.startsWith('cannot read') ? 'the fence is not proven' : 'could start a deploy');
     });
+  });
+});
+
+describe('infra/ci/97-verify-trigger-app.mjs: what the App did (spec §4.7)', () => {
+  const BOT = 'myweli-production-checks[bot]';
+  const NOW = Date.parse('2026-12-22T12:00:00Z');
+  const ago = (days: number) => new Date(NOW - days * 86_400_000).toISOString();
+  let app: {
+    main: (o: object) => Promise<number>;
+    misused: (run: object, bot?: string) => boolean;
+    WINDOW_DAYS: number;
+    LOOKBACK_DAYS: number;
+    MAX_PAGES: number;
+  };
+  beforeAll(async () => {
+    app = await load('infra/ci/97-verify-trigger-app.mjs');
+  });
+
+  const run = (o: object = {}) => ({
+    path: '.github/workflows/ci.yml',
+    event: 'pull_request',
+    head_branch: 'feature',
+    actor: { login: 'Zaslons' },
+    triggering_actor: { login: 'Zaslons' },
+    run_attempt: 1,
+    created_at: ago(1),
+    run_started_at: ago(1),
+    html_url: 'https://github.com/Zaslons/myweli/actions/runs/1',
+    ...o,
+  });
+  const bot = { actor: { login: BOT }, triggering_actor: { login: BOT } };
+  const morning = { path: '.github/workflows/production-checks.yml', event: 'workflow_dispatch', head_branch: 'main', ...bot };
+  const reran = { run_attempt: 2, triggering_actor: { login: BOT } };
+
+  it.each([
+    ['its morning run', morning, false],
+    ['its morning run, re-run by the owner', { ...morning, run_attempt: 2, triggering_actor: { login: 'Zaslons' } }, false],
+    ['a run by the owner', {}, false],
+    ['a deploy it started', { ...bot, path: '.github/workflows/deploy-backend.yml', event: 'workflow_dispatch', head_branch: 'main' }, true],
+    ['a deploy it started, then re-run by the owner', { ...bot, path: '.github/workflows/deploy-admin.yml', event: 'workflow_dispatch', head_branch: 'main', run_attempt: 2, triggering_actor: { login: 'Zaslons' } }, true],
+    ['its workflow from another branch', { ...morning, head_branch: 'feature' }, true],
+    ['its workflow, by anything but a dispatch', { ...morning, event: 'repository_dispatch' }, true],
+    ['an owner’s run it re-ran', reran, true],
+    ['its own morning run it re-ran', { ...morning, run_attempt: 2 }, true],
+    ['a scheduled backup it re-ran', { ...reran, path: '.github/workflows/production-checks.yml', event: 'schedule', head_branch: 'main' }, true],
+    ['its morning run, with a ref on the path', { ...morning, path: '.github/workflows/production-checks.yml@refs/heads/main' }, false],
+  ])('%s', (_label, o, expected) => {
+    expect(app.misused(run(o))).toBe(expected);
+  });
+
+  const FILES = ['ci.yml', 'production-checks.yml'];
+  const listed = (states: Record<string, string> = {}) => ({
+    status: 200,
+    json: { workflows: FILES.map((f) => ({ path: `.github/workflows/${f}`, state: states[f] ?? 'active' })) },
+  });
+  const page = (...runs: object[]) => ({ status: 200, json: { workflow_runs: runs } });
+  const full = (o: object = {}) => page(...Array.from({ length: 100 }, () => run(o)));
+
+  async function look(answers: Answer[], files = FILES) {
+    const { calls, fetchImpl } = fakeFetch(answers);
+    const log: Log = [];
+    const code = await app.main({
+      env: { GH_REPO: 'Zaslons/myweli', GH_TOKEN: 'fixture' },
+      fetchImpl,
+      log: (l: string) => log.push(l),
+      sleep: async () => {},
+      now: NOW,
+      files,
+    });
+    return { code, calls, out: log.join('\n') };
+  }
+
+  it('passes when the App only started its own workflow, and writes nothing', async () => {
+    const r = await look([page(run(morning), run()), listed()]);
+    expect(r.out).toContain('did nothing but start production-checks.yml on main');
+    expect(r.out).toContain('the 2 workflows of this checkout are active');
+    expect(r.code).toBe(0);
+    expect(r.calls.every((c) => c.method === 'GET')).toBe(true);
+  });
+
+  it('names each run it should not have touched, and what to do with the key', async () => {
+    const r = await look([
+      page(run({ ...bot, path: '.github/workflows/deploy-backend.yml', event: 'workflow_dispatch', head_branch: 'old' }), run(reran)),
+      listed(),
+    ]);
+    expect(r.code).toBe(1);
+    expect(r.out).toContain(`${BOT} started .github/workflows/deploy-backend.yml on old`);
+    expect(r.out).toContain(`${BOT} re-ran .github/workflows/ci.yml on feature`);
+    expect(r.out).toContain('delete the key');
+    expect(r.out).not.toContain('did nothing but');
+  });
+
+  it('a month-old run it re-ran yesterday is found, on a later page', async () => {
+    const r = await look([full(), page(run({ ...reran, created_at: ago(29), run_started_at: ago(1) })), listed()]);
+    expect(r.code).toBe(1);
+    expect(r.calls[1].url).toContain('&page=2');
+    expect(r.out).toContain('re-ran');
+  });
+
+  it('what is older than the window no longer holds the alarm open', async () => {
+    const old = run({ ...bot, path: '.github/workflows/goldens.yml', created_at: ago(3.1), run_started_at: ago(3.1) });
+    expect((await look([page(old), listed()])).code).toBe(0);
+    const recent = { ...old, created_at: ago(2.9), run_started_at: ago(2.9) };
+    expect((await look([page(recent), listed()])).code).toBe(1);
+  });
+
+  it('stops once it has read back far enough for any re-run', async () => {
+    expect(app.LOOKBACK_DAYS).toBeGreaterThanOrEqual(30 + app.WINDOW_DAYS);
+    const r = await look([full(), full({ created_at: ago(34), run_started_at: ago(34) }), listed()]);
+    expect(r.code).toBe(0);
+    expect(r.calls).toHaveLength(3);
+  });
+
+  it('runs out of pages before it has read back far enough: red, not « fine »', async () => {
+    const r = await look(Array.from({ length: app.MAX_PAGES }, () => full()));
+    expect(r.code).toBe(1);
+    expect(r.out).toContain('without reaching');
+  });
+
+  it.each([
+    ['disabled_manually', { 'ci.yml': 'disabled_manually' }, 'ci.yml is disabled_manually, not active'],
+    ['disabled_inactivity', { 'production-checks.yml': 'disabled_inactivity' }, 'production-checks.yml is disabled_inactivity'],
+  ])('a workflow that is %s is named', async (_label, states, expected) => {
+    const r = await look([page(run()), listed(states)]);
+    expect(r.code).toBe(1);
+    expect(r.out).toContain(expected);
+  });
+
+  it('a workflow GitHub does not list is named; a checkout with none compares nothing', async () => {
+    const r = await look([page(run()), listed()], [...FILES, 'new.yml']);
+    expect(r.code).toBe(1);
+    expect(r.out).toContain('new.yml is not listed by GitHub');
+    expect((await look([page(run()), listed()], [])).code).toBe(1);
+  });
+
+  it.each([
+    ['refuses', [{ status: 403 }]],
+    ['is down', [{ status: 502 }, { status: 502 }, { status: 502 }]],
+    // The next answers are ready and good, so only the guard itself can stop these two.
+    ['lists no run at all', [page(), listed()]],
+    ['answers without a list, on a later page', [full(), { status: 200, json: {} }, listed()]],
+    ['refuses the workflow list', [page(run()), { status: 403 }]],
+  ] as [string, Answer[]][])('GitHub %s: red, « nothing was learned »', async (_label, answers) => {
+    const r = await look(answers);
+    expect(r.code).toBe(1);
+    expect(r.out).toContain('nothing was learned');
   });
 });
 
 describe('the wiring between the Worker, ontime and the alarm', () => {
   const wf = read('.github/workflows/production-checks.yml');
 
-  it('the bot login, the IDs and clear’s App clause land together, or not at all (the IDs PR, B19.3d)', async () => {
+  it('the App’s IDs, its bot login and clear’s App clause agree (B19.3d)', async () => {
     const { TRIGGER_BOT } = await load('infra/ci/production-checks-ontime.mjs');
     const toml = read('infra/cloudflare/worker/production-checks-trigger/wrangler.toml').replace(/#.*$/gm, '');
-    const client = toml.match(/^GITHUB_APP_CLIENT_ID = "(.*)"$/m)?.[1];
-    const installation = toml.match(/^GITHUB_APP_INSTALLATION_ID = "(.*)"$/m)?.[1];
-    expect(client, 'no GITHUB_APP_CLIENT_ID line').toBeDefined();
-    expect(installation, 'no GITHUB_APP_INSTALLATION_ID line').toBeDefined();
-    const clear = job(wf, 'clear');
-    if (TRIGGER_BOT === '') {
-      expect([client, installation]).toEqual(['', '']);
-      expect(clear).not.toContain('triggering_actor');
-    } else {
-      expect(client).not.toBe('');
-      expect(installation).toMatch(/^\d+$/);
-      expect(clear).toContain(`github.triggering_actor == '${TRIGGER_BOT}'`);
-    }
+    const vars = Object.fromEntries([...toml.matchAll(/^([A-Z_]+) = "(.*)"$/gm)].map((m) => [m[1], m[2]]));
+    // What the Worker itself accepts, not a second opinion of it.
+    const { config } = await load('infra/cloudflare/worker/production-checks-trigger/src/index.js');
+    expect(config({ ...vars, GITHUB_APP_KEY: 'set at deploy' })).toMatchObject({
+      clientId: 'Iv23likv6r38ueZqQDcd',
+      installationId: '195328920',
+    });
+    expect(TRIGGER_BOT).toMatch(/^[a-z0-9-]+\[bot\]$/);
+    const bots = job(wf, 'clear').match(/'[^']*\[bot\]'/g);
+    expect(bots).toEqual([`'${TRIGGER_BOT}'`]);
   });
 
   it('ontime runs the script on every run, with its own issue’s rights and nothing more', () => {
@@ -574,6 +770,32 @@ describe('the wiring between the Worker, ontime and the alarm', () => {
     expect(ontime).toMatch(/^ {4}permissions:\n {6}contents: read\n {6}actions: read\n {6}issues: write\n {4}\S/m);
     expect(ontime).not.toMatch(/^ {4}if:/m);
     expect(ontime).not.toContain('continue-on-error');
+  });
+
+  it('fence runs both checks on every run, read-only, and fails when either does', () => {
+    const fence = job(wf, 'fence');
+    expect(fence, 'no fence job').not.toBe('');
+    expect(fence).toMatch(/^ {4}permissions:\n {6}contents: read\n {6}actions: read\n {4}\S/m);
+    expect(fence).not.toMatch(/\bif:|continue-on-error/);
+    // The step's own script, run with stand-ins for the two checks.
+    const script = fence.match(/run: \|\n((?: {10}.*\n)+)/)?.[1].replace(/^ {10}/gm, '') ?? '';
+    expect(script).toContain('bash infra/ci/98-verify-deploy-fence.sh --rules-only');
+    expect(script).toContain('node infra/ci/97-verify-trigger-app.mjs');
+    const exit = (rules: number, app: number) => {
+      const ran = `bash() { echo "rules $*"; return ${rules}; }\nnode() { echo "app $*"; return ${app}; }\n${script}`;
+      try {
+        return { code: 0, out: execFileSync('/bin/bash', ['-eo', 'pipefail', '-c', ran], { encoding: 'utf8' }) };
+      } catch (e) {
+        const err = e as { status?: number; stdout?: string };
+        return { code: err.status ?? -1, out: err.stdout ?? '' };
+      }
+    };
+    for (const [rules, app] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+      const r = exit(rules, app);
+      expect(r.code, `rules ${rules}, app ${app}`).toBe(rules || app ? 1 : 0);
+      expect(r.out).toContain('rules ');
+      expect(r.out).toContain('app ');
+    }
   });
 
   it.each(['privacy', 'legal'])('%s holds contents: read and nothing else (spec §2.6)', (name) => {

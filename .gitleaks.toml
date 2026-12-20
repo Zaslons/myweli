@@ -39,4 +39,13 @@ regexes = [
   # credential, which is exactly why a scanner that scores entropy alone
   # (5.4 bits/char) cannot tell. Allowlisted as this literal only.
   '''abcdefghijklmnopqrstuvwxyz0123456789ABCDEF''',
+  # The client ID of the GitHub App « MyWeli production checks » (B19.3,
+  # infra/cloudflare/worker/production-checks-trigger/wrangler.toml). It names
+  # the App and lets nobody act as it: GitHub gives a token only for a JWT signed
+  # with the App's private key, which lives in Secret Manager and in the Worker's
+  # secret, never here. The word « client » and an entropy of 4.1 trip
+  # generic-api-key. This value only, and only in the two lines that set it and
+  # test it: any other value there is still a finding.
+  '''(?m)^GITHUB_APP_CLIENT_ID = "Iv23likv6r38ueZqQDcd"$''',
+  '''(?m)^\s*clientId: 'Iv23likv6r38ueZqQDcd',$''',
 ]

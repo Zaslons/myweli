@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Status** | **Approved by the owner on 2026-11-26** (« Approve as recommended »: the six recommendations of §11, BACKLOG decisions 266–271), then read by two independent reviewers told to refute it (§12). **Step 1 missed** (§13.1): the probe got one run in fifteen hours and none between 06:00 and 07:00 UTC on 2026-11-27, so B19.2 is not built. **Step 2:** B19.3a, the build, on `feat/b19-3a-outside-trigger` (§13.2), on the owner's « Yes, start step 2 ». Next, each on the owner's word: its merge, then B19.3b–e. |
+| **Status** | **Approved by the owner on 2026-11-26** (« Approve as recommended »: the six recommendations of §11, BACKLOG decisions 266–271), then read by two independent reviewers told to refute it (§12). **Step 1 missed** (§13.1): the probe got one run in fifteen hours and none between 06:00 and 07:00 UTC on 2026-11-27, so B19.2 is not built. **Step 2:** B19.3a, the build, merged 2026-11-27 (#891, `54436565`, §13.2); B19.3b, the environment rules, and B19.3c, the App and its key, done by the owner by 2026-12-20; B19.3d, the IDs and the watch on the key, on `feat/b19-3d-trigger-ids` (§13.3). Next, each on the owner's word: its merge, then B19.3e, the Worker's deploy and the read after. |
 | **Owner** | the project owner: the answers, each step's go; in step 2, the GitHub App, its key and the environment settings |
-| **Last updated** | 2026-11-27 |
+| **Last updated** | 2026-12-20 |
 | **PRD ref / phase** | none: operations. The monitor of everything this repo cannot check at merge time (`.github/workflows/production-checks.yml`) · V1 |
 | **ROADMAP entry** | [2026-11-26-production-checks-on-time-spec.md](../roadmap/entries/2026-11-26-production-checks-on-time-spec.md) |
 | **Skills checked** | myweli-verification-guardrails (§16, a monitor nobody reads; §9, a deadline in a document; §12, what a list cannot see; §13, the fix is where the next defect lives) · myweli-backend-guardrails (read only: nothing in `backend/` changes) |
@@ -362,7 +362,7 @@ Its token has Actions write on `myweli` only. That covers « workflows, workflow
 
 **What it cannot do:** push code, read secrets, change settings, approve a deployment, or touch another repository.
 
-**Detection (best effort, not a control):** the backup run lists every run updated since the previous backup run. It fails when the App started any workflow other than `production-checks.yml`, matched on `triggering_actor`, or when any workflow is not `active`.
+**Detection (best effort, not a control):** the backup run lists every run updated since the previous backup run. It fails when the App started any workflow other than `production-checks.yml`, matched on `triggering_actor`, or when any workflow is not `active`. **Built in B19.3d on every run, over a fixed three days (§13.3).**
 
 ### 4.8 Why a Worker (decision 267)
 
@@ -590,6 +590,51 @@ Each step on the owner's word.
 4. Only then, the repository-level `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` deleted.
 5. The stale branches (§4.4 item 4): read on 2026-11-27, every remote branch has an open PR (six Dependabot, #890), so none is stale. `feat/web-salon-page-live-fallback` was deleted on 2026-11-26. With `main` only on each environment, a branch's copy of a deploy file can no longer deploy anyway.
 6. From then on, every production deploy waits for the owner's approval: DEPLOYMENT.md gains the step in B19.3b's records.
+
+**Done (2026-12-20):**
+- **The rules** were set on 2026-11-27 on the owner's « Yes, set them », and read back.
+- **`CLOUDFLARE_ACCOUNT_ID`** was copied into `admin-production` on their « Yes, copy it ». The 2026-12-02 admin deploy ran in that environment and succeeded.
+- **The new `CLOUDFLARE_API_TOKEN`** was set by the owner on 2026-12-20. No admin deploy has used it yet.
+- **The repository-level pair** was deleted the same day on « Yes, delete them ». `98-verify-deploy-fence.sh` has been green since.
+
+### 13.3 B19.3d, the IDs PR (2026-12-20, `feat/b19-3d-trigger-ids`)
+
+**B19.3c, done by the owner the same day.** The App « MyWeli production checks » exists, created at 17:52 UTC. Its key is in Secret Manager (`GITHUB_APP_PRODUCTION_CHECKS_KEY`, version 1, 18:27 UTC) and its download is deleted. The client ID and installation ID came in chat: neither is a secret. The bot login was read from GitHub, `GET /users/myweli-production-checks[bot]`, type Bot.
+
+**Read before building, and it changed the plan: `ontime` called runs 18 hours late « on time ».**
+- GitHub created the backup of 2026-12-01 at 00:44 on the 2nd, the one of 2026-12-02 at 05:55 on the 3rd, and the one of 2026-12-15 at 01:44 on the 16th.
+- `ontime` compared that clock time with 07:00, and closed « The morning check starts late » (issue 901) on 2026-12-02 and 2026-12-16.
+- The rule written for the App would have failed the other way: at 00:44 it would have looked for that day's 06:00 run, which was still to come, and said « the trigger did not fire ».
+
+**Built:**
+1. **The IDs,** in the Worker's `wrangler.toml`, with `TRIGGER_BOT` and `clear`'s App clause (§4.5). The wiring test now reads the IDs through the Worker's own `config()`.
+2. **`ontime`:**
+   - a backup created by 06:30 UTC answers for the morning of the day before, the last one that is over;
+   - the App's run is matched on `actor`, who started it, not on `triggering_actor`, which a re-run by the owner would change;
+   - a run the App starts before 06:00 is not the morning run and touches nothing;
+   - the rule for « no App yet » is gone: it can no longer run.
+3. **A new job, `fence`,** in `report.needs` and `clear.needs`, read-only, on every run:
+   - **the environment rules,** through `98-verify-deploy-fence.sh --rules-only`. A workflow's token cannot list secrets, so the mode reads none and says so. Each read is tried three times: the mode's first run by hand met a TLS timeout and went red. It also no longer says the fence is « NOT in place » when GitHub merely did not answer;
+   - **the App's own runs,** through the new `infra/ci/97-verify-trigger-app.mjs`: anything but a first attempt of `production-checks.yml` on `main` is named, with what to do with the key. And every workflow file of the checkout must be `active`.
+4. **The alarm's text:** a status line for the fence, a paragraph on its four meanings, and « this morning run » instead of « this scheduled run » when it closes.
+
+**Where it differs from §4.7, and why:**
+- **a fixed window of three days,** not « since the previous backup run »: a leaked key could cancel that run and move the window. Three days is the dead-man check's own limit, so either this job has looked or that check fails every PR;
+- **it reads runs back over 33 days, page by page:** GitHub's `actor` filter finds who created a run, not who re-ran it, and a re-run keeps its old `created_at` (read on three real ones). 917 runs in 31 days on 2026-12-20, about ten pages;
+- **every run looks,** not only the backup: a job that skipped itself on the App's run would skip `clear` with it (§12.1).
+
+**What it cannot see:** a run the App cancelled or deleted (the API names no canceller), and its re-run of a run that someone re-ran after it.
+
+**Checked before the PR:**
+- **Read-only, for real, with the owner's `gh`:** `97-verify-trigger-app.mjs` read 1,000 runs and found nothing but the App's job (it has done nothing yet); the six workflows are active; the environment rules hold. The same environment reads answer without signing in, because the repository is public, so a workflow's token is INFERRED to read them: the first run says.
+- **Tests:** 98 in `production-checks-trigger.test.ts` (63 before), and `production_alarm_test.dart` holds `clear`'s new condition and the `target` default it compares with.
+- **Mutations, on the committed tree, read by exit code:** 50 red of 50. Nine on `ontime` (the backup judged on its own day, or always on the day before; the wrong day listed; an App run before 06:00 called on time; `triggering_actor` read; a manual run judged; the branch ignored; no end to the morning; a wrong bot login), nineteen on `97-verify-trigger-app.mjs` (starts or re-runs not read; another branch or event accepted; the owner's re-run flagged; the window dropped, or read on `created_at`; one page only; an exhausted, empty or malformed list passing; a workflow off, or not listed, passing; an API failure passing), seven on the fence script (no retry; secrets read in `--rules-only`; an unknown argument accepted; a broken or unread rule passing, or one called the other), two on the IDs, and thirteen on `production-checks.yml` (each part of `clear`'s condition; the `target` default; `fence` off `needs` or off the status line; either result ignored; a right to write; an `if`). The first pass left three green: one mutation was badly written, one case had no test, and one test passed for the wrong reason (its stand-in had no next answer, and that raised the error the guard should have raised). Two tests tightened, one added, all three red on the second pass.
+
+**Found by CI, not by the tests:** gitleaks' `generic-api-key` rule read the App's client ID as a key, in the Worker's `wrangler.toml` and in its test. It is a public identifier: without the private key it gives nothing. `.gitleaks.toml` now lists that one value, in those two exact lines only; another value there is still a finding.
+
+**Until B19.3e deploys the Worker,** each backup says « the 06:00 trigger did not fire ». That is true, and issue 901 is already open, so it adds no e-mail.
+
+**Not checkable before the merge:** `clear` on the App's own run, `fence` with a workflow's token, and the Worker against the real GitHub.
 
 ---
 
