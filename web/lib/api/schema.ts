@@ -6509,9 +6509,13 @@ export interface paths {
          *     `POST /admin/provider-accounts/lookup`). Ordered by rating, then by
          *     id in byte order, both descending, so two pages never share a salon
          *     nor skip one; salons the app created come newest first among equal
-         *     ratings. Each item is the salon document plus `owner`. Answered with
-         *     `Cache-Control: private, no-store`, like every answer of an admin
-         *     route. Not audited, like every read-only admin view (threat T17).
+         *     ratings. Each item is the salon document **as stored**, plus `owner`:
+         *     its `services` and `availability` are the copies kept in the
+         *     document, not the live ones (read `GET /admin/providers/{id}` for
+         *     those). Answered with `Cache-Control: private, no-store`, like every
+         *     answer an admin handler or the admin gate gives; not a 500 of a
+         *     handler that throws, nor a 400, 403 or 429 answered before the gate.
+         *     Not audited, like every read-only admin view (threat T17).
          */
         get: {
             parameters: {
@@ -6535,9 +6539,16 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            items: (components["schemas"]["Provider"] & {
+                            items: ({
+                                id: string;
+                                name?: string;
+                                /** @enum {string} */
+                                status?: "draft" | "active" | "suspended";
+                                featured?: boolean;
                                 /** @description Null when the salon has no active owner linked to an account. */
                                 owner: components["schemas"]["AdminSalonOwnerContact"] | null;
+                            } & {
+                                [key: string]: unknown;
                             })[];
                             page: number;
                             pageSize: number;
@@ -7298,10 +7309,11 @@ export interface paths {
         /**
          * Find the Pro account behind one exact address (B0.25) — read-only
          * @description One account, matched on the exact address (trimmed,
-         *     case-insensitive) — never a prefix, never a list. Two callers: the
-         *     support erase's procedure, which reads it first, and the admin
-         *     console's « Trouver par e-mail »
-         *     (docs/design/admin-salons-list-owner.md §2.8).
+         *     case-insensitive) — never a prefix, never a list. Its caller is the
+         *     support erase's procedure, which reads it first. The admin console's
+         *     « Trouver par e-mail » will be its second
+         *     (docs/design/admin-salons-list-owner.md §2.8; B20.1's console PR,
+         *     not built yet).
          *     **POST, with the address in the body:** in a query string it would
          *     land in the platform's request log. Answers only what the procedure
          *     needs: the id the erase takes, the stored address (the challenge goes

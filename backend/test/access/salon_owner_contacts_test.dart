@@ -88,6 +88,12 @@ void main() {
     expect(o.phone, '+2250500000001');
   });
 
+  test('the row\'s address comes before the account\'s', () async {
+    final acc = await account(email: 'compte@example.com');
+    await owner('s1', acc, 'ligne@example.com');
+    expect((await of('s1'))!.email, 'ligne@example.com');
+  });
+
   test('…and the account\'s address when it holds one', () async {
     final acc = await account(email: 'fatou@example.com');
     await owner('s1', acc, '+2250700000002');
@@ -190,6 +196,14 @@ void main() {
     final acc = await account(email: kDemoProviderEmail);
     await owner('s1', acc, kDemoProviderEmail);
     expect((await of('s1'))!.reviewAccount, isTrue);
+
+    final shouted = await account(email: 'autre@example.com');
+    await owner('s3', shouted, '  ${kDemoProviderEmail.toUpperCase()} ');
+    expect(
+      (await of('s3'))!.reviewAccount,
+      isTrue,
+      reason: 'trimmed and case-insensitive, as isDemoIdentity reads it',
+    );
 
     final other = await account(email: 'revue@example.com');
     await owner('s2', other, 'revue@example.com');

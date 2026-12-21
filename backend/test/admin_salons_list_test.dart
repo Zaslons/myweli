@@ -327,7 +327,9 @@ void main() {
         w.audit,
         w.subscriptions,
         validations: w.validations,
-        members: w.members,
+        // The service's own membership reads are counted too: a per-row
+        // read made outside the reader must not pass unseen.
+        members: members,
         owners: SalonOwnerContacts(members, accounts),
       );
     });
@@ -345,33 +347,30 @@ void main() {
         await w.salon(email: 'n$i@example.com');
       }
 
+      void onceEachAndNothingElse() {
+        verify(() => members.activeOwnersOf(any())).called(1);
+        verify(() => accounts.accountsByIds(any())).called(1);
+        verifyNoMoreInteractions(members);
+        verifyNoMoreInteractions(accounts);
+      }
+
       expect(await rowsOf(pageSize: 1), 1);
-      verify(() => members.activeOwnersOf(any())).called(1);
-      verify(() => accounts.accountsByIds(any())).called(1);
+      onceEachAndNothingElse();
 
       expect(await rowsOf(pageSize: 100), 100);
-      verify(() => members.activeOwnersOf(any())).called(1);
-      verify(() => accounts.accountsByIds(any())).called(1);
+      onceEachAndNothingElse();
 
       expect(await rowsOf(pageSize: 100, q: 'aucun salon de ce nom'), 0);
-      verifyNever(() => members.activeOwnersOf(any()));
-      verifyNever(() => accounts.accountsByIds(any()));
+      verifyZeroInteractions(members);
+      verifyZeroInteractions(accounts);
     });
   });
 
   group('the contract (docs/api/openapi.yaml)', () {
     final shape = OpenApiShape();
-    final listSchema = shape.responseSchema('/admin/providers', 'get', 200);
-    final itemParts =
-        (((listSchema['properties'] as YamlMap)['items'] as YamlMap)['items']
-                as YamlMap)['allOf']
-            as YamlList;
-    final ownerSchema =
-        ((itemParts[1] as YamlMap)['properties'] as YamlMap)['owner']
-            as YamlMap;
 
-    test('the 200 matches the document — and each `owner` is checked ON ITS '
-        'OWN against AdminSalonOwnerContact', () async {
+    test('the 200 matches the document: every row, with an owner and '
+        'without', () async {
       await w.salon(email: 'a@example.com');
       await w.salon(phoneOwner: true, email: 'b@example.com');
       await w.salon(email: kDemoProviderEmail);
@@ -386,48 +385,51 @@ void main() {
         shape.checkResponse('/admin/providers', 'get', 200, body),
         isEmpty,
       );
-
       final rows = (body['items'] as List).cast<Map<String, dynamic>>();
       expect(rows, hasLength(4));
       expect(rows.where((r) => r['owner'] == null), hasLength(1));
-      for (final row in rows) {
-        expect(row.containsKey('owner'), isTrue);
-        expect(
-          shape.check(row['owner'], ownerSchema, r'$.owner'),
-          isEmpty,
-          reason: '${row['id']}',
-        );
-      }
+      expect(rows.every((r) => r.containsKey('owner')), isTrue);
     });
 
-    test('why on its own: the salon document is opaque to the checker, so '
-        'the whole item accepts ANY owner — and the owner schema does '
-        'not', () async {
+    test('…and the check is not blind to `owner`: an undeclared key, a '
+        'missing one, a wrong type and a missing `owner` are each '
+        'refused', () async {
+      // The item is an open object (the salon document as stored), so only
+      // its declared keys are checked. `owner` is one of them, closed. A
+      // first draft typed the item as `Provider`, which the checker treats
+      // as opaque: any owner passed.
       await w.salon(email: 'a@example.com');
       final body = await bodyOf(await routes.salons());
       final row = (body['items'] as List).single as Map<String, dynamic>;
       final owner = row['owner'] as Map<String, dynamic>;
 
-      final extra = {...owner, 'name': 'Awa'};
-      final missing = {...owner}..remove('reviewAccount');
-      const wrongType = 'a@example.com';
-
-      for (final bad in <Object>[extra, missing, wrongType]) {
-        final forged = {
-          ...body,
-          'items': [
-            {...row, 'owner': bad},
-          ],
-        };
+      Map<String, dynamic> forged(Map<String, dynamic> item) => {
+        ...body,
+        'items': [item],
+      };
+      for (final (what, item) in [
+        (
+          'an undeclared key',
+          {
+            ...row,
+            'owner': {...owner, 'name': 'Awa'},
+          },
+        ),
+        (
+          'no reviewAccount',
+          {
+            ...row,
+            'owner': {...owner}..remove('reviewAccount'),
+          },
+        ),
+        ('an address in place of the object', {...row, 'owner': 'a@b.test'}),
+        ('no owner key', {...row}..remove('owner')),
+        ('a status outside the enum', {...row, 'status': 'archived'}),
+      ]) {
         expect(
-          shape.checkResponse('/admin/providers', 'get', 200, forged),
-          isEmpty,
-          reason: 'control: the item-level check is blind to `owner`',
-        );
-        expect(
-          shape.check(bad, ownerSchema, r'$.owner'),
+          shape.checkResponse('/admin/providers', 'get', 200, forged(item)),
           isNotEmpty,
-          reason: '$bad',
+          reason: what,
         );
       }
     });

@@ -1891,8 +1891,10 @@ void main() {
     // salons created through the repository arrive in id order, so a test
     // that only creates and lists may pass without the tiebreak. Rows of the
     // test's own, out of id order: without the id, a sort of ties keeps them
-    // as they came; without `COLLATE "C"`, en_US puts « B » between « a »
-    // and « b »; ascending, the three come back reversed.
+    // as they came; ascending, the three come back reversed. The `COLLATE
+    // "C"` half cannot go red here on a database that already orders text in
+    // byte order (CI's cluster is C.UTF-8): the next test gives the ids a
+    // collation of their own for that.
     test('kProviderAdminListOrder: the rating, then the id in byte order, '
         'both descending', () async {
       final rows = await pool.execute(
@@ -1907,6 +1909,38 @@ void main() {
         'a',
         'B',
       ], reason: 'control: the in-memory twin sorts ids the same way');
+    });
+
+    test('kProviderAdminListOrder: byte order whatever the column\'s own '
+        'collation', () async {
+      const icu = 'en-x-icu';
+      final has = await pool.execute(
+        Sql.named('SELECT 1 FROM pg_collation WHERE collname = @c'),
+        parameters: {'c': icu},
+      );
+      if (has.isEmpty) {
+        markTestSkipped('this PostgreSQL has no ICU collation « $icu »');
+        return;
+      }
+      // The ids carry an ICU collation, as a column created under en_US
+      // would: there « B » sorts after « b ».
+      const rows =
+          '(SELECT v.id COLLATE "$icu" AS id, v.rating FROM (VALUES '
+          "('a', 4.5::float8), ('b', 4.5::float8), ('x', 1.0::float8), "
+          "('B', 4.5::float8), ('z', 5.0::float8)) AS v(id, rating)) "
+          'AS providers';
+      final ordered = await pool.execute(
+        'SELECT id FROM $rows ORDER BY $kProviderAdminListOrder',
+      );
+      expect([for (final r in ordered) r[0]], ['z', 'b', 'a', 'B', 'x']);
+      final withoutC = await pool.execute(
+        'SELECT id FROM $rows ORDER BY rating DESC, id DESC',
+      );
+      expect(
+        [for (final r in withoutC) r[0]],
+        ['z', 'B', 'b', 'a', 'x'],
+        reason: 'control: without COLLATE "C" this column sorts otherwise',
+      );
     });
 
     group('the admin list\'s order — the twin contract', () {
@@ -4361,7 +4395,9 @@ void main() {
       expect(rows[alone]!['owner'], isNull);
       expect(rows[owned]!['status'], 'draft');
 
-      // The stored document gained nothing.
+      // A control, not the copy rule's guard: on Postgres every read builds
+      // a fresh map, so a write on a row could never reach this one. The
+      // guard is `test/admin_salons_list_test.dart`, on the in-memory store.
       expect((await providers.byId(owned))!.containsKey('owner'), isFalse);
     });
 

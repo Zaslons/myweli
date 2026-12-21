@@ -17,19 +17,22 @@ void main() {
         'rating reads 0', () async {
       final repo = InMemoryProvidersRepository([
         {'id': 'a', 'name': 'A', 'address': '', 'rating': 3.5},
-        {'id': 'd', 'name': 'D', 'address': ''},
+        {'id': 'e', 'name': 'E', 'address': ''},
         {'id': 'c', 'name': 'C', 'address': '', 'rating': 4.9},
         {'id': 'B', 'name': 'B', 'address': '', 'rating': 3.5},
         {'id': 'b', 'name': 'b', 'address': '', 'rating': 3.5},
-        {'id': 'e', 'name': 'E', 'address': '', 'rating': 0},
+        {'id': 'd', 'name': 'D', 'address': '', 'rating': 0},
+        {'id': 'g', 'name': 'G', 'address': '', 'rating': 0},
       ]);
       final r = await repo.listForAdmin(pageSize: 100);
       expect(
         [for (final row in r.items) row['id']],
-        ['c', 'b', 'a', 'B', 'e', 'd'],
+        ['c', 'b', 'a', 'B', 'g', 'e', 'd'],
         reason:
             'byte order: « B » sorts before « a », so it comes last of '
-            'the three once descending',
+            'the three once descending. « e » has no rating; it sits '
+            'BETWEEN « g » and « d », both rated 0, only if it reads 0: '
+            'lower and it goes last, higher and it goes before « g »',
       );
     });
   });

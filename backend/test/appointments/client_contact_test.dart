@@ -445,6 +445,15 @@ void main() {
           'routes/appointments/index.dart',
         ]..sort(),
       );
+      // The owner's number leaves that reader as `.phone` and inside
+      // `toAdminJson()`, which the scan above cannot see. So the files that
+      // may hold the reader are pinned too: each answers an admin only.
+      expect(naming('SalonOwnerContact'), [
+        'lib/src/access/salon_owner_contacts.dart',
+        'lib/src/admin/admin_provider_service.dart',
+        'lib/src/dependencies.dart',
+        'lib/src/validation/salon_validation_service.dart',
+      ]);
       expect(naming(RegExp(r'\.booking\(\s*principal')), [
         'routes/appointments/[id]/index.dart',
       ]);
