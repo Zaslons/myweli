@@ -495,6 +495,19 @@ void main() {
     InlineFeedback feedback(WidgetTester t) =>
         t.widget<InlineFeedback>(inDialog(find.byType(InlineFeedback)));
 
+    testWidgets('the dialog hands its call the address TRIMMED, itself: the '
+        'service trims too, and through it an untrimmed call looked the '
+        'same', (t) async {
+      final asked = <String>[];
+      await openAlone(t, (email) async {
+        asked.add(email);
+        return ApiResponse.error('Introuvable.', code: 'not_found');
+      });
+      await enter(t, '  $address ');
+      expect(asked, [address]);
+      expect(said(kNoProAccountAtAddress), findsOneWidget);
+    });
+
     testWidgets('« Une erreur est survenue. Réessayez. », as an error; the '
         'typed address stays, the focus is back in the field, and the dialog '
         'is not locked: « Rechercher » asks again, Esc closes', (t) async {
