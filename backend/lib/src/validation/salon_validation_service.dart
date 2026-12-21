@@ -1,4 +1,5 @@
 import '../access/membership_repository.dart';
+import '../access/salon_owner_contacts.dart';
 import '../admin/admin_kyc_service.dart' show AdminResult;
 import '../admin/audit_log_repository.dart';
 import '../auth/provider_auth_repository.dart';
@@ -27,12 +28,13 @@ class SalonValidationService {
     this._providers,
     this._subscriptions,
     this._members,
-    this._accounts,
+    ProviderAuthRepository accounts,
     this._audit, {
     required SalonDecisionNotifier notice,
     SiteRebuildNotifier? rebuild,
     DateTime Function()? clock,
   }) : _notice = notice,
+       _owners = SalonOwnerContacts(_members, accounts),
        _rebuild = rebuild ?? NoopSiteRebuildNotifier(),
        _now = clock ?? (() => DateTime.now().toUtc());
 
@@ -41,8 +43,13 @@ class SalonValidationService {
   final SalonSubscriptionService _subscriptions;
   final MembershipRepository _members;
 
-  /// Read only, through [ProviderAuthRepository.accountsByIds].
-  final ProviderAuthRepository _accounts;
+  /// The salon's owner, read as the admin's Salons list reads it
+  /// (docs/design/admin-salons-list-owner.md §3.2). Built here from the
+  /// memberships and the accounts this service is given (the accounts are
+  /// read only, through [ProviderAuthRepository.accountsByIds]), so the
+  /// queue, the request's page and the list cannot disagree on who the
+  /// owner is.
+  final SalonOwnerContacts _owners;
   final AuditLogRepository _audit;
   final SalonDecisionNotifier _notice;
 
@@ -316,22 +323,14 @@ class SalonValidationService {
     final salons = {
       for (final s in await _providers.byIds(ids)) s['id'] as String: s,
     };
-    final owners = await _members.activeOwnersOf(ids);
-    final accounts = await _accounts.accountsByIds([
-      for (final m in owners.values) m.accountId!,
-    ]);
+    final owners = await _owners.of(ids);
     return (
       ok: true,
       error: null,
       data: {
         'items': [
           for (final v in r.items)
-            _queueItem(
-              v,
-              salons[v.providerId],
-              owners[v.providerId],
-              accounts[owners[v.providerId]?.accountId],
-            ),
+            _queueItem(v, salons[v.providerId], owners[v.providerId]),
         ],
         'page': p,
         'pageSize': ps,
@@ -343,8 +342,7 @@ class SalonValidationService {
   Map<String, dynamic> _queueItem(
     SalonValidation v,
     Map<String, dynamic>? salon,
-    Member? owner,
-    ProviderAccount? account,
+    SalonOwnerContact? owner,
   ) => {
     'providerId': v.providerId,
     'name': salon?['name'],
@@ -353,14 +351,20 @@ class SalonValidationService {
     'countryCode': salon?['countryCode'],
     'salonStatus': salon?['status'],
     'validation': salonValidationJson(v),
-    'ownerContact': _contact(owner, account),
-    'kycDocCount': account?.kycDocs.length ?? 0,
+    'ownerContact': _contact(owner),
+    'kycDocCount': owner?.account?.kycDocs.length ?? 0,
   };
 
   /// The owner's e-mail, or the phone when there is none (§3.5) — through
   /// [Member.emailOrNull], so a phone in the e-mail column reads as a phone.
-  static String? _contact(Member? owner, ProviderAccount? account) =>
-      owner?.emailOrNull ?? account?.phoneNumber ?? owner?.email;
+  ///
+  /// The row's address first, **not** [SalonOwnerContact.email]: that one
+  /// falls back to the account's address, and a phone-registered owner whose
+  /// account also holds an address shows the phone here, as before
+  /// (admin-salons-list-owner.md §3.2). An account phone of `''` is no
+  /// number, so the row's stored contact is given instead of a blank.
+  static String? _contact(SalonOwnerContact? owner) =>
+      owner?.member.emailOrNull ?? owner?.phone ?? owner?.member.email;
 
   /// The request's detail (§3.5): the salon as the admin provider detail
   /// reads it (`byId` — without its recent bookings, which a decision does
@@ -372,19 +376,14 @@ class SalonValidationService {
     if (salon == null) return _fail('not_found');
     final v = await _validations.get(providerId);
     final events = await _validations.events(providerId);
-    final owner = (await _members.activeOwnersOf([providerId]))[providerId];
-    final account = owner == null
-        ? null
-        : (await _accounts.accountsByIds([owner.accountId!]))[owner.accountId];
+    final owner = (await _owners.of([providerId]))[providerId];
     return (
       ok: true,
       error: null,
       data: {
         'salon': salon,
         'offer': await _subscriptions.stateFor(providerId),
-        'owner': owner == null
-            ? null
-            : await _owner(providerId, owner, account),
+        'owner': owner == null ? null : await _owner(providerId, owner),
         'validation': v == null
             ? null
             : {...salonValidationJson(v), 'decidedBy': v.decidedBy},
@@ -404,14 +403,14 @@ class SalonValidationService {
 
   Future<Map<String, dynamic>> _owner(
     String providerId,
-    Member owner,
-    ProviderAccount? account,
+    SalonOwnerContact owner,
   ) async {
+    final account = owner.account;
     // Owned = the scalar link ∪ active owner rows — the set billing and the
     // directory gate on.
     final owned = <String>{
       if (account?.providerId != null) account!.providerId!,
-      for (final m in await _members.listForAccount(owner.accountId!))
+      for (final m in await _members.listForAccount(owner.accountId))
         if (m.role == 'owner' && m.status == 'active') m.providerId,
     }..remove(providerId);
     final others = owned.isEmpty
@@ -422,9 +421,10 @@ class SalonValidationService {
       'accountId': owner.accountId,
       'name': account?.name,
       'businessName': account?.businessName,
-      'email': owner.emailOrNull ?? account?.email,
-      'phone': account?.phoneNumber,
-      'contact': _contact(owner, account),
+      'email': owner.email,
+      'phone': owner.phone,
+      'reviewAccount': owner.reviewAccount,
+      'contact': _contact(owner),
       'createdAt': created?.toIso8601String(),
       'accountAgeDays': created == null
           ? null

@@ -1,4 +1,5 @@
 import '../access/membership_repository.dart';
+import '../access/salon_owner_contacts.dart';
 import '../appointments/appointment_repository.dart';
 import '../providers_repository.dart';
 import '../site/site_rebuild_notifier.dart';
@@ -38,9 +39,11 @@ class AdminProviderService {
     this._subscriptions, {
     required SalonValidationRepository validations,
     required MembershipRepository members,
+    required SalonOwnerContacts owners,
     SiteRebuildNotifier? rebuild,
   }) : _validations = validations,
        _members = members,
+       _owners = owners,
        _rebuild = rebuild ?? NoopSiteRebuildNotifier();
 
   final ProvidersRepository _providers;
@@ -56,11 +59,27 @@ class AdminProviderService {
   /// The active-owner check of the same rule.
   final MembershipRepository _members;
 
+  /// The list's « Propriétaire » column
+  /// (docs/design/admin-salons-list-owner.md §3.1). Required: a forgotten
+  /// wiring is a compile error, never a list with an empty column.
+  final SalonOwnerContacts _owners;
+
   /// Suspending or restoring changes the set `/sitemap/providers` lists, and
   /// the web prebuilds that set (`dynamicParams = false`). Without a rebuild a
   /// restored salon stays 404 until the next deploy.
   final SiteRebuildNotifier _rebuild;
 
+  /// The Salons list: one page, each salon with its `owner` (account id,
+  /// address, phone, review-account flag; null when it has no active owner).
+  ///
+  /// The owners are read here, for the page, in two round trips whatever its
+  /// size, and not in [ProvidersRepository.listForAdmin]: the dashboard reads
+  /// that with every salon at once.
+  ///
+  /// **Each row is a copy.** The in-memory store hands out the maps it
+  /// stores, and the public salon route spreads that same map into its
+  /// answer: a key written on the row would put the owner's address in the
+  /// public payload.
   Future<AdminResult> list({
     String? status,
     String? q,
@@ -73,11 +92,17 @@ class AdminProviderService {
       page: page,
       pageSize: pageSize,
     );
+    final owners = await _owners.of([
+      for (final row in r.items) row['id'] as String,
+    ]);
     return (
       ok: true,
       error: null,
       data: {
-        'items': r.items,
+        'items': [
+          for (final row in r.items)
+            {...row, 'owner': owners[row['id']]?.toAdminJson()},
+        ],
         'page': page,
         'pageSize': pageSize,
         'total': r.total,

@@ -67,6 +67,17 @@ final kProviderSearchCondition =
 /// docs/design/consumer-search.md §3.1 (A4-api).
 const kProviderDiscoveryOrder = 'featured DESC, rating DESC, id COLLATE "C"';
 
+/// The admin Salons list's order on Postgres: rating first, then the id in
+/// byte order, descending. Most salons are drafts with the same rating, and
+/// Postgres promises no order among equals between two queries: without the
+/// id, a salon could show on two pages of the list or on none. Descending,
+/// so salons the app created (`provider_<microseconds>`) come newest first.
+/// `COLLATE "C"` is the order Dart's `String.compareTo` gives, so the
+/// in-memory twin agrees. A constant for the same reason as
+/// [kProviderDiscoveryOrder]: the Postgres suite sorts rows of its own with
+/// it. docs/design/admin-salons-list-owner.md §3.3.
+const kProviderAdminListOrder = 'rating DESC, id COLLATE "C" DESC';
+
 /// Postgres-backed [ProvidersRepository].
 ///
 /// The provider core lives as a `jsonb` document (+ indexed columns for
@@ -956,7 +967,7 @@ class PostgresProvidersRepository implements ProvidersRepository {
     final rows = await _pool.execute(
       Sql.named(
         'SELECT data, featured, status FROM providers $where '
-        'ORDER BY rating DESC LIMIT @ps OFFSET @off',
+        'ORDER BY $kProviderAdminListOrder LIMIT @ps OFFSET @off',
       ),
       parameters: {...params, 'ps': pageSize, 'off': (page - 1) * pageSize},
     );

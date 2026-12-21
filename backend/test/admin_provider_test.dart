@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:myweli_backend/src/access/membership_repository.dart';
 import 'package:myweli_backend/src/access/membership_service.dart';
+import 'package:myweli_backend/src/access/salon_owner_contacts.dart';
 import 'package:myweli_backend/src/admin/admin_provider_service.dart';
 import 'package:myweli_backend/src/admin/audit_log_repository.dart';
 import 'package:myweli_backend/src/appointments/appointment_repository.dart';
@@ -58,6 +59,7 @@ void main() {
         members: members,
       ),
       members: members,
+      owners: SalonOwnerContacts(members, providerAuthStub),
     );
   });
 

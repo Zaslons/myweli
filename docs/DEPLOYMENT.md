@@ -1086,6 +1086,8 @@ again** with a small Actions spending limit (or accept the monthly quota).
 > (10.3) are copied from here, never retyped. The two « Once » checks of 10.1 are done (2026-11-15 to
 > 2026-11-17). **Changed on 2026-11-17, in the records PR the owner asked for:** the « Sent from » rule
 > and the support mailbox (10.1, step 1), the proof's (c) now required, the case record's header line.
+> **Changed on 2026-12-21, on the owner's yes (decision 349):** step 3 of 10.2 says the salon list also
+> carries each owner's address and phone. Its commands do not change.
 
 ### 10.1 Rules
 - **Who.** The owner, the only admin. Claude may draft a reply or a case summary **from the account id
@@ -1195,7 +1197,8 @@ again** with a small Actions spending limit (or accept the monthly quota).
    ```
    By a salon name, each read through `adm` and filtered, never printed whole (the validation view carries
    the owner's name, phone, contact and KYC status, and the salon's address, phone and pin,
-   `backend/lib/src/validation/salon_validation_service.dart:370-437`):
+   `backend/lib/src/validation/salon_validation_service.dart:370-437`; the list also carries each owner's
+   address and phone, since B20.1):
    `adm "$API/admin/providers?q=…" | jq '.items[] | {id, name, status}'` → the salon →
    `adm "$API/admin/salons/<id>/validation" | jq '.owner | {accountId, email}'` → this lookup on that
    `email`. The case record takes what it needs; then clear the scrollback.

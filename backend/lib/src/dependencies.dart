@@ -5,6 +5,7 @@ import 'package:postgres/postgres.dart';
 import 'access/membership_repository.dart';
 import 'access/membership_service.dart';
 import 'access/salon_directory_service.dart';
+import 'access/salon_owner_contacts.dart';
 import 'access/team_service.dart';
 import 'admin/admin_auth_repository.dart';
 import 'admin/admin_client_version_service.dart';
@@ -1111,6 +1112,8 @@ final AdminProviderService adminProviderService = AdminProviderService(
   // B0.18 §3.4: « Lever la suspension » publishes only a validated salon.
   validations: salonValidationRepository,
   members: membershipRepository,
+  // The list's « Propriétaire » column (admin-salons-list-owner.md §5.1).
+  owners: SalonOwnerContacts(membershipRepository, providerAuthRepository),
   rebuild: siteRebuildNotifier,
 );
 

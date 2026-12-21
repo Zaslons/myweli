@@ -19,6 +19,7 @@ import 'package:myweli_backend/src/validation/salon_validation_service.dart';
 import '../../routes/admin/_middleware.dart' as admin_mw;
 import '../../routes/admin/analytics/overview.dart' as overview_route;
 import '../../routes/admin/providers/[id]/restore.dart' as restore_route;
+import '../../routes/admin/providers/index.dart' as salons_route;
 import '../../routes/admin/salon-validations/index.dart' as queue_route;
 import '../../routes/admin/salons/[id]/validation/approve.dart'
     as approve_route;
@@ -26,7 +27,9 @@ import '../../routes/admin/salons/[id]/validation/index.dart' as detail_route;
 import '../../routes/admin/salons/[id]/validation/refuse.dart' as refuse_route;
 import '../../routes/me/provider/index.dart' as me_provider_route;
 import '../../routes/me/salons/index.dart' as me_salons_route;
+import '../../routes/providers/[id]/index.dart' as public_salon_route;
 import '../../routes/providers/[id]/publish.dart' as publish_route;
+import '../http/observed.dart';
 import 'validation_world.dart';
 
 class _MockRequestContext extends Mock implements RequestContext {}
@@ -69,6 +72,8 @@ class ValidationRoutes {
     validations: world.validations,
   );
 
+  final _reviews = InMemoryReviewsRepository();
+
   RequestContext _ctx(Request request) {
     final c = _MockRequestContext();
     when(() => c.request).thenReturn(request);
@@ -85,6 +90,7 @@ class ValidationRoutes {
     when(() => c.read<AdminProviderService>()).thenReturn(world.admin);
     when(() => c.read<AnalyticsService>()).thenReturn(analytics);
     when(() => c.read<SalonDirectoryService>()).thenReturn(directory);
+    when(() => c.read<ReviewsRepository>()).thenReturn(_reviews);
     return c;
   }
 
@@ -221,6 +227,32 @@ class ValidationRoutes {
     '/admin/providers/$id/restore',
     bearer: anonymous ? null : (bearer ?? adminToken),
   );
+
+  /// `GET /admin/providers[?query]` — the Salons list.
+  Future<Response> salons({
+    String query = '',
+    String? bearer,
+    bool anonymous = false,
+    String method = 'GET',
+  }) => _admin(
+    salons_route.onRequest,
+    method,
+    '/admin/providers${query.isEmpty ? '' : '?$query'}',
+    bearer: anonymous ? null : (bearer ?? adminToken),
+  );
+
+  /// `GET /admin/providers` as the admin, with the list read through
+  /// [service], behind the admin gate AND the outermost middleware — what
+  /// production answers when the handler throws.
+  Future<Response> salonsObserved(AdminProviderService service) {
+    final c = _ctx(_request('GET', '/admin/providers', bearer: adminToken));
+    when(() => c.read<AdminProviderService>()).thenReturn(service);
+    return observed(admin_mw.middleware(salons_route.onRequest), c);
+  }
+
+  /// `GET /providers/{id}` — the PUBLIC salon, no token.
+  Future<Response> publicSalon(String id) =>
+      public_salon_route.onRequest(_ctx(_request('GET', '/providers/$id')), id);
 
   /// `GET /admin/analytics/overview`.
   Future<Response> overview({

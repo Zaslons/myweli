@@ -1272,7 +1272,7 @@ Survey: [twin-fidelity-survey.md](design/twin-fidelity-survey.md). Batch 15's fo
   - **B16.5 membership:** D-1, D-2;
   - **B16.6 subscriptions:** C-S1 (the twin resets the trial);
   - **B16.7 clients:** A-C1, A-C2, A-C3;
-  - **B16.8 providers:** A-P3, A-P4 (with Postgres's unescaped `ILIKE`, a search for `_` matches every salon). *A-P3's `query(q:)` half is A4-api's (2026-11-25, consumer-search.md §3.1); `listForAdmin(q:)` and A-P4 remain;*
+  - **B16.8 providers:** A-P3, A-P4 (with Postgres's unescaped `ILIKE`, a search for `_` matches every salon). *A-P3's `query(q:)` half is A4-api's (2026-11-25, consumer-search.md §3.1); A-P4 is closed by B20.1 (2026-12-21, admin-salons-list-owner.md §3.3); `listForAdmin(q:)` remains;*
   - **B16.9 reviews:** A-R1 (the `201` body's review id that does not exist), A-R2, A-R3;
   - **B16.10 disputes and the reminder log:** C-D1, D-3 (a reminder tick aborted by a booking deleted under it).
 - **B16.11 The test-only differences (P3 · decision 222).** Each fixed when its store is next touched, not in a sweep; listed in survey §3.2. One exception, its own small piece: the providers and provider-auth twins hand out their own maps, and tests rely on it (A-P6: 7 test sites; B-P1-c: 4 test files), so those tests are rewritten before the twins copy.

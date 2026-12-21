@@ -5890,7 +5890,10 @@ export interface paths {
                                 name?: string | null;
                                 businessName?: string | null;
                                 email?: string | null;
+                                /** @description The contact number typed at sign-up; null when the account holds none. */
                                 phone?: string | null;
+                                /** @description The address is the stores' review account. */
+                                reviewAccount: boolean;
                                 /** @description The e-mail */
                                 contact: string | null;
                                 /** Format: date-time */
@@ -6497,11 +6500,24 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Provider management list (B-admin) — includes suspended */
+        /**
+         * Provider management list (B-admin) — every status, each salon with its owner
+         * @description Every salon, whatever its status, a page at a time
+         *     (docs/design/admin-salons-list-owner.md §3). `status` keeps one
+         *     status; without it, all three. `q` matches the salon's name or its
+         *     street address (not its owner's address: that is
+         *     `POST /admin/provider-accounts/lookup`). Ordered by rating, then by
+         *     id in byte order, both descending, so two pages never share a salon
+         *     nor skip one; salons the app created come newest first among equal
+         *     ratings. Each item is the salon document plus `owner`. Answered with
+         *     `Cache-Control: private, no-store`, like every answer of an admin
+         *     route. Not audited, like every read-only admin view (threat T17).
+         */
         get: {
             parameters: {
                 query?: {
-                    status?: "active" | "suspended";
+                    status?: "draft" | "active" | "suspended";
+                    /** @description Part of the salon's name or of its street address. */
                     q?: string;
                     page?: number;
                     pageSize?: number;
@@ -6512,17 +6528,20 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Paginated providers (with status/featured) */
+                /** @description One page of salons, each with its owner */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": {
-                            items?: Record<string, never>[];
-                            page?: number;
-                            pageSize?: number;
-                            total?: number;
+                            items: (components["schemas"]["Provider"] & {
+                                /** @description Null when the salon has no active owner linked to an account. */
+                                owner: components["schemas"]["AdminSalonOwnerContact"] | null;
+                            })[];
+                            page: number;
+                            pageSize: number;
+                            total: number;
                         };
                     };
                 };
@@ -7278,8 +7297,11 @@ export interface paths {
         put?: never;
         /**
          * Find the Pro account behind one exact address (B0.25) — read-only
-         * @description The read before a support erase: one account, matched on the exact
-         *     address (trimmed, case-insensitive) — never a prefix, never a list.
+         * @description One account, matched on the exact address (trimmed,
+         *     case-insensitive) — never a prefix, never a list. Two callers: the
+         *     support erase's procedure, which reads it first, and the admin
+         *     console's « Trouver par e-mail »
+         *     (docs/design/admin-salons-list-owner.md §2.8).
          *     **POST, with the address in the body:** in a query string it would
          *     land in the platform's request log. Answers only what the procedure
          *     needs: the id the erase takes, the stored address (the challenge goes
@@ -7876,6 +7898,16 @@ export interface components {
         AdminProviderAccountLookupRequest: {
             /** @description One exact address (trimmed, case-insensitive); exactly one `@`. */
             email: string;
+        };
+        /** @description A salon's owner on the admin's Salons list (docs/design/admin-salons-list-owner.md §3.1): its active owner row linked to an account. A salon has no e-mail of its own; the address is the owner account's. */
+        AdminSalonOwnerContact: {
+            accountId: string;
+            /** @description The owner row's address, else the account's. Null for an owner who signed up with a phone and gave no address. */
+            email: string | null;
+            /** @description The contact number typed at sign-up (the account's, not the salon's, and never verified). Null when the account holds none. */
+            phone: string | null;
+            /** @description The address is the stores' review account. */
+            reviewAccount: boolean;
         };
         /** @description What a support erase needs, and nothing more (B0.25, docs/design/admin-pro-account-erase.md §3.2): no name, phone, address, KYC document or verification state. */
         AdminProviderAccountLookup: {

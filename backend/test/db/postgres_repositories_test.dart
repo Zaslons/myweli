@@ -8,6 +8,9 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:myweli_backend/src/access/membership_service.dart';
+import 'package:myweli_backend/src/access/salon_owner_contacts.dart';
+import 'package:myweli_backend/src/admin/admin_provider_service.dart';
+import 'package:myweli_backend/src/admin/audit_log_repository.dart';
 import 'package:myweli_backend/src/appointments/appointment_repository.dart'
     show RevenueLedgerStatus;
 import 'package:myweli_backend/src/auth/apple_tokens.dart';
@@ -58,6 +61,7 @@ import 'package:myweli_backend/src/salon_visibility.dart';
 import 'package:myweli_backend/src/search_fold_table.dart';
 import 'package:myweli_backend/src/search_text.dart';
 import 'package:myweli_backend/src/storage/storage_service.dart';
+import 'package:myweli_backend/src/subscription/salon_subscription_service.dart';
 import 'package:myweli_backend/src/validation/salon_validation_repository.dart';
 import 'package:postgres/postgres.dart';
 import 'package:sentry/sentry.dart' show SentryEvent, SentryException;
@@ -76,6 +80,7 @@ import '../clients/display_names_contract.dart';
 import '../demo/demo_reset_restore_contract.dart';
 import '../demo/demo_snapshot_contract.dart';
 import '../idempotency/idempotency_contract.dart';
+import '../providers/admin_list_order_contract.dart';
 import '../providers/profile_filters_contract.dart';
 import '../providers/replace_services_contract.dart';
 import '../providers/search_contract.dart';
@@ -1880,6 +1885,35 @@ void main() {
         'a',
         'b',
       ], reason: 'control: the in-memory twin sorts ids the same way');
+    });
+
+    // docs/design/admin-salons-list-owner.md §3.3. The same trap as above:
+    // salons created through the repository arrive in id order, so a test
+    // that only creates and lists may pass without the tiebreak. Rows of the
+    // test's own, out of id order: without the id, a sort of ties keeps them
+    // as they came; without `COLLATE "C"`, en_US puts « B » between « a »
+    // and « b »; ascending, the three come back reversed.
+    test('kProviderAdminListOrder: the rating, then the id in byte order, '
+        'both descending', () async {
+      final rows = await pool.execute(
+        "SELECT id FROM (VALUES ('a', 4.5::float8), ('b', 4.5::float8), "
+        "('x', 1.0::float8), ('B', 4.5::float8), ('z', 5.0::float8)) "
+        'AS providers(id, rating) '
+        'ORDER BY $kProviderAdminListOrder',
+      );
+      expect([for (final r in rows) r[0]], ['z', 'b', 'a', 'B', 'x']);
+      expect(['a', 'b', 'B']..sort((x, y) => y.compareTo(x)), [
+        'b',
+        'a',
+        'B',
+      ], reason: 'control: the in-memory twin sorts ids the same way');
+    });
+
+    group('the admin list\'s order — the twin contract', () {
+      adminListOrderContract(
+        providers: () => PostgresProvidersRepository(pool),
+        created: deleteOnTearDown,
+      );
     });
 
     test('kUnaccentFold is unaccent(), entry for entry, over every '
@@ -4276,6 +4310,60 @@ void main() {
       }
       return id;
     }
+
+    // B20.1 (docs/design/admin-salons-list-owner.md §8, backend test 8):
+    // the Salons list's service over the real tables, where a salon's
+    // document is stored as JSON and every read builds a fresh map.
+    test('the admin Salons list carries each salon\'s owner, read from the '
+        'real tables', () async {
+      final owned = await freshSalon();
+      final alone = await freshSalon(withOwner: false);
+      final providers = PostgresProvidersRepository(pool);
+      final members = PostgresMembershipRepository(pool);
+      final accounts = PostgresProviderAuthRepository(
+        pool,
+        tokens: tokens,
+        echoDevCode: true,
+      );
+      final service = AdminProviderService(
+        providers,
+        PostgresAppointmentRepository(pool),
+        InMemoryAuditLogRepository(),
+        SalonSubscriptionService(
+          PostgresSalonSubscriptionRepository(pool),
+          MembershipService(members, accounts),
+          members,
+          providers,
+          accounts,
+        ),
+        validations: PostgresSalonValidationRepository(pool),
+        members: members,
+        owners: SalonOwnerContacts(members, accounts),
+      );
+
+      // Scoped by a `q` only this group's salons match: `providers` is not
+      // emptied between tests.
+      final r = await service.list(q: 'Salon Validation $stamp', pageSize: 100);
+      final rows = {
+        for (final row
+            in ((r.data! as Map)['items'] as List).cast<Map<String, dynamic>>())
+          row['id'] as String: row,
+      };
+      final owner = (await members.activeOwnersOf([owned]))[owned]!;
+      expect(rows[owned]!['owner'], {
+        'accountId': owner.accountId,
+        'email': owner.email,
+        'phone': startsWith('+22505000044'),
+        'reviewAccount': false,
+      });
+      expect(owner.email, contains('@'), reason: 'control: an address');
+      expect(rows[alone]!.containsKey('owner'), isTrue);
+      expect(rows[alone]!['owner'], isNull);
+      expect(rows[owned]!['status'], 'draft');
+
+      // The stored document gained nothing.
+      expect((await providers.byId(owned))!.containsKey('owner'), isFalse);
+    });
 
     group('the twin contract', () {
       salonValidationContract(
