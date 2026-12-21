@@ -3,11 +3,11 @@
 | | |
 |---|---|
 | **Module** | Admin console (Flutter Web, `mobile/lib/main_admin.dart`) and its API (`backend/routes/admin/`) |
-| **Status** | **Draft 2026-12-20 — waiting for the owner's sign-off.** Checked against the code by three reviewers the same day (37 findings, all folded in). Nothing is built. |
+| **Status** | **Approved 2026-12-21.** The owner signed off the UX, every sentence of §2.10 and the eight questions of §11 with « Approve as recommended » (decisions 347–354). Drafted 2026-12-20 and checked against the code by three reviewers the same day (37 findings, all folded in). Nothing is built. |
 | **Owner** | the project owner: the sign-off, each merge, the backend deploy, the console deploy |
-| **Last updated** | 2026-12-20 |
+| **Last updated** | 2026-12-21 |
 | **PRD ref / phase** | §11.4 (FR-WEB-AD-*) · V1 |
-| **BACKLOG item** | Batch 20 (the admin console), B20.1 · decisions 340–346 (answered 2026-12-20) · §11 holds what is still open |
+| **BACKLOG item** | Batch 20 (the admin console), B20.1 · decisions 340–346 (answered 2026-12-20) and 347–354 (§11, answered 2026-12-21) |
 | **ROADMAP entry** | [2026-12-20-admin-salons-list-owner-spec.md](../roadmap/entries/2026-12-20-admin-salons-list-owner-spec.md) |
 | **Skills checked** | myweli-dev-guardrails · myweli-backend-guardrails (both invoked for this spec) · [SYSTEM.md](SYSTEM.md) §11.2, §12, §13, §14, §15, §17 · [admin-console-ui.md](admin-console-ui.md) §2, §3 |
 
@@ -48,7 +48,7 @@ hand with the salon's id.
 that B0.25 and decision 141 keep « P3, later » (`docs/BACKLOG.md` B0.25;
 [admin-pro-account-erase.md](admin-pro-account-erase.md) §1, §11). This round builds the **lookup
 form only**. The erase button, its typed confirmation and the step-up password check stay in B0.25.
-§11 asks the owner to confirm that reading.
+The owner confirmed that reading on 2026-12-21 (§11, decision 351).
 
 ### 1.3 In scope
 
@@ -388,7 +388,7 @@ marked « existing ».
   « Téléphone du salon : {numéro}. » · « Propriétaire : pas d’e-mail, téléphone {numéro}. » ·
   « Propriétaire : pas d’e-mail. » · « Sans propriétaire. » · « Propriétaire : non disponible. »
 
-Two choices inside this list, for the owner (§11):
+Two choices inside this list, both settled on 2026-12-21 as written here (§11, decision 347):
 
 - **« e-mail » on the copy button**, not « adresse »: the same screen says « adresse » for the
   salon's street (the hint, and the « Adresse » row of the salon's page).
@@ -608,7 +608,8 @@ No table, no column, no index, no migration. The two extra reads use existing qu
 - **Residual, written down.** A stolen admin **session** reads every owner's contact in pages of
   100: an access token for 15 minutes, or a refresh token until 30 minutes idle and 12 hours at
   most. The admin sign-in has no second factor, and these reads are not audited (T82's residual).
-  §11 asks the owner to accept this for now or to do the second factor first.
+  The owner accepted this for now on 2026-12-21 (§11, decision 352); the second factor is its own
+  round.
 - **What an address is for.** The store forms declare a Pro's e-mail and phone for the app's
   functions and account management only, never marketing or « developer communications »
   (`play-store-forms.md` Data safety, `app-store-forms.md`). The console shows the address so the
@@ -647,7 +648,8 @@ No table, no column, no index, no migration. The two extra reads use existing qu
   - `docs/DEPLOYMENT.md` §10.2 step 3: « never printed whole » now also because the list carries
     the owner's address and phone. The step's commands do not change, and the written erase
     procedure stays the only way to erase. The procedure is approved text (decisions 142, 148):
-    the sentence is in §11 for the owner's yes, and a dated line goes in the procedure's header.
+    the owner said yes to the sentence on 2026-12-21 (§11, decision 349), and a dated line goes in
+    the procedure's header.
 - **Test data.** No real person's address in a test, a fixture, a doc or a log: `example.com`,
   `.test`.
 
@@ -788,26 +790,33 @@ the console changes nothing on screen.
 - [ ] Feature branches and PRs; owner-authored commits; no attribution line.
 - [ ] Each deploy read back as §9 says before it is called live.
 
-## 11. Open questions for the sign-off
+## 11. The sign-off's questions, all answered
+
+**Answered on 2026-12-21, all eight at once: « Approve as recommended ».** They are decisions
+347–354 in `docs/BACKLOG.md` §2, in this order. Nothing here is open.
 
 1. **The copy of §2.10**, with its two choices (« Copier l’e-mail »; « Compte créé le » or
-   « Inscrit le »). Any sentence to change?
+   « Inscrit le »). Any sentence to change? *Answer: none; « Copier l’e-mail » and « Compte créé
+   le » stay (decision 347).*
 2. **The order among salons of equal rating** (§3.3): newest first, in both stores. It is needed
-   for the pager to be correct; « newest first » is the choice. *Recommended: yes.*
+   for the pager to be correct; « newest first » is the choice. *Recommended: yes.* *Answer: yes
+   (decision 348).*
 3. **`docs/DEPLOYMENT.md` §10.2 step 3** (approved text): add « the list also carries each owner's
-   address and phone » to its « never printed whole » reason. *Recommended: yes.*
+   address and phone » to its « never printed whole » reason. *Recommended: yes.* *Answer: yes
+   (decision 349).*
 4. **« Rafraîchir » says « Liste mise à jour »** in a 3 s bar on success (§2.5). *Recommended:
-   yes; without it a refresh that changes nothing looks like a button that did nothing.*
+   yes; without it a refresh that changes nothing looks like a button that did nothing.* *Answer:
+   yes (decision 350).*
 5. **The lookup form comes forward from B0.25** (§1.2); the erase button stays later.
-   *Recommended: yes; it is what decision 342 asked for.*
+   *Recommended: yes; it is what decision 342 asked for.* *Answer: yes (decision 351).*
 6. **One admin password, no second factor, reads not audited** (§6): accept that every owner's
    contact sits behind it for now, or build the second factor first? *Recommended: accept for now.
    The same session already reads the same contacts today, one salon at a time; the second factor
-   is its own round and is worth doing soon.*
+   is its own round and is worth doing soon.* *Answer: accepted for now (decision 352).*
 7. **What the addresses are for** (§6): account and salon matters only, no marketing, and no
-   change to the privacy policy in this round. *Recommended: yes.*
+   change to the privacy policy in this round. *Recommended: yes.* *Answer: yes (decision 353).*
 8. **« Écrire »** stays out until a mail app takes `mailto:` on the Mac (§2.7). Nothing to decide
-   now; say so if you want it sooner.
+   now; say so if you want it sooner. *Answer: it stays out (decision 354).*
 
 ## 12. Named limits (known, accepted, written down)
 
