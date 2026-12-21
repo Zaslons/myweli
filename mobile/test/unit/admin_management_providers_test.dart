@@ -91,7 +91,7 @@ void main() {
         ),
       );
 
-      p.setFilter(1); // Actifs
+      p.setTab(AdminSalonsTab.active);
       await p.load();
       expect(p.items, hasLength(1));
       expect(await p.suspend(SalonId('p1'), 'x'), isTrue);
@@ -149,7 +149,7 @@ void main() {
         ),
       );
 
-      p.setFilter(1); // Actifs
+      p.setTab(AdminUsersTab.active);
       await p.load();
       expect(p.items, hasLength(1));
       expect(await p.ban('u1', 'spam'), isTrue);

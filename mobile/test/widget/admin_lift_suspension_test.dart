@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myweli/screens/admin/widgets/audit_actions.dart';
@@ -42,6 +44,12 @@ void main() {
           final server = FakeAdminServer()
             ..restore = jsonResponse({'status': status, 'reason': reason});
           final p = await pumpConsole(t, server, location: location);
+          // B20.1 (admin-salons-list-owner.md §2.5): after a row's action
+          // the list reads its page again. Held here, so the row read below
+          // is the one the lift's answer made, not the fake server's next
+          // page — which, scripted, still lists the salon as suspended.
+          final reread = Completer<void>();
+          server.hold('/admin/providers', reread.future);
           await t.tap(find.text('Lever la suspension'));
           await t.pump();
           await t.pump();
@@ -66,6 +74,12 @@ void main() {
               : p.providerDetail.provider!;
           expect(row['status'], status);
           expect(row.containsKey('reason'), isFalse);
+          expect(
+            server.to('/admin/providers'),
+            hasLength(location == '/admin/providers' ? 2 : 1),
+            reason: 'the list’s page is read again after its row’s action',
+          );
+          reread.complete();
           await t.pumpAndSettle();
         });
       }

@@ -3,12 +3,12 @@
 | | |
 |---|---|
 | **Module** | Admin console (Flutter Web, `mobile/lib/main_admin.dart`) and its API (`backend/routes/admin/`) |
-| **Status** | **Approved 2026-12-21.** The owner signed off the UX, every sentence of §2.10 and the eight questions of §11 with « Approve as recommended » (decisions 347–354). Drafted 2026-12-20 and checked against the code by three reviewers the same day (37 findings, all folded in). **The backend half is built** on `feat/admin-salons-owner-backend` (2026-12-21; reviewed by four readers, one blocker and eleven smaller findings folded in; not merged, not deployed). The console half is not built. |
+| **Status** | **Approved 2026-12-21.** The owner signed off the UX, every sentence of §2.10 and the eight questions of §11 with « Approve as recommended » (decisions 347–354). Drafted 2026-12-20 and checked against the code by three reviewers the same day (37 findings, all folded in). **The backend half is merged and live**: PR #991 (`2c831c0f`), in production since 2026-12-21, revision `myweli-api-00073-nww` (built on `feat/admin-salons-owner-backend`; reviewed by four readers, one blocker and eleven smaller findings folded in). **The console half is built** on `feat/admin-salons-owner-console` (2026-12-21): **not merged, not deployed**. Its three new goldens are not authored yet (Linux, `goldens.yml`), and nothing of it has been looked at in a real browser. Where the build differs from this text is listed in the console's roadmap entry (« Ce qui diffère de la spec »). |
 | **Owner** | the project owner: the sign-off, each merge, the backend deploy, the console deploy |
 | **Last updated** | 2026-12-21 |
 | **PRD ref / phase** | §11.4 (FR-WEB-AD-*) · V1 |
 | **BACKLOG item** | Batch 20 (the admin console), B20.1 · decisions 340–346 (answered 2026-12-20) and 347–354 (§11, answered 2026-12-21) |
-| **ROADMAP entry** | [2026-12-20-admin-salons-list-owner-spec.md](../roadmap/entries/2026-12-20-admin-salons-list-owner-spec.md) · backend: [2026-12-21-admin-salons-list-owner-backend.md](../roadmap/entries/2026-12-21-admin-salons-list-owner-backend.md) |
+| **ROADMAP entry** | [2026-12-20-admin-salons-list-owner-spec.md](../roadmap/entries/2026-12-20-admin-salons-list-owner-spec.md) · backend: [2026-12-21-admin-salons-list-owner-backend.md](../roadmap/entries/2026-12-21-admin-salons-list-owner-backend.md) · console: [2026-12-21-admin-salons-list-owner-console.md](../roadmap/entries/2026-12-21-admin-salons-list-owner-console.md) |
 | **Skills checked** | myweli-dev-guardrails · myweli-backend-guardrails (both invoked for this spec) · [SYSTEM.md](SYSTEM.md) §11.2, §12, §13, §14, §15, §17 · [admin-console-ui.md](admin-console-ui.md) §2, §3 |
 
 The owner's request, 2026-12-20: « I want to be able to see salon emails in the salons page ».

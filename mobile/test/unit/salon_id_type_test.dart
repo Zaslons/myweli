@@ -202,6 +202,8 @@ void main() {
       'lib/models/salon_facts.dart': "fromJson: the acting salon's card",
       'lib/models/admin_salon_validation.dart':
           "fromJson: a validation request's salon, its owner's other salons",
+      'lib/models/admin_provider_account_lookup.dart':
+          "fromJson: « Trouver par e-mail », the account's salons and accesses",
       'lib/models/provider_session.dart':
           'fromJson: the persisted R6 selection',
       'lib/services/api/api_favorites_service.dart':

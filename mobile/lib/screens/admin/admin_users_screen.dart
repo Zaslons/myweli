@@ -73,8 +73,15 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
     return AdminScaffold(
       title: 'Clients',
       actions: [
+        // The shared field (B20.1 — docs/design/admin-salons-list-owner.md
+        // §2.6): it shows the search the list applies, so the box is no
+        // longer empty over a filtered list on coming back; its clear button
+        // empties it, reloads at once and keeps the focus. An « @ » is sent
+        // here as any text: this search has no other place to look an
+        // address up.
         AdminSearchField(
           hint: 'Nom ou téléphone…',
+          value: p.query,
           onSubmitted: (q) => context.read<AdminUsersProvider>().search(q),
         ),
       ],
@@ -85,8 +92,10 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
           children: [
             AdminSegmentedControl(
               labels: const ['Tous', 'Actifs', 'Bannis'],
-              selected: p.filter,
-              onSelect: (i) => context.read<AdminUsersProvider>().setFilter(i),
+              selected: AdminUsersProvider.tabs.indexOf(p.tab),
+              onSelect: (i) => context.read<AdminUsersProvider>().setTab(
+                AdminUsersProvider.tabs[i],
+              ),
             ),
             const SizedBox(height: AppTheme.spacingM),
             AdminDataTable(

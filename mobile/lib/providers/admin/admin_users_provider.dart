@@ -3,6 +3,21 @@ import 'package:flutter/foundation.dart';
 import '../../models/api_response.dart';
 import '../../services/admin/admin_service.dart';
 
+/// The « Clients » list's tabs, in the order the console shows them:
+/// « Tous » · « Actifs » · « Bannis ». A tab is its [status], never its place
+/// in the row — the rule the Salons list took when « Brouillons » moved its
+/// tabs (B20.1 — docs/design/admin-salons-list-owner.md §5.2).
+enum AdminUsersTab {
+  all(null),
+  active('active'),
+  banned('banned');
+
+  const AdminUsersTab(this.status);
+
+  /// The server's `?status=`; null asks for every client.
+  final String? status;
+}
+
 /// Consumer (user) management state: filterable/searchable list + ban / unban.
 /// Design: docs/design/admin-console-ui.md §3.
 class AdminUsersProvider extends ChangeNotifier {
@@ -11,12 +26,13 @@ class AdminUsersProvider extends ChangeNotifier {
 
   final AdminService _service;
 
-  static const _statuses = [null, 'active', 'banned']; // Tous/Actifs/Bannis
+  /// The tabs, in the order the console shows them.
+  static const tabs = AdminUsersTab.values;
 
   bool _isLoading = false;
   String? _error;
   List<Map<String, dynamic>> _items = [];
-  int _filter = 0;
+  AdminUsersTab _tab = AdminUsersTab.all;
   String _query = '';
   bool _acting = false;
   String? _actionError;
@@ -24,7 +40,12 @@ class AdminUsersProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get error => _error;
   List<Map<String, dynamic>> get items => _items;
-  int get filter => _filter;
+  AdminUsersTab get tab => _tab;
+
+  /// The search the list applies, trimmed as it is sent; `''` for none. The
+  /// shared search field follows it (B20.1 —
+  /// docs/design/admin-salons-list-owner.md §2.6, §5.2).
+  String get query => _query;
   bool get acting => _acting;
   String? get actionError => _actionError;
 
@@ -32,7 +53,7 @@ class AdminUsersProvider extends ChangeNotifier {
     _isLoading = true;
     _error = null;
     notifyListeners();
-    final res = await _service.users(status: _statuses[_filter], q: _query);
+    final res = await _service.users(status: _tab.status, q: _query);
     if (res.success && res.data != null) {
       _items = (res.data!['items'] as List? ?? const [])
           .cast<Map<String, dynamic>>();
@@ -43,14 +64,14 @@ class AdminUsersProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setFilter(int i) {
-    if (_filter == i) return;
-    _filter = i;
+  void setTab(AdminUsersTab tab) {
+    if (_tab == tab) return;
+    _tab = tab;
     load();
   }
 
   void search(String q) {
-    _query = q;
+    _query = q.trim();
     load();
   }
 
@@ -70,9 +91,7 @@ class AdminUsersProvider extends ChangeNotifier {
       final res = await call;
       if (res.success && res.data != null) {
         final updated = res.data!;
-        final keep =
-            _statuses[_filter] == null ||
-            updated['status'] == _statuses[_filter];
+        final keep = _tab.status == null || updated['status'] == _tab.status;
         final next = <Map<String, dynamic>>[];
         for (final r in _items) {
           if (r['id'] != id) {

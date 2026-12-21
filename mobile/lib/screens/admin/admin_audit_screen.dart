@@ -7,6 +7,7 @@ import '../../core/theme/text_styles.dart';
 import '../../core/utils/formatters.dart';
 import '../../providers/admin/admin_audit_provider.dart';
 import 'widgets/admin_data_table.dart';
+import 'widgets/admin_pager.dart';
 import 'widgets/admin_scaffold.dart';
 import 'widgets/audit_actions.dart';
 
@@ -95,8 +96,19 @@ class _AdminAuditScreenState extends State<AdminAuditScreen> {
                   ),
               ],
             ),
+            // Hidden while a page loads and with no rows, as it always was
+            // here (docs/design/admin-salons-list-owner.md §2.11).
             if (!p.isLoading && p.error == null && p.items.isNotEmpty)
-              _Pager(provider: p),
+              AdminPager(
+                total: p.total,
+                one: 'entrée',
+                other: 'entrées',
+                page: p.page,
+                hasPrev: p.hasPrev,
+                hasNext: p.hasNext,
+                onPrev: () => context.read<AdminAuditProvider>().prevPage(),
+                onNext: () => context.read<AdminAuditProvider>().nextPage(),
+              ),
           ],
         ),
       ),
@@ -151,44 +163,6 @@ class _ActionFilter extends StatelessWidget {
           ],
           onChanged: (v) => context.read<AdminAuditProvider>().setAction(v),
         ),
-      ),
-    );
-  }
-}
-
-class _Pager extends StatelessWidget {
-  const _Pager({required this.provider});
-  final AdminAuditProvider provider;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: AppTheme.spacingM),
-      child: Row(
-        children: [
-          Text(
-            Formatters.count(provider.total, 'entrée', 'entrées'),
-            style: AppTextStyles.bodySmall.copyWith(
-              color: AppColors.textTertiary,
-            ),
-          ),
-          const Spacer(),
-          IconButton(
-            tooltip: 'Précédent',
-            icon: const Icon(Icons.chevron_left, size: AppTheme.iconS),
-            onPressed: provider.hasPrev
-                ? () => context.read<AdminAuditProvider>().prevPage()
-                : null,
-          ),
-          Text('Page ${provider.page}', style: AppTextStyles.bodyMedium),
-          IconButton(
-            tooltip: 'Suivant',
-            icon: const Icon(Icons.chevron_right, size: AppTheme.iconS),
-            onPressed: provider.hasNext
-                ? () => context.read<AdminAuditProvider>().nextPage()
-                : null,
-          ),
-        ],
       ),
     );
   }

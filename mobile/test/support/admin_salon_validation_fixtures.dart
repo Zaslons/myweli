@@ -44,12 +44,16 @@ Map<String, dynamic> queuePage({
   'total': total,
 };
 
+/// [owner] is laid over the default owner (one key changed, the rest kept);
+/// [noOwner] answers `owner: null`, a salon with no active owner.
 Map<String, dynamic> detailJson({
   String id = 'provider_1',
   String name = 'Beauté Divine',
   String salonStatus = 'draft',
   Map<String, dynamic>? validation,
   bool neverAsked = false,
+  Map<String, dynamic>? owner,
+  bool noOwner = false,
 }) => {
   'salon': {
     'id': id,
@@ -116,21 +120,26 @@ Map<String, dynamic> detailJson({
     'unpublishedForBilling': false,
     'seats': {'cap': 5, 'used': 1},
   },
-  'owner': {
-    'accountId': 'acc_1',
-    'name': 'Awa Koné',
-    'businessName': 'Beauté Divine',
-    'email': 'awa@example.com',
-    'phone': '+2250707070707',
-    'contact': 'awa@example.com',
-    'createdAt': '2026-10-31T09:00:00.000Z',
-    'accountAgeDays': 12,
-    'kycStatus': 'pending',
-    'kycDocCount': 0,
-    'otherSalons': [
-      {'id': 'provider_2', 'name': 'Beauté Divine 2', 'status': 'draft'},
-    ],
-  },
+  'owner': noOwner
+      ? null
+      : {
+          'accountId': 'acc_1',
+          'name': 'Awa Koné',
+          'businessName': 'Beauté Divine',
+          'email': 'awa@example.com',
+          'phone': '+2250707070707',
+          'contact': 'awa@example.com',
+          'createdAt': '2026-10-31T09:00:00.000Z',
+          'accountAgeDays': 12,
+          'kycStatus': 'pending',
+          'kycDocCount': 0,
+          'otherSalons': [
+            {'id': 'provider_2', 'name': 'Beauté Divine 2', 'status': 'draft'},
+          ],
+          // B20.1's backend (admin-salons-list-owner.md §3.2): additive.
+          'reviewAccount': false,
+          ...?owner,
+        },
   'validation': neverAsked
       ? null
       : (validation ?? {...validationJson(), 'decidedBy': null}),

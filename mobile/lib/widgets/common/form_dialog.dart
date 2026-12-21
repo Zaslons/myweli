@@ -30,6 +30,15 @@ import 'brand_loader.dart';
 /// cancel-takes-focus is deliberately NOT applied — a form focuses its first
 /// field, which is the same doctrine as §15's "the field takes it instead".
 ///
+/// ## Enter in a field
+///
+/// The fields are the caller's, so the dialog cannot know which of them a
+/// press of Enter should submit: a note of several lines takes Enter as a new
+/// line. A field that submits says so: `onSubmitted: (_) =>
+/// FormDialog.submit(context)`, with a `context` from inside [child]. That is
+/// the submit button's own press: the same [onSubmit], the same loader, and
+/// nothing at all while a submit is already out.
+///
 /// SYSTEM.md §15.
 class FormDialog extends StatefulWidget {
   const FormDialog({
@@ -60,8 +69,33 @@ class FormDialog extends StatefulWidget {
   /// « Refuser » of a salon's request (B0.18) — must not look like a save.
   final bool isDestructive;
 
+  /// Submits the [FormDialog] that holds [context], as its button does — for
+  /// a field's `onSubmitted` (Enter). Nothing happens while a submit is out.
+  ///
+  /// [context] must be inside the dialog's [child]: a caller that has only
+  /// the screen's context has the button, not this.
+  static void submit(BuildContext context) {
+    final scope = context.getInheritedWidgetOfExactType<_FormDialogScope>();
+    assert(
+      scope != null,
+      'FormDialog.submit: no FormDialog above this context',
+    );
+    scope?.submit();
+  }
+
   @override
   State<FormDialog> createState() => _FormDialogState();
+}
+
+/// What [FormDialog.submit] finds above a field: the dialog's own submit.
+class _FormDialogScope extends InheritedWidget {
+  const _FormDialogScope({required this.submit, required super.child});
+
+  final VoidCallback submit;
+
+  // Read, never depended on: the callback is the state's, for its lifetime.
+  @override
+  bool updateShouldNotify(_FormDialogScope oldWidget) => false;
 }
 
 class _FormDialogState extends State<FormDialog> {
@@ -92,7 +126,10 @@ class _FormDialogState extends State<FormDialog> {
       // 200% text overflows its own Column and paints over the buttons.
       scrollable: true,
       title: Text(widget.title),
-      content: SizedBox(width: 420, child: widget.child),
+      content: SizedBox(
+        width: 420,
+        child: _FormDialogScope(submit: _submit, child: widget.child),
+      ),
       actions: [
         TextButton(
           // Disabled only WHILE submitting — never as a way of expressing "the

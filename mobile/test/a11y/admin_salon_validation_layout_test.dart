@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/admin_console.dart';
 import '../support/admin_salon_validation_fixtures.dart';
+import '../support/admin_salons_fixtures.dart';
 import '../support/fonts.dart';
 import '_a11y.dart';
 
@@ -42,6 +43,36 @@ void main() {
     'ownerContact': 'aminata.kouassi-traore.institut@example-salon.ci',
     'kycDocCount': 12,
   };
+
+  /// The salon the list and the salon's page draw, with its owner (B20.1 —
+  /// docs/design/admin-salons-list-owner.md §8 « Console » item 10): a long
+  /// address, the owner's phone, and the salon's own, which differs — so
+  /// the list's « Propriétaire » cell has its three lines and its button, and
+  /// the page its « Propriétaire » card. The named gates on those lines
+  /// (each phone on one line, each address broken at a seam) are
+  /// `admin_salons_owner_layout_test.dart`.
+  FakeAdminServer salonWithItsOwner() {
+    const salonPhone = '+2250505050505';
+    return FakeAdminServer()
+      ..providers = jsonResponse(
+        providersPage(
+          items: [
+            {
+              ...suspendedSalonRow(owner: ownerJson(email: kLongAddress)),
+              'phoneNumber': salonPhone,
+            },
+          ],
+        ),
+      )
+      ..providerDetail = jsonResponse({
+        ...suspendedSalonRow(),
+        'phoneNumber': salonPhone,
+        'recentAppointments': <Object>[],
+      })
+      ..detail['provider_9'] = jsonResponse(
+        salonPageValidationJson(owner: {'email': kLongAddress}),
+      );
+  }
 
   final subjects =
       <
@@ -161,13 +192,13 @@ void main() {
         'a salon’s page, « Lever la suspension »': (
           location: '/admin/providers/provider_9',
           c: 'Lever la suspension',
-          server: FakeAdminServer.new,
+          server: salonWithItsOwner,
           then: null,
         ),
         'the salons list, « Lever la suspension »': (
           location: '/admin/providers',
           c: 'Lever la suspension',
-          server: FakeAdminServer.new,
+          server: salonWithItsOwner,
           then: null,
         ),
       };

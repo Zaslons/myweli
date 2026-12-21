@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myweli/core/utils/salon_id.dart';
 import 'package:myweli/models/appointment.dart';
@@ -34,27 +33,6 @@ void main() {
     ),
     createdAt: DateTime.utc(2026, 3),
   );
-
-  /// The lines [text] is drawn on.
-  List<String> linesOf(WidgetTester tester, String text) {
-    final p = tester.renderObject<RenderParagraph>(
-      find.descendant(
-        of: find.text(text),
-        matching: find.byType(RichText),
-        matchRoot: true,
-      ),
-    );
-    final lines = <int, String>{};
-    for (var i = 0; i < text.length; i++) {
-      final boxes = p.getBoxesForSelection(
-        TextSelection(baseOffset: i, extentOffset: i + 1),
-      );
-      if (boxes.isEmpty) continue;
-      final top = boxes.first.top.round();
-      lines[top] = (lines[top] ?? '') + text[i];
-    }
-    return [for (final l in lines.values) l.trim()];
-  }
 
   // The booking's page: `spacingL` around the card, `spacingM` inside it.
   Widget onTheBooking() => Scaffold(
@@ -96,7 +74,7 @@ void main() {
       testWidgets('$where, ${width.round()}dp at ${scale}x: the number on '
           '$lines line${lines > 1 ? 's' : ''}', (tester) async {
         await pumpAtWidth(tester, home: subject(), width: width, scale: scale);
-        final drawn = linesOf(tester, shown);
+        final drawn = linesOf(tester, find.text(shown));
         expect(drawn, hasLength(lines), reason: '$drawn');
         expect(drawn.join(' '), shown, reason: 'broken between two pairs');
 
