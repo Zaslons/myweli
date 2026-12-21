@@ -22,6 +22,7 @@ void main() {
   setUpAll(loadRealFonts);
 
   const hint = 'Nom ou adresse du salon…';
+  const name = 'Rechercher un salon';
   const sentence =
       'Pour chercher une adresse e-mail, utilisez « Trouver par e-mail ».';
 
@@ -60,6 +61,7 @@ void main() {
                 TextButton(onPressed: () {}, child: const Text('Tous')),
                 AdminSearchField(
                   hint: hint,
+                  semanticsLabel: name,
                   value: value,
                   resetKey: resetKey,
                   message: message,
@@ -180,6 +182,29 @@ void main() {
       reason: 'a box that holds text has no fixed height (§13.3)',
     );
     expectNoMidWordBreak(t, hint, '240 dp, 200 %');
+    final empty = t.getSize(find.byType(AdminSearchField)).height;
+
+    // Filled, it takes its own line's height: the hint is not drawn, and a
+    // text nobody sees holds nothing open. It did — and beside the clear
+    // button it wrapped onto one line more, so the filled field was the
+    // tallest: 112 dp around one 40 dp line.
+    await pumpField(t, value: 'divine', scale: 2);
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    final filled = t.getSize(find.byType(AdminSearchField)).height;
+    expect(filled, lessThan(empty), reason: 'empty: $empty');
+    expect(filled, 56, reason: 'one line at 200 % and its padding');
+    expect(find.text(hint), findsNothing, reason: 'not laid out at all');
+  });
+
+  testWidgets('at 150 % text too, the filled field is its own line’s '
+      'height, not the hidden hint’s', (t) async {
+    await pumpField(t, scale: 1.5);
+    final empty = t.getSize(find.byType(AdminSearchField)).height;
+    expect(empty, greaterThan(48), reason: 'the fixture: the hint wraps');
+    await pumpField(t, value: 'divine', scale: 1.5);
+    await t.pumpAndSettle();
+    expect(t.getSize(find.byType(AdminSearchField)).height, 48);
   });
 
   testWidgets('Enter applies what the field holds, as before', (t) async {
@@ -190,6 +215,42 @@ void main() {
     expect(submitted, ['divine']);
     expect(cleared, 0);
     expect(shown(t), 'divine', reason: 'the field keeps it');
+  });
+
+  group('Enter, and what the field then shows (§2.6)', () {
+    Future<void> enter(WidgetTester t, String text) async {
+      await t.enterText(find.byType(TextField), text);
+      await t.testTextInput.receiveAction(TextInputAction.search);
+      await t.pump();
+    }
+
+    testWidgets('spaces over no search: the list reads again with no '
+        'search, and the field is empty again — no clear button over a '
+        'list that has no search', (t) async {
+      await pumpField(t);
+      await enter(t, '   ');
+      expect(submitted, ['   '], reason: 'the list hears what was typed');
+      expect(shown(t), '');
+      expect(clearButton(), findsNothing);
+      expect(find.text(hint), findsOneWidget);
+      expect(changed, ['   '], reason: 'showing the query is not an edit');
+    });
+
+    testWidgets('the applied query with spaces around it: the applied '
+        'query, as the list sent it', (t) async {
+      await pumpField(t, value: 'plateau');
+      await enter(t, ' plateau  ');
+      expect(submitted, [' plateau  ']);
+      expect(shown(t), 'plateau');
+      expect(clearButton(), findsOneWidget);
+    });
+
+    testWidgets('a text the list did not apply stays as typed: a refused '
+        'address keeps its spaces too', (t) async {
+      await pumpField(t, value: 'plateau');
+      await enter(t, ' awa@example.com ');
+      expect(shown(t), ' awa@example.com ');
+    });
   });
 
   group('the clear button (§2.6)', () {
@@ -293,6 +354,30 @@ void main() {
     });
   });
 
+  group('its name, to a screen reader (§11.1, §13.4)', () {
+    testWidgets('empty: named first, the hint after it as an example — one '
+        'node, the text field’s', (t) async {
+      final handle = t.ensureSemantics();
+      await pumpField(t);
+      final node = t.getSemantics(find.byType(TextField));
+      expect(node.label, startsWith(name));
+      expect(node.label, contains(hint));
+      expect(node.getSemanticsData().flagsCollection.isTextField, isTrue);
+      handle.dispose();
+    });
+
+    testWidgets('holding a query — as it is drawn on coming back to a '
+        'filtered list: the hint is gone, the name is not', (t) async {
+      final handle = t.ensureSemantics();
+      await pumpField(t, value: 'divine');
+      final node = t.getSemantics(find.byType(TextField));
+      expect(node.label, name);
+      expect(node.value, 'divine');
+      expect(node.getSemanticsData().flagsCollection.isTextField, isTrue);
+      handle.dispose();
+    });
+  });
+
   group('the screen’s own focus node', () {
     testWidgets('a screen sends the focus to the field: after the empty '
         'state’s « Effacer la recherche », whose button is gone', (t) async {
@@ -352,6 +437,68 @@ void main() {
         greaterThan(bare),
         reason: 'the field grows: nothing is drawn over what is under it',
       );
+    });
+
+    testWidgets('its outline keeps the field’s own radius and width, in '
+        'the error’s colour — focused or not; the theme’s is 12 dp round '
+        'and 2 dp wide when focused', (t) async {
+      await pumpField(t, message: sentence);
+      await t.pumpAndSettle();
+      final decoration = t
+          .widget<TextField>(find.byType(TextField))
+          .decoration!;
+      const own = OutlineInputBorder(
+        borderRadius: BorderRadius.all(Radius.circular(AppTheme.radiusMedium)),
+        borderSide: BorderSide(color: AppColors.error),
+      );
+      expect(decoration.errorBorder, own);
+      expect(decoration.focusedErrorBorder, own);
+      expect(own.borderSide.width, 1, reason: 'the control');
+      // Its other two outlines: the same shape, the same width.
+      for (final other in [
+        decoration.enabledBorder,
+        decoration.focusedBorder,
+      ]) {
+        final outline = other! as OutlineInputBorder;
+        expect(outline.borderRadius, own.borderRadius);
+        expect(outline.borderSide.width, own.borderSide.width);
+      }
+
+      // And it is what is drawn, with the focus in the field and without:
+      // the fill in the field's shape, then a 1 dp stroke in the error's
+      // colour, inside it by half its width.
+      void expectDrawn(String when) => expect(
+        find.byType(InputDecorator),
+        paints
+          ..rrect(
+            rrect: RRect.fromLTRBR(
+              0,
+              0,
+              240,
+              48,
+              const Radius.circular(AppTheme.radiusMedium),
+            ),
+            color: AppColors.secondary,
+          )
+          ..rrect(
+            rrect: RRect.fromLTRBR(
+              0.5,
+              0.5,
+              239.5,
+              47.5,
+              const Radius.circular(AppTheme.radiusMedium - 0.5),
+            ),
+            color: AppColors.error,
+            strokeWidth: 1,
+            style: PaintingStyle.stroke,
+          ),
+        reason: when,
+      );
+      expectDrawn('not focused');
+      await t.showKeyboard(find.byType(TextField));
+      await t.pumpAndSettle();
+      expect(fieldHasFocus(t), isTrue);
+      expectDrawn('focused');
     });
 
     testWidgets('it is the field’s: reached from the field’s node, and '

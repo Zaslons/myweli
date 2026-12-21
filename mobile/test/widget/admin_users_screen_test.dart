@@ -50,6 +50,27 @@ void main() {
     expect(typed(t), 'mariam');
   });
 
+  testWidgets('« Rechercher un client » to a screen reader, kept when the '
+      'field holds a search — and the search with spaces around it shows '
+      'the search again', (t) async {
+    final handle = t.ensureSemantics();
+    final server = FakeAdminServer();
+    await pumpConsole(t, server, location: path);
+    final empty = t.getSemantics(find.byType(TextField));
+    expect(empty.label, startsWith('Rechercher un client'));
+    expect(empty.label, contains('Nom ou téléphone…'));
+
+    await submit(t, 'mariam');
+    final filled = t.getSemantics(find.byType(TextField));
+    expect(filled.label, 'Rechercher un client');
+    expect(filled.value, 'mariam');
+    expect(filled.getSemanticsData().flagsCollection.isTextField, isTrue);
+
+    await submit(t, ' mariam  ');
+    expect(typed(t), 'mariam');
+    handle.dispose();
+  });
+
   testWidgets('it shows its query after leaving the page and coming back', (
     t,
   ) async {

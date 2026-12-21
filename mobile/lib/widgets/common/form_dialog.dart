@@ -22,7 +22,10 @@ import 'brand_loader.dart';
 /// design-system pin allows exactly these two files.
 ///
 /// [onSubmit] returns whether to close. Returning `false` keeps the dialog open
-/// and leaves the caller free to have set field errors in the meantime.
+/// and leaves the caller free to have set field errors in the meantime. An
+/// [onSubmit] that **throws** keeps it open too, and usable: the loader
+/// stops and the ways out come back. The throw itself is not caught here —
+/// a caller that has a sentence for it catches it in its own `onSubmit`.
 ///
 /// Inherits from `ConfirmDialog` the two things that were got wrong severally
 /// by hand-built copies: `scrollable: true` (a form at 200% text, or with the
@@ -104,9 +107,17 @@ class _FormDialogState extends State<FormDialog> {
   Future<void> _submit() async {
     if (_submitting) return;
     setState(() => _submitting = true);
-    final close = await widget.onSubmit();
+    var close = false;
+    try {
+      close = await widget.onSubmit();
+    } finally {
+      // Also when [onSubmit] throws: the throw goes on to whoever hears the
+      // app's uncaught errors, and the dialog is given back — without this
+      // the loader turned for ever, « Annuler » stayed disabled and Escape
+      // did nothing, until the tab was reloaded.
+      if (mounted) setState(() => _submitting = false);
+    }
     if (!mounted) return;
-    setState(() => _submitting = false);
     if (close) Navigator.of(context).pop(true);
   }
 

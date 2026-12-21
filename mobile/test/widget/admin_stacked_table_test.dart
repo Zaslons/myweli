@@ -769,6 +769,55 @@ void main() {
       expect(child.top, labelBox.bottom);
       expect(child.left, labelBox.left);
     });
+
+    testWidgets('`.below` reads its label by default — the value under it '
+        'does not say what it is (the queue’s « Propriétaire »)', (t) async {
+      final handle = t.ensureSemantics();
+      await t.pumpWidget(
+        host(
+          const AdminStackedFact.below(
+            label: 'Propriétaire',
+            child: Text('awa@example.com'),
+          ),
+        ),
+      );
+      expect(
+        t.getSemantics(find.text('Propriétaire')),
+        isSemantics(label: 'Propriétaire'),
+      );
+      expect(find.bySemanticsLabel('Propriétaire'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('`.below` with `excludeLabelSemantics`: the label is drawn '
+        'as before and not read — its child names itself', (t) async {
+      final handle = t.ensureSemantics();
+      await t.pumpWidget(
+        host(
+          AdminStackedFact.below(
+            label: 'Propriétaire',
+            excludeLabelSemantics: true,
+            child: Semantics(
+              container: true,
+              label: 'Propriétaire : awa@example.com.',
+              child: const ExcludeSemantics(child: Text('awa@example.com')),
+            ),
+          ),
+        ),
+      );
+      final label = t.widget<Text>(find.text('Propriétaire'));
+      expect(label.style, AdminStackedTable.blockLabelStyle);
+      expect(
+        t.getRect(find.text('awa@example.com')).top,
+        t.getRect(find.text('Propriétaire')).bottom,
+      );
+      expect(find.bySemanticsLabel('Propriétaire'), findsNothing);
+      expect(
+        find.bySemanticsLabel('Propriétaire : awa@example.com.'),
+        findsOneWidget,
+      );
+      handle.dispose();
+    });
   });
 
   // The measure is the queue's own formula, kept to the letter (see

@@ -22,6 +22,12 @@ const kClearSearch = 'Effacer la recherche';
 ///   [value] or [resetKey] changes — a tab change puts the applied query
 ///   back, so the field never shows one thing while the list applies
 ///   another.
+/// - **Enter on the applied query with spaces around it** shows [value]
+///   again: the list reads again and its query does not change, so nothing
+///   else would. Three spaces over no search stayed in the box — no hint,
+///   and a clear button over a list that had no search.
+/// - **It has a name** ([semanticsLabel]): the hint is an example and is
+///   gone once the field holds text (SYSTEM.md §11.1, §13.4).
 /// - **The clear button** shows while the field holds text. It empties the
 ///   field, calls [onClear], and gives the field the focus: the button has
 ///   just gone from under the pointer or the keyboard (SYSTEM.md §13.5).
@@ -31,6 +37,7 @@ class AdminSearchField extends StatefulWidget {
   const AdminSearchField({
     super.key,
     required this.hint,
+    required this.semanticsLabel,
     required this.onSubmitted,
     this.value = '',
     this.resetKey,
@@ -41,6 +48,13 @@ class AdminSearchField extends StatefulWidget {
   });
 
   final String hint;
+
+  /// The field's name to a screen reader, kept once it holds text —
+  /// « Rechercher un salon ». As `AppTextField.semanticsLabel`: read first,
+  /// the hint after it while the field is empty. Without it a field that
+  /// holds a query is a value with no name, and the field is drawn already
+  /// filled on coming back to a filtered list.
+  final String semanticsLabel;
 
   /// Enter, with what the field holds.
   final ValueChanged<String> onSubmitted;
@@ -139,26 +153,44 @@ class _AdminSearchFieldState extends State<AdminSearchField> {
     _focus.requestFocus();
   }
 
+  /// Enter. The list is told what was typed; when that is the query it
+  /// already applies with spaces around it, [AdminSearchField.value] does
+  /// not change and nothing else would show it again. A text the list
+  /// refused, or has not applied yet, is not [AdminSearchField.value] and
+  /// stays as typed.
+  void _submit(String typed) {
+    widget.onSubmitted(typed);
+    if (typed.trim() == widget.value) _show(widget.value);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
+    final field = SizedBox(
       width: 240,
       // No height: the constant 38 clipped the input at 200% (it measured 38 at
       // both 1× and 2× while the text grew inside it — §13.3). Unbounded, the
       // field takes its intrinsic height: 48 at 1×, 56 at 200% around one line
-      // (more while a hint that wraps shows, or with a message under it). A
-      // `minHeight: 38` floor would be dead code — Flutter already floors a
-      // decorated field with a prefixIcon at kMinInteractiveDimension (48).
+      // — more only while it is empty and its hint wraps, or with a message
+      // under it (the hint holds nothing open once hidden: see
+      // `maintainHintSize`). A `minHeight: 38` floor would be dead code —
+      // Flutter already floors a decorated field with a prefixIcon at
+      // kMinInteractiveDimension (48).
       child: TextField(
         controller: _controller,
         focusNode: _focus,
         onChanged: widget.onChanged,
-        onSubmitted: widget.onSubmitted,
+        onSubmitted: _submit,
         textInputAction: TextInputAction.search,
         style: AppTextStyles.bodyMedium,
         decoration: InputDecoration(
           hintText: widget.hint,
           hintMaxLines: _hintMaxLines,
+          // The hint holds the field open only while it shows. By default it
+          // is laid out when hidden too, and sets the height of a field that
+          // holds text: beside the clear button it wrapped onto one line
+          // more, so at 200 % the FILLED field was the tallest — 112 dp
+          // around one 40 dp line, 80 dp when empty.
+          maintainHintSize: false,
           hintStyle: AppTextStyles.bodySmall.copyWith(
             color: AppColors.textTertiary,
           ),
@@ -195,13 +227,30 @@ class _AdminSearchFieldState extends State<AdminSearchField> {
             borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
             borderSide: const BorderSide(color: AppColors.borderFocus),
           ),
+          // With [AdminSearchField.message] under it the decorator draws
+          // its error outlines, and the theme's are another field's: 12 dp
+          // corners, and 2 dp wide when focused. The field's own shape and
+          // width, in the error's colour.
+          errorBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
+            borderSide: const BorderSide(color: AppColors.error),
+          ),
+          focusedErrorBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
+            borderSide: const BorderSide(color: AppColors.error),
+          ),
         ),
       ),
     );
+    // A plain label, merged into the text field's own node, as `AppTextField`
+    // does: named first, the hint after it, the name kept once text is typed.
+    // `textField: true` here would make a second node above the field's, read
+    // twice.
+    return Semantics(label: widget.semanticsLabel, child: field);
   }
 
   /// The hint says what the list searches, and nothing else on the page
   /// does: at 150 % text one line cut « Nom ou adresse du salon… » with an
-  /// ellipsis (§13.3). It wraps, and the field grows with it.
+  /// ellipsis (§13.3). It wraps, and the field grows with it while it shows.
   static const int _hintMaxLines = 3;
 }

@@ -339,6 +339,44 @@ void main() {
       expect(p.isLoading, isFalse);
     });
 
+    test('the step back is a page change like any other: the rows of the '
+        'page that is gone leave before the last page is asked, with the '
+        'answer’s total — and when that read FAILS it is the load’s error '
+        'on that page, never the old rows under a line', () async {
+      var total = 120;
+      server.paged(() => total);
+      await p.load();
+      p.nextPage();
+      await pumpEventQueue();
+      p.nextPage();
+      await pumpEventQueue();
+      expect((p.page, p.items.length), (3, 20));
+
+      total = 100; // twenty left: page 3 is past the last, page 2 is full
+      final paged = server.list;
+      final two = Completer<http.Response>();
+      server.list = (query) => query['page'] == '2' ? two.future : paged(query);
+      var told = 0;
+      p.addListener(() => told++);
+      unawaited(p.load());
+      await pumpEventQueue(); // page 3 answered empty; page 2 is out
+      expect(server.lists.map((q) => q['page']), ['1', '2', '3', '3', '2']);
+      expect(p.items, isEmpty, reason: 'page 3’s rows under « Page 2 »');
+      expect(p.isLoading, isTrue, reason: 'a load: the skeleton');
+      expect((p.page, p.total), (2, 100));
+      expect(told, 1, reason: 'the screen is told the rows left');
+
+      two.completeError(http.ClientException('no connection (scripted)'));
+      await pumpEventQueue();
+      expect(p.items, isEmpty);
+      expect(p.error, kNoConnectionMessage);
+      expect(p.refreshError, isNull);
+      expect((p.page, p.total), (2, 100));
+      expect(p.hasNext, isFalse, reason: 'no way on to the page that is gone');
+      expect(p.hasPrev, isTrue);
+      expect(p.isLoading, isFalse);
+    });
+
     test('with no salon left at all, that is page 1, and nothing more is '
         'asked', () async {
       var total = 120;

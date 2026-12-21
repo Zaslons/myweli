@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -14,6 +15,7 @@ import 'package:myweli/screens/admin/admin_providers_screen.dart';
 import 'package:myweli/screens/admin/widgets/account_lookup_dialog.dart';
 import 'package:myweli/screens/admin/widgets/status_chip.dart';
 import 'package:myweli/widgets/common/app_button.dart';
+import 'package:myweli/widgets/common/app_snack_bar.dart';
 import 'package:myweli/widgets/common/brand_loader.dart';
 import 'package:myweli/widgets/common/form_dialog.dart';
 import 'package:myweli/widgets/common/inline_feedback.dart';
@@ -313,6 +315,43 @@ void main() {
       expect(inDialog(find.byType(ListTile)), findsNothing);
       expect(typed(t), 'koffi@example.com');
     });
+
+    testWidgets('…and when Enter was pressed on the corrected address while '
+        'the first search was out — an Enter the dialog drops, and which '
+        'takes the focus out of the field: nothing is shown, nothing more '
+        'was asked, and the focus is back in the field', (t) async {
+      final server = FakeAdminServer();
+      await open(t, server);
+      final answer = Completer<void>();
+      server.hold(kLookupPath, answer.future);
+      await t.enterText(fieldFinder(), address);
+      await t.tap(submitButton());
+      await t.pump();
+
+      await t.enterText(fieldFinder(), 'koffi@example.com');
+      await t.testTextInput.receiveAction(TextInputAction.search);
+      await t.pump();
+      expect(fieldFocused(t), isFalse, reason: 'the scenario: Enter took it');
+      expect(server.to(kLookupPath), hasLength(1), reason: 'the scenario');
+
+      answer.complete();
+      await t.pumpAndSettle();
+
+      expect(find.text(created), findsNothing);
+      expect(inDialog(find.byType(ListTile)), findsNothing);
+      expect(inDialog(find.byType(InlineFeedback)), findsOneWidget);
+      expect(
+        t.widget<InlineFeedback>(inDialog(find.byType(InlineFeedback))).message,
+        isNull,
+        reason: 'no sentence either',
+      );
+      expect(fieldError(t), isNull);
+      expect(typed(t), 'koffi@example.com');
+      expect(server.lookupBodies, [
+        {'email': address},
+      ]);
+      expect(fieldFocused(t), isTrue);
+    });
   });
 
   group('no account, and the failures — worded by code (§2.8, §3.6)', () {
@@ -423,6 +462,109 @@ void main() {
       await t.pump();
       expect(find.text(created), findsNothing);
       expect(inDialog(find.byType(ListTile)), findsNothing);
+    });
+  });
+
+  group('the call itself throws — the stored session cannot be read (§2.8, '
+      'SYSTEM.md §15)', () {
+    /// The dialog alone, asking through [call]: no store, no server.
+    Future<void> openAlone(WidgetTester t, AccountLookupCall call) async {
+      pinSurface(t, size: const Size(1400, 900));
+      await t.pumpWidget(
+        wrapApp(
+          theme: AppTheme.consoleTheme(fontFamily: kRealFont),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showAccountLookupDialog(
+                  context,
+                  onOpenSalon: (_) {},
+                  find: call,
+                ),
+                child: const Text('ouvrir'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.tap(find.text('ouvrir'));
+      await t.pumpAndSettle();
+      expect(dialog(), findsOneWidget, reason: 'the scenario: it opened');
+    }
+
+    InlineFeedback feedback(WidgetTester t) =>
+        t.widget<InlineFeedback>(inDialog(find.byType(InlineFeedback)));
+
+    testWidgets('« Une erreur est survenue. Réessayez. », as an error; the '
+        'typed address stays, the focus is back in the field, and the dialog '
+        'is not locked: « Rechercher » asks again, Esc closes', (t) async {
+      final asked = <String>[];
+      await openAlone(t, (email) async {
+        asked.add(email);
+        // The first answer is « none », said as information: the throw
+        // after it must be said as an error.
+        if (asked.length == 1) {
+          return ApiResponse.error('Introuvable.', code: 'not_found');
+        }
+        throw StateError('the stored session cannot be read');
+      });
+      await enter(t, address);
+      expect(said(kNoProAccountAtAddress), findsOneWidget, reason: 'scenario');
+      expect(feedback(t).kind, SnackKind.info, reason: 'the scenario');
+
+      await enter(t, address);
+      expect(t.takeException(), isNull, reason: 'caught, and worded');
+      expect(asked, [address, address]);
+
+      expect(said(kGenericErrorMessage), findsOneWidget);
+      expect(feedback(t).kind, SnackKind.error);
+      expect(said(kNoProAccountAtAddress), findsNothing);
+      expect(fieldError(t), isNull);
+      expect(typed(t), address);
+      expect(fieldFocused(t), isTrue);
+      expect(inDialog(find.byType(ListTile)), findsNothing);
+
+      // Not locked.
+      expect(
+        find.descendant(of: submitButton(), matching: find.byType(BrandLoader)),
+        findsNothing,
+      );
+      expect(t.widget<TextButton>(closeButton()).onPressed, isNotNull);
+      await t.tap(submitButton());
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      expect(asked, hasLength(3));
+      expect(said(kGenericErrorMessage), findsOneWidget);
+
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(dialog(), findsNothing);
+    });
+
+    testWidgets('…for an address that is no longer in the field: nothing is '
+        'said, and the focus is back in the field', (t) async {
+      final answer = Completer<ApiResponse<AdminProviderAccountLookup>>();
+      await openAlone(t, (_) => answer.future);
+      await t.enterText(fieldFinder(), address);
+      await t.tap(submitButton());
+      await t.pump();
+
+      // The corrected address, then an Enter the dialog drops (a search is
+      // out) and which takes the focus out of the field.
+      await t.enterText(fieldFinder(), 'koffi@example.com');
+      await t.testTextInput.receiveAction(TextInputAction.search);
+      await t.pump();
+      expect(fieldFocused(t), isFalse, reason: 'the scenario: Enter took it');
+
+      answer.completeError(StateError('the stored session cannot be read'));
+      await t.pumpAndSettle();
+
+      expect(t.takeException(), isNull, reason: 'caught');
+      expect(feedback(t).message, isNull);
+      expect(fieldError(t), isNull);
+      expect(typed(t), 'koffi@example.com');
+      expect(fieldFocused(t), isTrue);
+      expect(t.widget<TextButton>(closeButton()).onPressed, isNotNull);
     });
   });
 
@@ -649,6 +791,186 @@ void main() {
       expect(inDialog(find.text(created)), findsOneWidget, reason: 'scenario');
       expect(find.text('Autres accès'), findsNothing);
       expect(inDialog(find.byType(ListTile)), findsOneWidget);
+    });
+  });
+
+  // ---------------------------------------------------- to a screen reader
+
+  group('to a screen reader, in every shape of answer: the block, each '
+      'heading and each pressable line are separate nodes (SYSTEM.md '
+      '§13.4)', () {
+    const ownedTitle = 'Salons dont ce compte est propriétaire';
+    const othersTitle = 'Autres accès';
+    const ownsNone = 'Ce compte n’est propriétaire d’aucun salon.';
+
+    /// The answer [json], found, with the semantics tree on. The caller
+    /// disposes the handle at its end.
+    Future<SemanticsHandle> found(
+      WidgetTester t,
+      Map<String, dynamic> json,
+    ) async {
+      final handle = t.ensureSemantics();
+      await open(t, answering(json));
+      await search(t, address);
+      expect(inDialog(find.text(created)), findsOneWidget, reason: 'scenario');
+      return handle;
+    }
+
+    /// What a screen reader gets for the widget [f] finds: the node that
+    /// carries it.
+    SemanticsData node(WidgetTester t, Finder f) =>
+        t.getSemantics(f).getSemanticsData();
+
+    /// The block's own node says [label] — announced (a live region) — and
+    /// is neither a control nor a heading.
+    void expectBlock(WidgetTester t, String label) {
+      final data = node(
+        t,
+        find.ancestor(
+          of: find.text(created),
+          matching: find.byWidgetPredicate(
+            (w) => w is Semantics && w.properties.liveRegion == true,
+          ),
+        ),
+      );
+      expect(data.label, label, reason: 'the block’s own words, and no more');
+      expect(data.flagsCollection.isLiveRegion, isTrue);
+      expect(
+        data.hasAction(SemanticsAction.tap),
+        isFalse,
+        reason: 'the block takes no press',
+      );
+      expect(data.flagsCollection.isButton, isFalse);
+      expect(data.flagsCollection.isHeader, isFalse);
+      expect(data.headingLevel, 0, reason: 'the block is no heading');
+    }
+
+    /// [title] is a node of its own: a heading of the second level, and
+    /// nothing else.
+    void expectHeading(WidgetTester t, String title) {
+      final data = node(t, inDialog(find.text(title)));
+      expect(data.label, title, reason: 'the heading alone');
+      expect(data.flagsCollection.isHeader, isTrue);
+      expect(data.headingLevel, 2);
+      expect(data.hasAction(SemanticsAction.tap), isFalse);
+      expect(data.flagsCollection.isButton, isFalse);
+      expect(data.flagsCollection.isLiveRegion, isFalse);
+    }
+
+    /// The line of [salon] is a node of its own: a button, named [label].
+    void expectLine(WidgetTester t, String salon, String label) {
+      final data = node(t, inDialog(find.widgetWithText(ListTile, salon)));
+      expect(data.label, label, reason: 'the line alone');
+      expect(data.flagsCollection.isButton, isTrue);
+      expect(data.hasAction(SemanticsAction.tap), isTrue);
+      expect(data.flagsCollection.isHeader, isFalse);
+      expect(data.headingLevel, 0);
+      expect(data.flagsCollection.isLiveRegion, isFalse);
+    }
+
+    testWidgets('one owned salon and no other access — the ordinary Pro '
+        'account: the block says « Compte créé le … » and takes no press; '
+        'the heading is a heading; the salon is a button named by its name '
+        'and its status, and pressing THAT opens it', (t) async {
+      final handle = await found(
+        t,
+        lookupJson(memberships: [lookupMembership()]),
+      );
+      expect(find.text(othersTitle), findsNothing, reason: 'the scenario');
+
+      expectBlock(t, created);
+      expectHeading(t, ownedTitle);
+      expectLine(t, 'Beauté Divine', 'Beauté Divine\nActif');
+
+      t.semantics.tap(find.semantics.byLabel('Beauté Divine\nActif'));
+      await t.pumpAndSettle();
+      expect(dialog(), findsNothing);
+      expect(
+        t
+            .widget<AdminProviderDetailScreen>(
+              find.byType(AdminProviderDetailScreen),
+            )
+            .id,
+        'provider_1',
+      );
+      handle.dispose();
+    });
+
+    testWidgets('owns none and one other access: the block says « Compte '
+        'créé le … » and the owns-none sentence, and takes no press; two '
+        'headings; the access is a button named by its salon, its role and '
+        'its access', (t) async {
+      final handle = await found(
+        t,
+        lookupJson(
+          ownedSalons: [],
+          memberships: [
+            lookupMembership(
+              providerId: 'provider_7',
+              salonName: 'Institut Plateau',
+              role: 'manager',
+            ),
+          ],
+        ),
+      );
+
+      expectBlock(t, '$created\n$ownsNone');
+      expectHeading(t, ownedTitle);
+      expectHeading(t, othersTitle);
+      expectLine(t, 'Institut Plateau', 'Institut Plateau\nManager · Actif');
+      handle.dispose();
+    });
+
+    testWidgets('two owned salons and no other access: the block is no '
+        'heading; one heading; two buttons', (t) async {
+      final handle = await found(
+        t,
+        lookupJson(
+          ownedSalons: [
+            {'id': 'provider_1', 'name': 'Beauté Divine', 'status': 'active'},
+            {'id': 'provider_2', 'name': 'Institut', 'status': 'suspended'},
+          ],
+          memberships: [],
+        ),
+      );
+
+      expectBlock(t, created);
+      expectHeading(t, ownedTitle);
+      expectLine(t, 'Beauté Divine', 'Beauté Divine\nActif');
+      expectLine(t, 'Institut', 'Institut\nSuspendu');
+      handle.dispose();
+    });
+
+    testWidgets('an owned salon whose record is gone, beside a live one: '
+        '« Salon introuvable » is the block’s own text — not a button — and '
+        'the live salon is its own', (t) async {
+      final handle = await found(
+        t,
+        lookupJson(
+          ownedSalons: [
+            {'id': 'provider_404', 'name': null, 'status': null},
+            {'id': 'provider_1', 'name': 'Beauté Divine', 'status': 'active'},
+          ],
+          memberships: [],
+        ),
+      );
+
+      expectBlock(t, '$created\nSalon introuvable');
+      expectHeading(t, ownedTitle);
+      expectLine(t, 'Beauté Divine', 'Beauté Divine\nActif');
+      handle.dispose();
+    });
+
+    testWidgets('one owned salon and one other access — the usual fixture: '
+        'the same nodes', (t) async {
+      final handle = await found(t, lookupJson());
+
+      expectBlock(t, created);
+      expectHeading(t, ownedTitle);
+      expectHeading(t, othersTitle);
+      expectLine(t, 'Beauté Divine', 'Beauté Divine\nActif');
+      expectLine(t, 'Institut Plateau', 'Institut Plateau\nManager · Actif');
+      handle.dispose();
     });
   });
 

@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:myweli/core/theme/app_theme.dart';
 import 'package:myweli/core/utils/formatters.dart';
 import 'package:myweli/core/utils/text_fit.dart';
 import 'package:myweli/providers/admin/admin_provider_detail_provider.dart';
@@ -16,6 +18,7 @@ import '../support/admin_salons_fixtures.dart';
 import '../support/drawn_email.dart';
 import '../support/fonts.dart';
 import '../support/pump_app.dart';
+import '../support/surface.dart';
 
 /// The salon's page (B20.1 — docs/design/admin-salons-list-owner.md §2.9,
 /// §8 « Console » item 8): the « Propriétaire » card under the salon's card,
@@ -81,6 +84,74 @@ void main() {
   /// Two columns: the bookings start to the right of the cards.
   bool twoColumns(WidgetTester t) =>
       t.getTopLeft(bookings()).dx >= t.getTopRight(salonCard()).dx;
+
+  /// « Réessayer », the button of the card's failed line.
+  Finder retry() => inCard(find.widgetWithText(TextButton, 'Réessayer'));
+
+  /// A server whose owner read answers 500, on [server] or a usual one.
+  FakeAdminServer ownerFails([FakeAdminServer? server]) =>
+      (server ?? FakeAdminServer())
+        ..detail['provider_9'] = jsonResponse({'error': 'internal'}, 500);
+
+  /// Whether the keyboard focus is on [within] or on something under it.
+  bool focusIn(WidgetTester t, Finder within) {
+    final at = FocusManager.instance.primaryFocus?.context;
+    if (at == null || within.evaluate().isEmpty) return false;
+    final root = t.element(within);
+    var inside = identical(at, root);
+    at.visitAncestorElements((e) {
+      inside = inside || identical(e, root);
+      return !inside;
+    });
+    return inside;
+  }
+
+  /// What holds the keyboard focus, for a failure's sentence.
+  String focusNow() {
+    final node = FocusManager.instance.primaryFocus;
+    final texts = <String>[];
+    void visit(Element e) {
+      final w = e.widget;
+      if (w is Text && w.data != null) texts.add(w.data!);
+      e.visitChildren(visit);
+    }
+
+    (node?.context as Element?)?.visitChildren(visit);
+    return '${node?.runtimeType}(${node?.debugLabel}) over $texts';
+  }
+
+  /// Tab, [atMost] times, until the focus is on [control].
+  Future<void> tabTo(WidgetTester t, Finder control, {int atMost = 40}) async {
+    for (var tabs = 0; !focusIn(t, control); tabs++) {
+      if (tabs == atMost) {
+        fail('$atMost Tab from there do not reach $control: ${focusNow()}');
+      }
+      await t.sendKeyEvent(LogicalKeyboardKey.tab);
+      await t.pump();
+    }
+  }
+
+  /// The lines the paragraph found by [text] is drawn on.
+  List<String> linesOf(WidgetTester t, Finder text) {
+    final p = t.renderObject<RenderParagraph>(
+      find.descendant(
+        of: text,
+        matching: find.byType(RichText),
+        matchRoot: true,
+      ),
+    );
+    final drawn = p.text.toPlainText();
+    final lines = <int, String>{};
+    for (var i = 0; i < drawn.length; i++) {
+      final boxes = p.getBoxesForSelection(
+        TextSelection(baseOffset: i, extentOffset: i + 1),
+      );
+      if (boxes.isEmpty) continue;
+      final top = boxes.first.top.round();
+      lines[top] = (lines[top] ?? '') + drawn[i];
+    }
+    return [for (final l in lines.values) l.trim()];
+  }
 
   // ---------------------------------------------------------------- states
 
@@ -284,6 +355,61 @@ void main() {
       expect(inSalonCard(find.text('Salon Suspendu')), findsOneWidget);
     });
 
+    testWidgets('« Réessayer » from the keyboard: the button leaves under '
+        'its own press, and the focus stays in the card — while the read is '
+        'out, when it fails again, and when the owner comes', (t) async {
+      final server = ownerFails();
+      await pumpConsole(t, server, location: page);
+      await tabTo(t, retry());
+
+      // The read is out: the line and its button made way for the skeleton.
+      final answer = Completer<void>();
+      server.hold(ownerRoute, answer.future);
+      var ownerReads = server.to(ownerRoute).length;
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pump();
+      await t.pump();
+      expect(server.to(ownerRoute), hasLength(ownerReads + 1));
+      expect(inCard(find.byType(AppSkeleton)), findsOneWidget);
+      expect(retry(), findsNothing);
+      expect(focusIn(t, card()), isTrue, reason: 'read out: ${focusNow()}');
+
+      // Enter again while it is out: nothing is asked, of any control.
+      final asked = server.requests.length;
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pump();
+      expect(server.requests, hasLength(asked));
+      expect(card(), findsOneWidget, reason: 'still the salon’s page');
+
+      // It fails again: the new « Réessayer » is one Tab away at most.
+      answer.complete();
+      await t.pumpAndSettle();
+      expect(retry(), findsOneWidget);
+      expect(focusIn(t, card()), isTrue, reason: 'failed: ${focusNow()}');
+      await tabTo(t, retry(), atMost: 1);
+
+      // And Enter is that button's: the owner is read, alone, and comes.
+      server.detail['provider_9'] = jsonResponse(salonPageValidationJson());
+      ownerReads = server.to(ownerRoute).length;
+      final salonReads = server.to(salonRoute).length;
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pumpAndSettle();
+      expect(server.to(ownerRoute), hasLength(ownerReads + 1));
+      expect(server.to(salonRoute), hasLength(salonReads));
+      expect(inCard(drawnEmail(usual)), findsOneWidget);
+      expect(focusIn(t, card()), isTrue, reason: 'read: ${focusNow()}');
+      // On the card's first control, or just before it.
+      await tabTo(t, inCard(find.byTooltip(kCopyEmail)), atMost: 1);
+
+      // The card itself is never a stop: back from its first control is out
+      // of the card.
+      await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await t.sendKeyEvent(LogicalKeyboardKey.tab);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await t.pump();
+      expect(focusIn(t, card()), isFalse, reason: 'back: ${focusNow()}');
+    });
+
     testWidgets('a server without the route: the card is not drawn at all — '
         'no title, no « — », no error — and the page is whole', (t) async {
       final p = await pumpConsole(
@@ -435,6 +561,7 @@ void main() {
       required double scale,
       required Iterable<double> widths,
       int phones = 2,
+      void Function(String at)? each,
     }) async {
       await pumpConsole(
         t,
@@ -457,6 +584,7 @@ void main() {
         if (before == false) expect(columns, isFalse, reason: at);
         before = columns;
         expectWhole(t, at, phones: phones);
+        each?.call(at);
         if (!columns) {
           // One column: the cards at full width, the bookings under them.
           expect(
@@ -586,6 +714,102 @@ void main() {
       expect(twoColumns(t), isFalse);
       expect(t.takeException(), isNull);
     });
+
+    testWidgets('« Réessayer » from the keyboard, and the owner’s answer '
+        'stacks the page: the focus is still in the card', (t) async {
+      final server = ownerFails();
+      await pumpConsole(t, server, location: page, size: const Size(850, 1600));
+      expect(twoColumns(t), isTrue, reason: '« Réessayer » holds at 1×');
+      await tabTo(t, retry());
+
+      server.detail['provider_9'] = jsonResponse(
+        salonPageValidationJson(owner: {'email': kLongAddress}),
+      );
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pumpAndSettle();
+
+      expect(inCard(drawnEmail(kLongAddress)), findsOneWidget);
+      expect(twoColumns(t), isFalse);
+      expect(focusIn(t, card()), isTrue, reason: 'stacked: ${focusNow()}');
+      await tabTo(t, inCard(find.byTooltip(kCopyEmail)), atMost: 1);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('840 dp × 2×, the read failed, a salon with no phone of its '
+        'own: « Réessayer » is whole on one line, so the page is stacked', (
+      t,
+    ) async {
+      await pumpConsole(
+        t,
+        ownerFails(withOwner(salonPhone: null)),
+        location: page,
+        size: kConsoleNarrow,
+        scale: 2,
+      );
+      expect(t.takeException(), isNull);
+      expect(salonRowValue(t, 'Téléphone'), '—');
+      expect(inCard(find.text('Propriétaire non chargé.')), findsOneWidget);
+
+      expect(linesOf(t, inCard(find.text('Réessayer'))), ['Réessayer']);
+      expect(twoColumns(t), isFalse);
+      expectWhole(t, '840 dp × 2×, failed', phones: 0);
+      expect(
+        t.getTopLeft(bookings()).dy,
+        greaterThan(t.getBottomLeft(card()).dy),
+      );
+      await expectLater(t, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(t, meetsGuideline(labeledTapTargetGuideline));
+    });
+
+    testWidgets('the read failed, at 2×: two columns while the left one '
+        'holds « Réessayer » on one line, one column under that — the label '
+        'never cut on either side', (t) async {
+      final seen = await sweep(
+        t,
+        ownerFails(withOwner(salonPhone: null)),
+        scale: 2,
+        widths: down(1100, 840, 4),
+        phones: 0,
+        each: (at) => expect(linesOf(t, inCard(find.text('Réessayer'))), [
+          'Réessayer',
+        ], reason: at),
+      );
+      expect(seen.two, greaterThan(5), reason: 'two columns were seen');
+      expect(seen.one, greaterThan(5), reason: 'one column was seen');
+    });
+
+    testWidgets('that page, « Réessayer » from the keyboard: two columns '
+        'again while the read is out, stacked again when it fails — and the '
+        'focus stays in the card through both', (t) async {
+      final server = ownerFails(withOwner(salonPhone: null));
+      await pumpConsole(
+        t,
+        server,
+        location: page,
+        size: kConsoleNarrow,
+        scale: 2,
+      );
+      expect(twoColumns(t), isFalse, reason: 'stacked for « Réessayer »');
+      await tabTo(t, retry());
+
+      final answer = Completer<void>();
+      server.hold(ownerRoute, answer.future);
+      final ownerReads = server.to(ownerRoute).length;
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pump();
+      await t.pump();
+      expect(server.to(ownerRoute), hasLength(ownerReads + 1));
+      expect(inCard(find.byType(AppSkeleton)), findsOneWidget);
+      expect(twoColumns(t), isTrue, reason: 'nothing to hold while it loads');
+      expect(focusIn(t, card()), isTrue, reason: 'read out: ${focusNow()}');
+
+      answer.complete();
+      await t.pumpAndSettle();
+      expect(twoColumns(t), isFalse);
+      expect(focusIn(t, card()), isTrue, reason: 'failed: ${focusNow()}');
+      await tabTo(t, retry(), atMost: 1);
+      expect(t.takeException(), isNull);
+    });
   });
 
   group('AdminOwnerCard, alone', () {
@@ -684,5 +908,57 @@ void main() {
       // Nothing to hold: any width does.
       expect(AdminOwnerCard.holds(fit, 1, email: ' ', phone: null), isTrue);
     });
+
+    // The label is drawn in the theme's `TextButton` style ALONE: under a
+    // theme that names no family there (production's), in another face than
+    // the text around it. The measure is asked of both.
+    for (final (theme, named) in [
+      (AppTheme.consoleTheme(fontFamily: kRealFont), 'the family pinned'),
+      (AppTheme.consoleTheme(), 'no family named, as production builds it'),
+    ]) {
+      testWidgets('`holdsRetry`, $named: the width asked is exactly what '
+          'the card’s box, the line’s icon and gap, and the button’s own '
+          'padding leave « Réessayer » — and the card drawn a dp on either '
+          'side agrees', (t) async {
+        pinSurface(t, size: const Size(1400, 900), scale: 2);
+        Future<void> draw(double width) => t.pumpWidget(
+          wrapApp(
+            theme: theme,
+            home: Scaffold(
+              body: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: width,
+                  child: AdminOwnerCard(
+                    read: AdminOwnerRead.failed,
+                    onRetry: () {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        // The label as it is DRAWN, with all the room it wants.
+        await draw(900);
+        final label = t.getSize(inCard(find.text('Réessayer'))).width;
+        expect(linesOf(t, inCard(find.text('Réessayer'))), ['Réessayer']);
+        const padding = 2 * 16.0; // the theme's TextButton: spacingM a side
+        const before = 20.0 + 8.0; // InlineFeedback: iconS, then spacingS
+        final floor =
+            label + padding + TextFit.slack + AdminDetailCard.inset + before;
+
+        final context = t.element(card());
+        final fit = TextFit.of(context);
+        expect(AdminOwnerCard.holdsRetry(context, fit, floor + 0.01), isTrue);
+        expect(AdminOwnerCard.holdsRetry(context, fit, floor - 1), isFalse);
+
+        await draw(floor + 0.01);
+        expect(linesOf(t, inCard(find.text('Réessayer'))), ['Réessayer']);
+        await draw(floor - 1);
+        expect(linesOf(t, inCard(find.text('Réessayer'))), hasLength(2));
+        expect(t.takeException(), isNull);
+      });
+    }
   });
 }

@@ -270,11 +270,21 @@ class AdminProvidersProvider extends ChangeNotifier {
       // rows is read instead, as the queue does — never « Aucun salon »
       // while the total says otherwise. With no salon left at all, that is
       // page 1, and this answer already says what it holds.
+      //
+      // A page change like any other: the rows of the page that is gone
+      // leave before the last page is asked (a re-read kept them, and under
+      // « Page 2 » they were page 3's — for ever when that read failed), and
+      // the total is this answer's, so « Suivant » does not lead back to the
+      // page that is gone.
       if (rows.isEmpty && page > 1) {
         final last = total > 0 ? (total - 1) ~/ pageSize + 1 : 1;
         if (last < page) {
           _page = last;
-          if (total > 0) return _read();
+          if (total > 0) {
+            _items = const [];
+            _total = total;
+            return _read();
+          }
         }
       }
       _items = rows;

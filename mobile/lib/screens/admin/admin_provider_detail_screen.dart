@@ -28,8 +28,9 @@ import 'widgets/restore_outcome.dart';
 /// docs/design/admin-salons-list-owner.md §2.9): the owner's address and
 /// phone, each with its copy button ([AdminOwnerCard]), read beside the
 /// salon and never awaited by it. The cards and the bookings sit in two
-/// columns, 2 : 3, while the left one holds the address at its seams and the
-/// phones on one line; else in one column.
+/// columns, 2 : 3, while the left one holds the address at its seams, the
+/// phones on one line and — after a failed owner read — « Réessayer » on
+/// one line; else in one column.
 class AdminProviderDetailScreen extends StatefulWidget {
   const AdminProviderDetailScreen({super.key, required this.id});
 
@@ -41,6 +42,12 @@ class AdminProviderDetailScreen extends StatefulWidget {
 }
 
 class _AdminProviderDetailScreenState extends State<AdminProviderDetailScreen> {
+  /// The cards' column is one element in both layouts: going from two
+  /// columns to one MOVES it. Mounted again, the owner's card would lose its
+  /// focus node — and the focus that waits there while « Réessayer » reads
+  /// (an answer can stack the page, and so can the press itself).
+  final _cardsKey = GlobalKey(debugLabel: 'cartes du salon');
+
   @override
   void initState() {
     super.initState();
@@ -202,6 +209,7 @@ class _AdminProviderDetailScreenState extends State<AdminProviderDetailScreen> {
             child: LayoutBuilder(
               builder: (context, box) {
                 final cards = Column(
+                  key: _cardsKey,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     profile,
@@ -216,9 +224,10 @@ class _AdminProviderDetailScreenState extends State<AdminProviderDetailScreen> {
                     _leftFlex /
                     (_leftFlex + _rightFlex);
                 // Two columns while the left one holds the owner's address
-                // at its seams and each phone on one line; else one column,
-                // the cards at full width (§2.9: measured, never a constant).
-                if (!_leftColumnHolds(TextFit.of(context), left, p, s)) {
+                // at its seams, each phone on one line and « Réessayer » on
+                // one line; else one column, the cards at full width (§2.9:
+                // measured, never a constant).
+                if (!_leftColumnHolds(context, left, p, s)) {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -248,13 +257,15 @@ class _AdminProviderDetailScreenState extends State<AdminProviderDetailScreen> {
   /// Whether a left column [width] wide draws what may not break (§2.9
   /// « Narrow windows »; SYSTEM.md §13.3): the salon's own phone on one line
   /// in its card, and — once the owner is read — the owner's address at its
-  /// seams and the owner's phone on one line, beside their copy buttons.
+  /// seams and the owner's phone on one line, beside their copy buttons; or,
+  /// when that read failed, the card's « Réessayer » on one line.
   static bool _leftColumnHolds(
-    TextFit fit,
+    BuildContext context,
     double width,
     AdminProviderDetailProvider p,
     Map<String, dynamic> s,
   ) {
+    final fit = TextFit.of(context);
     final salonPhone = _salonPhone(s);
     if (salonPhone != null &&
         fit.lineWidth(
@@ -263,6 +274,10 @@ class _AdminProviderDetailScreenState extends State<AdminProviderDetailScreen> {
                 ) +
                 TextFit.slack >
             width - AdminDetailCard.inset) {
+      return false;
+    }
+    if (p.ownerRead == AdminOwnerRead.failed &&
+        !AdminOwnerCard.holdsRetry(context, fit, width)) {
       return false;
     }
     final owner = p.ownerRead == AdminOwnerRead.loaded ? p.owner : null;

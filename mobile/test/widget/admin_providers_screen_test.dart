@@ -383,22 +383,81 @@ void main() {
 
     testWidgets('while a page loads, the headers alone decide: no row is '
         'measured, and the skeleton stands under them', (t) async {
-      final server = listOf([longRow]);
+      // Page 1 holds a commune of one word that no 2/15 column keeps whole
+      // at 1440 dp: it is drawn as blocks. Were its row still measured
+      // while page 2 loads, the skeleton would stand under « Salon » alone.
+      final server = FakeAdminServer()
+        ..providersResponder = (q) => jsonResponse(
+          providersPage(
+            items: q.page == 1
+                ? [salonRow(commune: 'Attécoubéattécoubéattécoubéattécoubé')]
+                : salonRows(2, from: 51),
+            total: 120,
+            page: q.page,
+          ),
+        );
+      await pumpConsole(t, server, location: path, size: kConsoleWide);
+      expect(isTable(), isFalse, reason: 'the fixture: page 1 is blocks');
+
       final gate = Completer<void>();
-      server.hold(path, gate.future);
-      await pumpConsole(
-        t,
-        server,
-        location: path,
-        size: kConsoleWide,
-        settle: false,
+      server.holdWhere(
+        (r) => isList(r) && FakeAdminServer.queryOf(r.url).page == 2,
+        gate.future,
       );
+      await t.tap(find.byTooltip('Suivant'));
       await t.pump();
       await t.pump();
+      expect(server.providersQueries.last, query(page: 2));
+      expect(isTable(), isTrue, reason: 'no row of page 1 is measured');
       expect(find.byType(AppSkeleton), findsOneWidget);
-      expect(isTable(), isTrue);
+
       gate.complete();
       await t.pumpAndSettle();
+      expect(find.text('Salon 51'), findsOneWidget);
+      expect(isTable(), isTrue);
+    });
+
+    testWidgets('in the blocks, « Propriétaire » is drawn above the contact '
+        'and is not part of the row’s name: the contact’s own sentence '
+        'starts with it', (t) async {
+      final handle = t.ensureSemantics();
+      await pumpConsole(
+        t,
+        listOf([salonRow()]),
+        location: path,
+        size: kConsoleNarrow,
+      );
+      expect(isTable(), isFalse);
+      // Drawn, as every other label of the block.
+      expect(
+        find.descendant(
+          of: find.byType(AdminDataTable),
+          matching: find.text('Propriétaire'),
+        ),
+        findsOneWidget,
+      );
+
+      // The row's name: its own texts, each label followed by its value.
+      final row = t.getSemantics(find.text('Beauté Divine')).label.split('\n');
+      expect(
+        row,
+        containsAllInOrder(['Beauté Divine', 'Commune', 'Cocody', 'Note']),
+        reason: 'the control: this IS the row’s node',
+      );
+      expect(
+        row,
+        isNot(contains('Propriétaire')),
+        reason: 'a label with nothing after it: its value is the next node',
+      );
+      // And the next node says it, once: the contact's own sentence.
+      expect(
+        find.bySemanticsLabel(
+          'Propriétaire : awa@example.com, téléphone $phoneShown.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel(RegExp('Propriétaire')), findsOneWidget);
+      handle.dispose();
     });
   });
 
@@ -965,6 +1024,50 @@ void main() {
       expect(find.text('Aucun salon'), findsNothing);
     });
 
+    testWidgets('a page past the last, and the read of the last page '
+        'fails: the error on THAT page with the answer’s count — no row of '
+        'the page that is gone under a line', (t) async {
+      var total = 51;
+      final server = FakeAdminServer()
+        ..providersResponder = (q) => q.page == 1 && total == 50
+            ? jsonResponse({'error': 'internal_error'}, 500)
+            : jsonResponse(
+                providersPage(
+                  items: q.page == 1
+                      ? salonRows(2)
+                      : total > 50
+                      ? salonRows(1, from: 51)
+                      : [],
+                  total: total,
+                  page: q.page,
+                ),
+              );
+      await pumpConsole(t, server, location: path);
+      await t.tap(find.byTooltip('Suivant'));
+      await t.pumpAndSettle();
+      expect(find.text('Salon 51'), findsOneWidget);
+
+      total = 50; // the one salon of page 2 is gone, and page 1 answers 500
+      await t.tap(find.byTooltip('Rafraîchir'));
+      await t.pumpAndSettle();
+      expect(server.providersQueries.sublist(2), [
+        query(page: 2),
+        query(page: 1),
+      ]);
+      expect(find.text('Salon 51'), findsNothing);
+      expect(find.textContaining(kListNotRefreshed), findsNothing);
+      expect(find.text('Chargement impossible'), findsOneWidget);
+      expect(find.text(serverFailed), findsOneWidget);
+      expect(find.text('Page 1'), findsOneWidget);
+      expect(find.text('50\u00a0salons'), findsOneWidget);
+      expect(
+        iconButton(t, Icons.chevron_right).onPressed,
+        isNull,
+        reason: 'no way on to the page that is gone',
+      );
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
     testWidgets('past page 1 the line shows whatever the total — it holds '
         '« Précédent », the only way back: a page 2 whose answer counts 0', (
       t,
@@ -1145,6 +1248,11 @@ void main() {
       await t.tap(find.text('Réessayer'));
       await t.pumpAndSettle();
       expect(find.text('Beauté Divine'), findsOneWidget);
+      expect(
+        find.byType(SnackBar),
+        findsNothing,
+        reason: 'a load: the rows are its answer, nothing is said',
+      );
     });
   });
 
@@ -1220,6 +1328,122 @@ void main() {
       expect(server.to(path), hasLength(3));
       expect(find.textContaining(kListNotRefreshed), findsNothing);
       expect(find.text('Salon Suspendu'), findsOneWidget);
+    });
+
+    testWidgets('« Réessayer » on that line, from the keyboard: the line '
+        'and its button leave as the read starts, so the focus goes to '
+        '« Rafraîchir », which waits as for its own press; a second failure '
+        'draws the line again, and a success says « Liste mise à jour »', (
+      t,
+    ) async {
+      final server = FakeAdminServer();
+      await pumpConsole(t, server, location: path);
+      server.unreachable.add(path);
+      await t.tap(find.byTooltip('Rafraîchir'));
+      await t.pumpAndSettle();
+      expect(find.textContaining(kListNotRefreshed), findsOneWidget);
+
+      final retry = Focus.of(t.element(find.text('Réessayer')))..requestFocus();
+      await t.pump();
+      expect(retry.hasPrimaryFocus, isTrue, reason: 'the fixture');
+
+      // The retry's answer is HELD: an answer that comes at once lands
+      // before the next frame, the button is never unmounted, and it keeps
+      // the focus whatever the screen does.
+      final gate = Completer<void>();
+      server.hold(path, gate.future);
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pump();
+      await t.pump();
+      expect(server.to(path), hasLength(3), reason: 'the retry is out');
+      expect(find.text('Réessayer'), findsNothing, reason: 'the fixture');
+      expect(find.textContaining(kListNotRefreshed), findsNothing);
+      expect(find.text('Salon Suspendu'), findsOneWidget);
+      final refresh = focusOf(t, Icons.refresh);
+      expect(
+        refresh.hasPrimaryFocus,
+        isTrue,
+        reason:
+            'the button pressed is gone: on '
+            '${FocusManager.instance.primaryFocus}',
+      );
+      expect(
+        iconButton(t, Icons.refresh).onPressed,
+        isNull,
+        reason: 'it waits for its answer, as after its own press',
+      );
+
+      // It fails again: the line, and the focus still on a control.
+      gate.complete();
+      await t.pumpAndSettle();
+      expect(find.textContaining(kListNotRefreshed), findsOneWidget);
+      expect(find.text('Réessayer'), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(refresh.hasPrimaryFocus, isTrue, reason: 'after a 2nd failure');
+      expect(iconButton(t, Icons.refresh).onPressed, isNotNull);
+
+      // And it works: said, as « Rafraîchir » says it.
+      server.unreachable.clear();
+      Focus.of(t.element(find.text('Réessayer'))).requestFocus();
+      await t.pump();
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pump();
+      await t.pump();
+      expect(server.to(path), hasLength(4));
+      expect(find.textContaining(kListNotRefreshed), findsNothing);
+      expect(find.text('Liste mise à jour'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(SnackBar),
+          matching: find.byIcon(Icons.check_circle_outline),
+        ),
+        findsOneWidget,
+      );
+      expect(focusOf(t, Icons.refresh).hasPrimaryFocus, isTrue);
+      await t.pumpAndSettle();
+    });
+
+    testWidgets('« Réessayer » reads even while « Rafraîchir » still waits '
+        'for an older read: that button’s own press would ask nothing', (
+      t,
+    ) async {
+      final server = FakeAdminServer();
+      await pumpConsole(t, server, location: path);
+
+      // « Rafraîchir » is out, and its answer does not come.
+      final stale = Completer<void>();
+      server.hold(path, stale.future);
+      await t.tap(find.byTooltip('Rafraîchir'));
+      await t.pump();
+      expect(server.to(path), hasLength(2));
+
+      // A row's action overtakes it, and the action's re-read fails.
+      server.unreachable.add(path);
+      await t.tap(find.text('Lever la suspension'));
+      await t.pumpAndSettle();
+      expect(server.to(path), hasLength(3));
+      expect(find.textContaining(kListNotRefreshed), findsOneWidget);
+      expect(
+        iconButton(t, Icons.refresh).onPressed,
+        isNull,
+        reason: 'the fixture: « Rafraîchir » still waits',
+      );
+
+      server.unreachable.clear();
+      await t.tap(find.text('Réessayer'));
+      await t.pumpAndSettle();
+      expect(server.to(path), hasLength(4), reason: 'the retry did read');
+      expect(find.textContaining(kListNotRefreshed), findsNothing);
+      expect(focusOf(t, Icons.refresh).hasPrimaryFocus, isTrue);
+
+      stale.complete();
+      await t.pumpAndSettle();
+      expect(iconButton(t, Icons.refresh).onPressed, isNotNull);
+      expect(
+        find.text('Liste mise à jour'),
+        findsNothing,
+        reason: 'a refresh that was overtaken says nothing',
+      );
     });
 
     testWidgets('the line and the blocks at 840 dp × 2×: whole', (t) async {
@@ -1508,6 +1732,26 @@ void main() {
       expect(typed(t), 'plateau');
     });
 
+    testWidgets('an accepted Enter that changes nothing but spaces shows '
+        'the applied query again: spaces over no search empty the field, '
+        '« plateau  » over « plateau » shows « plateau »', (t) async {
+      final server = FakeAdminServer();
+      await pumpConsole(t, server, location: path);
+      await submit(t, '   ');
+      expect(server.providersQueries, [query(), query()], reason: 'read again');
+      expect(typed(t), '');
+      expect(find.byTooltip('Effacer la recherche'), findsNothing);
+
+      await submit(t, 'plateau');
+      await submit(t, 'plateau  ');
+      expect(server.providersQueries.sublist(2), [
+        query(q: 'plateau'),
+        query(q: 'plateau'),
+      ]);
+      expect(typed(t), 'plateau');
+      expect(find.byTooltip('Effacer la recherche'), findsOneWidget);
+    });
+
     testWidgets('it shows its query after leaving the page and coming back', (
       t,
     ) async {
@@ -1520,6 +1764,21 @@ void main() {
       expect(typed(t), 'plateau');
       expect(server.providersQueries.last, query(q: 'plateau'));
       expect(find.byTooltip('Effacer la recherche'), findsOneWidget);
+    });
+
+    testWidgets('« Rechercher un salon » to a screen reader, kept when the '
+        'field holds a search', (t) async {
+      final handle = t.ensureSemantics();
+      await pumpConsole(t, FakeAdminServer(), location: path);
+      final empty = t.getSemantics(find.byType(TextField));
+      expect(empty.label, startsWith('Rechercher un salon'));
+      expect(empty.label, contains('Nom ou adresse du salon…'));
+      await submit(t, 'plateau');
+      final filled = t.getSemantics(find.byType(TextField));
+      expect(filled.label, 'Rechercher un salon');
+      expect(filled.value, 'plateau');
+      expect(filled.getSemanticsData().flagsCollection.isTextField, isTrue);
+      handle.dispose();
     });
 
     testWidgets('its clear button empties it, reloads at once, and the '
@@ -1605,6 +1864,11 @@ void main() {
       expect(find.text(sentence), findsNothing);
 
       await submit(t, address);
+      expect(
+        fieldFocused(t),
+        isTrue,
+        reason: 'the focus follows the field’s fault (§14)',
+      );
       expect(server.to(path), hasLength(asked), reason: 'nothing was asked');
       expectNoAddressAsked(server);
       expect(typed(t), address);

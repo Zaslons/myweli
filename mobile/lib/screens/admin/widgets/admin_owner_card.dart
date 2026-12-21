@@ -21,6 +21,7 @@ const kOwnerCardPhone = 'Téléphone';
 /// The owner's read failed: the card says so and offers « Réessayer »; the
 /// rest of the page stays.
 const kOwnerNotLoaded = 'Propriétaire non chargé.';
+const kOwnerRetry = 'Réessayer';
 
 /// What each mark means, in full — the list's cell has the mark alone, and
 /// here there is room (§2.3 « The marks », §2.9).
@@ -53,7 +54,17 @@ const kOwnerMarkMeanings = {
 ///
 /// The address and the phone are drawn and copied as in the list's cell
 /// ([AdminOwnerEmailRow], [AdminOwnerPhoneRow]).
-class AdminOwnerCard extends StatelessWidget {
+///
+/// **« Réessayer » leaves the tree under its own press** — the line makes
+/// way for the skeleton — and a focused control that leaves hands the focus
+/// to whatever held it before: a sidebar entry, on which the next Enter left
+/// the salon's page. So the card has a focus node of its own, never a Tab
+/// stop, which takes the focus the button held: Enter does nothing there,
+/// and Tab goes on to the card's first control — the new « Réessayer » after
+/// a second failure, the address's copy button once the owner is read
+/// (SYSTEM.md §13.5). The page keeps this card's element when its columns
+/// stack, or the node would be lost with it.
+class AdminOwnerCard extends StatefulWidget {
   const AdminOwnerCard({
     super.key,
     required this.read,
@@ -107,9 +118,71 @@ class AdminOwnerCard extends StatelessWidget {
             beside;
   }
 
+  /// Whether a card [cardWidth] wide draws « Réessayer » whole on ONE line
+  /// under [kOwnerNotLoaded] (§2.4 rule 1: a control's label may not break;
+  /// SYSTEM.md §13.3). The button is in the line's text column, after the
+  /// line's icon and gap ([InlineFeedback]), and its label has what the
+  /// button's own padding leaves. Measured as the button draws it: in the
+  /// theme's `TextButton` style alone — a button's label inherits nothing
+  /// from the text around it — and with the theme's padding. The page stacks
+  /// its two columns when this is false of its left one.
+  static bool holdsRetry(BuildContext context, TextFit fit, double cardWidth) {
+    final button = TextButtonTheme.of(context).style;
+    final label =
+        button?.textStyle?.resolve(const {}) ?? AppTextStyles.labelLarge;
+    final padding =
+        button?.padding?.resolve(const {}) ??
+        const EdgeInsets.symmetric(horizontal: AppTheme.spacingM);
+    final room =
+        cardWidth - AdminDetailCard.inset - AppTheme.iconS - AppTheme.spacingS;
+    return fit.lineWidth(kOwnerRetry, label.copyWith(inherit: false)) +
+            padding.horizontal +
+            TextFit.slack <=
+        room;
+  }
+
+  @override
+  State<AdminOwnerCard> createState() => _AdminOwnerCardState();
+}
+
+class _AdminOwnerCardState extends State<AdminOwnerCard> {
+  /// The card's own node: where the focus waits once « Réessayer » has left.
+  /// Never a Tab stop itself — it is not a control.
+  final _focus = FocusNode(
+    debugLabel: 'carte Propriétaire',
+    skipTraversal: true,
+  );
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  /// « Réessayer »: the focus it holds goes to the card before the button
+  /// leaves. A press that did not have the focus (a click) moves none.
+  void _retry(VoidCallback retry) {
+    if (_focus.hasFocus) _focus.requestFocus();
+    retry();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final read = widget.read;
     if (read == AdminOwnerRead.routeMissing) return const SizedBox.shrink();
+    return Focus(
+      focusNode: _focus,
+      // The card's own node in the tree a screen reader walks; the title,
+      // the rows and the buttons under it stay the nodes they were.
+      child: Semantics(
+        container: true,
+        explicitChildNodes: true,
+        child: _card(read),
+      ),
+    );
+  }
+
+  Widget _card(AdminOwnerRead read) {
     return AdminDetailCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -137,17 +210,17 @@ class AdminOwnerCard extends StatelessWidget {
             AdminOwnerRead.failed => [
               InlineFeedback(
                 kOwnerNotLoaded,
-                action: switch (onRetry) {
+                action: switch (widget.onRetry) {
                   final retry? => SnackAction(
-                    label: 'Réessayer',
-                    onPressed: retry,
+                    label: kOwnerRetry,
+                    onPressed: () => _retry(retry),
                   ),
                   null => null,
                 },
               ),
             ],
-            AdminOwnerRead.loaded => [_gap, ..._contact(owner)],
-            // Returned above: the card is not drawn.
+            AdminOwnerRead.loaded => [_gap, ..._contact(widget.owner)],
+            // Returned in `build`: the card is not drawn.
             AdminOwnerRead.routeMissing => const <Widget>[],
           },
         ],
@@ -179,7 +252,7 @@ class AdminOwnerCard extends StatelessWidget {
               AdminOwnerMark(mark),
               if (kOwnerMarkMeanings[mark] case final meaning?) ...[
                 const SizedBox(height: AppTheme.spacingXS),
-                Text(meaning, style: meaningStyle),
+                Text(meaning, style: AdminOwnerCard.meaningStyle),
               ],
             ],
           ],

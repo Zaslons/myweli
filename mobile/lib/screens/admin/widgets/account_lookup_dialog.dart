@@ -74,7 +74,8 @@ typedef AccountLookupCall =
 /// | searching | the button's loader; « Fermer » and Esc wait for the answer |
 /// | no account (`not_found`) | [kNoProAccountAtAddress] |
 /// | found | the result block: announced, and it takes the focus |
-/// | no connection / anything else | [kNoConnectionMessage] / [kGenericErrorMessage]; the typed address stays |
+/// | no connection / anything else — a call that throws included | [kNoConnectionMessage] / [kGenericErrorMessage]; the typed address stays |
+/// | an answer for an address that is no longer in the field | nothing; the focus goes back to the field |
 ///
 /// Every failure is worded **by its code** (`AdminLookupFailure.ofCode`),
 /// never by the service's sentence (§3.6).
@@ -181,10 +182,26 @@ class _LookupFieldsState extends State<_LookupFields> {
       return;
     }
     final address = _email.text.trim();
-    final res = await widget.find(address);
-    // The dialog went meanwhile (the session ended), or the field holds
-    // another address by now: the answer is for nothing on screen.
-    if (!mounted || _email.text.trim() != address) return;
+    ApiResponse<AdminProviderAccountLookup> res;
+    try {
+      res = await widget.find(address);
+    } catch (_) {
+      // The call itself threw — the stored session could not be read, which
+      // nothing under it catches. A failure with no code: worded below as
+      // any failure the dialog has no sentence for.
+      res = ApiResponse.error(kGenericErrorMessage);
+    }
+    // The dialog went meanwhile (the session ended): nothing to say, and
+    // nobody to say it to.
+    if (!mounted) return;
+    // The field holds another address by now: the answer is for nothing on
+    // screen, so nothing is shown. The focus still goes back to the field:
+    // an Enter on the corrected address was dropped (a search was out) and
+    // took the focus out of it.
+    if (_email.text.trim() != address) {
+      _emailFocus.requestFocus();
+      return;
+    }
     final account = res.data;
     if (res.success && account != null) {
       setState(() {
@@ -283,6 +300,16 @@ class _LookupFieldsState extends State<_LookupFields> {
 /// What the lookup found (§2.8): when the account was made, the salons it
 /// owns, and — only when there are any — its other accesses. No name, no
 /// phone, no KYC: the server sends none.
+///
+/// **To a screen reader** (SYSTEM.md §13.4) the block sits under one live
+/// region, and a live region's node takes in everything below it that does
+/// not make a node of its own. So each [_Heading] and each line that can be
+/// pressed makes its own, whatever the answer holds. Left to itself, the
+/// block of the ordinary account — one salon, no other access — was ONE node:
+/// a button that was also a heading, named by every word in it, and a press
+/// anywhere on it opened the salon. What stays the block's own, and is what
+/// the live region says: « Compte créé le … », and the lines that are only
+/// text ([kLookupOwnsNone], [kLookupSalonGone]).
 class _Result extends StatelessWidget {
   const _Result({required this.account, required this.onOpenSalon});
 
@@ -325,26 +352,33 @@ class _Result extends StatelessWidget {
                 title: Text(kLookupSalonGone, style: _muted),
               )
             else
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: _NameAndStatus(
-                  name: salonNameOr(salon.name, kUnnamedSalon),
-                  status: salon.status,
+              // One node of its own, a button named by the salon and its
+              // status (see the class's note).
+              MergeSemantics(
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: _NameAndStatus(
+                    name: salonNameOr(salon.name, kUnnamedSalon),
+                    status: salon.status,
+                  ),
+                  onTap: () => onOpenSalon(salon.id),
                 ),
-                onTap: () => onOpenSalon(salon.id),
               ),
         if (others.isNotEmpty) ...[
           const SizedBox(height: AppTheme.spacingM),
           const _Heading(kLookupOtherAccesses),
           for (final access in others)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(
-                salonNameOr(access.salonName, kUnnamedSalon),
-                style: AppTextStyles.bodyMedium,
+            // One node of its own too: the salon, the role and the access.
+            MergeSemantics(
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  salonNameOr(access.salonName, kUnnamedSalon),
+                  style: AppTextStyles.bodyMedium,
+                ),
+                subtitle: Text(lookupAccessLine(access), style: _detail),
+                onTap: () => onOpenSalon(access.providerId),
               ),
-              subtitle: Text(lookupAccessLine(access), style: _detail),
-              onTap: () => onOpenSalon(access.providerId),
             ),
         ],
       ],
@@ -353,7 +387,8 @@ class _Result extends StatelessWidget {
 }
 
 /// A section's title inside the result (SYSTEM.md §13.4: a heading of the
-/// second level).
+/// second level). `container: true`: the heading is a node of its own, never
+/// a flag on the block around it.
 class _Heading extends StatelessWidget {
   const _Heading(this.title);
 
@@ -361,6 +396,7 @@ class _Heading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
+    container: true,
     header: true,
     headingLevel: 2,
     child: Text(title, style: AppTextStyles.titleSmall),
@@ -370,7 +406,7 @@ class _Heading extends StatelessWidget {
 /// A salon's name and, at the line's end, its status pill. While both fit
 /// they share the line; when they do not, the pill goes under the name
 /// rather than the name breaking inside a word (SYSTEM.md §13.3 — the dialog
-/// is as narrow as 260 dp at 200 % text).
+/// is as narrow as 264 dp, in a 360 dp window at 200 % text).
 class _NameAndStatus extends StatelessWidget {
   const _NameAndStatus({required this.name, required this.status});
 

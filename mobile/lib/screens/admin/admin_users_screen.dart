@@ -81,6 +81,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
         // address up.
         AdminSearchField(
           hint: 'Nom ou téléphone…',
+          semanticsLabel: 'Rechercher un client',
           value: p.query,
           onSubmitted: (q) => context.read<AdminUsersProvider>().search(q),
         ),

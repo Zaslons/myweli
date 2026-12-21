@@ -64,6 +64,11 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
   /// it has just emptied (§2.6; SYSTEM.md §13.5).
   final _searchFocus = FocusNode(debugLabel: 'recherche des salons');
 
+  /// « Rafraîchir »'s focus, the screen's own: « Réessayer » on the line of
+  /// a failed re-read disappears when pressed, and the focus goes to the
+  /// button that does the same read and stays ([_retry]; SYSTEM.md §13.5).
+  final _refreshFocus = FocusNode(debugLabel: 'Rafraîchir');
+
   /// Around « Trouver par e-mail », to give it the focus back when its
   /// dialog closes ([_findByEmail]). Never focused itself, and no Tab stop:
   /// the button under it is.
@@ -91,6 +96,7 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
   @override
   void dispose() {
     _searchFocus.dispose();
+    _refreshFocus.dispose();
     _lookupButton.dispose();
     super.dispose();
   }
@@ -98,10 +104,13 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
   /// Enter in the search field, and the field's own clear button (which has
   /// emptied the field, kept the focus, and submits `''`: the list is read
   /// with no search, at once). An address is refused by the store and the
-  /// list is left as it is; the field keeps what was typed.
+  /// list is left as it is; the field keeps what was typed — and the focus:
+  /// Enter takes it out of a field, and this one now holds a fault to edit
+  /// away (SYSTEM.md §14: the focus follows the error).
   void _search(String typed) {
     final applied = context.read<AdminProvidersProvider>().search(typed);
     _setAddressRefused(!applied);
+    if (!applied) _searchFocus.requestFocus();
   }
 
   /// Each edit of the field: the sentence leaves once its cause is edited
@@ -142,6 +151,32 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
     final refreshed = await context.read<AdminProvidersProvider>().refresh();
     if (!refreshed || !mounted) return;
     AppSnackBar.showOn(messenger, kListRefreshed, kind: SnackKind.success);
+  }
+
+  /// « Réessayer ».
+  ///
+  /// On the line « La liste n’a pas été mise à jour. » it is « Rafraîchir »
+  /// by another button. The store takes the line down as the read starts,
+  /// and the button pressed with it: the focus fell to the page, and a read
+  /// that then worked said nothing. So the focus goes to « Rafraîchir »
+  /// first — mounted whatever the list shows, and under
+  /// [_DisabledKeepsFocus] it keeps the focus while it waits — and the read
+  /// is its own: a success says « Liste mise à jour », another failure draws
+  /// the line again.
+  ///
+  /// Two cases stay the quiet [AdminProvidersProvider.load] they were: under
+  /// « Chargement impossible », with no row; and on the line while
+  /// « Rafraîchir » still waits for an older read that a row's action
+  /// overtook — its own press would ask nothing, and this button must read.
+  void _retry() {
+    final p = context.read<AdminProvidersProvider>();
+    final onLine = p.refreshError != null;
+    if (onLine) _refreshFocus.requestFocus();
+    if (onLine && !p.isRefreshing) {
+      _refresh();
+    } else {
+      p.load();
+    }
   }
 
   /// A salon's page, and on the way back a quiet re-read: what the page did
@@ -231,6 +266,7 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
       actions: [
         AdminSearchField(
           hint: 'Nom ou adresse du salon…',
+          semanticsLabel: 'Rechercher un salon',
           value: p.query,
           resetKey: p.tab,
           focusNode: _searchFocus,
@@ -241,6 +277,7 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
         const SizedBox(width: AppTheme.spacingS),
         _DisabledKeepsFocus(
           child: IconButton(
+            focusNode: _refreshFocus,
             tooltip: 'Rafraîchir',
             icon: const Icon(Icons.refresh, size: AppTheme.iconS),
             // Waits for its answer: a second press would ask twice.
@@ -301,7 +338,7 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
               isLoading: p.isLoading || !p.hasAnswer,
               error: p.error,
               refreshError: p.refreshError,
-              onRetry: () => context.read<AdminProvidersProvider>().load(),
+              onRetry: _retry,
               emptyIcon: empty.icon,
               emptyTitle: empty.title,
               emptyDescription: empty.description,
@@ -426,7 +463,14 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
             status,
           ],
         ),
-        AdminStackedFact.below(label: 'Propriétaire', child: contact),
+        // The contact is its own node, and its sentence starts
+        // « Propriétaire : »: the label above it is drawn, and not read as a
+        // dangling word of the row's name.
+        AdminStackedFact.below(
+          label: 'Propriétaire',
+          excludeLabelSemantics: true,
+          child: contact,
+        ),
         AdminStackedFact(label: 'Commune', value: _commune(r)),
         AdminStackedFact(label: 'Note', value: _rating(r)),
         Padding(
@@ -584,9 +628,18 @@ class _Empty {
 /// answer, and for « Suivant » on reaching the last page.
 ///
 /// `NavigationMode.directional` is the framework's own switch for « a
-/// disabled control can still hold the focus » (it shows its focus ring, and
-/// its press does nothing). Set for [child] only: the buttons that this
-/// screen disables under the admin's hands.
+/// disabled control can still hold the focus ». Set for [child] only: the
+/// buttons that this screen disables under the admin's hands. What it does
+/// to them, in full:
+///
+/// - a disabled button that has the focus shows its focus ring, and Enter
+///   or Space on it asks nothing — but still draws the press's ripple, as
+///   if the press had been taken (the framework starts the splash without
+///   looking at `enabled`);
+/// - EVERY disabled button under it is a Tab stop, not only the one just
+///   pressed: « Précédent » on page 1, « Suivant » on the last page, both
+///   while a page loads, « Rafraîchir » while it waits. Each is still
+///   announced as unavailable.
 class _DisabledKeepsFocus extends StatelessWidget {
   const _DisabledKeepsFocus({required this.child});
 

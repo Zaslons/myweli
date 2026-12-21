@@ -858,6 +858,12 @@ the console changes nothing on screen.
   list shows neither, and the contract says so. Recorded in the twin survey as A-P7.
 - **The four other lists** still stop at 50 rows, keep old rows under a new tab, and say nothing
   when a reload fails. Their stores are not emptied when the session ends.
+- **« Salons à valider » and a request's page keep an owner's contact after the session ends.**
+  Their two stores (`AdminSalonValidationsProvider`, `AdminSalonValidationDetailProvider`) hold
+  the same address and phone this round empties from the Salons list and the salon's page, and
+  nothing empties them at sign-out. After the next sign-in on the same tab, a request's page can
+  draw the last session's owner card for a frame, and keep it when its read fails. Older than this
+  round; found by the console PR's review (2026-12-21); not fixed here.
 - **The search** still matches the salon's name or address only, and a `_` or `%` typed in it is
   still a wildcard on Postgres (B16.8).
 - **Not measured.** Every width in §2.4 and §2.9 is computed from the tokens, not rendered. The

@@ -239,6 +239,87 @@ void main() {
     });
   });
 
+  group('an `onSubmit` that throws leaves the dialog usable (§15)', () {
+    TextButton closeButton(WidgetTester t) =>
+        t.widget<TextButton>(find.widgetWithText(TextButton, 'Fermer'));
+
+    /// Presses « Rechercher » in a zone of its own, as the app's is
+    /// (`main_admin.dart`'s `runZonedGuarded`), and gives what that zone
+    /// hears: the throws nobody caught.
+    Future<List<Object>> pressAndHear(WidgetTester t) async {
+      final heard = <Object>[];
+      await runZonedGuarded(() async {
+        await t.tap(find.byType(AppButton));
+        await t.pump();
+      }, (error, _) => heard.add(error));
+      return heard;
+    }
+
+    testWidgets('after an await — the answer never came: the loader stops, '
+        '« Fermer » is enabled, the next press submits again and Esc closes; '
+        'and the throw still reaches the app’s zone, it is not the '
+        'dialog’s to swallow', (t) async {
+      final gate = Completer<void>();
+      var submits = 0;
+      await open(
+        t,
+        onSubmit: () async {
+          submits++;
+          if (submits > 1) return false;
+          await gate.future;
+          throw StateError('the stored session is unreadable');
+        },
+      );
+
+      final heard = await pressAndHear(t);
+      expect(submitButton(t).isLoading, isTrue, reason: 'the scenario');
+      expect(closeButton(t).onPressed, isNull, reason: 'the scenario');
+      expect(heard, isEmpty, reason: 'the scenario: nothing thrown yet');
+
+      gate.complete();
+      await t.pump();
+      await t.pump();
+      expect(heard, [isStateError], reason: 'it surfaces, as before');
+
+      expect(find.byType(FormDialog), findsOneWidget, reason: 'not closed');
+      expect(closed, isFalse);
+      expect(submitButton(t).isLoading, isFalse);
+      expect(closeButton(t).onPressed, isNotNull);
+
+      // Usable: the button submits again…
+      await t.tap(find.byType(AppButton));
+      await t.pumpAndSettle();
+      expect(submits, 2);
+      expect(submitButton(t).isLoading, isFalse);
+
+      // …and Esc closes.
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(closed, isTrue);
+      expect(closedWith, isNot(true));
+    });
+
+    testWidgets('before any await — a throw in the call itself: the same, '
+        'and « Fermer » closes', (t) async {
+      await open(
+        t,
+        onSubmit: () => throw StateError('the stored session is unreadable'),
+      );
+      final heard = await pressAndHear(t);
+      await t.pump();
+      expect(heard, [isStateError], reason: 'it surfaces, as before');
+
+      expect(find.byType(FormDialog), findsOneWidget, reason: 'not closed');
+      expect(submitButton(t).isLoading, isFalse);
+      expect(closeButton(t).onPressed, isNotNull);
+
+      await t.tap(find.widgetWithText(TextButton, 'Fermer'));
+      await t.pumpAndSettle();
+      expect(closed, isTrue);
+      expect(closedWith, isFalse);
+    });
+  });
+
   group('420 dp of content, which scrolls (§2.8)', () {
     /// A result block far taller than the window.
     Widget tall() => Column(

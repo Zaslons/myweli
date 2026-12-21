@@ -276,17 +276,29 @@ class AdminStackedFact extends StatelessWidget {
     super.key,
     required this.label,
     required String this.value,
-  }) : child = null;
+  }) : child = null,
+       excludeLabelSemantics = false;
 
   const AdminStackedFact.below({
     super.key,
     required this.label,
     required Widget this.child,
+    this.excludeLabelSemantics = false,
   }) : value = null;
 
   final String label;
   final String? value;
   final Widget? child;
+
+  /// For a [child] that is its own node and names itself to a screen reader
+  /// — the owner's contact, whose sentence starts « Propriétaire : ». The
+  /// label is drawn and not read: in a row that takes a tap it joined the
+  /// row's name with nothing after it, its value being the next node, and
+  /// was then said again at the head of that node.
+  ///
+  /// False reads the label, which a child that is plain text needs: it is
+  /// all that says what the value under it is.
+  final bool excludeLabelSemantics;
 
   @override
   Widget build(BuildContext context) {
@@ -303,7 +315,10 @@ class AdminStackedFact extends StatelessWidget {
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label, style: AdminStackedTable.blockLabelStyle),
+                ExcludeSemantics(
+                  excluding: excludeLabelSemantics,
+                  child: Text(label, style: AdminStackedTable.blockLabelStyle),
+                ),
                 below,
               ],
             ),
