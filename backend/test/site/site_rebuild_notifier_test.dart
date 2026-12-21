@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:myweli_backend/src/access/membership_repository.dart';
 import 'package:myweli_backend/src/access/membership_service.dart';
+import 'package:myweli_backend/src/access/salon_owner_contacts.dart';
 import 'package:myweli_backend/src/admin/admin_provider_service.dart';
 import 'package:myweli_backend/src/admin/audit_log_repository.dart';
 import 'package:myweli_backend/src/appointments/appointment_repository.dart';
@@ -137,6 +138,7 @@ void main() {
     late InMemorySalonSubscriptionRepository subRows;
     late InMemoryMembershipRepository memberships;
     late InMemorySalonValidationRepository validations;
+    late SalonOwnerContacts owners;
     late String salonId;
 
     setUp(() async {
@@ -147,6 +149,7 @@ void main() {
         tokens: TokenService(secret: 'test-secret'),
         echoDevCode: false,
       );
+      owners = SalonOwnerContacts(memberships, accounts);
       subRows = InMemorySalonSubscriptionRepository();
       subs = SalonSubscriptionService(
         subRows,
@@ -166,6 +169,7 @@ void main() {
         subs,
         validations: validations,
         members: memberships,
+        owners: owners,
         rebuild: rebuild,
       );
       final salon = await providers.createSalon(
@@ -251,6 +255,7 @@ void main() {
         subs,
         validations: validations,
         members: memberships,
+        owners: owners,
         rebuild: _BrokenNotifier(),
       );
       // The real notifier swallows its own errors; this proves the CALLER does

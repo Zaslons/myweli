@@ -3,12 +3,12 @@
 | | |
 |---|---|
 | **Module** | Admin console (Flutter Web, `mobile/lib/main_admin.dart`) and its API (`backend/routes/admin/`) |
-| **Status** | **Approved 2026-12-21.** The owner signed off the UX, every sentence of §2.10 and the eight questions of §11 with « Approve as recommended » (decisions 347–354). Drafted 2026-12-20 and checked against the code by three reviewers the same day (37 findings, all folded in). Nothing is built. |
+| **Status** | **Approved 2026-12-21.** The owner signed off the UX, every sentence of §2.10 and the eight questions of §11 with « Approve as recommended » (decisions 347–354). Drafted 2026-12-20 and checked against the code by three reviewers the same day (37 findings, all folded in). **The backend half is built** on `feat/admin-salons-owner-backend` (2026-12-21; reviewed by four readers, one blocker and eleven smaller findings folded in; not merged, not deployed). The console half is not built. |
 | **Owner** | the project owner: the sign-off, each merge, the backend deploy, the console deploy |
 | **Last updated** | 2026-12-21 |
 | **PRD ref / phase** | §11.4 (FR-WEB-AD-*) · V1 |
 | **BACKLOG item** | Batch 20 (the admin console), B20.1 · decisions 340–346 (answered 2026-12-20) and 347–354 (§11, answered 2026-12-21) |
-| **ROADMAP entry** | [2026-12-20-admin-salons-list-owner-spec.md](../roadmap/entries/2026-12-20-admin-salons-list-owner-spec.md) |
+| **ROADMAP entry** | [2026-12-20-admin-salons-list-owner-spec.md](../roadmap/entries/2026-12-20-admin-salons-list-owner-spec.md) · backend: [2026-12-21-admin-salons-list-owner-backend.md](../roadmap/entries/2026-12-21-admin-salons-list-owner-backend.md) |
 | **Skills checked** | myweli-dev-guardrails · myweli-backend-guardrails (both invoked for this spec) · [SYSTEM.md](SYSTEM.md) §11.2, §12, §13, §14, §15, §17 · [admin-console-ui.md](admin-console-ui.md) §2, §3 |
 
 The owner's request, 2026-12-20: « I want to be able to see salon emails in the salons page ».
@@ -513,13 +513,25 @@ the sign-in's and the refresh's (they carry tokens), and the gate's own 401 and 
 It cannot add it to an answer built outside it, and the claim is worded that way everywhere: a
 handler that throws (the observability layer builds the 500, and the 400 `invalid_body` of a
 wrongly typed body field, which the lookup route can answer), the query check's 400, the
-origin gate's 403, the sign-in limiter's 429, the browser's CORS preflight, and (INFERRED) a path
-no route matches. None of those carries an account's data.
+origin gate's 403, the sign-in limiter's 429, the browser's CORS preflight, and a path no route
+matches. None of those carries an account's data.
+
+**The router's « no route here » must pass through untouched** (found by the build's review,
+2026-12-21). dart_frog mounts `/admin/providers` before `/admin/providers/<id>`; the first mount
+also matches the second's paths, answers the shared `Router.routeNotFound`, and the root router
+moves on only when it gets that very object back. A gate that copies every answer to add the
+header breaks that: every admin route under an `<id>` answers 404. The gate lets that one object
+through, and `backend/test/admin_gate_routing_test.dart` pins it over a socket, behind a real
+router: no test that calls the middleware directly can see it.
 
 ### 3.5 `docs/api/openapi.yaml`
 
 - `/admin/providers`: `status` gains `draft` (the server accepts it, the contract omits it); one
   sentence on what `q` matches and on the order; items typed as the salon document plus `owner`.
+  **As built:** the item is an open object (`additionalProperties: true`) with `id`, `name`,
+  `status`, `featured` and `owner` declared, not a `Provider`: on Postgres the list's row is the
+  stored document plus `featured` and `status`, never hydrated, so its `services` and
+  `availability` are the stored copies (§12).
 - A named schema **`AdminSalonOwnerContact`** (closed: `accountId`, `email`, `phone`,
   `reviewAccount`), nullable on the item.
 - The request's owner schema (closed, `:4308-4330`) gains `reviewAccount`.
@@ -678,7 +690,8 @@ sort (§3.3) is the test store's only.
 5. Contract: the 200 answer against the contract, **and `items[i].owner` checked on its own
    against `AdminSalonOwnerContact`**. The checker treats the salon document as opaque
    (`backend/test/contract/openapi_shape.dart:18`), so a test of the whole item would accept any
-   `owner`.
+   `owner`. **As built:** the item is no longer a `Provider` (§3.5), so the checker sees `owner`
+   in the whole answer; the test forges five wrong items and each is refused.
 6. The queue and the request's page answer as before (their existing tests, the `+225` one of
    §3.2 included), plus `reviewAccount`, plus §3.2's one edge.
 7. **The order.**
@@ -838,6 +851,11 @@ the console changes nothing on screen.
   server's own rule is looser: one « @ », 3 to 254 characters). `curl` still can. INFERRED none.
 - **A copy the browser refuses** leaves no other way to take the address out of the console: its
   text cannot be selected yet.
+- **The list's rows are the stored salon documents.** On Postgres `listForAdmin` does not read a
+  salon's services nor its hours from their tables: a row's `services` and `availability` are the
+  copies kept in the document (empty for a salon the app created), while the in-memory store and
+  `GET /admin/providers/{id}` give the live ones. Older than this round (found by its review); the
+  list shows neither, and the contract says so. Recorded in the twin survey as A-P7.
 - **The four other lists** still stop at 50 rows, keep old rows under a new tab, and say nothing
   when a reload fails. Their stores are not emptied when the session ends.
 - **The search** still matches the salon's name or address only, and a `_` or `%` typed in it is

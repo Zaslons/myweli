@@ -7,6 +7,8 @@ import 'package:myweli_backend/src/responses.dart';
 
 /// `POST /admin/provider-accounts/lookup` `{email}` — find the Pro account
 /// behind one EXACT address, before a support erase (B0.25's server half).
+/// The admin console's « Trouver par e-mail » will call it too
+/// (docs/design/admin-salons-list-owner.md §2.8, the console PR of B20.1).
 /// Read-only, not audited.
 ///
 /// **POST, the address in the body:** a `GET ?email=` would put it in Cloud

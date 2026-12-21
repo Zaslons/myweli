@@ -60,7 +60,9 @@ class AdminProviderAccountService {
   /// the STORED address (the challenge goes there, and it is the erase's
   /// `confirmEmail`), when it was made, the salons the erase will hide and
   /// every membership row. Left out: the name, phone, address, KYC documents
-  /// and verification state — every field returned lands in a terminal.
+  /// and verification state — every field returned lands in a terminal;
+  /// the admin console's « Trouver par e-mail » will be its second reader
+  /// (docs/design/admin-salons-list-owner.md §2.8, the console PR of B20.1).
   ///
   /// Not audited, like every read-only admin support view. `invalid_input`
   /// (trimmed, 3–254 characters, exactly one `@`), `not_found`.

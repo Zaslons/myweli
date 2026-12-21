@@ -191,6 +191,9 @@ abstract interface class ProvidersRepository {
   Future<Map<String, dynamic>?> setFeatured(String providerId, bool featured);
 
   /// Admin list (includes suspended), filterable by status + free-text, paged.
+  /// Ordered by rating, then by id in byte order, both descending, in both
+  /// twins: two pages never share a salon nor skip one
+  /// (docs/design/admin-salons-list-owner.md §3.3).
   Future<({List<Map<String, dynamic>> items, int total})> listForAdmin({
     String? status,
     String? q,
@@ -648,13 +651,21 @@ class InMemoryProvidersRepository implements ProvidersRepository {
         if (!hay.contains(q.toLowerCase())) return false;
       }
       return true;
-    }).toList();
+    }).toList()..sort(_adminListOrder);
     final start = (page - 1) * pageSize;
     final items = start >= all.length
         ? <Map<String, dynamic>>[]
         : all.sublist(start, (start + pageSize).clamp(0, all.length));
     return (items: items, total: all.length);
   }
+}
+
+/// `kProviderAdminListOrder`'s twin (`rating DESC, id COLLATE "C" DESC`): a
+/// salon with no rating reads 0, the column's default.
+int _adminListOrder(Map<String, dynamic> a, Map<String, dynamic> b) {
+  final r = ((b['rating'] as num?) ?? 0).compareTo((a['rating'] as num?) ?? 0);
+  if (r != 0) return r;
+  return (b['id'] as String).compareTo(a['id'] as String);
 }
 
 Map<String, dynamic> _service({

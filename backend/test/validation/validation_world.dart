@@ -1,5 +1,6 @@
 import 'package:myweli_backend/src/access/membership_repository.dart';
 import 'package:myweli_backend/src/access/membership_service.dart';
+import 'package:myweli_backend/src/access/salon_owner_contacts.dart';
 import 'package:myweli_backend/src/admin/admin_notifier.dart';
 import 'package:myweli_backend/src/admin/admin_provider_service.dart';
 import 'package:myweli_backend/src/admin/audit_log_repository.dart';
@@ -250,6 +251,7 @@ class ValidationWorld {
     subscriptions,
     validations: validations,
     members: members,
+    owners: SalonOwnerContacts(members, auth),
     rebuild: rebuild,
   );
 

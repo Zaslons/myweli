@@ -432,7 +432,11 @@ void main() {
           'lib/src/access/membership_service.dart',
           'lib/src/access/salon_directory_service.dart',
           'lib/src/salon_provisioning_service.dart',
-          'lib/src/validation/salon_validation_service.dart',
+          // The salon owner's, for an ADMIN only: the Salons list, the
+          // validation queue and the request's page read it through this one
+          // reader (docs/design/admin-salons-list-owner.md §5.1). It took
+          // the validation service's place in this list.
+          'lib/src/access/salon_owner_contacts.dart',
           // A client's: a proven one on their card, the contact of this test.
           'lib/src/clients/clients_service.dart',
           // A client's: where MyWeli's own message goes, and the manual bookings
@@ -441,6 +445,15 @@ void main() {
           'routes/appointments/index.dart',
         ]..sort(),
       );
+      // The owner's number leaves that reader as `.phone` and inside
+      // `toAdminJson()`, which the scan above cannot see. So the files that
+      // may hold the reader are pinned too: each answers an admin only.
+      expect(naming('SalonOwnerContact'), [
+        'lib/src/access/salon_owner_contacts.dart',
+        'lib/src/admin/admin_provider_service.dart',
+        'lib/src/dependencies.dart',
+        'lib/src/validation/salon_validation_service.dart',
+      ]);
       expect(naming(RegExp(r'\.booking\(\s*principal')), [
         'routes/appointments/[id]/index.dart',
       ]);

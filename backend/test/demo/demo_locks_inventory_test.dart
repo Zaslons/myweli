@@ -276,6 +276,10 @@ void main() {
         'lib/src/dependencies.dart',
         // The OTP request: no code is minted or mailed for the demo address.
         'routes/auth/provider/email/otp/request.dart',
+        // The admin's lists: marks the review account on a salon's owner
+        // (`reviewAccount`); refuses nothing
+        // (docs/design/admin-salons-list-owner.md §5.1).
+        'lib/src/access/salon_owner_contacts.dart',
       },
       reason:
           'a new file distinguishes the demo identity. If it refuses an '
