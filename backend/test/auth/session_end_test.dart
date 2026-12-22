@@ -7,12 +7,14 @@ import 'package:mocktail/mocktail.dart';
 import 'package:myweli_backend/src/admin/admin_auth_repository.dart';
 import 'package:myweli_backend/src/admin/admin_user_service.dart';
 import 'package:myweli_backend/src/admin/audit_log_repository.dart';
+import 'package:myweli_backend/src/admin/disputes_repository.dart';
 import 'package:myweli_backend/src/appointments/appointment_repository.dart';
 import 'package:myweli_backend/src/auth/auth_repository.dart';
 import 'package:myweli_backend/src/auth/provider_auth_repository.dart';
 import 'package:myweli_backend/src/auth/tokens.dart';
 import 'package:myweli_backend/src/observability/request_middleware.dart';
 import 'package:myweli_backend/src/privacy/user_erasure_service.dart';
+import 'package:myweli_backend/src/providers_repository.dart';
 import 'package:myweli_backend/src/push/device_token_repository.dart';
 import 'package:myweli_backend/src/security/origin_front_door.dart';
 import 'package:test/test.dart';
@@ -396,10 +398,12 @@ void main() {
   group('the ban service: sessions and devices, audited', () {
     test('a ban removes the client\'s devices and records both counts; an '
         'unban removes no device', () async {
+      final audit = InMemoryAuditLogRepository();
       final auth = InMemoryAuthRepository(
         tokens: tokens,
         echoDevCode: true,
         clock: clock,
+        audit: audit,
       );
       final code = (await auth.requestEmailOtp('dev@myweli.test')).devCode!;
       final t = (await auth.verifyEmailOtp('dev@myweli.test', code)).tokens!;
@@ -419,13 +423,16 @@ void main() {
         role: 'user',
         platform: 'ios',
       );
-      final audit = InMemoryAuditLogRepository();
       final svc = AdminUserService(
         auth,
         InMemoryAppointmentRepository(),
         audit,
         _MockErasure(),
         devices,
+        providers: InMemoryProvidersRepository([]),
+        disputes: InMemoryDisputesRepository(),
+        adminAuth: InMemoryAdminAuthRepository(tokens: tokens),
+        reviewSignInOpen: false,
       );
 
       expect((await svc.ban('admin_1', id, 'abus')).ok, isTrue);
@@ -453,21 +460,26 @@ void main() {
   group('the ban service when the device store fails', () {
     test('the ban still answers ok and is audited, devicesRemoved null, and '
         'one line names the failure by its type only', () async {
+      final audit = InMemoryAuditLogRepository();
       final auth = InMemoryAuthRepository(
         tokens: tokens,
         echoDevCode: true,
         clock: clock,
+        audit: audit,
       );
       final code = (await auth.requestEmailOtp('fail@myweli.test')).devCode!;
       final t = (await auth.verifyEmailOtp('fail@myweli.test', code)).tokens!;
       final id = tokens.verifyAccessToken(t.accessToken)!.subject!;
-      final audit = InMemoryAuditLogRepository();
       final svc = AdminUserService(
         auth,
         InMemoryAppointmentRepository(),
         audit,
         _MockErasure(),
         _FailingDevices(),
+        providers: InMemoryProvidersRepository([]),
+        disputes: InMemoryDisputesRepository(),
+        adminAuth: InMemoryAdminAuthRepository(tokens: tokens),
+        reviewSignInOpen: false,
       );
 
       final lines = <String>[];

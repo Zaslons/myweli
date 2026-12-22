@@ -32,9 +32,9 @@ void main() {
   });
 
   setUp(() {
-    disputes = InMemoryDisputesRepository();
     appts = InMemoryAppointmentRepository();
     audit = InMemoryAuditLogRepository();
+    disputes = InMemoryDisputesRepository(audit: audit, appointments: appts);
     final providerAuth = InMemoryProviderAuthRepository(
       tokens: tokens,
       echoDevCode: true,
@@ -55,6 +55,54 @@ void main() {
     final r = await svc.open('admin_1', 'a1', 'Client says no-show was unfair');
     expect((r.data! as Map)['status'], 'open');
     expect((await audit.list()).items.first['action'], 'dispute.open');
+  });
+
+  group('one open dispute per booking', () {
+    Future<List<Object?>> lines() async => [
+      for (final l in (await audit.list()).items) l['action'],
+    ];
+
+    test('a second one is refused with the first\'s id: one row, one '
+        'line', () async {
+      await seedAppt('a1');
+      final first = (await svc.open('admin_1', 'a1', ' retard ')).data! as Map;
+      final again = await svc.open('admin_1', 'a1', 'autre motif');
+      expect(again.ok, isFalse);
+      expect(again.error, 'dispute_already_open');
+      expect(again.data, {'disputeId': first['id']});
+      expect(((await svc.list()).data! as Map)['total'], 1);
+      final line = (await audit.list()).items.single;
+      expect(line['targetType'], 'appointment');
+      expect(line['targetId'], 'a1');
+      expect(line['reason'], 'retard');
+      expect(line['metadata'], {'disputeId': first['id']});
+    });
+
+    test('once resolved, another can be opened', () async {
+      await seedAppt('a1');
+      final first = (await svc.open('admin_1', 'a1', 'r')).data! as Map;
+      await svc.resolve('admin_1', first['id'] as String, 'réglé');
+      final second = await svc.open('admin_1', 'a1', 'encore');
+      expect(second.ok, isTrue);
+      expect((second.data! as Map)['id'], isNot(first['id']));
+      expect(await lines(), [
+        'dispute.open',
+        'dispute.resolve',
+        'dispute.open',
+      ]);
+    });
+
+    test('a refusal writes nothing', () async {
+      await seedAppt('a1');
+      expect((await svc.open('admin_1', 'a1', '  ')).error, 'invalid_input');
+      expect((await svc.open('admin_1', 'nope', 'x')).error, 'not_found');
+      // Postgres refuses U+0000: a 500 otherwise.
+      final nul = String.fromCharCode(0);
+      expect((await svc.open('admin_1', 'a1', 'x$nul')).error, 'invalid_input');
+      expect((await svc.open('admin_1', 'a1$nul', 'x')).error, 'invalid_input');
+      expect(await lines(), isEmpty);
+      expect(((await svc.list()).data! as Map)['total'], 0);
+    });
   });
 
   test(

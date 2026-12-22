@@ -5,9 +5,11 @@ import 'package:myweli_backend/src/access/membership_service.dart';
 import 'package:myweli_backend/src/access/salon_owner_contacts.dart';
 import 'package:myweli_backend/src/admin/admin_provider_service.dart';
 import 'package:myweli_backend/src/admin/audit_log_repository.dart';
+import 'package:myweli_backend/src/admin/disputes_repository.dart';
 import 'package:myweli_backend/src/appointments/appointment_repository.dart';
 import 'package:myweli_backend/src/appointments/booking_service.dart';
 import 'package:myweli_backend/src/appointments/slot_service.dart';
+import 'package:myweli_backend/src/auth/auth_repository.dart';
 import 'package:myweli_backend/src/auth/provider_auth_repository.dart';
 import 'package:myweli_backend/src/auth/tokens.dart';
 import 'package:myweli_backend/src/providers_repository.dart';
@@ -60,6 +62,11 @@ void main() {
       ),
       members: members,
       owners: SalonOwnerContacts(members, providerAuthStub),
+      users: InMemoryAuthRepository(
+        tokens: TokenService(secret: 'test-secret'),
+        echoDevCode: true,
+      ),
+      disputes: InMemoryDisputesRepository(),
     );
   });
 
@@ -138,14 +145,19 @@ void main() {
     );
   });
 
-  test('list filters by status; detail includes recent bookings', () async {
+  test('list filters by status; detail includes the bookings', () async {
     await svc.suspend('admin_1', 'provider2', 'x');
     final suspended = (await svc.list(status: 'suspended')).data! as Map;
     expect((suspended['items'] as List).map((p) => p['id']), ['provider2']);
 
     final detail = (await svc.detail('provider1')).data! as Map;
     expect(detail['id'], 'provider1');
-    expect(detail.containsKey('recentAppointments'), isTrue);
+    expect(detail['recentAppointments'], isEmpty);
+    expect(detail['bookings'], {
+      'upcoming': {'items': <Object>[], 'total': 0},
+      'past': {'items': <Object>[], 'total': 0},
+    });
+    expect(detail['services'], isNotEmpty, reason: 'the rest is unchanged');
     expect((await svc.detail('nope')).error, 'not_found');
   });
 }

@@ -4,7 +4,9 @@ import 'package:myweli_backend/src/access/salon_owner_contacts.dart';
 import 'package:myweli_backend/src/admin/admin_notifier.dart';
 import 'package:myweli_backend/src/admin/admin_provider_service.dart';
 import 'package:myweli_backend/src/admin/audit_log_repository.dart';
+import 'package:myweli_backend/src/admin/disputes_repository.dart';
 import 'package:myweli_backend/src/appointments/appointment_repository.dart';
+import 'package:myweli_backend/src/auth/auth_repository.dart';
 import 'package:myweli_backend/src/auth/provider_auth_repository.dart';
 import 'package:myweli_backend/src/auth/tokens.dart';
 import 'package:myweli_backend/src/email/email_provider.dart';
@@ -252,6 +254,8 @@ class ValidationWorld {
     validations: validations,
     members: members,
     owners: SalonOwnerContacts(members, auth),
+    users: InMemoryAuthRepository(tokens: tokens, echoDevCode: true),
+    disputes: InMemoryDisputesRepository(),
     rebuild: rebuild,
   );
 

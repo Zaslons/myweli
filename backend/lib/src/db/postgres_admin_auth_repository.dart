@@ -104,7 +104,7 @@ class PostgresAdminAuthRepository implements AdminAuthRepository {
     final id = row[0]! as String;
     final hash = row[1]! as String;
     final status = row[2]! as String;
-    if (status != 'active' || !BCrypt.checkpw(password, hash)) {
+    if (status != 'active' || !adminPasswordMatches(password, hash)) {
       // Also fail closed: a failure bcrypt rejected but the store did not
       // COUNT is a repeatable free guess, which is the whole attack.
       if (!await throttleOk(() => _throttle.recordFailure(e))) {
@@ -149,7 +149,7 @@ class PostgresAdminAuthRepository implements AdminAuthRepository {
     if (locked == null) return (ok: false, error: 'throttle_unavailable');
     if (locked) return (ok: false, error: 'locked_out');
 
-    if (status != 'active' || !BCrypt.checkpw(currentPassword, hash)) {
+    if (status != 'active' || !adminPasswordMatches(currentPassword, hash)) {
       if (!await throttleOk(() => _throttle.recordFailure(e))) {
         return (ok: false, error: 'throttle_unavailable');
       }
@@ -160,7 +160,7 @@ class PostgresAdminAuthRepository implements AdminAuthRepository {
     if (newPassword.length < kAdminPasswordMinLength) {
       return (ok: false, error: 'weak_password');
     }
-    if (BCrypt.checkpw(newPassword, hash)) {
+    if (adminPasswordMatches(newPassword, hash)) {
       return (ok: false, error: 'password_unchanged');
     }
 
@@ -184,6 +184,41 @@ class PostgresAdminAuthRepository implements AdminAuthRepository {
     });
     // Fails open, like login's: the caller just proved they hold the password,
     // and refusing them over a throttle write would be a self-inflicted outage.
+    await throttleOk(() => _throttle.reset(e));
+    return (ok: true, error: null);
+  }
+
+  @override
+  Future<AdminPasswordCheckResult> verifyPassword({
+    required String adminId,
+    required String password,
+  }) async {
+    final r = await _pool.execute(
+      Sql.named(
+        'SELECT email, password_hash, status FROM admins WHERE id = @i',
+      ),
+      parameters: {'i': adminId},
+    );
+    if (r.isEmpty) return (ok: false, error: 'wrong_password');
+    final e = adminThrottleKey(r.first[0]! as String);
+    final hash = r.first[1]! as String;
+    final status = r.first[2]! as String;
+
+    // Fail closed, and before bcrypt, as [changePassword].
+    final locked = await throttleValue(() => _throttle.isLocked(e));
+    if (locked == null) return (ok: false, error: 'throttle_unavailable');
+    if (locked) return (ok: false, error: 'locked_out');
+
+    // Counted before the comparison: see the interface.
+    final mayTry = await throttleValue(() => _throttle.takeTry(e));
+    if (mayTry == null) return (ok: false, error: 'throttle_unavailable');
+    if (!mayTry) return (ok: false, error: 'locked_out');
+
+    // Compared for a disabled admin too: the same time taken.
+    final matches = adminPasswordMatches(password, hash);
+    if (!matches || status != 'active') {
+      return (ok: false, error: 'wrong_password');
+    }
     await throttleOk(() => _throttle.reset(e));
     return (ok: true, error: null);
   }

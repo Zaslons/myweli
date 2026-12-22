@@ -437,6 +437,10 @@ void main() {
           // reader (docs/design/admin-salons-list-owner.md §5.1). It took
           // the validation service's place in this list.
           'lib/src/access/salon_owner_contacts.dart',
+          // A client's own, for an ADMIN only: the Clients' row, which used to
+          // be `toJson()` and is now built key by key
+          // (docs/design/admin-clients-page-erase.md §3.1). Never a booking's.
+          'lib/src/admin/admin_user_service.dart',
           // A client's: a proven one on their card, the contact of this test.
           'lib/src/clients/clients_service.dart',
           // A client's: where MyWeli's own message goes, and the manual bookings

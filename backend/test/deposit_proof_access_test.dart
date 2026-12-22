@@ -55,8 +55,8 @@ void main() {
 
   setUp(() async {
     appts = InMemoryAppointmentRepository();
-    disputes = InMemoryDisputesRepository();
     audit = InMemoryAuditLogRepository();
+    disputes = InMemoryDisputesRepository(audit: audit, appointments: appts);
     final providerAuth = InMemoryProviderAuthRepository(
       tokens: tokens,
       echoDevCode: true,

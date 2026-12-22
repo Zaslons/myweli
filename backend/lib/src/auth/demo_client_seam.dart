@@ -4,14 +4,24 @@
 /// (`demo_seam.dart`, T69). The room is not the same: a client account acts on
 /// real salons, and there is no closed one to put it in. What bounds it is that
 /// anyone can open a client account. This one has the same limits, under an
-/// identifier that outlives its deletion, with exactly two capabilities
-/// subtracted, each refused in its SERVICE with 403 `demo_account_locked`:
+/// identifier that outlives its deletion, with exactly four capabilities
+/// subtracted, each refused in its SERVICE with 403 `demo_account_locked`.
+/// Two are its holder's:
 ///
 /// - changing its e-mail address — `POST /me/email/otp/request` and
 ///   `POST /me/email/otp/verify` (`EmailChangeService.request`,
 ///   `EmailChangeService.verify`);
 /// - publishing a review — `POST /appointments/{id}/review`
-///   (`ReviewsService.submitForAppointment`).
+///   (`ReviewsService.submitForAppointment`);
+///
+/// and two are an admin's, over it
+/// (docs/design/admin-clients-page-erase.md §3.5, §3.7):
+///
+/// - being banned **while its sign-in is open** — `POST /admin/users/{id}/ban`
+///   (`AdminUserService.ban`). Closing the account for good is « unset the
+///   code and deploy, then ban it », so the refusal follows the variable;
+/// - being erased, whatever the variable says —
+///   `DELETE /admin/users/{id}/erase` (`AdminUserService.erase`).
 ///
 /// It CAN delete itself: `DemoClientService.signIn` makes it again, so nothing
 /// is lost, and a store's reviewer can test the deletion to the end.

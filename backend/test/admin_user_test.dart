@@ -1,267 +1,622 @@
+import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
-import 'package:dart_frog/dart_frog.dart';
-import 'package:mocktail/mocktail.dart';
-import 'package:myweli_backend/src/access/membership_repository.dart';
-import 'package:myweli_backend/src/access/membership_service.dart';
 import 'package:myweli_backend/src/admin/admin_user_service.dart';
-import 'package:myweli_backend/src/admin/audit_log_repository.dart';
-import 'package:myweli_backend/src/appointments/appointment_repository.dart';
-import 'package:myweli_backend/src/auth/auth_repository.dart';
-import 'package:myweli_backend/src/auth/provider_auth_repository.dart';
-import 'package:myweli_backend/src/auth/tokens.dart';
-import 'package:myweli_backend/src/clients/clients_repository.dart';
-import 'package:myweli_backend/src/clients/clients_service.dart';
-import 'package:myweli_backend/src/clients/provider_audit_log.dart';
-import 'package:myweli_backend/src/favorites_repository.dart';
-import 'package:myweli_backend/src/notifications/notification_prefs_repository.dart';
-import 'package:myweli_backend/src/notifications/notifications_repository.dart';
-import 'package:myweli_backend/src/privacy/user_erasure_service.dart';
+import 'package:myweli_backend/src/auth/demo_client_seam.dart';
 import 'package:myweli_backend/src/push/device_token_repository.dart';
-import 'package:myweli_backend/src/reviews_repository.dart';
-import 'package:myweli_backend/src/storage/storage_service.dart';
 import 'package:test/test.dart';
 
-import '../routes/admin/users/[id]/erase.dart' as erase_route;
+import 'admin/admin_clients_world.dart';
 
-class _MockRequestContext extends Mock implements RequestContext {}
+class _FailingDevices extends InMemoryDeviceTokenRepository {
+  @override
+  Future<int> deleteForUser(String userId) async => throw StateError('down');
+}
 
+/// The console's Clients: the list, the page, the lookup, the ban and its
+/// lifting (docs/design/admin-clients-page-erase.md §3.2–§3.6, §8.1). The
+/// erase is `admin/admin_user_erase_test.dart`.
 void main() {
-  registerFallbackValue(Uri.parse('http://localhost'));
-  final tokens = TokenService(secret: 'test-secret');
-  late InMemoryAuthRepository auth;
-  late InMemoryAppointmentRepository appts;
-  late InMemoryAuditLogRepository audit;
+  final now = DateTime.utc(2027, 3, 1, 10);
+  late ClientsWorld w;
   late AdminUserService svc;
-  late UserErasureService erasure;
-  late InMemoryDeviceTokenRepository devices;
-  final adminToken = TokenService(
-    secret: 'test-secret',
-  ).issueAccessToken(subject: 'admin_1', role: 'admin').token;
-
-  Future<String> createUser(String phone) async {
-    final req = await auth.requestOtp(phone);
-    final v = await auth.verifyOtp(phone, req.devCode!);
-    return v.user!.id;
-  }
 
   setUp(() {
-    auth = InMemoryAuthRepository(tokens: tokens, echoDevCode: true);
-    appts = InMemoryAppointmentRepository();
-    audit = InMemoryAuditLogRepository();
-    final providerAuth = InMemoryProviderAuthRepository(
-      tokens: tokens,
-      echoDevCode: true,
-    );
-    final clients = InMemoryClientsRepository();
-    devices = InMemoryDeviceTokenRepository();
-    erasure = UserErasureService(
-      auth,
-      devices,
-      InMemoryNotificationsRepository(),
-      InMemoryNotificationPrefsRepository(),
-      InMemoryFavoritesRepository(),
-      InMemoryReviewsRepository(),
-      appts,
-      ClientsService(
-        providerAuth,
-        MembershipService(InMemoryMembershipRepository(), providerAuth),
-        auth,
-        clients,
-        appts,
-        InMemoryProviderAuditLogRepository(),
-      ),
-      FakeStorageService(),
-    );
-    svc = AdminUserService(auth, appts, audit, erasure, devices);
+    w = ClientsWorld();
+    svc = w.service(clock: () => now);
   });
 
-  group('DELETE /admin/users/{id}/erase — the route', () {
-    RequestContext ctx(String method, String id, {Object? body}) {
-      final c = _MockRequestContext();
-      final uri = Uri.parse('http://localhost/admin/users/$id/erase');
-      when(() => c.request).thenReturn(
-        method == 'DELETE'
-            ? Request(
-                'DELETE',
-                uri,
-                headers: {
-                  'Authorization': 'Bearer $adminToken',
-                  if (body != null) 'content-type': 'application/json',
-                },
-                body: body == null ? null : jsonEncode(body),
-              )
-            : Request.get(
-                uri,
-                headers: {'Authorization': 'Bearer $adminToken'},
-              ),
-      );
-      when(() => c.read<TokenService>()).thenReturn(tokens);
-      when(() => c.read<AdminUserService>()).thenReturn(svc);
-      return c;
-    }
+  Future<Map<String, dynamic>> page(String id) async {
+    final r = await svc.detail(id);
+    expect(r.ok, isTrue);
+    return r.data! as Map<String, dynamic>;
+  }
 
-    test('DELETE → 204; a wrong verb → 405', () async {
-      final id = await createUser('+2250700000031');
+  List<Object?> ids(Object? items) => [
+    for (final i in items! as List) (i as Map)['id'],
+  ];
+
+  Map<String, dynamic> section(Map<String, dynamic> page, String name) =>
+      (page['bookings'] as Map)[name] as Map<String, dynamic>;
+
+  group('a client\'s row', () {
+    const keys = {
+      'id',
+      'name',
+      'email',
+      'emailVerified',
+      'phoneNumber',
+      'phoneVerified',
+      'authProvider',
+      'signInMethods',
+      'reviewAccount',
+      'status',
+      'createdAt',
+    };
+
+    test('exactly its eleven keys, on the list and on the page', () async {
+      final id = await w.google();
+      final list = (await svc.list()).data! as Map;
       expect(
-        (await erase_route.onRequest(ctx('DELETE', id), id)).statusCode,
-        HttpStatus.noContent,
+        list.keys,
+        unorderedEquals(['items', 'page', 'pageSize', 'total']),
       );
-      // The read-only support view lives one path up; a GET here is a mistake,
-      // not an alias for it.
-      final other = await createUser('+2250700000032');
-      expect(
-        (await erase_route.onRequest(ctx('GET', other), other)).statusCode,
-        HttpStatus.methodNotAllowed,
-      );
-      expect(await auth.userById(other), isNotNull);
-    });
-
-    test('unknown id → 404', () async {
-      final r = await erase_route.onRequest(ctx('DELETE', 'nope'), 'nope');
-      expect(r.statusCode, HttpStatus.notFound);
-    });
-
-    test('future booking → 409, not 404 — the admin can resolve it', () async {
-      final id = await createUser('+2250700000033');
-      await appts.create({
-        'userId': id,
-        'providerId': 'p1',
-        'status': 'confirmed',
-        'appointmentDate': DateTime.now()
-            .toUtc()
-            .add(const Duration(days: 3))
-            .toIso8601String(),
+      final row = (list['items'] as List).single as Map;
+      expect(row.keys.toSet(), keys);
+      expect((await page(id)).keys.toSet(), {
+        ...keys,
+        'bookings',
+        'openDisputes',
+        'lastSuspension',
+        'recentAppointments',
       });
-      final r = await erase_route.onRequest(ctx('DELETE', id), id);
-      expect(r.statusCode, HttpStatus.conflict);
-      expect(jsonDecode(await r.body())['error'], 'future_bookings');
+      expect(row['createdAt'], endsWith('Z'));
+      expect(row['reviewAccount'], isFalse);
+      expect(row['name'], 'Awa Test');
     });
 
-    test('an absent body is fine — reason is optional', () async {
-      final id = await createUser('+2250700000034');
-      final r = await erase_route.onRequest(ctx('DELETE', id), id);
-      expect(r.statusCode, HttpStatus.noContent);
-    });
-  });
+    test('the ways in, each alone, all in their order, and none', () async {
+      Future<Object?> of(String id) async => (await page(id))['signInMethods'];
 
-  group('erase — the admin path to the DELETE /me cascade', () {
-    /// **Why this endpoint exists.** An erasure request arrives by e-mail, from
-    /// someone who may no longer be able to sign in. Before this, honouring the
-    /// privacy policy for that person meant raw SQL against production — which
-    /// is exactly how the cascade got missed the first time (`users` deleted,
-    /// `device_tokens` left behind, so a deleted user's phone kept ringing).
-    test('erases the identity and audits it as user.erase', () async {
-      const phone = '+2250700000021';
-      final id = await createUser(phone);
+      expect(await of(await w.google(email: null)), ['google']);
+      final apple = (await w.auth.loginWithSocial(
+        provider: 'apple',
+        sub: 'sub-SECRET-apple',
+      )).user!.id;
+      expect(await of(apple), ['apple']);
+      expect(await of(await w.byEmail('seul@example.test')), ['email']);
 
-      final r = await svc.erase('admin_1', id, 'GDPR request by e-mail');
-      expect(r.ok, isTrue);
-      expect(await auth.userById(id), isNull, reason: 'identity is gone');
+      const phone = '+12025550101';
+      final code = (await w.auth.requestOtp(phone)).devCode!;
+      final byPhone = (await w.auth.verifyOtp(phone, code)).user!;
+      expect(await of(byPhone.id), ['phone']);
 
-      final entry = (await audit.list()).items.first;
-      expect(entry['action'], 'user.erase');
-      expect(entry['targetId'], id);
-      expect(entry['reason'], 'GDPR request by e-mail');
+      final all = await w.google(email: 'tout@example.test');
+      await w.auth.loginWithSocial(
+        provider: 'apple',
+        sub: 'sub-SECRET-tout',
+        email: 'tout@example.test',
+        emailVerified: true,
+      );
+      (await w.auth.userById(all))!
+        ..phoneNumber = '+12025550102'
+        ..phoneVerified = true;
+      expect(await of(all), ['google', 'apple', 'email', 'phone']);
+
+      // On file, not proven: not ways in.
+      byPhone
+        ..phoneVerified = false
+        ..email = 'nul@example.test';
+      expect(await of(byPhone.id), isEmpty);
     });
 
     test(
-      'the audit row carries no PII — it is a tombstone, not a copy',
+      'the review account is known by its id, never by its address',
       () async {
-        // The identity is gone, so this row is the only remaining record that the
-        // account existed. If it held the phone or e-mail, "erasure" would have
-        // moved the data rather than removed it.
-        const phone = '+2250700000022';
-        final id = await createUser(phone);
-        await svc.erase('admin_1', id, null);
-
-        final serialised = (await audit.list()).items.first.toString();
-        expect(serialised, contains(id));
-        expect(serialised, isNot(contains(phone)));
+        final review = await w.review();
+        expect((await page(review))['reviewAccount'], isTrue);
+        final other = await w.byEmail('client@example.test');
+        (await w.auth.userById(other))!.email = kDemoClientEmail;
+        expect((await page(other))['reviewAccount'], isFalse);
       },
     );
 
-    test('unknown id → not_found, and nothing is audited', () async {
-      final r = await svc.erase('admin_1', 'user_does_not_exist', null);
-      expect(r.ok, isFalse);
-      expect(r.error, 'not_found');
-      expect(
-        (await audit.list()).items,
-        isEmpty,
-        reason:
-            'a log line claiming an erasure that did not happen is worse '
-            'than no log line',
+    test('the filters and the page asked reach the store', () async {
+      final a = await w.byEmail('a@example.test');
+      await w.byEmail('b@example.test');
+      await svc.ban('admin_1', a, null);
+      final r = (await svc.list(status: 'banned', pageSize: 5)).data! as Map;
+      expect(ids(r['items']), [a]);
+      expect(r['total'], 1);
+      expect(r['pageSize'], 5);
+      final q = (await svc.list(q: 'b@example')).data! as Map;
+      expect(q['total'], 1);
+    });
+  });
+
+  group('the page\'s bookings', () {
+    test('sections, order, ties, and the two totals', () async {
+      final id = await w.google();
+      const s = Duration(seconds: 1);
+      final tomorrow = now.add(const Duration(days: 1));
+      await w.book(id, now.subtract(s), id: 'before');
+      await w.book(id, now, id: 'exactly');
+      await w.book(id, now.add(s), id: 'after');
+      await w.book(id, tomorrow, id: 'tie_b', salon: 'salon_2');
+      await w.book(id, tomorrow, id: 'tie_a', status: 'pending');
+      for (final status in ['cancelled', 'completed', 'noShow']) {
+        await w.book(id, tomorrow, id: status, status: status);
+      }
+      await w.book('somebody_else', tomorrow, id: 'theirs');
+
+      final p = await page(id);
+      expect(ids(section(p, 'upcoming')['items']), ['after', 'tie_a', 'tie_b']);
+      expect(ids(section(p, 'past')['items']), [
+        'noShow',
+        'completed',
+        'cancelled',
+        'exactly',
+        'before',
+      ]);
+      expect(section(p, 'upcoming')['total'], 3);
+      expect(section(p, 'past')['total'], 5);
+      final tie = (section(p, 'upcoming')['items'] as List).last as Map;
+      expect((tie['salon'] as Map)['name'], 'Salon 2');
+    });
+
+    test('one instant for the whole page: a booking whose hour passes while it '
+        'is read is in one section, and the totals agree', () async {
+      final id = await w.google();
+      await w.book(id, now.add(const Duration(milliseconds: 500)), id: 'soon');
+      var asked = 0;
+      final ticking = w.service(
+        clock: () => now.add(Duration(seconds: asked++)),
       );
+      final p = (await ticking.detail(id)).data! as Map<String, dynamic>;
+      expect(ids(section(p, 'upcoming')['items']), ['soon']);
+      expect(section(p, 'upcoming')['total'], 1);
+      expect(section(p, 'past'), {'items': isEmpty, 'total': 0});
     });
 
-    test('idempotent — a second erase is not_found, not a crash', () async {
-      final id = await createUser('+2250700000023');
-      expect((await svc.erase('admin_1', id, null)).ok, isTrue);
-      final again = await svc.erase('admin_1', id, null);
-      expect(again.ok, isFalse);
-      expect(again.error, 'not_found');
+    test('25 of each: 20 shown, 25 counted, and the three counts over all of '
+        'them', () async {
+      final id = await w.google();
+      for (var i = 1; i <= 25; i++) {
+        await w.book(id, now.add(Duration(days: i)));
+        await w.book(
+          id,
+          now.subtract(Duration(days: i)),
+          status: switch (i % 5) {
+            0 => 'noShow',
+            1 || 2 => 'cancelled',
+            _ => 'completed',
+          },
+        );
+      }
+      final p = await page(id);
+      for (final name in ['upcoming', 'past']) {
+        expect(section(p, name)['items'], hasLength(20));
+        expect(section(p, name)['total'], 25);
+      }
+      expect((p['bookings'] as Map)['counts'], {
+        'completed': 10,
+        'cancelled': 10,
+        'noShow': 5,
+      });
+      expect(p['recentAppointments'], hasLength(20));
     });
 
-    test('refuses while the user holds a future booking', () async {
-      // A salon holding a slot for a named person must not be stranded with one
-      // it can neither contact nor fill — the same rule DELETE /me enforces.
-      // An admin bypass here would make the endpoint the easy way around it.
-      final id = await createUser('+2250700000024');
-      await appts.create({
-        'userId': id,
-        'providerId': 'p1',
-        'status': 'confirmed',
-        'appointmentDate': DateTime.now()
-            .toUtc()
-            .add(const Duration(days: 7))
-            .toIso8601String(),
+    test('recentAppointments: five keys, latest first, the account\'s own '
+        'name', () async {
+      final id = await w.google();
+      await w.book(id, now, id: 'old', clientName: 'Autre');
+      await w.book(id, now.add(const Duration(days: 9)), id: 'new');
+      final recent = (await page(id))['recentAppointments'] as List;
+      expect(ids(recent), ['new', 'old']);
+      for (final r in recent.cast<Map<String, dynamic>>()) {
+        expect(r.keys.toSet(), {
+          'id',
+          'appointmentDate',
+          'status',
+          'totalPrice',
+          'clientName',
+        });
+        expect(r['clientName'], 'Awa Test');
+      }
+      final nameless = await w.byEmail('sans-nom@example.test');
+      await w.book(nameless, now, clientName: 'Autre');
+      final other = (await page(nameless))['recentAppointments'] as List;
+      expect((other.single as Map)['clientName'], isNull);
+    });
+
+    test('a salon that is gone is null', () async {
+      final id = await w.google();
+      await w.book(id, now, salon: 'salon_gone');
+      final b = (section(await page(id), 'past')['items'] as List).single;
+      expect((b as Map).containsKey('salon'), isTrue);
+      expect(b['salon'], isNull);
+    });
+
+    test('open disputes over every booking, the 20 shown or not, oldest '
+        'first; the mark on the bookings shown', () async {
+      final id = await w.google();
+      for (var i = 0; i < 20; i++) {
+        await w.book(id, now.subtract(Duration(days: i)), id: 'shown_$i');
+      }
+      final hidden = await w.book(
+        id,
+        now.subtract(const Duration(days: 90)),
+        id: 'hidden',
+        salon: 'salon_2',
+      );
+      w.disputes
+        ..plantForTest(
+          id: 'late',
+          appointmentId: 'shown_3',
+          createdAt: DateTime.utc(2027, 2, 2),
+        )
+        ..plantForTest(
+          id: 'early',
+          appointmentId: hidden,
+          createdAt: DateTime.utc(2027, 2),
+        )
+        ..plantForTest(
+          id: 'done',
+          appointmentId: 'shown_4',
+          status: 'resolved',
+        );
+      final p = await page(id);
+      expect(p['openDisputes'], [
+        {
+          'id': 'early',
+          'appointmentId': 'hidden',
+          'appointmentDate': '2026-12-01T10:00:00.000Z',
+          'salon': {
+            'id': 'salon_2',
+            'name': 'Salon 2',
+            'status': 'active',
+            'timezone': 'Africa/Abidjan',
+          },
+        },
+        containsPair('id', 'late'),
+      ]);
+      final shown = {
+        for (final b in section(p, 'past')['items'] as List)
+          (b as Map)['id']: b['dispute'],
+      };
+      expect(shown.keys, isNot(contains('hidden')));
+      expect(shown['shown_3'], {'id': 'late', 'status': 'open'});
+      expect(shown['shown_4'], {'id': 'done', 'status': 'resolved'});
+      expect(shown['shown_5'], isNull);
+    });
+
+    test('nothing private: no note, phone, capture, place, photo or social '
+        'identifier, on any answer', () async {
+      final id = await w.google();
+      final booked = await w.book(id, now.add(const Duration(days: 1)));
+      w.disputes.plantForTest(id: 'd', appointmentId: booked);
+      final text = jsonEncode([
+        (await svc.list()).data,
+        (await svc.detail(id)).data,
+        (await svc.lookup('client@example.test')).data,
+        (await svc.ban('admin_1', id, 'x')).data,
+        (await svc.unban('admin_1', id)).data,
+      ]);
+      for (final s in ClientsWorld.secrets) {
+        expect(text, isNot(contains(s)));
+      }
+      expect(text, isNot(contains('avatarUrl')));
+      expect(text, contains(booked), reason: 'control: the booking is there');
+    });
+
+    test('an unknown client: not_found', () async {
+      final r = await svc.detail('nope');
+      expect((r.ok, r.error, r.data), (false, 'not_found', null));
+    });
+
+    test(
+      'the same reads with 1 booking and with 20, and nine at most',
+      () async {
+        final calls = <String>[];
+        final gauge = ReadGauge();
+        final counted = w.service(clock: () => now, calls: calls, gauge: gauge);
+        final one = await w.google(email: 'un@example.test');
+        final many = await w.google(email: 'vingt@example.test');
+        Future<void> fill(String id, int n) async {
+          for (var i = 0; i < n; i++) {
+            for (final at in [
+              now.add(Duration(days: i + 1)),
+              now.subtract(Duration(days: i + 1)),
+            ]) {
+              final b = await w.book(id, at, salon: 'salon_${i % 2 + 1}');
+              w.disputes.plantForTest(id: 'd_$b', appointmentId: b);
+            }
+          }
+        }
+
+        await fill(one, 1);
+        await fill(many, 20);
+        Future<List<String>> readsOf(String id) async {
+          calls.clear();
+          expect((await counted.detail(id)).ok, isTrue);
+          return [...calls]..sort();
+        }
+
+        final few = await readsOf(one);
+        expect(await readsOf(many), few);
+        expect(few, hasLength(9));
+        expect(gauge.most, 2, reason: 'an instance has four connections');
+        calls.clear();
+        await counted.list(pageSize: 100);
+        expect(calls, ['listUsers']);
+      },
+    );
+  });
+
+  group('the suspension on the page', () {
+    test('none; a ban with its reason; lifted; banned again', () async {
+      final id = await w.google();
+      expect((await page(id))['lastSuspension'], isNull);
+
+      await svc.ban('admin_1', id, 'abus');
+      final held = (await page(id))['lastSuspension'] as Map;
+      expect(held.keys, unorderedEquals(['at', 'reason', 'liftedAt']));
+      expect(held['at'], endsWith('Z'));
+      expect(held['reason'], 'abus');
+      expect(held['liftedAt'], isNull);
+
+      await svc.unban('admin_1', id);
+      expect(
+        ((await page(id))['lastSuspension'] as Map)['liftedAt'],
+        endsWith('Z'),
+      );
+
+      await svc.ban('admin_1', id, null);
+      final again = (await page(id))['lastSuspension'] as Map;
+      expect(again['reason'], isNull);
+      expect(again['liftedAt'], isNull);
+    });
+  });
+
+  group('« Trouver par e-mail »', () {
+    test('the account at exactly this address: six keys', () async {
+      final id = await w.google();
+      final r = await svc.lookup('  Client@Example.TEST ');
+      expect(r.ok, isTrue);
+      final found = r.data! as Map;
+      expect(found.keys.toSet(), {
+        'id',
+        'email',
+        'emailVerified',
+        'status',
+        'createdAt',
+        'reviewAccount',
+      });
+      expect(found['id'], id);
+      expect(found['email'], 'client@example.test');
+      expect(found['emailVerified'], isTrue);
+      expect(found['reviewAccount'], isFalse);
+      expect(await w.lines(), isEmpty);
+    });
+
+    test('an address never proven is found, and says so', () async {
+      await w.google(proven: false);
+      final r = (await svc.lookup('client@example.test')).data! as Map;
+      expect(r['emailVerified'], isFalse);
+    });
+
+    test('part of an address is nobody\'s', () async {
+      await w.google();
+      expect((await svc.lookup('client@example')).error, 'not_found');
+    });
+
+    test('the address is not printed: found, nobody\'s, or refused', () async {
+      await w.google();
+      final printed = <String>[];
+      final answers = await runZoned(
+        () async => [
+          for (final a in ['client@example.test', 'autre@example.test', 'a@b@'])
+            (await svc.lookup(a)).error,
+        ],
+        zoneSpecification: ZoneSpecification(
+          print: (_, _, _, line) => printed.add(line),
+        ),
+      );
+      expect(answers, [null, 'not_found', 'invalid_input']);
+      expect(printed, isEmpty);
+    });
+
+    test('not an address: invalid_input, and nothing is read', () async {
+      final calls = <String>[];
+      final counted = w.service(calls: calls);
+      final long = '${'a' * 242}@example.test'; // 255
+      for (final bad in [
+        '',
+        ' a@ ',
+        'client',
+        'a@b@c',
+        long,
+        'a@b${String.fromCharCode(0)}c',
+      ]) {
+        expect((await counted.lookup(bad)).error, 'invalid_input', reason: bad);
+      }
+      expect(calls, isEmpty);
+      expect((await counted.lookup(long.substring(1))).error, 'not_found');
+      expect((await counted.lookup('a@b')).error, 'not_found');
+    });
+  });
+
+  group('ban and unban', () {
+    test('ban blocks login; unban restores it; both answer the row and its '
+        'suspension', () async {
+      const email = 'client@example.test';
+      final id = await w.byEmail(email);
+      final r = (await svc.ban('admin_1', id, '  abus ')).data! as Map;
+      expect(r['status'], 'banned');
+      expect(r['signInMethods'], ['email']);
+      expect((r['lastSuspension'] as Map)['reason'], 'abus');
+      expect((r['lastSuspension'] as Map)['liftedAt'], isNull);
+
+      Future<String?> signIn() async => (await w.auth.verifyEmailOtp(
+        email,
+        (await w.auth.requestEmailOtp(email)).devCode!,
+      )).error;
+      expect(await signIn(), 'account_suspended');
+
+      final back = (await svc.unban('admin_1', id)).data! as Map;
+      expect(back['status'], 'active');
+      expect((back['lastSuspension'] as Map)['liftedAt'], isNotNull);
+      expect(await signIn(), isNull);
+
+      final [lift, ban] = await w.lines();
+      for (final l in [lift, ban]) {
+        expect(l['actorAdminId'], 'admin_1');
+        expect(l['targetType'], 'user');
+        expect(l['targetId'], id);
+      }
+      expect(ban['action'], 'user.ban');
+      expect(ban['reason'], 'abus');
+      expect(ban['metadata'], {'sessionsEnded': 1, 'devicesRemoved': 0});
+      expect(lift['action'], 'user.unban');
+      expect(lift['reason'], isNull);
+      expect(lift['metadata'], {'sessionsEnded': 0});
+    });
+
+    test('a blank reason is none; 500 code points pass, 501 do not, and an '
+        'emoji is one', () async {
+      final id = await w.google();
+      await svc.ban('admin_1', id, '   ');
+      expect((await w.lines()).first['reason'], isNull);
+      await svc.unban('admin_1', id);
+
+      final longest = String.fromCharCode(0x1F600) * 500;
+      final r = await svc.ban('admin_1', id, '${longest}x');
+      expect((r.ok, r.error), (false, 'note_too_long'));
+      expect((await w.auth.userById(id))!.status, 'active');
+      expect((await svc.ban('admin_1', id, ' $longest ')).ok, isTrue);
+      expect((await w.lines()).first['reason'], longest);
+    });
+
+    test('a reason too long, on nobody: note_too_long, and no store is '
+        'asked', () async {
+      final calls = <String>[];
+      final r = await w.service(calls: calls).ban('admin_1', 'nope', 'x' * 501);
+      expect(r.error, 'note_too_long');
+      expect(calls, isEmpty);
+    });
+
+    test('a reason holding U+0000, which Postgres refuses: invalid_input, the '
+        'devices still there', () async {
+      final id = await w.google();
+      await w.devices.upsert(
+        token: 'phone',
+        userId: id,
+        role: 'user',
+        platform: 'ios',
+      );
+      final r = await svc.ban('admin_1', id, 'a${String.fromCharCode(0)}b');
+      expect((r.ok, r.error), (false, 'invalid_input'));
+      expect(await w.devices.tokensForUser(id), ['phone']);
+      expect((await w.auth.userById(id))!.status, 'active');
+      expect((await svc.ban('admin_1', id, 'deux\nlignes')).ok, isTrue);
+    });
+
+    test('banned again: one line, the first reason, and what came back since '
+        'swept', () async {
+      final id = await w.google();
+      await svc.ban('admin_1', id, 'premier');
+      await w.devices.upsert(
+        token: 'late',
+        userId: id,
+        role: 'user',
+        platform: 'ios',
+      );
+      final r = await svc.ban('admin_1', id, 'second');
+      expect(r.ok, isTrue);
+      expect(((r.data! as Map)['lastSuspension'] as Map)['reason'], 'premier');
+      expect(await w.lines(), hasLength(1));
+      expect(await w.devices.tokensForUser(id), isEmpty);
+    });
+
+    test('already active: ok, no line', () async {
+      final id = await w.google();
+      final r = await svc.unban('admin_1', id);
+      expect((r.data! as Map)['status'], 'active');
+      expect(await w.lines(), isEmpty);
+    });
+
+    test('an unknown client: not_found for both, no device touched, no '
+        'line', () async {
+      await w.devices.upsert(
+        token: 'left',
+        userId: 'nope',
+        role: 'user',
+        platform: 'ios',
+      );
+      expect((await svc.ban('admin_1', 'nope', null)).error, 'not_found');
+      expect((await svc.unban('admin_1', 'nope')).error, 'not_found');
+      expect(await w.devices.tokensForUser('nope'), ['left']);
+      expect(await w.lines(), isEmpty);
+    });
+
+    test('the devices cannot be removed: banned all the same, null in the '
+        'line, one log line with the error\'s type', () async {
+      final id = await w.google();
+      final failing = w.service(devices: _FailingDevices());
+      final printed = <String>[];
+      final r = await runZoned(
+        () => failing.ban('admin_1', id, 'abus'),
+        zoneSpecification: ZoneSpecification(
+          print: (_, _, _, line) => printed.add(line),
+        ),
+      );
+      expect((r.data! as Map)['status'], 'banned');
+      expect((await w.lines()).single['metadata'], {
+        'sessionsEnded': 1,
+        'devicesRemoved': null,
+      });
+      expect(printed, ['ban_devices_delete_failed type=StateError']);
+    });
+
+    test('the line cannot be written: the ban did not happen', () async {
+      final id = await w.google();
+      w.audit.refuses = true;
+      await expectLater(svc.ban('admin_1', id, 'x'), throwsStateError);
+      expect((await w.auth.userById(id))!.status, 'active');
+    });
+
+    group('the stores\' review account', () {
+      test('while its sign-in is open: refused, nothing changed', () async {
+        final id = await w.review();
+        await w.devices.upsert(
+          token: 'reviewer',
+          userId: id,
+          role: 'user',
+          platform: 'ios',
+        );
+        final open = w.service(reviewSignInOpen: true);
+        final r = await open.ban('admin_1', id, 'x');
+        expect((r.ok, r.error), (false, 'demo_account_locked'));
+        expect((await w.auth.userById(id))!.status, 'active');
+        expect(await w.devices.tokensForUser(id), ['reviewer']);
+        expect(await w.lines(), isEmpty);
+
+        final other = await w.google();
+        expect((await open.ban('admin_1', other, null)).ok, isTrue);
       });
 
-      final r = await svc.erase('admin_1', id, null);
-      expect(r.ok, isFalse);
-      expect(r.error, 'future_bookings');
-      expect(
-        await auth.userById(id),
-        isNotNull,
-        reason: 'refusal is not a half-erasure',
-      );
-      expect((await audit.list()).items, isEmpty);
+      test('once it is closed: allowed, which is how the account ends; put '
+          'back in both cases', () async {
+        final id = await w.review();
+        for (final open in [false, true]) {
+          expect((await svc.ban('admin_1', id, null)).ok, isTrue);
+          expect((await w.auth.userById(id))!.status, 'banned');
+          final r = await w
+              .service(reviewSignInOpen: open)
+              .unban('admin_1', id);
+          expect((r.data! as Map)['status'], 'active');
+        }
+      });
     });
-  });
-
-  test('ban blocks login; unban restores it; both audited', () async {
-    const phone = '+2250700000001';
-    final id = await createUser(phone);
-
-    final r = await svc.ban('admin_1', id, 'abuse');
-    expect((r.data! as Map)['status'], 'banned');
-    expect((await audit.list()).items.first['action'], 'user.ban');
-
-    // A banned user can't complete login.
-    final req = await auth.requestOtp(phone);
-    final v = await auth.verifyOtp(phone, req.devCode!);
-    expect(v.error, 'account_suspended');
-
-    // Unban → login works again.
-    await svc.unban('admin_1', id);
-    final req2 = await auth.requestOtp(phone);
-    final v2 = await auth.verifyOtp(phone, req2.devCode!);
-    expect(v2.ok, isTrue);
-  });
-
-  test('list filters by status; detail includes bookings; not_found', () async {
-    final id = await createUser('+2250700000002');
-    await svc.ban('admin_1', id, 'x');
-
-    final banned = (await svc.list(status: 'banned')).data! as Map;
-    expect((banned['items'] as List).length, 1);
-    expect((banned['items'] as List).first['status'], 'banned');
-
-    final detail = (await svc.detail(id)).data! as Map;
-    expect(detail['id'], id);
-    expect(detail.containsKey('recentAppointments'), isTrue);
-
-    expect((await svc.detail('nope')).error, 'not_found');
   });
 }

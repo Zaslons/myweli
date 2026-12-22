@@ -519,6 +519,9 @@ final AuthRepository authRepository = _pool == null
     ? InMemoryAuthRepository(
         tokens: tokenService,
         echoDevCode: _echoesOtpDevCode,
+        // The audit log the console reads: a ban, a reactivation or an erase
+        // and its line are one write.
+        audit: auditLogRepository as InMemoryAuditLogRepository,
       )
     : PostgresAuthRepository(
         _pool!,
@@ -1117,6 +1120,10 @@ final AdminProviderService adminProviderService = AdminProviderService(
   members: membershipRepository,
   // The list's « Propriétaire » column (admin-salons-list-owner.md §5.1).
   owners: SalonOwnerContacts(membershipRepository, providerAuthRepository),
+  // Whose the salon's bookings are, and which are disputed
+  // (admin-clients-page-erase.md §3.8).
+  users: authRepository,
+  disputes: disputesRepository,
   rebuild: siteRebuildNotifier,
 );
 
@@ -1140,6 +1147,13 @@ final AdminUserService adminUserService = AdminUserService(
   userErasureService,
   // F3 §3.3: a ban removes the person's devices.
   deviceTokenRepository,
+  // The client's page, and the erase's checks
+  // (admin-clients-page-erase.md §5.1).
+  providers: providersRepository,
+  disputes: disputesRepository,
+  adminAuth: adminAuthRepository,
+  // While the stores' reviewers can sign in, their account cannot be banned.
+  reviewSignInOpen: demoClientSeam.isActive,
 );
 
 /// B0.25's server half — a support erase of a Pro account, and its lookup
@@ -1159,7 +1173,12 @@ final AdminProviderAccountService adminProviderAccountService =
     );
 
 final DisputesRepository disputesRepository = _pool == null
-    ? InMemoryDisputesRepository()
+    ? InMemoryDisputesRepository(
+        // The audit log the console reads: a dispute and its line are one
+        // write.
+        audit: auditLogRepository as InMemoryAuditLogRepository,
+        appointments: appointmentRepository,
+      )
     : PostgresDisputesRepository(_pool!);
 
 final DisputeService disputeService = DisputeService(

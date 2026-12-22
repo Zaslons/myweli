@@ -942,6 +942,236 @@ void appointmentRepositoryContract({
       expect(await r.hasCompleted(pid), isTrue);
     });
   });
+
+  _adminBookingsContract(repo);
+}
+
+/// The admin console's two reads
+/// (docs/design/admin-clients-page-erase.md §3.1, §8.1, §8.2).
+void _adminBookingsContract(AppointmentRepository Function() repo) {
+  final now = DateTime.utc(2031, 5, 12, 10, 30);
+  const second = Duration(seconds: 1);
+  const day = Duration(days: 1);
+  const client = AdminBookingScope.client('u_admin');
+  const salon = AdminBookingScope.salon('p_admin');
+
+  /// Stores one booking, and fails when the store refuses it: two active
+  /// bookings of one salon at one hour are refused, by salon, not by client.
+  Future<void> seed(
+    AppointmentRepository r,
+    String id,
+    DateTime at, {
+    String status = 'confirmed',
+    String userId = 'u_admin',
+    String providerId = 'p_admin',
+    String? clientName,
+  }) async {
+    final stored = await r.create(
+      _booking(id: id, currency: 'XOF', at: at)
+        ..['status'] = status
+        ..['userId'] = userId
+        ..['providerId'] = providerId
+        ..['clientName'] = clientName,
+    );
+    expect(stored, isNotNull, reason: 'the seed "$id" was refused');
+  }
+
+  Future<List<String>> ids(
+    AppointmentRepository r,
+    AdminBookingSlice slice, {
+    AdminBookingScope scope = client,
+  }) async => [
+    for (final b in await r.adminBookings(scope, slice: slice, now: now)) b.id,
+  ];
+
+  group('the admin console\'s bookings', () {
+    test('a booking is upcoming only after now: not a second before, not at '
+        'now itself', () async {
+      final r = repo();
+      // Three salons: at one salon the three would overlap.
+      await seed(r, 'before', now.subtract(second), providerId: 'p1');
+      await seed(r, 'at', now, providerId: 'p2');
+      await seed(r, 'after', now.add(second), providerId: 'p3');
+      expect(await ids(r, AdminBookingSlice.upcoming), ['after']);
+      expect(await ids(r, AdminBookingSlice.past), ['at', 'before']);
+      final t = await r.adminBookingTotals(client, now: now);
+      expect((t.upcoming, t.past), (1, 2));
+    });
+
+    test('only a pending or confirmed booking is upcoming; every other one is '
+        'past, whatever its date', () async {
+      final r = repo();
+      var hour = 0;
+      for (final status in [
+        'pending',
+        'confirmed',
+        'cancelled',
+        'completed',
+        'noShow',
+      ]) {
+        await seed(
+          r,
+          'next-$status',
+          now.add(day + Duration(hours: hour++)),
+          status: status,
+        );
+      }
+      await seed(r, 'last-pending', now.subtract(day * 30), status: 'pending');
+      expect(await ids(r, AdminBookingSlice.upcoming), [
+        'next-pending',
+        'next-confirmed',
+      ]);
+      expect(await ids(r, AdminBookingSlice.past), [
+        'next-noShow',
+        'next-completed',
+        'next-cancelled',
+        'last-pending',
+      ]);
+      final t = await r.adminBookingTotals(client, now: now);
+      expect((t.upcoming, t.past), (2, 4));
+    });
+
+    test('upcoming is soonest first; past and all are latest first', () async {
+      final r = repo();
+      for (final d in [2, -3, 1, -1, 3, -2]) {
+        await seed(r, 'd$d', now.add(day * d));
+      }
+      expect(await ids(r, AdminBookingSlice.upcoming), ['d1', 'd2', 'd3']);
+      expect(await ids(r, AdminBookingSlice.past), ['d-1', 'd-2', 'd-3']);
+      expect(await ids(r, AdminBookingSlice.all), [
+        'd3',
+        'd2',
+        'd1',
+        'd-1',
+        'd-2',
+        'd-3',
+      ]);
+    });
+
+    test('bookings at one instant are ordered by the bytes of their id, the '
+        'same way as the date', () async {
+      final r = repo();
+      // By bytes: capitals, then « _ », then small letters. A language's
+      // order gives another answer.
+      const byBytes = ['aB', 'a_b', 'ab'];
+      for (final (i, id) in ['a_b', 'ab', 'aB'].indexed) {
+        await seed(r, id, now.add(day), providerId: 'p$i');
+        await seed(r, 'old-$id', now.subtract(day), providerId: 'p$i');
+      }
+      expect(await ids(r, AdminBookingSlice.upcoming), byBytes);
+      expect(await ids(r, AdminBookingSlice.past), [
+        for (final id in byBytes.reversed) 'old-$id',
+      ]);
+      expect(await ids(r, AdminBookingSlice.all), [
+        ...byBytes.reversed,
+        for (final id in byBytes.reversed) 'old-$id',
+      ]);
+    });
+
+    test('a list holds the first 20, or the first of the limit asked for; the '
+        'totals and the counts cover every booking', () async {
+      final r = repo();
+      String name(String of, int i) => '$of${'$i'.padLeft(2, '0')}';
+      for (var i = 1; i <= 25; i++) {
+        await seed(r, name('u', i), now.add(day * i));
+        await seed(
+          r,
+          name('p', i),
+          now.subtract(day * i),
+          status: i <= 12
+              ? 'completed'
+              : i <= 20
+              ? 'cancelled'
+              : i <= 23
+              ? 'noShow'
+              : 'confirmed',
+        );
+      }
+      expect(kAdminBookingsShown, 20);
+      expect(await ids(r, AdminBookingSlice.upcoming), [
+        for (var i = 1; i <= 20; i++) name('u', i),
+      ]);
+      expect(await ids(r, AdminBookingSlice.past), [
+        for (var i = 1; i <= 20; i++) name('p', i),
+      ]);
+      expect(await ids(r, AdminBookingSlice.all), [
+        for (var i = 25; i > 5; i--) name('u', i),
+      ]);
+      for (final slice in AdminBookingSlice.values) {
+        expect(
+          await r.adminBookings(client, slice: slice, now: now, limit: 3),
+          hasLength(3),
+        );
+      }
+      expect(await r.adminBookingTotals(client, now: now), (
+        upcoming: 25,
+        past: 25,
+        completed: 12,
+        cancelled: 8,
+        noShow: 3,
+      ));
+    });
+
+    test('a client\'s bookings are theirs at every salon, a salon\'s are those '
+        'of every client', () async {
+      final r = repo();
+      final at = now.add(day);
+      await seed(r, 'both', at);
+      await seed(r, 'other-salon', at, providerId: 'p_other');
+      await seed(r, 'other-client', at.add(day), userId: 'u_other');
+      await seed(r, 'walk-in', at.add(day * 2), userId: 'manual');
+      await seed(r, 'neither', at, userId: 'u_other', providerId: 'p_third');
+      expect(await ids(r, AdminBookingSlice.all), ['other-salon', 'both']);
+      expect(await ids(r, AdminBookingSlice.all, scope: salon), [
+        'walk-in',
+        'other-client',
+        'both',
+      ]);
+      expect((await r.adminBookingTotals(client, now: now)).upcoming, 2);
+      expect((await r.adminBookingTotals(salon, now: now)).upcoming, 3);
+    });
+
+    test('a row carries its booking\'s own values, the date in UTC', () async {
+      final r = repo();
+      await seed(
+        r,
+        'full',
+        now.add(day),
+        userId: 'manual',
+        status: 'pending',
+        clientName: 'Tante Marie',
+      );
+      final row = (await r.adminBookings(
+        salon,
+        slice: AdminBookingSlice.upcoming,
+        now: now,
+      )).single;
+      expect(row, (
+        id: 'full',
+        userId: 'manual',
+        providerId: 'p_admin',
+        appointmentDate: now.add(day),
+        status: 'pending',
+        totalPrice: 15000.0,
+        clientName: 'Tante Marie',
+      ));
+      expect(row.appointmentDate.isUtc, isTrue);
+    });
+
+    test('no booking: empty lists and zeros', () async {
+      final r = repo();
+      for (final slice in AdminBookingSlice.values) {
+        expect(await ids(r, slice), isEmpty);
+      }
+      expect(await r.adminBookingTotals(client, now: now), (
+        upcoming: 0,
+        past: 0,
+        completed: 0,
+        cancelled: 0,
+        noShow: 0,
+      ));
+    });
+  });
 }
 
 /// A booking map shaped like the one the service builds, for the paths that
@@ -1070,4 +1300,18 @@ class _Recording implements AppointmentRepository {
   @override
   Future<bool> hasCompleted(String providerId) =>
       _inner.hasCompleted(providerId);
+
+  @override
+  Future<List<AdminBookingRow>> adminBookings(
+    AdminBookingScope scope, {
+    required AdminBookingSlice slice,
+    required DateTime now,
+    int limit = kAdminBookingsShown,
+  }) => _inner.adminBookings(scope, slice: slice, now: now, limit: limit);
+
+  @override
+  Future<AdminBookingTotals> adminBookingTotals(
+    AdminBookingScope scope, {
+    required DateTime now,
+  }) => _inner.adminBookingTotals(scope, now: now);
 }

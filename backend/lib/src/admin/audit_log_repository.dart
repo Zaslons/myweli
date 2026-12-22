@@ -8,6 +8,10 @@ typedef AuditEntry = ({
   Map<String, dynamic> metadata,
 });
 
+/// A client's latest suspension, from the log's own lines: when, the reason
+/// typed, and when it was lifted (null while it holds). Dates in UTC.
+typedef SuspensionRecord = ({DateTime at, String? reason, DateTime? liftedAt});
+
 /// Append-only log of every privileged admin action (who, what, target, reason).
 /// The audit trail is the backbone of the admin trust boundary
 /// (docs/BACKEND.md §7 T17). There is intentionally no update/delete.
@@ -21,6 +25,13 @@ abstract interface class AuditLogRepository {
     String? actor,
     String? action,
   });
+
+  /// The latest `user.ban` line of client [userId] and the first `user.unban`
+  /// after it; null when the log holds no ban of theirs — which an account
+  /// banned directly in the database has none of. A scan on Postgres, once per
+  /// opening of a client's page: docs/design/admin-clients-page-erase.md §4
+  /// says when an index is due.
+  Future<SuspensionRecord?> lastSuspension(String userId);
 }
 
 class InMemoryAuditLogRepository implements AuditLogRepository {
@@ -43,6 +54,25 @@ class InMemoryAuditLogRepository implements AuditLogRepository {
       'metadata': entry.metadata,
       'createdAt': DateTime.now().toUtc().toIso8601String(),
     });
+  }
+
+  /// By the order of the lines, never their timestamps: two can share one.
+  @override
+  Future<SuspensionRecord?> lastSuspension(String userId) async {
+    bool isLine(Map<String, dynamic> r, String action) =>
+        r['targetType'] == 'user' &&
+        r['targetId'] == userId &&
+        r['action'] == action;
+    DateTime at(Map<String, dynamic> r) =>
+        DateTime.parse(r['createdAt'] as String);
+    final i = _rows.lastIndexWhere((r) => isLine(r, 'user.ban'));
+    if (i < 0) return null;
+    final lifted = _rows.indexWhere((r) => isLine(r, 'user.unban'), i + 1);
+    return (
+      at: at(_rows[i]),
+      reason: _rows[i]['reason'] as String?,
+      liftedAt: lifted < 0 ? null : at(_rows[lifted]),
+    );
   }
 
   @override

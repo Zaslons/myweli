@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | **Approved 2026-12-03** (§11, decisions 322–327: « Approve as recommended »). Written the same day on the owner's « Yes, write the spec », then read against the code by an independent reviewer told to refute it, and redesigned (§14). **Built 2026-12-03** (§15), on the owner's « Merge all, then build ». **In production since 2026-12-04** (§16), each step on the owner's word: the secret, the merge (#970), the server's deploy. Left: the owner's own pass in the next client build (§9.1 step 6) |
 | **Owner** | the project owner: the answers, the build's go, the merge, the secret, the deploy and the console entries, each on the owner's word |
-| **Last updated** | 2026-12-04 |
+| **Last updated** | 2026-12-22 (B20.3: two refusals on the admin's side, and the closing ban made from the terminal, §5.4, §6) |
 | **PRD ref / phase** | store submission of the client app (B3) · V1 |
 | **ROADMAP entry** | [2026-12-03-client-review-account-spec.md](../roadmap/entries/2026-12-03-client-review-account-spec.md) |
 | **Related** | [consumer-store-packet.md](consumer-store-packet.md) (§4.6, §5.3, §12 Q5 and Q6: where decisions 301 and 302 come from) · [backend-demo-review-account.md](backend-demo-review-account.md) (MyWeli Pro's account, threat T69) · [demo-account-deletion-lock.md](demo-account-deletion-lock.md) · [client-phone-for-salon.md](client-phone-for-salon.md) (decision 297) · [account-email-change.md](account-email-change.md) |
@@ -174,6 +174,15 @@ Each is in its service, so no route can go around it, and each is decided by the
 
 Everything else stays open on purpose: a reviewer must see the app work.
 
+**Since B20.3 (2026-12-22) an admin is refused two things over this account too**
+([admin-clients-page-erase.md](admin-clients-page-erase.md) §3.5, §3.7; both in `AdminUserService`, 403
+`demo_account_locked`). They change nothing for a reviewer, so the stores' notes stay as they are.
+
+- **Banning it, while its sign-in is open** (`DEMO_CLIENT_CODE` set). A sign-in never touches `status` (§5.3), so one
+  mistaken « Bannir » would have locked every reviewer out. With the code removed the ban goes through: it is the second
+  step of the closing (§6). « Réactiver » is never refused.
+- **Erasing it**, whatever the variable says. Closing it needs no erase, and « Supprimer mon compte » still works.
+
 ### 5.5 Deleting it
 
 `DELETE /me` runs unchanged. The account, its sessions, its photo and its devices go, its bookings lose their person, and the
@@ -250,9 +259,21 @@ question is not how to protect it but what it opens.
 | Flood the moderation queue | one report per review and per account, as today |
 | Get in the reviewer's way | a holder can delete the account, which signs the reviewer out, or use up the ten bookings of the hour. The reviewer signs in again, or waits. A public credential cannot rule it out; the answer is to close the account and mint a new code |
 
-**Closing it** takes two steps, in this order: remove the code from the manifest and deploy, then « Bannir » the account in the
-admin console. The first stops new sign-ins; a session already open would last up to 90 days without use. The second ends the
-sessions. The other way round, a holder still signed in could delete the banned account and come back with the code.
+**Closing it** takes two steps, in this order: remove the code from the manifest and deploy, then ban the account. The first
+stops new sign-ins; a session already open would last up to 90 days without use. The second ends the sessions. The other way
+round, a holder still signed in could delete the banned account and come back with the code.
+
+*Changed by B20.3 (2026-12-22):* **the ban is one call from the owner's terminal**, no longer « Bannir » in the console, which
+keeps that button disabled on this account in every case. After the sign-in of [DEPLOYMENT.md](../DEPLOYMENT.md) §10.2 step 2,
+which defines `API` and `adm`:
+
+```zsh
+adm -X POST "$API/admin/users/user_revue_client/ban" -H 'content-type: application/json' \
+  --data '{"reason":"Compte de revue fermé"}' | jq '{status, error}'
+```
+
+`"status": "banned"` → closed. `"error": "demo_account_locked"` → the code is still set on the server that answers: the first
+step is not done. Opening it again later: « Réactiver » in the console, then a new code.
 
 **It must not be closed between reviews,** and nobody should ban it by habit. Google asks for details that always work, and
 re-reviews apps on its own calendar. The advice of the Pro spec (§9 step 5, « MAY be unset between review cycles ») does not hold

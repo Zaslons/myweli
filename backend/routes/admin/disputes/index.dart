@@ -6,8 +6,11 @@ import 'package:myweli_backend/src/auth/principal.dart';
 import 'package:myweli_backend/src/responses.dart';
 
 /// `/admin/disputes` — `GET` lists dispute cases (filter `status`); `POST`
-/// opens one against a booking `{appointmentId, reason}`. Audited.
-/// Design: docs/design/admin-console.md §12.
+/// opens one against a booking `{appointmentId, reason}`. Audited. One open
+/// dispute per booking: 409 `dispute_already_open` with the first's
+/// `disputeId`.
+/// Design: docs/design/admin-console.md §12;
+/// docs/design/admin-clients-page-erase.md §3.9.
 Future<Response> onRequest(RequestContext context) async {
   final service = context.read<DisputeService>();
   switch (context.request.method) {
@@ -34,7 +37,12 @@ Future<Response> onRequest(RequestContext context) async {
         body['appointmentId'],
         body['reason'],
       );
-      if (r.ok) return Response.json(body: r.data);
+      if (r.error == 'dispute_already_open') {
+        return Response.json(
+          statusCode: HttpStatus.conflict,
+          body: {'error': r.error, ...r.data! as Map<String, dynamic>},
+        );
+      }
       return resultResponse(ok: r.ok, error: r.error, body: r.data);
     default:
       return methodNotAllowed();

@@ -175,6 +175,12 @@ invariant:
 
 That holds only if the identity goes last. It is gated (§8).
 
+**Since B20.3 (2026-12-22) that last step is one transaction** (`AuthRepository.deleteUser`): the
+account's row is locked, its two kinds of codes and the row go, and, when an admin asked, the audit line
+is written with them (§12). It runs again after a deadlock with a sign-in by code. `DELETE /me` takes the
+same path with no line, and keeps every answer it had. The steps before it are still separate, so the
+invariant above still carries the rest.
+
 A `runTx` across all eight tables was considered and rejected: it buys partial
 atomicity but needs one class that knows eight tables — the layering violation
 BACKEND.md §1 forbids — has no honest in-memory twin, and still cannot cover the
@@ -285,9 +291,28 @@ point of running one.
 
 ## 12. The admin path — `DELETE /admin/users/{id}/erase` (2026-08-18)
 
+**Amended by B20.3 (2026-12-22, [admin-clients-page-erase.md](admin-clients-page-erase.md) §3.7).** The
+path and the cascade are the same; what stands in front of them is not. Three sentences below are of
+2026-08-18 and no longer true, each marked.
+
+- **Guards, in this order, before anything is touched:** the full address of the account, typed again
+  (`confirmEmail`, 409 `confirmation_mismatch`); a closed reason, `support_request` with its case number or
+  `test_account` without one; never the stores' review account (403 `demo_account_locked`); for a request, an
+  address that was proven (409 `email_unverified`); no upcoming booking (409 `future_bookings`, now with the
+  bookings); no **open** dispute on any booking (409 `open_dispute`, with the disputes), because the erase
+  destroys the deposit proof; and the admin's password, last (403 `wrong_password`, 429 `locked_out`, 503
+  `throttle_unavailable`).
+- **`DELETE /me` has none of these but the upcoming bookings.** An open dispute does not stop it (decision
+  394).
+- **The identity and its audit line are one transaction.** The line holds the opaque id, the closed reason
+  and the case number.
+- **Who the person is** is proven by the written procedure, not by the server:
+  [DEPLOYMENT.md](../DEPLOYMENT.md), « Effacer un compte client sur demande au support ».
+
 **Same cascade, second caller.** `UserErasureService` is untouched; the admin
 route calls `AdminUserService.erase`, which calls `eraseUser` and writes a
-`user.erase` audit row afterwards.
+`user.erase` audit row afterwards. *(Until B20.3: `eraseUser` now carries the line to
+the last step.)*
 
 **Why it exists.** §6 assumed the person can sign in — `DELETE /me` reads the
 identity from their own token. An erasure request arrives **by e-mail**, from
@@ -310,10 +335,14 @@ was never run — LAUNCH.md §4 stayed unticked because of them.
   *look* at someone is how a mistyped verb becomes an incident.
 - **The audit row is written after the cascade succeeds**, never before: a log
   line claiming an erasure that did not happen is worse than none. Pinned by a
-  test asserting nothing is audited on `not_found`.
+  test asserting nothing is audited on `not_found`. *(Until B20.3: neither after nor
+  before, but in the transaction that deletes the identity. The rule it served holds
+  better: no line without the erasure, and no erasure without its line.)*
 - **The audit row carries no PII** — the id and an optional reason, nothing
   else. Once the identity is gone this row is the only record it existed; if it
   held the phone or e-mail, "erasure" would have *moved* the data. Also pinned.
+  *(Until B20.3 the reason was free text, which could describe the person; it is one of
+  two codes now, with a case number. Older lines keep their text.)*
 - **`future_bookings` still refuses, with no admin override.** A salon holding a
   slot for a named person must not be stranded with one it can neither contact
   nor fill. An admin bypass would make this endpoint the easy way around §6's

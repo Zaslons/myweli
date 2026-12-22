@@ -1092,6 +1092,8 @@ again** with a small Actions spending limit (or accept the monthly quota).
 > and the support mailbox (10.1, step 1), the proof's (c) now required, the case record's header line.
 > **Changed on 2026-12-21, on the owner's yes (decision 349):** step 3 of 10.2 says the salon list also
 > carries each owner's address and phone. Its commands do not change.
+> **Changed on 2026-12-22, with B20.3:** step 8 (c) says what the salon's read still carries. Its command does
+> not change. **A client account has its own procedure, the next section**; the two never share a case.
 
 ### 10.1 Rules
 - **Who.** The owner, the only admin. Claude may draft a reply or a case summary **from the account id
@@ -1243,8 +1245,9 @@ again** with a small Actions spending limit (or accept the monthly quota).
    re-fire the website rebuild once the salons read `draft` (`:144-148`); step 8 (f) checks the page.
 8. **Read back:** (a) the same DELETE → 404; (b) the lookup → 404; (c) each owned salon,
    `adm "$API/admin/providers/<id>" | jq '{slug, status, phoneNumber, address, whatsapp, latitude, longitude, depositRequired}'`
-   (never unfiltered: it carries `recentAppointments`, 20 bookings with clients' names and phone numbers,
-   `backend/lib/src/admin/admin_provider_service.dart:89-98`) → `draft`, phone and address empty, the pin
+   (never unfiltered: it carries the names of the salon's clients, in `bookings` and in `recentAppointments`;
+   their phone numbers too on a server older than B20.3,
+   [admin-clients-page-erase.md](design/admin-clients-page-erase.md) §3.8) → `draft`, phone and address empty, the pin
    null once B0.22 is live, deposit off, and the `slug` (f) needs: the salon row and its slug outlive the
    erase, and no other read in these steps gives it; (d)
    `adm "$API/admin/audit?action=provider_account.erase&pageSize=5"`
@@ -1365,6 +1368,426 @@ and, after (b), only once S1 is live (check its date before sending):
 > Aucun compte MyWeli Pro n’est associé à l’adresse depuis laquelle vous nous écrivez. Si votre compte utilise une autre adresse, écrivez-nous depuis celle-ci. Si vous vous étiez connecté avec Apple en masquant votre adresse, votre compte utilise une adresse fournie par Apple, depuis laquelle vous ne pouvez pas nous écrire : connectez-vous avec Apple dans l’application MyWeli Pro ou sur myweli.com, puis supprimez votre compte depuis Profil ; si vous n’y parvenez pas, répondez à ce message en indiquant le nom du salon. Si vous avez un compte client MyWeli, il se supprime depuis une autre page : https://myweli.com/suppression-compte
 >
 > L’équipe MyWeli
+
+---
+
+## Effacer un compte client sur demande au support (B20.3, decision 413)
+
+> **Approved by the owner on 2026-12-22 (decision 413).** Copied by script from
+> [admin-clients-page-erase.md](design/admin-clients-page-erase.md) §10, which keeps the approved text as its
+> record and says in its §10.5 what differs from the Pro procedure. **This copy is the one to follow, and the one
+> to change**, on the owner's yes. « spec § » below is that document. The replies are copied from here, never
+> retyped. « Client: rules » to « Client: a test account of ours » keep the Pro section's step numbers and reply
+> names, so that one habit serves both.
+>
+> **When it can start.** The button needs B20.3's console and B20.3's server, both live and read back (spec §9).
+> **Neither was deployed when this was copied.** Until both are, a request that arrives gets T0 and T1 as usual,
+> and waits: the 30 days leave room for it.
+>
+> **Two words.** The console and this procedure say **erase** (« Effacer »). The replies say « suppression »,
+> because the site and the app say « Supprimer mon compte » to the person.
+
+### Client: rules
+
+- **Who.** The owner, the only admin. Claude may draft a reply or a case summary **from the account
+  id and the outcome only**. Nobody pastes the person's address, name, number or messages into a
+  Claude session, and no picture of a client's page goes into one.
+- **Where.** The console, `admin.myweli.com`, in a browser window where no Claude session acts:
+  **not** the Claude app's own browser pane, **not** a tab open to Claude in Chrome, and not while a
+  session controls the screen. All three can read what the page shows. A separate terminal app is
+  used for one thing, making the two values below; it never sees an address.
+- **The clipboard.** « Copier l’e-mail » puts the address where any program of the same macOS user
+  can read it, a Claude session on that Mac included. Copy it when the message is ready to receive
+  it, then copy something else.
+- **Never by hand.** The erase is the console's button. It is never a command typed in a terminal,
+  because the route now takes the admin's password, and never SQL. If the console is down, the case
+  waits.
+- **Escalate** (used below): the case leaves these steps. The owner decides it by hand and writes the
+  decision, and why, in the case record. Nothing is erased on an escalated case without that line,
+  and T0's « au plus tard dans 14 jours » still holds. Escalating never opens a way around the
+  server's refusals: it has none.
+- **Two values per case.** `CASE` (`MWC-` + 6 random characters, not secret, in every subject) and
+  `CODE` (8 random characters, fresh per case, never derived from `CASE`, written only in T1 and the
+  case record), each made in that terminal, never typed by hand:
+  ```zsh
+  echo "MWC-$(LC_ALL=C tr -dc 'A-HJ-NP-Z2-9' </dev/urandom | head -c 6)"   # CASE
+  LC_ALL=C tr -dc 'A-HJ-NP-Z2-9' </dev/urandom | head -c 8; echo           # CODE
+  ```
+  `MWP-` stays the Pro procedure's prefix. The server refuses an `MWP-` number on a client's erase,
+  and the other way round.
+- **Who receives what.** Every message is a **new** message, never « Répondre », so a `Reply-To:` is
+  never used. The challenge (T1) goes only to the address **stored on the account**, read from the
+  lookup, never to the sender's. The acknowledgement (T0) and a « could not verify » (T4) or « no
+  account » (T5) answer go to the sender's address, as new messages; T2 and T3 go to the stored
+  address.
+- **Sent from.** Every message, T0 to T5, leaves from the « MyWeli Support » mailbox as
+  `support@myweli.com`, never from the owner's own address: check the **From** line before sending.
+  The case's thread, its « Suppressions clients » folder and the sent copies stay in that mailbox.
+- **What locates an account.** An exact e-mail address, and nothing else. A name, a phone number, a
+  salon or a booking date given by the sender is never looked up to find an account: an account's
+  number is not proven, and a name fits several people. It also changes no reply. **Never type the person's
+  name or number in « Clients »'s search, before or after the erase:** the host's request log keeps what is
+  searched there for 30 days (spec §6.6).
+- **No account oracle.** Steps 1 to 4 run the same day. When the sender's own address is the only
+  address given, the answer goes to it the same day: T1 if an account holds it proven, T4's second text
+  if one holds it unproven, else T5. When the person names another address: T1
+  goes to the stored address if an account is found and that address is proven, and nothing goes anywhere
+  otherwise; either way the sender's next message is T4's first text, 14 days after the request that named it (T0's day when it was the
+  first), unless the stored address has confirmed by then (T2 then closes the case). When another
+  address is named, neither the reply nor its timing tells the sender whether an account exists, is
+  suspended, or has a dispute. **Accepted:** the answer to the sender's own address does say whether an
+  account carries it. It goes to that mailbox alone, so only someone who already reads it learns that; it
+  says nothing else about the account.
+- **The proof** needs all three: (a) the reply's `From:` is the address the lookup shows, compared
+  without regard to case; (b) it is in T1's thread and carries `CODE` and CONFIRMER, within 14 days
+  of T1; (c) its `Authentication-Results` header shows `dmarc=pass` or `compauth=pass` **for that
+  address's domain**. (b) alone says nothing about the sender: Outlook groups messages by subject,
+  and `CASE`, in T0's subject, reached the sender. A reply that misses (a) or (b) is not a proof, and
+  the window keeps running. Header results: `fail` → the case is marked forged, nothing is erased,
+  and the sender gets T4 when the window closes; `none`, `softfail`, `bestguesspass`, or no result
+  for that domain → escalate. **No phone callback.** A person who lost the stored mailbox gets T4,
+  and nothing is erased. **Accepted:** whoever can read the stored mailbox, a relative for example,
+  can confirm.
+- **An address that was never proven proves nothing.** The lookup and the client's page say
+  « Adresse non vérifiée » when the account holds an address nobody confirmed. Its holder may be a
+  stranger to the account. No T1 goes to it, and the server refuses the erase for a request. The sender
+  gets T4: its second text the same day when that address is the sender's own and the only one given, its
+  first text on day 14 when another address was named. **The second text never offers the e-mail code**:
+  signing in with a code at such an address does not open the account. It takes the address off it and
+  opens a new, empty one (`backend/lib/src/db/postgres_auth_repository.dart:165-182`, `:204-216`). The person
+  would delete the empty one, believe it done, and leave the real account alive with no address, which the
+  console can then never erase. The first text cannot say so without telling that an account was found, so
+  it asks everyone to check, before deleting, that they are in the right account.
+- **Delays** (the owner's call; no legal deadline claimed): a first reply (T0) within 2 business
+  days; every sender hears from us within 14 days of T0, as T0 says; the deletion done within 30 days
+  of the confirmation. When T3 was sent, within 30 days of what it waited for: the person's answer
+  that the bookings are cancelled, the last booking's date, or the dispute's resolution; of the last of
+  them when it waited for both.
+- **A dispute is judged for itself.** It is never resolved early to let an erase through, and never
+  kept open to delay one.
+- **The case record.** Kept by the owner outside the mailbox, **never in git**, with no name, no
+  address and no number: `CASE`, dates, the account id, why the person writes (cannot sign in / other),
+  the proof (« CODE confirmé dans le fil de T1 le …, depuis l’adresse enregistrée — en-tête : pass »),
+  the owner's yes, the outcome, the time of the line in « Journal ». How long the mailbox thread is
+  kept stays the owner's to decide; T1 and T2 tell the person that the thread stays.
+- **Once, before the first case:**
+  - the « Suppressions clients » folder exists in the « MyWeli Support » mailbox;
+  - the backend, then the console, are live and read back (spec §9);
+  - the published text says that an open dispute makes a deletion wait (spec §11, question 411). Until it
+    does, a request that meets an open dispute is escalated and neither of T3's two variants that name a
+    « réclamation » is sent;
+  - nothing to redo for Apple's relay, the readable header and the mailbox itself: the three checks
+    were done for the Pro procedure from 2026-11-15 to 2026-11-17 on the same mailbox and the same
+    domains (the Pro section's 10.1, « Once »). What they left open stays open here: nobody has seen
+    the header of a reply that comes back **through** Apple's relay. If it shows no pass for the
+    relay's domain, the case escalates.
+
+### Client: steps
+
+1. **Receive.** Open a case and make `CASE`. Move the thread into the « Suppressions clients » folder.
+   Within 2 business days, send **T0** to the sender's address, as a new message. It never says
+   whether an account exists. Steps 2 to 4 follow the same day.
+
+   **Which account?** « Mon compte » can mean a client account, a Pro account, or both. A request that
+   speaks of a salon the person runs, or of MyWeli Pro, follows the Pro procedure. One that does not
+   say is a client case; if « Trouver par e-mail » on « Salons » also finds a Pro account at that
+   address, open a second case under the Pro procedure, with its own `MWP-` number, its own code and
+   its own T1. One confirmation never erases two accounts.
+2. **Open the console** in a window that respects « Where », and sign in. The session ends after 30
+   minutes without use and after 12 hours in any case
+   (`backend/lib/src/auth/auth_repository.dart:120-124`).
+3. **Locate.** « Clients » → « Trouver par e-mail » → the sender's address, or the one the person
+   names. The result shows the stored address, whether it is verified, the account's date and its
+   marks; it shows no name. « Ouvrir la fiche » opens the client's page: write its account id, the
+   last part of the page's web address, in the case record.
+
+   **Stop:**
+   - the sender's own address is the only address given, and it holds no account → **T5**, close;
+   - another address is named → « No account oracle »: T1 only if an account is found, and T4 to the
+     sender on day 14 whatever was found;
+   - « Adresse non vérifiée » → no T1. The sender's own address, and the only one given: **T4**, second
+     text, the same day, close. Another address named: T4, first text, on day 14;
+   - « Compte de revue » → stop and escalate. Nobody writes from that address: it receives no mail;
+   - the writer says they are not the holder (a parent for a child, a relative of someone who died, a
+     salon about its client) → escalate, and no T1;
+   - the person asks to remove what a salon entered itself (a booking taken at the counter, a card
+     with their name) → this is not their account. `/suppression-compte` sends them to support for it
+     (`web/app/suppression-compte/page.tsx:192-197`) and no button does it → escalate;
+   - the person asks for a copy of their data first → escalate. This procedure gives none, no data leaves
+     before « The proof », and no message is written for it here: the owner words the answer when the case
+     comes. Someone who can sign in finds the export on the page that T1 and T4 link to
+     (`web/app/suppression-compte/page.tsx:100-104`).
+4. **Challenge.** Make `CODE`. Send **T1** as a new message to the address the lookup shows. Only
+   « The proof » counts. No proof within 14 days → **T4** to the sender, close. A `fail` header →
+   marked forged, T4 when the window closes. `none`, `softfail` or `bestguesspass` → escalate.
+5. **The owner's yes,** right before step 6. Find the account again with « Trouver par e-mail » and
+   open its page: the bookings, the disputes and the address may have changed since the challenge.
+   Check, in this order:
+   - the account id is the one of the case record, and the stored address is still the one T1 went to.
+     Another address, or no account → escalate;
+   - « À venir » lists a booking **and** « Litiges en cours » is there → no erase now: send **T3**, third
+     variant;
+   - « À venir » alone → no erase now: send **T3**, bookings variant;
+   - « Litiges en cours » alone → no erase now: send **T3**, dispute variant;
+   - a booking carries « Litige résolu » → **the erase goes on.** Its deposit proof is destroyed and the
+     dispute's texts stay (spec §6.5); note it in the case record. It is never a reason to wait: T1 gave the person
+     two, a booking to come and an open « réclamation », and decision 394 has no third. The page marks only the
+     bookings it shows, 20 a section; an older resolved dispute is not seen from here (spec §12).
+
+   The case record gains « Oui — <date> — <account id> — CODE confirmé dans le fil de T1 le <date>,
+   depuis l’adresse enregistrée — en-tête : pass ». Without it, no step 6.
+6. **Run.** On the page, « Effacer le compte ». Choose « Demande vérifiée du client », type the case
+   number, type the account's address in full, type the admin password, press « Effacer
+   définitivement ». Once. What the console says, and what to do:
+
+   | The console says | Then |
+   |---|---|
+   | « Compte effacé » | step 8 |
+   | « Ce compte n’existe plus : il est effacé. » | step 8. No line of this case in « Journal » means that the person deleted the account in the meantime |
+   | an upcoming booking blocks it | T3, bookings variant; the third variant when « Litiges en cours » is on the page too: the server names the bookings first, and only them |
+   | an open dispute blocks it | T3, dispute variant |
+   | « Ce n’est pas l’adresse de ce compte. » | read the page again. A slip: type it again. Another address than T1's: stop, back to step 5 |
+   | the address is not verified | stop: no T1 should have left. Escalate |
+   | « Mot de passe incorrect. … » | type it again. The fifth error in a row blocks **the sign-in too** for 15 minutes (`backend/lib/src/auth/login_throttle.dart:25-26`) |
+   | « Trop de tentatives. Réessayez plus tard. » | wait 15 minutes, then step 5 |
+   | « Service momentanément indisponible. Réessayez dans un instant. » | nothing was erased: the password could not be checked. Wait a moment, type the password again and confirm |
+   | « Pas de connexion. Réessayez. » or « Une erreur est survenue. Réessayez. » | nothing was erased: the session could not be renewed, and the erase never started. Check the connection, type the password again and confirm |
+   | « Données invalides. » | nothing was erased. Read the four fields again; the same answer twice → stop, and give Claude the sentence, nothing else |
+   | « Pas de réponse, et le compte existe encore. … » or « Pas de réponse. Le compte est peut-être effacé. … » | step 7 |
+   | the sign-in page: the session ended during the erase | sign in again. A bar says how it ended (spec §2.16, S83); then step 7 |
+   | a bar about « la fiche que vous avez quittée » | the page was left during the erase. « a abouti » → step 8; « n’a pas abouti » → step 5; « sans réponse » → step 7 |
+   | « Effacer le compte » is disabled | the line above the button says why (spec §2.10). No address on the account, or the review account → escalate |
+7. **After no answer,** a server error included: the console says both the same way. Wait one minute: the
+   server may still be working. Then look the address up again.
+   - **Still there** → it may be half done: bookings, favourites and devices already cleared, the
+     account still open. Never write to the person that nothing changed. Start step 5 again; the
+     erase picks up what is left. Twice in a row → stop, and give Claude the account id and the time,
+     nothing else.
+   - **« Aucun compte client à cette adresse. »** → it is done. « Journal » holds its line: the
+     identity and that line are written together, so one never exists without the other. No line means
+     that the person deleted the account themselves; the record says so.
+   - **An account with a newer « Compte créé le »** → the erase was done and the person signed up
+     again. Do not erase that account: this case does not cover it.
+8. **Read back,** in the console: (a) « Trouver par e-mail » on the address → « Aucun compte client à
+   cette adresse. »; (b) « Journal », filtered on « Compte client effacé » → one line with this case
+   number, and its time goes into the case record. A third proof, if one is wanted: open the page's address
+   again with the account id of the case record → « Client introuvable ». **Do not search the person's name:**
+   it would put it in the request log for 30 days, just after erasing it, and a namesake would prove nothing.
+   There is no salon to hide and no public page to check. Not visible from here: the files in storage,
+   Apple's answer to the revocation, the device identifiers.
+9. **Reply** with **T2**, a new message to the stored address. The page is gone by then: take the
+   address from T1's sent copy. **Close** the case record. In the repository, only a dated count
+   (« n effacements de comptes clients sur demande au support le … »): no name, no address, no account
+   id.
+
+### Client: replies
+
+French, vouvoiement. The sendable text (the `>` lines) already holds a non-breaking space (U+00A0,
+invisible here) before `: ; ? !` and inside « », as the site's pages and the Pro replies write it: copy
+it from this file, never retype it. The console's own strings use plain spaces (spec §2.16); the two are not
+mixed. `{…}` marks a value or a paragraph to fill; the notes under a template are for the owner and are
+never sent. `{CASE}` may appear anywhere, `{CODE}` only in T1.
+
+**T0 — Accusé de réception** (to the sender's address)
+> Objet : Votre demande de suppression de compte MyWeli — réf. {CASE}
+>
+> Bonjour,
+>
+> Nous avons bien reçu votre demande de suppression de compte MyWeli. Pour protéger les comptes de nos utilisateurs, nous vérifions d’abord qu’elle vient bien du titulaire du compte. Vous aurez une réponse de notre part au plus tard dans 14 jours. Rien n’est supprimé sans cette vérification.
+>
+> L’équipe MyWeli
+
+**T1 — Confirmation, à l’adresse enregistrée sur le compte**
+> Objet : Confirmez la suppression de votre compte MyWeli — réf. {CASE}
+>
+> Bonjour,
+>
+> Nous avons reçu une demande de suppression du compte client MyWeli associé à cette adresse e-mail. Si elle vient de vous, répondez à ce message depuis cette adresse, en y recopiant le code de confirmation {CODE} et le mot CONFIRMER. Ce code n’est envoyé qu’à cette adresse. Ne le communiquez à personne d’autre, pas même à quelqu’un qui dirait travailler pour MyWeli : recopiez-le seulement dans votre réponse à ce message. Sans réponse de votre part dans les 14 jours, la demande est close et rien n’est supprimé.
+>
+> La suppression est définitive. Votre profil (votre nom, votre adresse e-mail, votre numéro, votre photo, le lien avec votre compte Google ou Apple), vos sessions, vos favoris, vos notifications, les identifiants de vos appareils, les photos jointes à vos avis et vos captures d’acompte sont supprimés. Si notre stockage est indisponible à cet instant, un fichier peut subsister. Vos rendez-vous et vos avis restent, sans votre nom. Si une réclamation a été ouverte à propos de l’un de vos rendez-vous, sa trace écrite reste dans nos dossiers internes. Un compte MyWeli Pro, si vous en avez un, n’est pas concerné.
+>
+> Tant qu’un rendez-vous confirmé ou en attente est à venir, ou qu’une réclamation est en cours à propos de l’un de vos rendez-vous, la suppression attend. Sinon, nous supprimons votre compte au plus tard 30 jours après votre confirmation. Nos échanges au sujet de cette demande restent dans notre messagerie.
+>
+> Ce qui est supprimé et ce qui est conservé est décrit ici : https://myweli.com/suppression-compte
+>
+> Si vous n’avez rien demandé, ignorez ce message : votre compte reste tel quel.
+>
+> L’équipe MyWeli
+
+*Notes, not sent.* Every T1 carries the two sentences on a « réclamation », whatever the account holds:
+said only to some, they would tell whoever reads the mailbox that a dispute exists.
+
+**T2 — Suppression faite** (to the stored address)
+> Objet : Votre compte MyWeli est supprimé — réf. {CASE}
+>
+> Bonjour,
+>
+> Comme vous l’avez demandé et confirmé, nous avons supprimé votre compte client MyWeli le {date}. Toutes vos sessions sont fermées, dans l’application comme sur le web.
+>
+> Nos échanges au sujet de cette demande restent dans notre messagerie.
+>
+> Ce que nous conservons, et pourquoi, est décrit ici : https://myweli.com/suppression-compte
+>
+> Ce message clôt votre demande.
+>
+> L’équipe MyWeli
+
+*Notes, not sent.* When the stored address is one of Apple's hidden addresses, T2 may come back
+undelivered: the erase has just asked Apple to end the person's « Continuer avec Apple », and whether
+Apple still forwards mail after that is **UNVERIFIED**. The record then says « T2 non remis », and the
+case is closed all the same. Do not send T2 before the erase to avoid it: it would announce what has
+not happened. If the person deleted the account themselves in the meantime, T2 is not sent as it
+stands: « nous avons supprimé » would be false. The case closes with no further message.
+
+**T3 — Refus pour l’instant** (to the stored address; three variants: bookings, dispute, both)
+
+*Bookings variant,* when no dispute is open.
+> Objet : Votre demande de suppression — rendez-vous à venir — réf. {CASE}
+>
+> Bonjour,
+>
+> Nous n’avons pas pu supprimer votre compte : un rendez-vous confirmé ou en attente est encore à venir. Un salon vous garde ce créneau, et nous n’annulons pas de rendez-vous à votre place.
+>
+> {ANNULER}
+>
+> L’équipe MyWeli
+
+*Notes, not sent.* `{ANNULER}` is one of three. (a) The account is not suspended:
+> Annulez vous-même vos rendez-vous à venir : dans l’application MyWeli ou sur myweli.com, connectez-vous (avec « Continuer avec e-mail », nous envoyons un code à 6 chiffres à cette adresse), puis ouvrez « Mes rendez-vous », dans « Mon compte » sur le site. Vous pourrez ensuite supprimer votre compte vous-même, ou répondre à ce message : nous ferons alors la suppression au plus tard sous 30 jours.
+
+(b) The account is suspended and the owner, by their own decision, has **already** reactivated it on the
+client's page:
+> Votre compte était suspendu. Nous l’avons réactivé pour que vous puissiez annuler vos rendez-vous à venir : dans l’application MyWeli ou sur myweli.com, connectez-vous (avec « Continuer avec e-mail », nous envoyons un code à 6 chiffres à cette adresse), puis ouvrez « Mes rendez-vous », dans « Mon compte » sur le site. Répondez ensuite à ce message : nous ferons alors la suppression au plus tard sous 30 jours.
+
+(c) The account is suspended and stays so:
+> Votre compte est suspendu : vous ne pouvez donc pas annuler vos rendez-vous vous-même. Nous ferons la suppression après le dernier rendez-vous prévu, le {date}, au plus tard 30 jours après cette date. Vous n’avez rien d’autre à nous écrire. Si vous ne comptez pas venir à un rendez-vous, prévenez le salon.
+
+After (b), here and in the third variant, a reactivated person can also book again: read the page again at
+step 5. Never ask a salon to
+mark a future booking « Terminé » or « Non présenté » to unblock an erase: it would record a visit, or an
+absence, that did not happen.
+
+*Dispute variant,* when no booking is to come.
+> Objet : Votre demande de suppression — réclamation en cours — réf. {CASE}
+>
+> Bonjour,
+>
+> Nous n’avons pas encore supprimé votre compte : une réclamation est en cours à propos de l’un de vos rendez-vous, et la suppression effacerait des éléments qui servent à l’examiner. Dès qu’elle sera close, nous supprimerons votre compte, au plus tard 30 jours après. Vous n’avez rien d’autre à nous écrire. Nous vous écrirons au plus tard le {date} pour vous dire où elle en est.
+>
+> L’équipe MyWeli
+
+*Notes, not sent.* `{date}` is at most 30 days away, and goes into the case record with a reminder. If the
+dispute is still open that day, send this variant again with a new date. Never say who complained, about
+what, or which booking.
+
+*Third variant: a booking to come and an open dispute.*
+> Objet : Votre demande de suppression — rendez-vous à venir et réclamation en cours — réf. {CASE}
+>
+> Bonjour,
+>
+> Nous n’avons pas pu supprimer votre compte, pour deux raisons. Un rendez-vous confirmé ou en attente est encore à venir : un salon vous garde ce créneau, et nous n’annulons pas de rendez-vous à votre place. Et une réclamation est en cours à propos de l’un de vos rendez-vous : la suppression effacerait des éléments qui servent à l’examiner.
+>
+> {ANNULER, AVEC RÉCLAMATION}
+>
+> Nous supprimerons votre compte quand il n’y aura plus ni rendez-vous à venir ni réclamation en cours, au plus tard 30 jours après. Nous vous écrirons au plus tard le {date} pour vous dire où en est la réclamation.
+>
+> L’équipe MyWeli
+
+*Notes, not sent.* `{ANNULER, AVEC RÉCLAMATION}` is one of three, whole, for the same three cases. (a) The
+account is not suspended:
+> Vous pouvez annuler dès maintenant vos rendez-vous à venir : dans l’application MyWeli ou sur myweli.com, connectez-vous (avec « Continuer avec e-mail », nous envoyons un code à 6 chiffres à cette adresse), puis ouvrez « Mes rendez-vous », dans « Mon compte » sur le site. Répondez ensuite à ce message pour nous le dire.
+
+(b) The account is suspended and the owner has **already** reactivated it:
+> Votre compte était suspendu. Nous l’avons réactivé pour que vous puissiez annuler vos rendez-vous à venir : dans l’application MyWeli ou sur myweli.com, connectez-vous (avec « Continuer avec e-mail », nous envoyons un code à 6 chiffres à cette adresse), puis ouvrez « Mes rendez-vous », dans « Mon compte » sur le site. Répondez ensuite à ce message pour nous le dire.
+
+(c) The account is suspended and stays so:
+> Votre compte est suspendu : vous ne pouvez donc pas annuler vos rendez-vous vous-même. Si vous ne comptez pas venir à un rendez-vous, prévenez le salon. Vous n’avez rien d’autre à nous écrire.
+
+`{date}` is the dispute variant's. No paragraph of this variant says « supprimer votre compte vous-même » or
+gives 30 days from the cancellation alone: the person's own deletion does not wait for a dispute today
+(spec §12), so the first would invite them to destroy the proof the console protects, and the second could not be
+kept. When one of the two ends first, nothing is sent until the other does, or until `{date}`.
+
+**T4 — Vérification impossible** (to the sender's address; two texts)
+
+*First text: every case but the one below.* It never says whether an account exists.
+> Objet : Votre demande de suppression de compte MyWeli — réf. {CASE}
+>
+> Bonjour,
+>
+> Nous n’avons pas pu vérifier que cette demande vient du titulaire du compte. Pour protéger les comptes de nos utilisateurs, nous ne supprimons aucun compte sans cette vérification.
+>
+> Si vous pouvez encore vous connecter avec Google ou Apple, ou si vous retrouvez l’accès à l’adresse e-mail de votre compte, vous pouvez le supprimer vous-même. Dans l’application MyWeli ou sur myweli.com, connectez-vous ; avec « Continuer avec e-mail », nous envoyons un code à 6 chiffres à cette adresse. Choisissez ensuite « Supprimer mon compte », dans « Profil » pour l’application, en bas de « Mon compte » sur le site.
+>
+> Avant de supprimer, vérifiez que vous êtes dans le bon compte : votre nom et vos rendez-vous doivent y figurer. S’ils n’y sont pas, ce n’est pas celui que vous cherchez : reconnectez-vous avec Google ou Apple, si vous les utilisiez.
+>
+> Le détail : https://myweli.com/suppression-compte
+>
+> L’équipe MyWeli
+
+*Second text: the sender's own address is the only one given, and the account holds it unproven.*
+> Objet : Votre demande de suppression de compte MyWeli — réf. {CASE}
+>
+> Bonjour,
+>
+> Nous n’avons pas pu vérifier que cette demande vient du titulaire du compte : cette adresse e-mail n’a jamais été confirmée. Pour protéger les comptes de nos utilisateurs, nous ne supprimons aucun compte sans cette vérification.
+>
+> Si vous vous connectez à MyWeli avec Google ou Apple, vous pouvez supprimer votre compte vous-même. Dans l’application MyWeli ou sur myweli.com, connectez-vous de la même façon que d’habitude, puis choisissez « Supprimer mon compte », dans « Profil » pour l’application, en bas de « Mon compte » sur le site. N’utilisez pas « Continuer avec e-mail » : cela ouvrirait un nouveau compte, vide, et l’ancien resterait.
+>
+> Le détail : https://myweli.com/suppression-compte
+>
+> L’équipe MyWeli
+
+*Notes, not sent.* Sent the same day, and it closes the case: nothing is awaited. Never send it when another
+address was named: it would tell the sender that an account was found.
+
+**T5 — Aucun compte client à cette adresse** (to the sender's address; only when the sender's own address
+is the only address given)
+> Objet : Votre demande de suppression de compte MyWeli — réf. {CASE}
+>
+> Bonjour,
+>
+> Aucun compte client MyWeli n’est associé à l’adresse depuis laquelle vous nous écrivez. Si votre compte utilise une autre adresse, écrivez-nous depuis celle-ci. Si vous vous étiez connecté avec Apple en masquant votre adresse, votre compte utilise une adresse fournie par Apple, depuis laquelle vous ne pouvez pas nous écrire : connectez-vous avec Apple dans l’application MyWeli ou sur myweli.com, puis choisissez « Supprimer mon compte », dans « Profil » pour l’application, en bas de « Mon compte » sur le site. Si vous n’y parvenez pas, répondez à ce message en nous donnant l’adresse masquée qu’Apple a créée pour MyWeli. Si vous avez un compte MyWeli Pro, il se supprime depuis une autre page : https://myweli.com/pro/suppression-compte
+>
+> L’équipe MyWeli
+
+*Notes, not sent.* The hidden address given in answer is « another address named »: step 3, then T1 to it,
+which Apple forwards to the person, and T4 on day 14 if nothing is found. It is shown in the iPhone's
+settings, under the person's name, in « Se connecter avec Apple » (from general knowledge, **UNVERIFIED**
+on a device).
+
+### Client: a test account of ours
+
+No request, no case number, no T0 to T5. It exists because our own tests leave accounts in production.
+Three were erased that way on 2026-08-18, and the first list held five: the two others were the owner's
+own sign-ins (`docs/LAUNCH.md:302-316`). So the risk here is not a forged request. It is a wrong list.
+
+- **What counts.** An account that the owner, or a test run of ours, created, and that the owner can place:
+  which test, about which day. An empty profile, a strange name or an unknown address is **not** a test
+  account: it is somebody. A paid or invited tester's account belongs to that person, who deletes it
+  themselves or asks by the first path. The stores' review account is never erased from the console.
+- **Its owner says so.** « It is a test account » from anyone else, by any channel, is a request: first path.
+
+1. **List first.** Write the addresses down from the test's own record, before opening « Clients ». Never
+   build the list from what looks like a test on the screen.
+2. **Read each page.** « Trouver par e-mail », « Ouvrir la fiche ». The creation date and the bookings must
+   match the test. One surprise (a booking nobody remembers, a date that does not fit, a real phone number)
+   → stop, leave that account.
+3. **Free its bookings and its disputes.** An upcoming booking blocks the erase here too, with no exception. Sign in as the
+   test account and cancel it, so that the salon is told. If nobody can sign in to it any more, wait until the
+   booking's date has passed. **An open dispute blocks it too, with no exception.** If the test opened it, resolve
+   it, saying in the resolution that it was a test, then erase: nobody waits for that decision, so the rule « A
+   dispute is judged for itself » is kept. If a real salon or a real client is concerned, leave the account.
+4. **Erase.** « Effacer le compte » → « Compte de test de MyWeli » → the address in full → the admin
+   password. The case-number field is not shown. One account at a time, reading the page again before each.
+5. **Read back.** The lookup says « Aucun compte client à cette adresse. »; « Journal » shows one line,
+   « Compte de test ».
+6. **Record,** in the owner's own notes: the date, the account id, the test it came from. In the repository,
+   only a dated count.
+
+An unproven address is accepted on this path: the proof is that the account is ours, not a mailbox. An
+account with **no** address on file cannot be erased from the console by either path. Sign in to it as the
+test did and use « Supprimer mon compte ».
 
 ---
 

@@ -22,12 +22,18 @@ class PostgresAuditLogRepository implements AuditLogRepository {
 
   /// The insert of [append] on [session]: a repository that records its own
   /// change and the audit row as one write passes its transaction.
+  ///
+  /// The date is the insert's own, not the column's `now()`, which is when the
+  /// transaction BEGAN: a ban that began first and got the account second would
+  /// be dated before the lifting it follows, and [lastSuspension] would call it
+  /// lifted.
   static Future<void> insert(Session session, AuditEntry entry) async {
     await session.execute(
       Sql.named(
         'INSERT INTO audit_log '
-        '(id, actor_admin_id, action, target_type, target_id, reason, metadata) '
-        'VALUES (@id, @actor, @action, @tt, @ti, @reason, @meta:jsonb)',
+        '(id, actor_admin_id, action, target_type, target_id, reason, '
+        'metadata, created_at) VALUES (@id, @actor, @action, @tt, @ti, '
+        '@reason, @meta:jsonb, clock_timestamp())',
       ),
       parameters: {
         'id': _id(),
@@ -38,6 +44,31 @@ class PostgresAuditLogRepository implements AuditLogRepository {
         'reason': entry.reason,
         'meta': jsonEncode(entry.metadata),
       },
+    );
+  }
+
+  @override
+  Future<SuspensionRecord?> lastSuspension(String userId) async {
+    final rows = await _pool.execute(
+      Sql.named(
+        'SELECT b.created_at, b.reason, '
+        '(SELECT u.created_at FROM audit_log u '
+        "WHERE u.target_type = 'user' AND u.target_id = b.target_id "
+        "AND u.action = 'user.unban' AND u.created_at > b.created_at "
+        'ORDER BY u.created_at, u.id LIMIT 1) AS lifted_at '
+        'FROM audit_log b '
+        "WHERE b.target_type = 'user' AND b.target_id = @id "
+        "AND b.action = 'user.ban' "
+        'ORDER BY b.created_at DESC, b.id DESC LIMIT 1',
+      ),
+      parameters: {'id': userId},
+    );
+    if (rows.isEmpty) return null;
+    final row = rows.first;
+    return (
+      at: (row[0]! as DateTime).toUtc(),
+      reason: row[1] as String?,
+      liftedAt: (row[2] as DateTime?)?.toUtc(),
     );
   }
 
