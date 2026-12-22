@@ -480,11 +480,25 @@ async function mutate(url: string, method: string, body?: unknown): Promise<Muta
   return { ok: false, status: res.status, error: b.error };
 }
 
-export function createService(
+/// Under a key since decision 386 (docs/design/network-time-limits.md §2.2):
+/// asked again, it used to be added twice.
+export async function createService(
   providerId: string,
   input: ServiceInput,
+  key: string,
 ): Promise<MutationResult> {
-  return mutate('/api/pro/catalogue/services', 'POST', { providerId, service: input });
+  const r = await sendIdempotent<Service>(
+    '/api/pro/catalogue/services',
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ providerId, service: input }),
+    },
+    key,
+    // The list is read again after it: a 2xx is enough.
+    { complete: () => true },
+  );
+  return { ok: r.status >= 200 && r.status < 300, status: r.status, error: r.error };
 }
 
 export function updateService(
@@ -510,29 +524,28 @@ export function deleteService(
 
 // --- catalogue: artistes (7.3b) ---------------------------------------------
 
-export function createArtist(
+/// Create an employee fiche and get it back — for the catalogue, and for the
+/// invite and role dialogs' inline « Créer une fiche » (which must then select
+/// the new id). Under a key since decision 386, as [createService].
+export async function createArtist(
   providerId: string,
   input: ArtistInput,
-): Promise<MutationResult> {
-  return mutate('/api/pro/catalogue/artists', 'POST', { providerId, artist: input });
-}
-
-/// Team access R5a: create an employee fiche and get it back, for the invite
-/// dialog's inline « Créer une fiche » (which must then select the new id).
-export async function createArtistReturning(
-  providerId: string,
-  input: ArtistInput,
+  key: string,
 ): Promise<{ ok: boolean; status: number; artist?: Artist; error?: string }> {
-  const res = await send('/api/pro/catalogue/artists', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ providerId, artist: input }),
-  });
-  if (!res.ok) {
-    const body = (await res.json().catch(() => ({}))) as { error?: string };
-    return { ok: false, status: res.status, error: body.error };
+  const r = await sendIdempotent<Artist>(
+    '/api/pro/catalogue/artists',
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ providerId, artist: input }),
+    },
+    key,
+    { complete: (b) => Boolean(b?.id) },
+  );
+  if (r.status < 200 || r.status >= 300) {
+    return { ok: false, status: r.status, error: r.error };
   }
-  return { ok: true, status: res.status, artist: await readJson<Artist>(res) };
+  return { ok: true, status: r.status, artist: r.body };
 }
 
 export function updateArtist(
@@ -821,12 +834,9 @@ export function saveBeforeAfters(
 export type LogoutOutcome = 'ok' | 'offline' | 'failed';
 
 export async function logoutPro(): Promise<LogoutOutcome> {
-  try {
-    const res = await fetch('/api/pro/auth/logout', { method: 'POST' });
-    return res.ok ? 'ok' : 'failed';
-  } catch {
-    return 'offline';
-  }
+  const res = await send('/api/pro/auth/logout', { method: 'POST' });
+  if (res.ok) return 'ok';
+  return res.status === 0 ? 'offline' : 'failed';
 }
 
 // --- Auth overhaul P4 (docs/design/pro-auth-social.md) -----------------------

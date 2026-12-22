@@ -170,10 +170,15 @@ class _CountingProService extends MockProService {
   @override
   Future<ApiResponse<Service>> createService(
     SalonId providerId,
-    Map<String, dynamic> serviceData,
-  ) {
+    Map<String, dynamic> serviceData, {
+    String? idempotencyKey,
+  }) {
     created++;
-    return super.createService(providerId, serviceData);
+    return super.createService(
+      providerId,
+      serviceData,
+      idempotencyKey: idempotencyKey,
+    );
   }
 }
 
@@ -183,9 +188,10 @@ class _CountingArtistService extends MockProArtistService {
   @override
   Future<ApiResponse<Artist>> createArtist(
     SalonId providerId,
-    Map<String, dynamic> data,
-  ) {
+    Map<String, dynamic> data, {
+    String? idempotencyKey,
+  }) {
     created++;
-    return super.createArtist(providerId, data);
+    return super.createArtist(providerId, data, idempotencyKey: idempotencyKey);
   }
 }

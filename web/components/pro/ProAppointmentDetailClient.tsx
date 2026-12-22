@@ -8,6 +8,7 @@ import { StatusChip } from "../StatusChip";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { statusLabelFr } from "../../lib/account/appointments";
+import { writeFailureMessage } from "../../lib/api/network";
 import { bookingPhone, noShowBadge, noShowLabel } from "../../lib/pro/clients";
 import {
   type ProProfile,
@@ -180,9 +181,12 @@ export function ProAppointmentDetailClient({
         conflictMessage(r.error, {
           audience: "salon",
           taken: "Créneau indisponible. Choisissez un autre horaire.",
-          fallback: "Le report a échoué. Réessayez.",
+          fallback: writeFailureMessage(r.status, "Le report a échoué. Réessayez."),
         }),
       );
+      // Nobody knows whether it was done: the page is read again behind the
+      // sentence (docs/design/network-time-limits.md §4.2).
+      if (r.status === 504) await load();
       return;
     }
     setReprog(false);
@@ -198,8 +202,9 @@ export function ProAppointmentDetailClient({
       setError(
         r.status === 409
           ? "Action impossible — le statut a déjà changé."
-          : "L’action a échoué. Réessayez.",
+          : writeFailureMessage(r.status, "L’action a échoué. Réessayez."),
       );
+      if (r.status === 504) await load();
       return;
     }
     await load();
@@ -396,7 +401,10 @@ export function ProAppointmentDetailClient({
                 const r = await arriveAppointment(id);
                 setBusy(false);
                 if (!r.ok) {
-                  setError("Impossible d’enregistrer l’arrivée.");
+                  setError(
+                    writeFailureMessage(r.status, "Impossible d’enregistrer l’arrivée."),
+                  );
+                  if (r.status === 504) await load();
                   return;
                 }
                 await load();

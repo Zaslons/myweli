@@ -4,11 +4,15 @@ import '../core/access/pro_salon_scope.dart';
 import '../core/constants/failure_messages.dart';
 import '../core/di/dependency_injection.dart';
 import '../core/utils/salon_id.dart';
+import '../core/utils/submission_key.dart';
 import '../models/service.dart';
 import '../services/interfaces/pro_service_interface.dart';
 
 class ProServiceProvider extends ChangeNotifier implements SalonScoped {
   final ProServiceInterface _proService = serviceLocator.proService;
+
+  /// One Idempotency-Key per submission (docs/design/write-idempotency.md §4).
+  final SubmissionKey _createKey = SubmissionKey();
 
   List<Service> _services = [];
   bool _isLoading = false;
@@ -71,9 +75,17 @@ class ProServiceProvider extends ChangeNotifier implements SalonScoped {
     notifyListeners();
 
     try {
-      final response = await _proService.createService(providerId, serviceData);
+      final response = await _proService.createService(
+        providerId,
+        serviceData,
+        idempotencyKey: _createKey.forForm({
+          'providerId': providerId,
+          'service': serviceData,
+        }),
+      );
       if (scope != _scope) return response.success;
       if (response.success && response.data != null) {
+        _createKey.settle();
         _services.add(response.data!);
         _error = null;
         notifyListeners();

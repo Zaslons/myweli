@@ -59,7 +59,7 @@ export function NotificationsClient() {
   // answer is « Pas de connexion » over the page's own sentence.
   const [error, setError] = useState<LoadFailure | false>(false);
   const [prefsFailed, setPrefsFailed] = useState<LoadFailure | false>(false);
-  const [prefError, setPrefError] = useState(false);
+  const [prefError, setPrefError] = useState<string | null>(null);
   // A « marquer comme lu » the server refused: under that notification, or
   // under the header for « Tout lire » (docs/design/web-consumer-optimistic-revert.md §3.2 ②③).
   // `at` is the notification's id, or 'all' for « Tout lire ».
@@ -147,11 +147,11 @@ export function NotificationsClient() {
     if (!prefs) return;
     const next = { ...prefs, [key]: !prefs[key] };
     setPrefs(next);
-    setPrefError(false);
+    setPrefError(null);
     const r = await updateNotificationPrefs({ [key]: next[key] });
     if (!r.ok) {
       setPrefs(prefs); // revert
-      setPrefError(true);
+      setPrefError(writeFailureMessage(r.status, 'Impossible d’enregistrer. Réessayez.'));
     } else if (r.prefs) {
       setPrefs(r.prefs);
     }
@@ -292,7 +292,7 @@ export function NotificationsClient() {
       )}
       {prefError ? (
         <p role="alert" className="mt-s text-bodyMedium text-error">
-          Impossible d’enregistrer. Réessayez.
+          {prefError}
         </p>
       ) : null}
       <p className="mt-s text-bodySmall text-textTertiary">

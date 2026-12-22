@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from 'next/server';
+import { askApi } from '../../../lib/api-call';
 import { lostBodyIsBadGateway } from '../../../lib/bff';
 import { RECHERCHE_PAGE_SIZE } from '../../../lib/discovery/search-pages';
-import { apiBase } from '../../../lib/server-api';
 
 /// BFF: one more page of `/recherche` for « Afficher plus de salons »
 /// (docs/design/consumer-search.md §3.3, A4w) — a same-origin proxy of the public
@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
   qs.set('page', /^[1-9][0-9]*$/.test(page) ? page : '1');
   qs.set('pageSize', String(RECHERCHE_PAGE_SIZE));
 
-  const r = await fetch(`${apiBase}/providers?${qs.toString()}`, { cache: 'no-store' });
+  const r = await askApi(`/providers?${qs.toString()}`, { cache: 'no-store' });
   const body: unknown = await r.json().catch(() => undefined);
   if (body === undefined) {
     // A lost 2xx body is « we could not ask » (502), never a 200 `{}` that would read as a

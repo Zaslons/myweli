@@ -1,3 +1,4 @@
+import { send } from '../api/network';
 import type { Review } from '../api/providers';
 
 /// Reviews per « Afficher plus d’avis » page on a salon's page — the same ten
@@ -19,7 +20,7 @@ export async function fetchMoreReviews(
   page: number,
 ): Promise<MoreReviews> {
   try {
-    const r = await fetch(
+    const r = await send(
       `/api/avis?${new URLSearchParams({ salon: salonId, page: String(page) })}`,
     );
     if (r.status === 404) return { kind: 'gone' };

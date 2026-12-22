@@ -93,10 +93,15 @@ class _RecordingProService extends MockProService {
   @override
   Future<ApiResponse<Service>> createService(
     SalonId providerId,
-    Map<String, dynamic> serviceData,
-  ) {
+    Map<String, dynamic> serviceData, {
+    String? idempotencyKey,
+  }) {
     createdIn.add(providerId);
-    return super.createService(providerId, serviceData);
+    return super.createService(
+      providerId,
+      serviceData,
+      idempotencyKey: idempotencyKey,
+    );
   }
 }
 

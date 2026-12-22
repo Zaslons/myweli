@@ -7,6 +7,7 @@ import { EmptyState } from '../EmptyState';
 import { ErrorState } from '../ErrorState';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { GENERIC_ERROR_MESSAGE, writeFailureMessage } from '../../lib/api/network';
 import { addClient, getMyProvider, listClients } from '../../lib/api/pro';
 import { loadFailure, loadFailureMessage, type LoadFailure } from '../../lib/api/load-failure';
 import {
@@ -335,7 +336,7 @@ function AddClientModal({
       fields.set('phone', PHONE_INVALID);
       return;
     }
-    setMessage('Une erreur est survenue. Réessayez.');
+    setMessage(writeFailureMessage(r.status, GENERIC_ERROR_MESSAGE));
   }
 
   return (

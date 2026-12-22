@@ -221,15 +221,15 @@ export async function getNotificationPrefs(): Promise<{
 
 export async function updateNotificationPrefs(
   patch: Partial<NotificationPrefs>,
-): Promise<{ ok: boolean; prefs?: NotificationPrefs }> {
+): Promise<{ ok: boolean; status: number; prefs?: NotificationPrefs }> {
   const res = await send('/api/me/notification-preferences', {
     method: 'PUT',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(patch),
   });
-  if (!res.ok) return { ok: false };
+  if (!res.ok) return { ok: false, status: res.status };
   // A lost body keeps the toggle the person chose; the server has it.
-  return { ok: true, prefs: await readJson<NotificationPrefs>(res) };
+  return { ok: true, status: res.status, prefs: await readJson<NotificationPrefs>(res) };
 }
 
 /// What a logout call came to — the pro `LogoutOutcome`. The session is

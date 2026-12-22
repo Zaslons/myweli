@@ -1,12 +1,12 @@
 import { type NextRequest, NextResponse } from 'next/server';
-import { apiBase } from '../../../../lib/server-api';
+import { askApi } from '../../../../lib/api-call';
 import { setSessionCookies } from '../../../../lib/session';
 
 /// BFF: verify the OTP, then store the token pair in httpOnly cookies (the
 /// tokens never reach the browser). Returns only minimal user info.
 export async function POST(req: NextRequest) {
   const { phoneNumber, code } = await req.json().catch(() => ({}));
-  const r = await fetch(`${apiBase}/auth/otp/verify`, {
+  const r = await askApi('/auth/otp/verify', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ phoneNumber, code }),

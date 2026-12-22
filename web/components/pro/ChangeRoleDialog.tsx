@@ -1,8 +1,9 @@
 'use client';
 
 import type { RefObject } from 'react';
-import { useState } from 'react';
-import { changeMemberRole, createArtistReturning } from '../../lib/api/pro';
+import { useRef, useState } from 'react';
+import { SubmissionKey, writeFailureMessage } from '../../lib/api/network';
+import { changeMemberRole, createArtist } from '../../lib/api/pro';
 import type { Artist } from '../../lib/pro/catalogue';
 import {
   ROLE_SUMMARIES,
@@ -49,6 +50,8 @@ export function ChangeRoleDialog({
   const [newFicheName, setNewFicheName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
+  // One Idempotency-Key per submission (docs/design/write-idempotency.md §4).
+  const ficheKey = useRef(new SubmissionKey());
 
 
   async function createFiche() {
@@ -56,17 +59,14 @@ export function ChangeRoleDialog({
     if (!name) return;
     setBusy(true);
     setError(undefined);
-    const r = await createArtistReturning(providerId, {
-      name,
-      specialization: null,
-      imageUrl: null,
-      workingHours: {},
-    });
+    const fiche = { name, specialization: null, imageUrl: null, workingHours: {} };
+    const r = await createArtist(providerId, fiche, ficheKey.current.for(fiche));
     setBusy(false);
     if (!r.ok || !r.artist) {
-      setError(teamErrorMessage(r.error));
+      setError(writeFailureMessage(r.status, teamErrorMessage(r.error)));
       return;
     }
+    ficheKey.current.settle();
     onArtistCreated(r.artist);
     setArtistId(r.artist.id);
     setCreatingFiche(false);
@@ -86,7 +86,7 @@ export function ChangeRoleDialog({
     });
     setBusy(false);
     if (!r.ok || !r.member) {
-      setError(teamErrorMessage(r.error));
+      setError(writeFailureMessage(r.status, teamErrorMessage(r.error)));
       return;
     }
     onChanged(r.member);
