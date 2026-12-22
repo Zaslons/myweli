@@ -583,6 +583,19 @@ set-commits replaces"
     FROM="this platform's previous build: this commit also shipped
 as $SHARED, the same Sentry release and that platform's first store build"
   fi
+  # Sentry keeps the newest 100 commits of a release and drops the older ones,
+  # silently: read on the server, 100 of 162 for build 956 and 100 of 179 for
+  # build 960 (docs/design/store-build-sentry.md §13).
+  SENTRY_KEEPS=100
+  if (( COMMITS > SENTRY_KEEPS )); then
+    EXPECTED="must be $SENTRY_KEEPS, not $COMMITS.
+git rev-list --count $START_SHA..$HEAD_SHA counts $COMMITS commits, and
+Sentry keeps the newest $SENTRY_KEEPS of a release (build 956 read 100 of 162,
+build 960 100 of 179). A problem caused by an older one shows no suspect commit."
+  else
+    EXPECTED="must be $COMMITS, the
+count of git rev-list --count $START_SHA..$HEAD_SHA."
+  fi
   cat <<COMMITS
 
 **Name the commits this release carries**, so a new issue in it shows its
@@ -594,10 +607,10 @@ $FROM:
   sentry-cli releases -o myweli set-commits "$RELEASE" \\
       --commit "Zaslons/myweli@$START_SHA..$HEAD_SHA"
 
-Verify against the SERVER: the release's commitCount must be $COMMITS, the
-count of git rev-list --count $START_SHA..$HEAD_SHA.
-Fewer means the range was cut short or not fetched; build 956, sent one
-commit, read 0 against 162.
+Verify against the SERVER: the release's commitCount $EXPECTED
+Read it again after a few minutes before judging: build 960 read 0 for about
+three. Fewer then means the range was cut short or not fetched; build 956,
+sent one commit, read 0 against 162.
 COMMITS
 else
   cat <<FIRST

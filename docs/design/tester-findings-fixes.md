@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | **Approved (2026-12-14)**: « Yes, as recommended » (decision 332); built in the same PR, merged as #982 (`7f38ee39`). In MyWeli Pro's build 956, on the closed test since 2026-12-15 16:45 UTC (§9); not seen on a phone yet (§10) |
 | **Owner** | Sadreddine |
-| **Last updated** | 2026-12-15 (§9 and §10: build 956) |
+| **Last updated** | 2026-12-22 (§9: iPhone build 960). Also 2026-12-15 (§9 and §10: build 956) |
 | **PRD ref / phase** | Pro sign-up (B0.17), shared forms, legal pages · V1 |
 | **ROADMAP entry** | `docs/roadmap/entries/2026-12-14-tester-findings-fixes.md` (added with the build) |
 | **Skills checked** | myweli-dev-guardrails ✓ · myweli-verification-guardrails (before any « done ») |
@@ -171,7 +171,9 @@ answer lists these three fixes only once they are in that build.
 *2026-12-15:* the first build with them is MyWeli Pro's 956, built from
 `f11276df` and approved on the closed track at 16:45 UTC
 ([android-play-release.md](android-play-release.md) §11). So production's
-build carries them. No iPhone build has been made since.
+build carries them. No iPhone build has been made since. *(2026-12-18: iPhone
+build 960 carries them too, in TestFlight, [app-store-forms.md](app-store-forms.md)
+§11.5.)*
 
 ## 10. Definition of done
 

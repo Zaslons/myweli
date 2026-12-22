@@ -558,6 +558,9 @@ Each has its own roadmap entry, a records follow-up, and the owner's merge. Neit
 - **Permissions:** `tool/verify_android_permissions.sh` on an APK made from the AAB: our list and no
   other, so no `ACCESS_FINE_LOCATION`, no `AD_ID` and no `USE_BIOMETRIC` (§10 F5).
 - **Sentry:** symbols and mapping uploaded.
+  *Added 2026-12-22, before the first store build of this app:* alert `1425724` no longer has its
+  « latest release » condition. With it, only one of the two apps can send a « new problem » e-mail
+  ([observability-error-reporting.md](observability-error-reporting.md) §8.3).
 
 ## 8. Edge cases the packets must not miss
 

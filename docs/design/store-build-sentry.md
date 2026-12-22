@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Status** | **Approved 2026-12-15**, the owner's « Approve as recommended » on §10 (decisions 333–338, [BACKLOG](../BACKLOG.md)). **Built** the same day on `fix/store-build-sentry`, **merged** that night in [#985](https://github.com/Zaslons/myweli/pull/985) (`c6274a2a`); the first tags pushed on 2026-12-16 (§12) |
+| **Status** | **Approved 2026-12-15**, the owner's « Approve as recommended » on §10 (decisions 333–338, [BACKLOG](../BACKLOG.md)). **Built** the same day on `fix/store-build-sentry`, **merged** that night in [#985](https://github.com/Zaslons/myweli/pull/985) (`c6274a2a`); the first tags pushed on 2026-12-16 (§12); first real builds, 960 on both platforms, on 2026-12-18 (§13) |
 | **Owner** | Sadreddine |
-| **Last updated** | 2026-12-16 |
+| **Last updated** | 2026-12-22 (§13: the first real builds; the 100 commits Sentry keeps; G17) |
 | **PRD ref / phase** | Observability, release tooling ([observability-error-reporting.md](observability-error-reporting.md) §9.5, B9.2/B9.4) · V1 |
 | **ROADMAP entry** | `docs/roadmap/entries/2026-12-15-store-build-sentry.md` (added with the build) |
 | **Skills checked** | myweli-dev-guardrails ✓ · myweli-verification-guardrails ✓ |
@@ -246,6 +246,9 @@ number means the range was truncated (Sentry caps long ranges with a server sett
 value is not known here) or the fetch failed. For build 956, this read would have shown
 0 against 162.
 
+*Corrected 2026-12-22:* the value is known now, by measuring: **100**. Past that, N is not
+what the server shows, so the script prints 100, with N beside it (§13).
+
 **With no earlier store build of that app and platform** (for example the consumer app's
 first build), `releases new` is printed, but `set-commits` is not. A sentence says why: with
 one commit, Sentry would pick the start itself, which is how 956 got 0. A first release has
@@ -298,6 +301,7 @@ file, or zero or two IDs on demand. Tags are pushed to the throwaway `origin` on
 | G14 | No earlier store build: `releases new` is printed and `set-commits` is not, and the single-SHA form appears nowhere | a fallback to `@<sha>` |
 | G15 | A shared release takes the older start | the union removed |
 | G16 | The printed tag commands name this platform, flavour, build and HEAD; the expected commit count is printed | each part altered |
+| G17 | *Added 2026-12-22.* Past 100 commits the printed count is 100, the real one is named, and the range is not shortened; at exactly 100 it is the range's own | the cap never applied; `>` made `>=`; the cap at 99; the range cut to the cap; the real count hidden |
 
 `tool/dart_symbol_map.py` also gets direct tests (each check given a bad input). The
 dry-run (§8, step 2) runs the real `sentry-cli`. *(Built 2026-12-15: the mutations
@@ -329,6 +333,8 @@ The four files of §1 change, each with a dated note rather than a rewrite. Hist
    - The first event from that build has a readable title. That is read by the owner, or
      in a browser they signed in, because the token cannot read events. Until then,
      **UNVERIFIED**.
+   - *2026-12-18: the first two done for build 960, on both platforms (§13). The title is
+     still unread.*
 
 ## 9. Definition of done
 
@@ -423,4 +429,29 @@ The four files of §1 change, each with a dated note rather than a rewrite. Hist
   count equal to its number. From `c6274a2a`, the next Android Pro build names 2 commits
   (#984, #985) and the next iOS Pro build 177.
 - **Still §8 step 5:** the next store build is the first real test. Until then, the titles
-  and commit counts in Sentry are **UNVERIFIED**.
+  and commit counts in Sentry are **UNVERIFIED**. *(2026-12-18: the counts and the maps are
+  read, the titles are not: §13.)*
+
+## 13. The first real builds: 960, on both platforms (2026-12-18)
+
+- **Built** from `c3b7d1c3` on the owner's « do ios and android », Android first. No
+  refusal: one map per platform, one `.symbols` per ABI, one dSYM.
+- **The maps:** the server lists a `dartsymbolmap` for each printed debug ID, three for
+  Android and one for iOS.
+- **The commits, Android:** `f11276df..c3b7d1c3`, 4 in git, 4 on the server. The count read
+  **0 at first and 4 about three minutes later**, so one early read proves nothing. The
+  script says so now.
+- **The commits, iOS:** the script saw `store/android/pro/960` and took the union start
+  (§4.2, step 4): `29daa5ed..c3b7d1c3`, 179 in git, **100 on the server**. The 100 are the
+  newest, with no gap. Build 956 had shown the same ceiling, 100 of 162
+  ([android-play-release.md](android-play-release.md) §11).
+- **So the printed check was wrong past 100:** it asked for 179, and a correct upload would
+  have read as a failure. Fixed 2026-12-22 in `release_build.sh`, with G17; the five
+  mutations of its row were each watched red. What the ceiling costs: a problem caused by an
+  older commit of a long range shows no suspect commit. Shipping more often keeps ranges
+  short; nothing else is planned.
+- **The tags:** `store/android/pro/960` and `store/ios/pro/960`, each pushed after its store
+  had the build, on the owner's yes, and read back.
+- **UNVERIFIED still: a readable title.** 960 has one issue, of 2026-12-18 at 15:11 UTC, and
+  nobody has read its title: the token cannot, and the website could not be opened. It
+  should start with « PlatformException », not with letters like « eK ».

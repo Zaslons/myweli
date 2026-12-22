@@ -306,7 +306,13 @@ events of the last 90 days, grouped by environment.
   | web `757125` | `production` |
   | app's §8.3 alerts | `production` (the app's own default stays off) |
 
-- **Not yet observed:** a real CSP report arriving under `production`.
+- ~~**Not yet observed:** a real CSP report arriving under `production`.~~
+  **Observed 2026-12-17:** `MYWELI-WEB-6`, a font blocked on
+  `/coiffure/abidjan`, reached the owner by e-mail with
+  `environment = production`. The font (Poppins, from fonts.gstatic.com) is
+  not ours: the live page loads 48 files, all from myweli.com. The visitor's
+  own browser added it, an extension most likely (INFERRED). Nothing was
+  blocked, the policy being report-only. The reasons as first written:
   - Sentry documents the parameter on its security endpoint.
   - Sending a fabricated report to prove it would have opened an issue and
     e-mailed the owner, so it was not done.
@@ -344,6 +350,41 @@ read back through its API on 2026-10-28):
 - **Proven:** a test notification fired for each block; the e-mails arrived, as
   reported by the owner. The alerts' own conditions are only proven by a real
   issue — the first will be the test.
+
+**2026-12-22: `1425724` had never fired, and now does.** The first real issues
+were the test, and it failed them in silence.
+
+- **Seen:** builds 788, 794, 956 and 960 each opened an issue, and the
+  owner's mailbox holds no e-mail for any of them. Its last ones for the app
+  are the test notifications of 2026-10-28, which skip the conditions.
+- **Why:** « the latest release » is not the newest build. For version
+  numbers, Sentry takes the **highest** one, among releases that are open and
+  seen in the alert's environment (read in its source, `get_latest_release`).
+  In `production` that was `com.myweli.pro@1.0.0+565`, built in October
+  before the numbering went back to 0.0.1. No 0.0.x could be the latest.
+- **Fixed for now,** on the owner's « Yes, archive it »: that release's status
+  is `archived`, so it no longer counts. Nothing is deleted; the undo is the
+  same API call with `open`. The highest open one is now `0.0.2+960`.
+- **Proven,** on the owner's « Yes, send it »: one error made by hand, sent as
+  960 in `production` at 13:03:30 UTC, titled « Test de l'alerte, à ignorer »
+  (`MYWELI-APP-J`). The e-mail came at 13:05, « triggered by App — nouveau
+  problème, dernière version ».
+- **Still wrong: one release at a time.** `myweli-app` holds both apps on both
+  platforms, and only one release is ever the latest. So today:
+  - a new problem on 956, the closed track's build, e-mails no one;
+  - once a newer build exists, even on an internal track, the one in
+    production goes quiet;
+  - once the client app ships, one of the two apps goes quiet.
+- **The lasting fix: remove the « latest release » condition** from `1425724`.
+  Every new issue in `production` would then e-mail the owner, old builds
+  included, which decision 44 did not ask for: the owner's word first. It
+  needs Sentry's website, not reachable for now, as the API token cannot touch
+  alerts. Due before the client app's first store build
+  ([consumer-store-packet.md](consumer-store-packet.md) §7.2). Until then, a
+  rollout reads the release's own `newGroups`
+  ([android-play-release.md](android-play-release.md) §8).
+- **`1425732` and `1425742` do not have this condition.** No real problem has
+  tested them yet.
 
 The plan it replaces, kept for the record:
 
@@ -541,7 +582,8 @@ prints `--commit "Zaslons/myweli@<previous>..<sha>"`, starting from the
 previous store build of the same app and platform, and the `commitCount` the
 server must then show. Each store build is recorded as a git tag,
 `store/<platform>/<flavour>/<build>`. With no earlier tag, the script prints
-no `set-commits`.
+no `set-commits`. Sentry keeps the newest 100 commits of a release, so past
+100 the script asks for 100 (store-build-sentry §13).
 
 **Do not block on any of this.** Errors flow without the integration; it is an
 enhancement, and a fiddly one can wait until events are arriving.

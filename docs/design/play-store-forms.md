@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **2026-12-16, décision 339 : la fiche Play de MyWeli Pro a son propre texte** — une nouvelle description courte et une nouvelle description complète, écrites à partir du rapport ASO de Testers Community et relues contre l'app ; le nom ne change pas ; rien n'est encore saisi dans la console (§1). **2026-12-15 : la 956 remplace la 794 dans le test fermé** ; elle porte les trois corrections des testeurs (#982), promue, envoyée à l'examen et approuvée le même jour, à 16:45 UTC ; l'étape 9 est faite, ses trois conditions cochées dans le tableau de bord (§0.5). **2026-11-20, le soir : la 794 remplace la 788 dans le test fermé** : promue dans la même piste, envoyée à l'examen et approuvée le même soir (§0.5). **2026-11-20, décision 152 : la description complète gagne un bloc « POUR VOTRE MÉTIER » (§1), pas encore tapé dans la console ; il y entre avant la production.** **2026-11-19 et 20, l'étape 8 : le test fermé est actif.** La piste « Tests fermés - Alpha » vise 178 pays et régions, ses testeurs sont le groupe de Testers Community, et la version 788 y est promue ; envoyée à l'examen, elle est publiée le 19 novembre, « Disponible pour certains testeurs » (§0.5). **2026-11-19, dans la console (l'étape 7 d'[android-play-release.md](android-play-release.md)) : la description, les instructions des relecteurs et la Sécurité des données enregistrées et relues ; le statut de professionnel déclaré pour le compte, puis pour MyWeli Pro et MyWeli ; l'e-mail public du développeur devient `support@myweli.com` ; rien n'est envoyé pour examen (§0.4).** **2026-11-19 : l'inscription revient dans l'app Android (B0.17, décisions 116 à 123)** — la description, les instructions des relecteurs, la sécurité des données et le test fermé ; ce qui a changé est au §0.3. **2026-11-11 : mis à jour après la sortie iOS (décisions 110 à 115)** — l'ordre de la sortie Android, du build à la production, est dans [android-play-release.md](android-play-release.md) ; ce qui a changé ici est au §0.2. **Ré-audité le 2026-10-28 (BACKLOG B0.10)** contre le binaire, la politique publiée, l'étiquette App Store relue ce jour-là et les règles Play en vigueur. **MyWeli Pro seule pour l'instant** (décision 51) ; la saisie se fait dans le volet navigateur, formulaire par formulaire, montré au propriétaire avant chaque enregistrement (décision 53) ; les images, que le volet ne peut pas joindre, importées dans Chrome. **Dans la console le 2026-10-28 : tout le « Contenu de l'application » et la fiche, images comprises, enregistrés et relus ; rien envoyé pour examen (§0.1).** Historique : rédigé 2026-08-28 ; corrigé 2026-09-24 (libellés de connexion, adresse et numéro Mobile Money) ; 2026-10-05 (plus de choix d'offre dans l'app Pro Android) ; 2026-10-13 (texte d'accès amendé, verrou de suppression du compte démo) ; **2026-11-14 (B0.19) : l'URL de suppression devient `https://myweli.com/pro/suppression-compte`, en ligne et lue ce jour-là (§4) ; rien n'est encore saisi dans la console, c'est l'étape 7 d'android-play-release.** |
+| **Status** | **2026-12-18, l'étape 10 : « Publication gérée » est activée et la demande d'accès à la production est envoyée ; la réponse de Google est attendue (§0.6).** **2026-12-16, décision 339 : la fiche Play de MyWeli Pro a son propre texte** — une nouvelle description courte et une nouvelle description complète, écrites à partir du rapport ASO de Testers Community et relues contre l'app ; le nom ne change pas ; enregistrée dans la console le même jour, relue, pas encore envoyée à l'examen (§0.6). **2026-12-15 : la 956 remplace la 794 dans le test fermé** ; elle porte les trois corrections des testeurs (#982), promue, envoyée à l'examen et approuvée le même jour, à 16:45 UTC ; l'étape 9 est faite, ses trois conditions cochées dans le tableau de bord (§0.5). **2026-11-20, le soir : la 794 remplace la 788 dans le test fermé** : promue dans la même piste, envoyée à l'examen et approuvée le même soir (§0.5). **2026-11-20, décision 152 : la description complète gagne un bloc « POUR VOTRE MÉTIER » (§1)** *(enregistré dans la console le 2026-12-16, avec la fiche de la décision 339)***.** **2026-11-19 et 20, l'étape 8 : le test fermé est actif.** La piste « Tests fermés - Alpha » vise 178 pays et régions, ses testeurs sont le groupe de Testers Community, et la version 788 y est promue ; envoyée à l'examen, elle est publiée le 19 novembre, « Disponible pour certains testeurs » (§0.5). **2026-11-19, dans la console (l'étape 7 d'[android-play-release.md](android-play-release.md)) : la description, les instructions des relecteurs et la Sécurité des données enregistrées et relues ; le statut de professionnel déclaré pour le compte, puis pour MyWeli Pro et MyWeli ; l'e-mail public du développeur devient `support@myweli.com` ; rien n'est envoyé pour examen (§0.4).** **2026-11-19 : l'inscription revient dans l'app Android (B0.17, décisions 116 à 123)** — la description, les instructions des relecteurs, la sécurité des données et le test fermé ; ce qui a changé est au §0.3. **2026-11-11 : mis à jour après la sortie iOS (décisions 110 à 115)** — l'ordre de la sortie Android, du build à la production, est dans [android-play-release.md](android-play-release.md) ; ce qui a changé ici est au §0.2. **Ré-audité le 2026-10-28 (BACKLOG B0.10)** contre le binaire, la politique publiée, l'étiquette App Store relue ce jour-là et les règles Play en vigueur. **MyWeli Pro seule pour l'instant** (décision 51) ; la saisie se fait dans le volet navigateur, formulaire par formulaire, montré au propriétaire avant chaque enregistrement (décision 53) ; les images, que le volet ne peut pas joindre, importées dans Chrome. **Dans la console le 2026-10-28 : tout le « Contenu de l'application » et la fiche, images comprises, enregistrés et relus ; rien envoyé pour examen (§0.1).** Historique : rédigé 2026-08-28 ; corrigé 2026-09-24 (libellés de connexion, adresse et numéro Mobile Money) ; 2026-10-05 (plus de choix d'offre dans l'app Pro Android) ; 2026-10-13 (texte d'accès amendé, verrou de suppression du compte démo) ; **2026-11-14 (B0.19) : l'URL de suppression devient `https://myweli.com/pro/suppression-compte`, en ligne et lue ce jour-là (§4) ; rien n'est encore saisi dans la console, c'est l'étape 7 d'android-play-release.** |
 | **Portée** | **MyWeli Pro** (`com.myweli.pro`) maintenant. MyWeli, l'app cliente (`com.myweli.app`), au §8, réécrit le 2026-12-04 : prêt, rien n'est saisi. |
 | **Source de vérité** | La politique de confidentialité publiée (`/politique-confidentialite`) et le binaire — un formulaire qui les contredit est un rejet ET une exposition légale (LAUNCH.md §6.3) |
 | **Règle** | Chaque réponse ci-dessous est dérivée du code, du binaire ou de la politique, jamais inventée. En cas de doute en saisissant : STOP, on vérifie. |
@@ -155,7 +155,8 @@ d'être enregistré, puis relu.
     approuvée par Google, elle est publiée sans autre clic.
     *2026-11-22 (décision 159, O8 d'android-play-release) : elle sera
     activée juste avant l'étape 10, la demande de production, sur le feu
-    vert du propriétaire à ce moment-là, puis relue.*
+    vert du propriétaire à ce moment-là, puis relue. 2026-12-18 : activée
+    (§0.6).*
 - **Ce que le tableau de bord demande encore** (lu le 2026-10-28) : la
   section de configuration a disparu, il ne reste que le test fermé (§6).
   1. Choisir les pays et les régions du test fermé.
@@ -377,6 +378,86 @@ chaque formulaire relu après rechargement de la page.
   avec au moins 12 testeurs pour au moins 14 jours » ; « Demander à
   publier en production » est proposé, pas cliqué.
 
+## 0.6 · Dans la console, le 2026-12-16 et le 18 — l'étape 10, jusqu'à la demande
+
+Dans le volet navigateur, chaque action sur le oui du propriétaire.
+
+- **La fiche (décision 339), le 16.** Description courte (78) et complète
+  (2 792) tapées, nom inchangé (29).
+  - Une nouvelle question de Play, « Déclaration relative aux éléments
+    d'IA » : laissée sur « Ne pas signaler les éléments », déjà coché, sur la
+    réponse du propriétaire. L'aide 17262077 vise les images et les vidéos.
+  - Relue après rechargement : les trois champs sont ceux du §1, comparés par
+    empreinte.
+  - **« Envoyer 2 modifications pour examen » n'est pas cliqué** : elles
+    partent avec la suite de l'étape 10, sur un oui.
+- **« Publication gérée » (décision 159), le 18** : activée, relue après
+  rechargement. Ce que Google approuve attend désormais la publication par
+  le propriétaire, dans « Modifications prêtes à être publiées ».
+- **La demande d'accès à la production, le 18** : trois pages, 300 caractères
+  au plus par réponse. Les sept textes approuvés par le propriétaire (« Yes,
+  these »), tapés puis relus par empreinte ; « Appliquer » sur son « Yes,
+  both ». La console : « Nous avons reçu votre demande d'accès en
+  production », réponse par e-mail en sept jours ou moins.
+  - Le projet de Testers Community (leur rapport 3) n'a pas servi : il parlait
+    de salons contactés et d'enquêtes qui n'ont pas eu lieu. Chaque phrase
+    ci-dessous vient de nos registres ou de leur rapport.
+  - **Si Google refuse, partir de ce texte**, en anglais comme envoyé :
+
+**1. Recrutement des testeurs** (284) :
+
+```text
+We used a paid testing provider, Testers Community: its testers joined through the provider's Google Group and used the app on their own devices, at least 12 of them for 14 days or more. We also installed our builds from Google Play on our own Android phone and tested them ourselves.
+```
+
+**2. Facilité à recruter** : « Facile ».
+
+**3. Engagement des testeurs** (290) :
+
+```text
+At least 12 testers stayed 14 days or more, on various devices and Android versions. The provider's report says they went through all the app's features and found no crash. Unlike a tester, a real salon goes public on myweli.com after our validation, then gets client bookings and deposits.
+```
+
+**4. Commentaires reçus** (294) :
+
+```text
+Collected through the provider's written report, plus our own tests on our phone. Testers asked for a fuller store description, a phone field taking digits only, a commune list that stays above the keyboard and the privacy policy inside the app. Their other ideas were kept out of this release.
+```
+
+**5. À qui s'adresse l'app** (250) :
+
+```text
+Beauty and wellness salons in Côte d'Ivoire (hair and braiding salons, barbers, nail bars, beauty institutes, spas) and their teams: owners, managers and staff. The app is for the salon side only; their clients book on the salon's page on myweli.com.
+```
+
+**6. Valeur ajoutée** (294) :
+
+```text
+Online bookings on the salon's real free slots, with no double booking, each accepted or refused; phone and walk-in visits in one agenda; a file per client with history and notes; the salon's page on myweli.com; deposits paid by Mobile Money straight to the salon. MyWeli never holds the money.
+```
+
+**7. Installations espérées la première année** : « Entre 0 et 10 000 ».
+
+**8. Ce qui a changé grâce au test** (292) :
+
+```text
+In build 956, from the testers' report: the phone field takes digits only, with a matching counter and error; the commune list rises above the keyboard; our policy, terms and help pages open inside the app; the store description is rewritten. We also made portrait optional, for more devices.
+```
+
+**9. Pourquoi l'app est prête** (298) :
+
+```text
+We tested the builds from Google Play on our own phone: start-up, sign-in, location, uploads, sign-out, links. It found sign-in failing on an Ivorian fibre network, fixed before the closed test. Testers found no crash; their four issues are fixed in 956. The app is on the App Store since November.
+```
+
+- **La 960 en test interne, le 18** : publiée à 12:51 UTC à la place de la
+  956, qui reste celle du test fermé. Les deux modifications de la fiche n'ont
+  pas bougé. La lecture du build est au §11
+  d'[android-play-release.md](android-play-release.md).
+- **La suite, chaque fois sur un oui** : l'e-mail de Google, puis les deux
+  modifications de la fiche envoyées à l'examen, le build promu en production
+  à 20 % (956 ou 960 : O11 d'android-play-release), et la publication.
+
 ## 1 · Fiche du Play Store (Store listing) — MyWeli Pro
 
 Limites de Play (aide Play, « Add product details ») : nom 30 caractères,
@@ -406,10 +487,9 @@ description courte 80, description complète 4 000. Le test les relit.
   beauté ». Le bloc nomme les cinq catégories de salon de l'app
   (`salon_categories.dart`, la liste du serveur), plus « tresses » et
   « instituts de beauté » ; le test échoue si une catégorie arrive ou part
-  sans que le bloc suive. **Pas encore dans la console** : elle garde le
-  texte de l'étape 7 (1 100 caractères). Le nouveau (1 289) s'y tape sur le
-  oui du propriétaire, relu après rechargement, avant la production (étape
-  10 d'[android-play-release.md](android-play-release.md)).*
+  sans que le bloc suive. ~~**Pas encore dans la console** : elle garde le
+  texte de l'étape 7 (1 100 caractères).~~ Le bloc y est depuis le
+  2026-12-16, avec la fiche de la décision 339 (§0.6).*
   *2026-12-16, décision 339 : Play a son propre texte.* Le rapport ASO de
   Testers Community l'a réécrit autour du mot-clé « gestion de salon », choisi
   par le propriétaire ; ses réponses aux questions de l'outil sont dans le
@@ -427,10 +507,10 @@ description courte 80, description complète 4 000. Le test les relit.
   it later »). Le BACKLOG garde les deux ouvertes (B0.10). L'App Store garde son texte. Le test ne compare plus les deux
   stores ; il lit des faits : la phrase de la décision 121, le bloc, le
   mot-clé, ni prix ni moyen de payer, la durée d'essai du serveur, les
-  opérateurs Mobile Money de l'app. **Pas encore dans la console** : elle garde
-  le texte de l'étape 7 (1 100 caractères). Le nouveau (2 792) s'y tape sur le
-  oui du propriétaire, avec la description courte, relu après rechargement,
-  avant la production (étape 10).
+  opérateurs Mobile Money de l'app. **Enregistré dans la console le 2026-12-16**,
+  avec la description courte, relu après rechargement (§0.6) ; pas encore envoyé
+  à l'examen, donc la fiche publiée garde le texte de l'étape 7 (1 100
+  caractères).
 
 **Description complète** (coller tel quel) :
 
