@@ -405,5 +405,7 @@ Answered by the owner on 2026-10-05 — every recommended option:
 WhatsApp/SMS reminders while messaging is off in production (web still shows
 it); the grace e-mail promises unpublishing that enforcement-off never does;
 owners registered by phone get notice "e-mails" addressed to a phone string;
-`markPaid` starts paid months during a running trial; App Store Connect asks
-for the EU trader status (DSA) and has new age-rating social-media questions.
+~~`markPaid` starts paid months during a running trial~~ (closed 2026-12-22,
+decision 359: they start at the trial's end,
+[admin-salon-page-offer-payment.md](admin-salon-page-offer-payment.md) §3.2);
+App Store Connect asks for the EU trader status (DSA) and has new age-rating social-media questions.

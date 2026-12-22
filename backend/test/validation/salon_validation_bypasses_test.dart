@@ -153,7 +153,11 @@ void main() {
       final s = await w.salon();
       await w.validateLive(s.id);
       await unpaid(s.id);
-      final r = await w.subscriptions.markPaid(s.id, months: 1);
+      final r = await w.subscriptions.markPaid(
+        s.id,
+        adminId: 'admin_1',
+        months: 1,
+      );
       expect(r.ok, isTrue);
       expect(await w.statusOf(s.id), 'active');
       expect(w.rebuild.reasons, ['salon.republished']);
@@ -164,7 +168,11 @@ void main() {
       final s = await w.salon();
       await w.subscriptions.chooseOffer(s.ownerId, s.id, 'pro');
       await unpaid(s.id);
-      final r = await w.subscriptions.markPaid(s.id, months: 1);
+      final r = await w.subscriptions.markPaid(
+        s.id,
+        adminId: 'admin_1',
+        months: 1,
+      );
       expect(r.ok, isTrue);
       expect(r.data!['status'], 'paid');
       expect(await w.statusOf(s.id), 'draft');
@@ -177,7 +185,7 @@ void main() {
       await w.subscriptions.chooseOffer(s.ownerId, s.id, 'pro');
       await w.provisioning.publish(s.id);
       await unpaid(s.id);
-      await w.subscriptions.markPaid(s.id, months: 1);
+      await w.subscriptions.markPaid(s.id, adminId: 'admin_1', months: 1);
       expect(await w.statusOf(s.id), 'draft');
     });
 
@@ -187,10 +195,30 @@ void main() {
       await unpaid(s.id);
       await w.admin.suspend('admin_1', s.id, null);
       w.rebuild.reasons.clear();
-      final r = await w.subscriptions.markPaid(s.id, months: 1);
+      final r = await w.subscriptions.markPaid(
+        s.id,
+        adminId: 'admin_1',
+        months: 1,
+      );
       expect(r.ok, isTrue);
       expect(await w.statusOf(s.id), 'suspended');
       expect(w.rebuild.reasons, isEmpty);
+    });
+
+    test('…and lifted afterwards, the salon is a draft, still marked '
+        'unpublished, its offer paid', () async {
+      final s = await w.salon();
+      await w.validateLive(s.id);
+      await unpaid(s.id);
+      await w.admin.suspend('admin_1', s.id, null);
+      await w.subscriptions.markPaid(s.id, adminId: 'admin_1', months: 1);
+
+      final r = await w.admin.restore('admin_1', s.id);
+      expect(r.data, {'status': 'draft', 'reason': RestoreReasons.unpaid});
+      expect(await w.statusOf(s.id), 'draft');
+      final offer = (await w.subscriptions.stateFor(s.id))!;
+      expect(offer['status'], 'paid');
+      expect(offer['unpublishedForBilling'], isTrue);
     });
   });
 

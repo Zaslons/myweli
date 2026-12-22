@@ -1,6 +1,8 @@
 import 'package:postgres/postgres.dart';
 
+import '../admin/audit_log_repository.dart';
 import '../subscription/salon_subscription_repository.dart';
+import 'postgres_audit_log_repository.dart';
 
 /// Postgres salon offers (migration 0028). Parameterized queries throughout.
 class PostgresSalonSubscriptionRepository
@@ -100,6 +102,34 @@ class PostgresSalonSubscriptionRepository
     if (r.isEmpty) return null;
     return _fromRow(r.first.toColumnMap());
   }
+
+  /// One transaction, all three writes or none. The `UPDATE` is the arbiter:
+  /// `IS NOT DISTINCT FROM` compares the date the caller read, « no payment
+  /// yet » (NULL) included, so of two payments computed from the same date one
+  /// matches no row, and stops before it writes anything.
+  @override
+  Future<SalonSubscriptionRow?> recordPayment(
+    String providerId, {
+    required DateTime? readPaidUntil,
+    required DateTime paidUntil,
+    required AuditEntry audit,
+  }) => _pool.runTx((tx) async {
+    final r = await tx.execute(
+      Sql.named(
+        'UPDATE provider_subscriptions SET paid_until = @new:timestamptz, '
+        'updated_at = now() WHERE provider_id = @p '
+        'AND paid_until IS NOT DISTINCT FROM @read:timestamptz RETURNING *',
+      ),
+      parameters: {'p': providerId, 'new': paidUntil, 'read': readPaidUntil},
+    );
+    if (r.isEmpty) return null;
+    await tx.execute(
+      Sql.named('DELETE FROM subscription_notices WHERE provider_id = @p'),
+      parameters: {'p': providerId},
+    );
+    await PostgresAuditLogRepository.insert(tx, audit);
+    return _fromRow(r.first.toColumnMap());
+  });
 
   @override
   Future<List<SalonSubscriptionRow>> all() async {

@@ -48,9 +48,14 @@ payment → republish. Enforcement is **config-driven**
 included). `chooseOffer` (owner, `Cap.subscriptionManage`): first choice
 starts the ONE trial; tier switches keep the clock; an expired salon's
 re-choice → 409 `trial_used` (payment goes through « Nous contacter »).
-`markPaid(adminId, providerId, months)`: `paid_until = max(now, current) +
-months`, republishes a billing-unpublished salon when the publish gate
-passes; admin-audited (`subscription.paid`).
+`markPaid`: `paid_until` = the latest of now, the current `paid_until` and
+`trial_ends_at`, plus `months` × 30 days (decision 359, 2026-12-22: before it,
+the trial's end was not looked at, and months paid during a trial ran inside
+it); republishes a billing-unpublished salon when the publish gate passes;
+admin-audited (`subscription.paid`), the date and its Journal line in one
+write. The guard (decision 360): a caller that sends the paid-until date it
+showed is refused (409 `paid_until_changed`) when that date has moved.
+[admin-salon-page-offer-payment.md](admin-salon-page-offer-payment.md) §3.
 
 ## Enforcement & warnings
 
@@ -77,7 +82,8 @@ ONLY when enforcement is on and grace has ended.
 
 `GET/PUT /providers/{id}/subscription` (owner) · `POST
 /admin/providers/{id}/subscription/paid` (admin, audited) · the
-`SalonSubscription` schema · error codes `invalid_tier`, `trial_used`.
+`SalonSubscription` schema · error codes `invalid_tier`, `trial_used`. The
+payment route's body and codes: `admin-salon-page-offer-payment.md` §3.1.
 
 ## Threat model — T54
 

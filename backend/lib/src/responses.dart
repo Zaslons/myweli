@@ -87,7 +87,7 @@ Response resultResponse({
 
 /// The admin's salon-validation answers (B0.18 —
 /// docs/design/salon-go-live-approval.md §3.2–§3.4, §3.8): the queue, the
-/// detail, validate, refuse, and « Lever la suspension ».
+/// detail, validate, refuse, « Lever la suspension », and « Marquer payé ».
 ///
 /// Its own mapping, not [resultResponse]'s, because that one answers every
 /// unknown code 400 — and every refusal here that is not about the request
@@ -98,7 +98,9 @@ Response resultResponse({
 /// - 404 `not_found`;
 /// - 409 `validation_not_pending`, `validation_refused_final`,
 ///   `not_suspended`, `provider_suspended`, `incomplete` (+ `missing`),
-///   `no_owner`, `invalid_state`;
+///   `no_owner`, `invalid_state`; and « Marquer payé »'s `no_offer`,
+///   `paid_until_changed` (docs/design/admin-salon-page-offer-payment.md
+///   §3.1);
 /// - 400 `note_required`, `note_too_long`, `invalid_input`, `invalid_body`,
 ///   and any code not listed (the input was refused).
 Response salonValidationResponse(({bool ok, String? error, Object? data}) r) {
@@ -119,6 +121,8 @@ Response salonValidationResponse(({bool ok, String? error, Object? data}) r) {
     case 'provider_suspended':
     case 'no_owner':
     case 'invalid_state':
+    case 'no_offer':
+    case 'paid_until_changed':
       return jsonError(HttpStatus.conflict, error);
     default:
       return jsonError(HttpStatus.badRequest, error);

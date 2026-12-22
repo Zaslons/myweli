@@ -278,7 +278,7 @@ void main() {
       expect(first.error, 'incomplete');
       expect((await w.validations.get(s.id))!.state, 'pending');
 
-      await w.subscriptions.markPaid(s.id, months: 1);
+      await w.subscriptions.markPaid(s.id, adminId: 'admin_1', months: 1);
       final r = await w.service.approve(s.id, from: 'pending', adminId: 'a');
       expect(r.ok, isTrue, reason: '${r.error}');
       expect(await w.statusOf(s.id), 'active');
@@ -371,7 +371,7 @@ void main() {
       expect((await w.subs.byProvider(s.id))!.unpublishedAt, isNotNull);
       // The admin's path for a lapsed waiting salon: « Marquer payé », then
       // validate. « Marquer payé » leaves the mark (never validated).
-      await w.subscriptions.markPaid(s.id, months: 1);
+      await w.subscriptions.markPaid(s.id, adminId: 'admin_1', months: 1);
       expect((await w.provisioning.publish(s.id)).accepted, isTrue);
 
       final r = await w.service.approve(s.id, from: 'pending', adminId: 'a');

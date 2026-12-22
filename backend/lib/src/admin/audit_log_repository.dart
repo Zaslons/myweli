@@ -28,7 +28,11 @@ class InMemoryAuditLogRepository implements AuditLogRepository {
   var _seq = 0;
 
   @override
-  Future<void> append(AuditEntry entry) async {
+  Future<void> append(AuditEntry entry) async => appendNow(entry);
+
+  /// [append] with no asynchronous gap, for another in-memory store that
+  /// records its own change and the audit row as one write.
+  void appendNow(AuditEntry entry) {
     _rows.add({
       'id': 'audit_${_seq++}',
       'actorAdminId': entry.actorAdminId,

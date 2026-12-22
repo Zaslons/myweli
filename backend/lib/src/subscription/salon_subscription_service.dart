@@ -58,6 +58,11 @@ class SalonSubscriptionService {
     'reseau': 15, // per salon; the multi-salon surface itself is R6
   };
 
+  /// The longest note kept with a payment, in code points of the trimmed
+  /// text: the limit a refusal's note has
+  /// (`SalonValidationService.maxNoteCodePoints`).
+  static const maxNoteCodePoints = 500;
+
   static const Duration trialLength = Duration(days: kProTrialDays);
   static const Duration graceLength = Duration(days: 7);
 
@@ -182,32 +187,97 @@ class SalonSubscriptionService {
     return (ok: true, error: null, data: await _derive(row!));
   }
 
-  /// Admin-only path (the route/service layer enforces the admin role and
-  /// audits): record a manual payment of [months] months. Reopens the
-  /// notice cycle and republishes a billing-unpublished salon when the
-  /// publish gate passes — and, since B0.18 (§3.4), only one MyWeli
-  /// validated that went live, never a suspended one.
+  /// How many times one payment is tried when other payments keep landing
+  /// between its read and its write.
+  static const _paymentAttempts = 3;
+
+  /// Admin-only path (the route layer enforces the admin role): records a
+  /// manual payment of [months] « mois » of 30 days, counted from
+  /// [_paidFrom]. The date, the reopened notice cycle and the Journal line
+  /// are one write ([SalonSubscriptionRepository.recordPayment]); a refusal
+  /// writes nothing. Then republishes a billing-unpublished salon when the
+  /// publish gate passes — only one MyWeli validated that went live (B0.18
+  /// §3.4), never a suspended one.
+  ///
+  /// [note] is kept trimmed as the line's reason (blank = none), at most
+  /// [maxNoteCodePoints].
+  ///
+  /// [expectedPaidUntil] is the paid-until date the caller showed its user:
+  /// null when the caller sent none (nothing is compared), a null `value` for
+  /// « no payment yet », else a date-time with its offset. It is what makes a
+  /// repeated request safe: the first one moved the date.
+  ///
+  /// `invalid_input`, `note_too_long`, `not_found` (no such salon),
+  /// `no_offer` (a salon with no offer row), `paid_until_changed`. Design:
+  /// docs/design/admin-salon-page-offer-payment.md §3, §5.1.
   Future<({bool ok, String? error, Map<String, dynamic>? data})> markPaid(
     String providerId, {
+    required String adminId,
     required int months,
+    String? note,
+    ({String? value})? expectedPaidUntil,
   }) async {
     if (months < 1 || months > 24) {
       return (ok: false, error: 'invalid_input', data: null);
     }
-    final row = await _subscriptions.byProvider(providerId);
-    if (row == null) return (ok: false, error: 'not_found', data: null);
+    final trimmed = note?.trim() ?? '';
+    if (trimmed.runes.length > maxNoteCodePoints) {
+      return (ok: false, error: 'note_too_long', data: null);
+    }
+    final expected = expectedPaidUntil?.value;
+    final expectedDate = expected == null ? null : DateTime.tryParse(expected);
+    // `isUtc` is true only when the text carried its offset: without one, the
+    // instant would depend on this server's own zone.
+    if (expected != null && (expectedDate == null || !expectedDate.isUtc)) {
+      return (ok: false, error: 'invalid_input', data: null);
+    }
 
-    final now = _now();
-    final base = (row.paidUntil != null && row.paidUntil!.isAfter(now))
-        ? row.paidUntil!
-        : now;
-    var updated = await _subscriptions.update(
-      providerId,
-      paidUntil: base.add(Duration(days: 30 * months)),
-    );
-    await _subscriptions.clearNotices(providerId);
+    SalonSubscriptionRow? recorded;
+    for (var i = 0; recorded == null && i < _paymentAttempts; i++) {
+      final row = await _subscriptions.byProvider(providerId);
+      if (row == null) {
+        final salon = await _providers.byId(providerId);
+        return (
+          ok: false,
+          error: salon == null ? 'not_found' : 'no_offer',
+          data: null,
+        );
+      }
+      if (expectedPaidUntil != null &&
+          !_sameMillisecond(row.paidUntil, expectedDate)) {
+        return (ok: false, error: 'paid_until_changed', data: null);
+      }
+      final paidFrom = _paidFrom(row);
+      final paidUntil = paidFrom.add(Duration(days: 30 * months));
+      // Null when another payment landed since the read: the next attempt
+      // starts from its date. A caller that said which date it saw gets no
+      // second attempt, that date being gone.
+      recorded = await _subscriptions.recordPayment(
+        providerId,
+        readPaidUntil: row.paidUntil,
+        paidUntil: paidUntil,
+        audit: (
+          actorAdminId: adminId,
+          action: 'subscription.paid',
+          targetType: 'provider',
+          targetId: providerId,
+          reason: trimmed.isEmpty ? null : trimmed,
+          metadata: {
+            'months': months,
+            'paidFrom': paidFrom.toUtc().toIso8601String(),
+            'paidUntilBefore': row.paidUntil?.toUtc().toIso8601String(),
+            'paidUntilAfter': paidUntil.toUtc().toIso8601String(),
+          },
+        ),
+      );
+      if (recorded == null && expectedPaidUntil != null) break;
+    }
+    if (recorded == null) {
+      return (ok: false, error: 'paid_until_changed', data: null);
+    }
 
-    if (updated!.unpublishedAt != null &&
+    var updated = recorded;
+    if (updated.unpublishedAt != null &&
         await _validatedAndWentLive(providerId)) {
       final provider = await _providers.byId(providerId);
       if (provider != null &&
@@ -221,10 +291,10 @@ class SalonSubscriptionService {
           to: 'active',
         );
         if (republished != null) {
-          updated = await _subscriptions.update(
+          updated = (await _subscriptions.update(
             providerId,
             clearUnpublished: true,
-          );
+          ))!;
           // The slug just re-entered the prebuilt set. Here rather than in
           // the admin route that happens to be today's only caller, so a
           // future payments webhook calling markPaid inherits the fire.
@@ -232,7 +302,7 @@ class SalonSubscriptionService {
         }
       }
     }
-    return (ok: true, error: null, data: await _derive(updated!));
+    return (ok: true, error: null, data: await _derive(updated));
   }
 
   /// Submit's republish (B0.18 §3.1) clears the billing unpublish as
@@ -304,6 +374,18 @@ class SalonSubscriptionService {
   DateTime _latest(DateTime a, DateTime? b) =>
       b != null && b.isAfter(a) ? b : a;
 
+  /// Where paid months start: the latest of now, the paid-until date and the
+  /// trial's end, so a payment never buys days the salon already has. The one
+  /// spelling of the rule: a payment counts from it, and the offer object
+  /// shows it as `nextPaymentFrom`.
+  /// docs/design/admin-salon-page-offer-payment.md §3.2 (decision 359).
+  DateTime _paidFrom(SalonSubscriptionRow row) =>
+      _latest(_latest(row.trialEndsAt, row.paidUntil), _now());
+
+  /// The store keeps microseconds; a browser's dates hold milliseconds.
+  static bool _sameMillisecond(DateTime? a, DateTime? b) =>
+      a?.millisecondsSinceEpoch == b?.millisecondsSinceEpoch;
+
   Future<Map<String, dynamic>> _derive(SalonSubscriptionRow row) async {
     final status = _statusOf(row);
     final members = await _memberships.listForProvider(row.providerId);
@@ -321,6 +403,7 @@ class SalonSubscriptionService {
       ).add(graceLength).toIso8601String(),
       'unpublishedForBilling': row.unpublishedAt != null,
       'seats': {'cap': tierSeats[row.tier], 'used': used},
+      'nextPaymentFrom': _paidFrom(row).toIso8601String(),
     };
   }
 }

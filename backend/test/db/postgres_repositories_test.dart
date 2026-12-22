@@ -33,6 +33,7 @@ import 'package:myweli_backend/src/db/database.dart';
 import 'package:myweli_backend/src/db/migrations.dart';
 import 'package:myweli_backend/src/db/postgres_apple_token_repository.dart';
 import 'package:myweli_backend/src/db/postgres_appointment_repository.dart';
+import 'package:myweli_backend/src/db/postgres_audit_log_repository.dart';
 import 'package:myweli_backend/src/db/postgres_auth_repository.dart';
 import 'package:myweli_backend/src/db/postgres_client_version_repository.dart';
 import 'package:myweli_backend/src/db/postgres_clients_repository.dart';
@@ -84,6 +85,7 @@ import '../providers/admin_list_order_contract.dart';
 import '../providers/profile_filters_contract.dart';
 import '../providers/replace_services_contract.dart';
 import '../providers/search_contract.dart';
+import '../subscription/record_payment_contract.dart';
 import '../validation/salon_place_notice_contract.dart';
 import '../validation/salon_validation_contract.dart';
 import '../validation/validation_reads_contract.dart';
@@ -4192,8 +4194,8 @@ void main() {
   /// in-memory twin proves the interface; only this proves the statement.
   group('PostgresSalonSubscriptionRepository (companion path)', () {
     /// `provider_subscriptions` references `providers(id)`, which `setUp`
-    /// does not truncate — so each test makes its own salon and removes
-    /// both rows on the way out.
+    /// does not truncate — so each test makes its own salon and removes it
+    /// on the way out, after the rows that name it.
     Future<String> freshSalon() async {
       final salon = await PostgresProvidersRepository(pool).createSalon(
         name: 'Salon Test Offre',
@@ -4202,16 +4204,14 @@ void main() {
       );
       final id = salon['id'] as String;
       addTearDown(() async {
-        await pool.execute(
-          Sql.named(
-            'DELETE FROM provider_subscriptions WHERE provider_id = @id',
-          ),
-          parameters: {'id': id},
-        );
-        await pool.execute(
-          Sql.named('DELETE FROM providers WHERE id = @id'),
-          parameters: {'id': id},
-        );
+        for (final sql in const [
+          'DELETE FROM audit_log WHERE target_id = @id',
+          'DELETE FROM subscription_notices WHERE provider_id = @id',
+          'DELETE FROM provider_subscriptions WHERE provider_id = @id',
+          'DELETE FROM providers WHERE id = @id',
+        ]) {
+          await pool.execute(Sql.named(sql), parameters: {'id': id});
+        }
       });
       return id;
     }
@@ -4286,6 +4286,68 @@ void main() {
       );
       expect(chosen.tier, 'business');
       expect(chosen.trialEndsAt.toUtc(), t1);
+    });
+
+    // docs/design/admin-salon-page-offer-payment.md §5.1. The stale reads are
+    // what holds `IS NOT DISTINCT FROM`; the failing line, that the date and
+    // the warnings roll back. That the line is itself sent on the transaction
+    // is held by subscription/record_payment_test.dart.
+    group('recordPayment — the twin contract', () {
+      recordPaymentContract(
+        repo: () => PostgresSalonSubscriptionRepository(pool),
+        audit: () => PostgresAuditLogRepository(pool),
+        salon: freshSalon,
+      );
+    });
+
+    test('two « Marquer payé » at once from the same page: one recorded, one '
+        'refused, one line', () async {
+      final id = await freshSalon();
+      final repo = PostgresSalonSubscriptionRepository(pool);
+      final members = PostgresMembershipRepository(pool);
+      final accounts = PostgresProviderAuthRepository(
+        pool,
+        tokens: tokens,
+        echoDevCode: true,
+      );
+      final service = SalonSubscriptionService(
+        repo,
+        MembershipService(members, accounts),
+        members,
+        PostgresProvidersRepository(pool),
+        accounts,
+        clock: () => DateTime.utc(2026, 12, 5, 9),
+      );
+      final trialEndsAt = DateTime.utc(2027, 2, 23, 9);
+      await repo.createIfAbsent(
+        providerId: id,
+        tier: 'pro',
+        trialEndsAt: trialEndsAt,
+      );
+
+      final results = await Future.wait([
+        for (var i = 0; i < 2; i++)
+          service.markPaid(
+            id,
+            adminId: 'admin_1',
+            months: 1,
+            expectedPaidUntil: (value: null),
+          ),
+      ]);
+      expect(results.where((r) => r.ok), hasLength(1));
+      expect(results.where((r) => !r.ok).single.error, 'paid_until_changed');
+      expect(
+        (await repo.byProvider(id))!.paidUntil?.toUtc(),
+        trialEndsAt.add(const Duration(days: 30)),
+      );
+      final count = await pool.execute(
+        Sql.named(
+          'SELECT count(*)::int AS n FROM audit_log '
+          "WHERE target_id = @id AND action = 'subscription.paid'",
+        ),
+        parameters: {'id': id},
+      );
+      expect(count.first.toColumnMap()['n'], 1);
     });
   });
 
