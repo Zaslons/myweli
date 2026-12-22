@@ -5,6 +5,7 @@ import 'package:myweli/core/config/app_config.dart';
 import 'package:myweli/core/constants/salon_categories.dart';
 
 import '../support/client_labels.dart';
+import '../support/fonts.dart';
 
 /// docs/design/play-store-forms.md — what the owner (or Claude, in the browser
 /// pane) types into the Play Console for MyWeli Pro (BACKLOG B0.10).
@@ -64,6 +65,14 @@ import '../support/client_labels.dart';
 ///    `invitation_card.dart` also writes « Rejoindre » into the text it
 ///    measures, so renaming only the button left the guard green (a mutation
 ///    tried on 2026-10-28). It goes red once no literal holds the word.
+/// 5. **The location declaration still describes the app** (§5.1, sent to
+///    Google on 2026-12-22). Our own notes said the Pro app reads the position
+///    « in one place »; it was two. So the files that read it are listed here:
+///    a new one, a read in the background or a new target API level goes red,
+///    and the declaration is then rewritten in the console.
+///    **What it cannot see:** a plugin that adds a permission of its own. The
+///    AAB's permissions are read before each upload
+///    (docs/design/android-play-release.md §4, step 5).
 ///
 /// **§8 is MyWeli, the client app** (B3, docs/design/consumer-store-packet.md
 /// §9.2), and has its own group at the end: the same four kinds of fact, read
@@ -485,6 +494,120 @@ void main() {
               '« ${toPlay[type]} » is missing from play-store-forms §4',
         );
       }
+    });
+  });
+
+  group('§5.1 — the location declaration is what the Pro app does', () {
+    late final String text;
+    setUpAll(() => text = fencedAfter(play, '### 5.1 '));
+
+    /// Every Dart file of the app, comments stripped, by its path.
+    final code = {
+      for (final f
+          in Directory('lib')
+              .listSync(recursive: true)
+              .whereType<File>()
+              .where((f) => f.path.endsWith('.dart')))
+        f.path: f.readAsStringSync().replaceAll(
+          RegExp(r'^\s*//.*$', multiLine: true),
+          '',
+        ),
+    };
+    const seam = 'lib/core/location/location_access.dart';
+    const profile =
+        'lib/screens/provider/profile/pro_salon_profile_screen.dart';
+    const communes = 'lib/widgets/common/commune_picker_sheet.dart';
+    const clientMap = 'lib/screens/map/map_screen.dart';
+
+    test('it fits the field, and its count is the real one', () {
+      expect(text.length, lessThanOrEqualTo(4000));
+      expect(
+        section(play, '## 5 · '),
+        contains('En anglais, 1 215 caractères'),
+      );
+      expect(text, hasLength(1215));
+    });
+
+    test('the files that read the position are the ones it speaks for', () {
+      expect(
+        [
+          for (final MapEntry(:key, :value) in code.entries)
+            if (value.contains('LocationAccess') ||
+                value.contains('package:geolocator/'))
+              key,
+        ],
+        unorderedEquals([seam, profile, communes, clientMap]),
+        reason:
+            'a new reader of the position: if MyWeli Pro shows it, the '
+            'declaration on Play no longer tells the whole truth — rewrite '
+            'play-store-forms §5.1, then the console, on the owner\'s yes',
+      );
+      // The client's map is not in MyWeli Pro.
+      expect(
+        [
+          for (final MapEntry(:key, :value) in code.entries)
+            if (value.contains('map/map_screen.dart')) key,
+        ],
+        ['lib/core/router/app_router.dart'],
+      );
+    });
+
+    test('each button and screen it quotes is a label of its own file', () {
+      final where = {
+        'Utiliser ma position': profile,
+        'Profil du salon': profile,
+        'Près de moi': communes,
+      };
+      expect(
+        RegExp('"([^"]+)"').allMatches(text).map((m) => m.group(1)).toSet(),
+        where.keys.toSet(),
+      );
+      for (final MapEntry(key: label, value: path) in where.entries) {
+        expect(code[path], contains("'$label'"), reason: '« $label », $path');
+      }
+    });
+
+    test('« never reads location in the background »: no permission, no '
+        'stream', () {
+      expect(text, contains('never reads location in the background'));
+      final manifests = [
+        for (final dir in Directory(
+          'android/app/src',
+        ).listSync().whereType<Directory>())
+          if (File('${dir.path}/AndroidManifest.xml').existsSync())
+            File('${dir.path}/AndroidManifest.xml')
+                .readAsStringSync()
+                .replaceAll(RegExp(r'<!--.*?-->', dotAll: true), ''),
+      ];
+      expect(manifests.length, greaterThanOrEqualTo(2));
+      for (final m in manifests) {
+        expect(m, isNot(contains('ACCESS_BACKGROUND_LOCATION')));
+        expect(m, isNot(contains('FOREGROUND_SERVICE_LOCATION')));
+      }
+      for (final MapEntry(:key, :value) in code.entries) {
+        expect(value, isNot(contains('getPositionStream')), reason: key);
+      }
+    });
+
+    test('the API level it names is the one the app targets: from 37, '
+        'Android\'s location button applies', () {
+      expect(
+        File('android/app/build.gradle.kts').readAsStringSync(),
+        contains('targetSdk = flutter.targetSdkVersion'),
+      );
+      final flutter = File(
+        '${flutterRoot()}/packages/flutter_tools/gradle/src/main/kotlin/'
+        'FlutterExtension.kt',
+      ).readAsStringSync();
+      final target = RegExp(
+        r'^\s*val targetSdkVersion: Int = (\d+)',
+        multiLine: true,
+      ).firstMatch(flutter);
+      expect(target, isNotNull, reason: 'Flutter moved its default target');
+      expect(
+        RegExp(r'\(API level (\d+)\)').firstMatch(text)?.group(1),
+        target!.group(1),
+      );
     });
   });
 
