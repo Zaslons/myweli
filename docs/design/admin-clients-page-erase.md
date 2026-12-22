@@ -4,11 +4,11 @@
 |---|---|
 | **Module** | Admin console (Flutter Web, `mobile/lib/main_admin.dart`) and its API (`backend/routes/admin/`) |
 | **Surfaces** | « Clients » (`/admin/users`) and « Trouver par e-mail » · a client's page (`/admin/users/:id`) with « Bannir », « Réactiver » and « Effacer le compte » · the bookings card and the dispute dialog of the salon's page (`/admin/providers/:id`) · « Journal » (the link of a client's line, the words of an erase) · `POST /admin/users/lookup` (new), `DELETE /admin/users/{id}/erase` and the other `/admin/users` routes, `POST /admin/disputes` · the written procedure « Effacer un compte client sur demande au support » |
-| **Status** | **Draft, awaiting the owner's sign-off** (2026-12-22). Decisions 388–395, the eight scope choices, are answered; the twenty questions of §11 (396–415) are open. It was read against the code by three reviewers: 32 findings, no blocker, folded in. Nothing is built. The body is written to each recommendation of §11: an answer that differs changes the text it names before the build. |
+| **Status** | **Approved 2026-12-22.** The owner signed off the UX, every sentence of §2.16, the procedure of §10 with its replies, and the 20 questions of §11 with « Approve as recommended » (decisions 396–415), after the eight scope choices (decisions 388–395). It was read against the code by three reviewers before the sign-off: 32 findings, no blocker, folded in. **Nothing is built yet.** Next, in §9's order: the backend PR, its deploy on the owner's yes, the text PR on the published pages, the console PR, its deploy on the owner's yes. |
 | **Owner** | the project owner: the sign-off, each merge, the backend deploy, the console deploy, and every erase |
 | **Last updated** | 2026-12-22 |
 | **PRD ref / phase** | §11.4 (FR-WEB-AD-*) · V1 |
-| **BACKLOG item** | Batch 20, B20.3 · decisions 388–395 (answered 2026-12-22) and 396–415 (§11, open) |
+| **BACKLOG item** | Batch 20, B20.3 · decisions 388–395 (the scope, answered 2026-12-22) and 396–415 (§11, answered 2026-12-22) |
 | **ROADMAP entry** | [2026-12-22-admin-clients-page-erase-spec.md](../roadmap/entries/2026-12-22-admin-clients-page-erase-spec.md) |
 | **Earlier specs** | round 1, the Salons list: [admin-salons-list-owner.md](admin-salons-list-owner.md) · round 2, the salon's page: [admin-salon-page-offer-payment.md](admin-salon-page-offer-payment.md) · the Pro account's erase and its procedure: [admin-pro-account-erase.md](admin-pro-account-erase.md) |
 | **Rules it follows** | [BACKEND.md](../BACKEND.md) §3.6, §3.7, §4, §5, §7 (T16, T17, T59, T90) · [SYSTEM.md](SYSTEM.md) · [admin-console.md](admin-console.md) · [admin-console-ui.md](admin-console-ui.md) · [DEPLOYMENT.md](../DEPLOYMENT.md) §10.1, §10.2 · [account-deletion-erasure.md](account-deletion-erasure.md) · [client-review-account.md](client-review-account.md). myweli-dev-guardrails and myweli-backend-guardrails are invoked before each PR is built. |
@@ -667,7 +667,7 @@ today. Counts use the app's own plural, where zero is singular. {nom} is the cli
 sans nom ».
 
 Status: **approved N** is a sentence the owner approved in decision N; **existing** is one the console or
-the app already says and no decision names; **new** waits for §11's question 414. S38 and S76 are not used:
+the app already says and no decision names; **new** was approved with the others on 2026-12-22, by decision 414 (§11). S38 and S76 are not used:
 their cases show S36 and S35, and the other numbers were kept.
 
 Not in the table, because this round neither writes nor changes them: the words of the client's app, of the
@@ -1892,7 +1892,8 @@ Apple during an erase; a browser's own offer to save a password; the time an era
 
 ## 9. Rollout
 
-1. **This spec** → the owner's sign-off on §11, the procedure and its replies included. Its PR is docs only.
+1. **This spec** → the owner's sign-off on §11, the procedure and its replies included: **given on 2026-12-22.**
+   Its PR is docs only.
 2. **The backend PR** → the suites of §8.6 run before the push → CI green → merge on the owner's word.
    **It is safe alone.** The console in production keeps working (§3.12, right column) and gains two things at
    once: the clients' names on the salon's page, and a ban that cannot lose its line. It has no erase button. What
@@ -1967,7 +1968,7 @@ loaded after the rollback disables the button by itself.
 
 ## 10. The written procedure: « Effacer un compte client sur demande au support »
 
-> **Draft, for the owner's approval (§11, question 413).** Once approved, §10.1, §10.2, §10.3 and
+> **Approved by the owner on 2026-12-22 (decision 413, §11).** §10.1, §10.2, §10.3 and
 > §10.4 are copied into [DEPLOYMENT.md](../DEPLOYMENT.md) by the backend PR, as a section of their
 > own beside « Effacer un compte Pro sur demande au support » (`docs/DEPLOYMENT.md:1083`). From then
 > on that copy is the one to follow and to change; this one stays as the approved text. §10.5, which
@@ -2183,7 +2184,7 @@ request that arrives then gets T0 and T1 as usual, and waits. The 30 days leave 
    (« n effacements de comptes clients sur demande au support le … »): no name, no address, no account
    id.
 
-### 10.3 The replies — drafts for the owner's approval
+### 10.3 The replies
 
 French, vouvoiement. The sendable text (the `>` lines) already holds a non-breaking space (U+00A0,
 invisible here) before `: ; ? !` and inside « », as the site's pages and the Pro replies write it: copy
@@ -2443,10 +2444,11 @@ test did and use « Supprimer mon compte ».
 
 ---
 
-## 11. Questions for the sign-off (396–415)
+## 11. The sign-off's questions, all answered (decisions 396–415)
 
-Decisions 388–395 are answered (§1.2) and are not asked again. These twenty are open. « Approve as
-recommended » answers them all at once.
+**Answered on 2026-12-22, all 20 at once: « Approve as recommended ».** They are decisions 396–415 in
+`docs/BACKLOG.md` §2, under the numbers they carry here. Each « Recommended » below is the answer.
+Nothing here is open. Decisions 388–395, the scope, were answered before (§1.2).
 
 1. **(396) Where do « Bannir » and « Réactiver » live?**
    - (a) On the client's page only. Costs one more click.
