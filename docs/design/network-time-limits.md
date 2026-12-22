@@ -308,6 +308,9 @@ All four as recommended: decisions **384** (Q1), **385** (Q2), **386** (Q3), **3
   after the other, went past the phone's own limit. They share one now. When it runs out, a claim is
   refused with `storage_unavailable` and **nothing is deleted**, so the same request can be sent again; a
   hang in the clean-up, after every copy has landed, is still a success.
+- **A timer rings up to 1 ms early.** It drops the fractions of a millisecond, so after a call given up on
+  the shared limit could still show 0.7 ms, and one more call started. Harmless, and found by CI on this
+  very change. Once a call is given up on, the time is now up.
 - **And one shared limit was too short for many photos.** Read in production on 2026-12-22: a photo
   costs about 1.15 s (check, copy, delete). The server accepts 20 in one save, one after the other: 23 s,
   so 10 s would have refused them on every try. It now works on four at a time, which fits. Today's app

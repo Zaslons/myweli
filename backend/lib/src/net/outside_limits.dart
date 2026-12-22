@@ -103,7 +103,11 @@ class SharedLimit {
   final Duration limit;
   final Stopwatch _clock = Stopwatch()..start();
 
-  Duration get left => limit - _clock.elapsed;
+  /// A call was given up on. A timer drops the fractions of a millisecond, so
+  /// it can ring before the clock says so — and one more call would start.
+  bool _over = false;
+
+  Duration get left => _over ? Duration.zero : limit - _clock.elapsed;
 
   /// [call], given up when the time runs out — and not even started once it
   /// has. A call given up on may still finish behind our back.
@@ -112,6 +116,12 @@ class SharedLimit {
     if (left <= Duration.zero) {
       throw TimeoutException('no time left', limit);
     }
-    return call().timeout(left);
+    return call().timeout(
+      left,
+      onTimeout: () {
+        _over = true;
+        throw TimeoutException('no answer in time', limit);
+      },
+    );
   }
 }

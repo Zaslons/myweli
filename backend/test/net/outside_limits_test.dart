@@ -157,6 +157,25 @@ void main() {
     );
   });
 
+  // Found by CI on this very change: a timer rings up to 1 ms early, and one
+  // call out of the next documents started with the crumbs.
+  test('SharedLimit: once a call was given up on, nothing is left and nothing '
+      'more starts', () async {
+    var asked = 0;
+    Future<void> never() {
+      asked++;
+      return Completer<void>().future;
+    }
+
+    for (var i = 0; i < 25; i++) {
+      final time = SharedLimit(const Duration(milliseconds: 3));
+      await expectLater(time.run(never), throwsA(isA<TimeoutException>()));
+      expect(time.left, Duration.zero);
+      await expectLater(time.run(never), throwsA(isA<TimeoutException>()));
+    }
+    expect(asked, 25);
+  });
+
   group('each service, when it never answers', () {
     test('Google’s and Apple’s keys: 5 s; without any, no key', () async {
       final (key, limits) = await limitsOf(
