@@ -4,11 +4,11 @@
 |---|---|
 | **Module** | Admin console (Flutter Web, `mobile/lib/main_admin.dart`) and its API (`backend/routes/admin/`) |
 | **Surfaces** | The salon's page (`/admin/providers/:id`) · the request's page (`/admin/salon-validations/:id`: its « Offre » line and its link to the salon's page) · « Journal » (the line of a payment) · `POST /admin/providers/{id}/subscription/paid` · the offer object every offer read returns |
-| **Status** | **Draft, awaiting sign-off.** Nothing is built. Drafted on 2026-12-22 from a read-only study of the page and its backend, then read against the code by three reviewers (40 findings, one blocker, all folded in). §11 lists the questions; the body is written to each recommendation, so a different answer changes the section it names. |
+| **Status** | **Approved 2026-12-22.** The owner signed off the UX, every sentence of §2.12 and the 21 questions of §11 with « Approve as recommended » (decisions 363–383). Nothing is built yet. Drafted on 2026-12-22 from a read-only study of the page and its backend, then read against the code by three reviewers (40 findings, one blocker, all folded in). The body is written to each recommendation of §11, and each recommendation is now the answer. |
 | **Owner** | the project owner: the sign-off, each merge, the backend deploy, the console deploy |
 | **Last updated** | 2026-12-22 |
 | **PRD ref / phase** | §11.4 (FR-WEB-AD-*) · V1 |
-| **BACKLOG item** | Batch 20, B20.2 · decisions 359–362 (answered 2026-12-22) |
+| **BACKLOG item** | Batch 20, B20.2 · decisions 359–362 (the four scope choices) and 363–383 (the sign-off), all answered 2026-12-22 |
 | **ROADMAP entry** | [2026-12-22-admin-salon-page-offer-payment-spec.md](../roadmap/entries/2026-12-22-admin-salon-page-offer-payment-spec.md) |
 | **Skills checked** | Read directly for this draft: [BACKEND.md](../BACKEND.md) §3.3–§3.8, §5, §6, §7 (T17, T54, T82, T83) · [SYSTEM.md](SYSTEM.md) §11.2, §12, §12.1, §13, §14, §15, §17, §18, §20, §21 · [admin-console.md](admin-console.md) · [admin-console-ui.md](admin-console-ui.md) §2, §3 · [DEPLOYMENT.md](../DEPLOYMENT.md) §10.1, §10.2. myweli-dev-guardrails and myweli-backend-guardrails were invoked in the session that wrote this spec (2026-12-22); each is invoked again before its PR is built. |
 
@@ -1239,7 +1239,7 @@ a real network that never answers.
 
 ## 9. Rollout
 
-1. **This spec** → the owner's sign-off (§11). Its PR is docs only.
+1. **This spec** → the owner's sign-off (§11): given on 2026-12-22. Its PR is docs only.
 2. **Backend PR** → CI green → merge on the owner's word. The merge builds the image; the
    website's types change, its pages do not.
 3. **Production backend deploy** on the owner's yes at that moment: `deploy-backend.yml` with
@@ -1296,10 +1296,11 @@ a real network that never answers.
 - [ ] Feature branches and PRs; owner-authored commits; no attribution line.
 - [ ] Each deploy read back as §9 says before it is called live.
 
-## 11. The sign-off's questions
+## 11. The sign-off's questions, all answered
 
-Each has a recommendation; the spec is written to it. « Approve as recommended » answers them
-all.
+**Answered on 2026-12-22, all 21 at once: « Approve as recommended ».** They are decisions
+363–383 in `docs/BACKLOG.md` §2, in this order: question 1 is decision 363, question 21 is
+decision 383. Each « Recommended » below is the answer. Nothing here is open.
 
 1. **The copy of §2.12.** Any sentence to change? One choice inside it: « Enregistrer le
    paiement » or « Marquer payé » on the confirm button. *Recommended: none to change;
