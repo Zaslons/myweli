@@ -5,6 +5,8 @@ import '../../../core/theme/colors.dart';
 import '../../../core/theme/text_styles.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/text_fit.dart';
+import '../../../models/salon_validation.dart'
+    show kRefusalNoteMaxCodePoints, refusalNoteLength;
 import 'admin_remote_image.dart';
 import 'status_chip.dart';
 
@@ -40,6 +42,24 @@ class AdminDetailCard extends StatelessWidget {
   );
 }
 
+/// A label over its value, as [AdminProfileCard] draws its rows: the cards of
+/// a support view read as one.
+class AdminCardRow extends StatelessWidget {
+  const AdminCardRow({super.key, required this.label, required this.child});
+
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(label, style: AdminProfileCard.labelStyle),
+      child,
+    ],
+  );
+}
+
 /// A titled profile card: entity name + status chip, then label/value rows.
 class AdminProfileCard extends StatelessWidget {
   const AdminProfileCard({
@@ -47,11 +67,16 @@ class AdminProfileCard extends StatelessWidget {
     required this.title,
     required this.status,
     required this.rows,
+    this.footer,
   });
 
   final String title;
   final String status;
   final List<(String, String)> rows;
+
+  /// Under the last row: what a string cannot be — the salon page's « Page
+  /// publique », whose value is a link.
+  final Widget? footer;
 
   /// A row's label, and its value — the styles a card beside this one draws
   /// its own rows in, and a layout measures a value with.
@@ -95,6 +120,7 @@ class AdminProfileCard extends StatelessWidget {
                 ],
               ),
             ),
+          ?footer,
         ],
       ),
     );
@@ -324,10 +350,15 @@ class AdminEvidenceImage extends StatelessWidget {
 /// fixed-width buttons ran off a narrow window (the salon's three needed
 /// 604dp of the 599 a 840dp console gives), and a label that grows at 200 %
 /// text took its bar with it. The buttons move to a second line instead.
+///
+/// [note] is the line above the buttons that says why one of them is disabled
+/// ([AdminBarNote]). It comes and goes without moving the buttons in the
+/// tree: they keep their focus.
 class AdminActionBar extends StatelessWidget {
-  const AdminActionBar({super.key, required this.children});
+  const AdminActionBar({super.key, required this.children, this.note});
 
   final List<Widget> children;
+  final Widget? note;
 
   @override
   Widget build(BuildContext context) {
@@ -337,12 +368,89 @@ class AdminActionBar extends StatelessWidget {
         color: AppColors.secondary,
         border: Border(top: BorderSide(color: AppColors.divider)),
       ),
-      child: Wrap(
-        alignment: WrapAlignment.end,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: AppTheme.spacingM,
-        runSpacing: AppTheme.spacingS,
-        children: children,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          if (note case final note?)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppTheme.spacingS),
+              child: note,
+            ),
+          Wrap(
+            alignment: WrapAlignment.end,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppTheme.spacingM,
+            runSpacing: AppTheme.spacingS,
+            children: children,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// An icon and a sentence in a support view's bar: why a button is disabled,
+/// or what is left to finish — in words and with a glyph, never by the grey
+/// of the button alone (SYSTEM.md §13.6).
+class AdminBarNote extends StatelessWidget {
+  const AdminBarNote({super.key, required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: AppTheme.spacingS),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: AppTheme.iconS, color: AppColors.textSecondary),
+          const SizedBox(width: AppTheme.spacingS),
+          Expanded(child: Text(text, style: AppTextStyles.bodyMedium)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Under a note's field: its rules, which stay there, error or not, and its
+/// live counter — counted as the server counts, in code points of the trimmed
+/// text ([refusalNoteLength]), not in the grapheme clusters a `maxLength`
+/// counts.
+class AdminNoteFooter extends StatelessWidget {
+  const AdminNoteFooter({super.key, required this.rules, required this.note});
+
+  final String rules;
+
+  /// The text typed so far, as typed.
+  final String note;
+
+  /// « 12 / 500 ».
+  static String counter(int used) => '$used / $kRefusalNoteMaxCodePoints';
+
+  @override
+  Widget build(BuildContext context) {
+    final length = refusalNoteLength(note);
+    final muted = AppTextStyles.bodySmall.copyWith(
+      color: AppColors.textTertiary,
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: AppTheme.spacingXS),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: Text(rules, style: muted)),
+          const SizedBox(width: AppTheme.spacingS),
+          Text(
+            counter(length),
+            semanticsLabel: '$length caractères sur $kRefusalNoteMaxCodePoints',
+            style: length > kRefusalNoteMaxCodePoints
+                ? AppTextStyles.bodySmall.copyWith(color: AppColors.error)
+                : muted,
+          ),
+        ],
       ),
     );
   }

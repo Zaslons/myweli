@@ -12,7 +12,7 @@ library;
 import 'package:equatable/equatable.dart';
 
 import '../core/utils/salon_id.dart';
-import 'salon_subscription.dart';
+import 'admin_salon_offer.dart';
 import 'salon_validation.dart';
 
 /// One row of « Salons à valider » (openapi `SalonValidationQueueItem`).
@@ -510,7 +510,7 @@ class SalonValidationDetail extends Equatable {
 
   /// Null in the setup state (no offer row yet — its trial starts at the
   /// validation, §3.6).
-  final SalonSubscription? offer;
+  final AdminSalonOffer? offer;
 
   /// Null when the salon has no active owner.
   final ValidationOwner? owner;
@@ -551,7 +551,7 @@ class SalonValidationDetail extends Equatable {
     return SalonValidationDetail(
       salon: ValidationSalon.fromJson(_map(json['salon'])),
       offer: offer is Map
-          ? SalonSubscription.fromJson(offer.cast<String, dynamic>())
+          ? AdminSalonOffer.fromJson(offer.cast<String, dynamic>())
           : null,
       owner: owner is Map
           ? ValidationOwner.fromJson(owner.cast<String, dynamic>())

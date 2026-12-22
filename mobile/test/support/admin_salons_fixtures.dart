@@ -253,6 +253,7 @@ Map<String, dynamic> auditEntry({
   String targetId = 'provider_9',
   String? reason = 'Signalements répétés',
   String createdAt = '2026-11-12T09:00:00.000Z',
+  Map<String, dynamic> metadata = const {},
 }) => {
   'id': id,
   'actorAdminId': 'admin_1',
@@ -260,6 +261,7 @@ Map<String, dynamic> auditEntry({
   'targetType': targetType,
   'targetId': targetId,
   'reason': reason,
+  'metadata': metadata,
   'createdAt': createdAt,
 };
 

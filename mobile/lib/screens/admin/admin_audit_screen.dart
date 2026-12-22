@@ -64,10 +64,7 @@ class _AdminAuditScreenState extends State<AdminAuditScreen> {
                           color: AppColors.textSecondary,
                         ),
                       ),
-                      Text(
-                        auditActionLabel(e['action'] as String?),
-                        style: AppTextStyles.bodyMedium,
-                      ),
+                      Text(auditEntryLabel(e), style: AppTextStyles.bodyMedium),
                       Text(
                         _target(e),
                         maxLines: 1,
@@ -77,9 +74,8 @@ class _AdminAuditScreenState extends State<AdminAuditScreen> {
                         ),
                       ),
                       Text(
+                        // Whole: a payment's note is read nowhere else.
                         '${e['reason'] ?? '—'}',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.bodyMedium.copyWith(
                           color: AppColors.textSecondary,
                         ),

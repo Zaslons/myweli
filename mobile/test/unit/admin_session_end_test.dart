@@ -235,21 +235,33 @@ void main() {
       await stays();
     });
 
-    // The server adds the months to the date it has: recorded twice, the salon
-    // is credited twice.
-    test('« Paiement reçu » with no answer never says to try again', () async {
+    // It may have been recorded. Confirming again is safe, because the same
+    // paid-until date goes with it — and nothing here says « Réessayez ».
+    test('a payment with no answer says it may have been recorded', () async {
       server = (_) async => throw http.ClientException('offline');
-      final res = await service.markSubscriptionPaid(SalonId('s1'), 3);
+      final res = await service.markSubscriptionPaid(
+        SalonId('s1'),
+        months: 3,
+        expectedPaidUntil: null,
+      );
       expect(res.success, isFalse);
-      expect(res.error, kPaymentMaybeRecordedMessage);
+      expect(res.code, 'network');
+      expect(
+        res.error,
+        'Pas de connexion. Le paiement a peut-être été enregistré. Vous '
+        'pouvez confirmer de nouveau : il ne sera pas compté deux fois.',
+      );
       expect(res.error, isNot(contains('Réessayez')));
-      expect(res.error, contains('Journal'));
       await stays();
     });
 
     test('CONTROL: refused, it says what the server said', () async {
       server = (_) async => json({'error': 'not_found'}, 404);
-      final res = await service.markSubscriptionPaid(SalonId('s1'), 3);
+      final res = await service.markSubscriptionPaid(
+        SalonId('s1'),
+        months: 3,
+        expectedPaidUntil: null,
+      );
       expect(res.error, 'Introuvable.');
     });
 
@@ -374,6 +386,8 @@ void main() {
       expect(page.provider, isNotNull);
       expect(page.appointments, hasLength(1));
       expect(page.owner!.email, 'awa@example.com');
+      expect(page.offer, isNotNull);
+      expect(page.validation, isNotNull);
     }
 
     void holdNothing() {
@@ -394,13 +408,16 @@ void main() {
       expect(page.provider, isNull);
       expect(page.appointments, isEmpty);
       expect(page.owner, isNull);
-      expect(page.ownerRead, AdminOwnerRead.idle);
-      expect(page.ownerError, isNull);
+      expect(page.viewRead, AdminSalonViewRead.idle);
+      expect(page.viewError, isNull);
       expect(page.error, isNull);
       expect(page.actionError, isNull);
       expect(page.lastRestore, isNull);
       expect(page.isLoading, isFalse);
-      expect(page.acting, isFalse);
+      expect(page.acting, isNull);
+      expect((page.offer, page.validation), (null, null));
+      expect((page.timezone, page.errorCode), (null, null));
+      expect(page.offerInDoubt, isNull);
     }
 
     test('after « Déconnexion »', () async {
@@ -507,7 +524,11 @@ void main() {
       final suspended = list.suspend(p1, 'abus');
       final lifted = page.restore(p1);
       await pumpEventQueue();
-      expect((list.acting, page.acting), (true, true), reason: 'the scenario');
+      expect(
+        (list.acting, page.acting),
+        (true, AdminSalonAction.restore),
+        reason: 'the scenario',
+      );
 
       await auth.logout();
       holdNothing();

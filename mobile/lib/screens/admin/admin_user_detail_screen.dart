@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants/failure_messages.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../providers/admin/admin_disputes_provider.dart';
@@ -87,7 +88,7 @@ class _AdminUserDetailScreenState extends State<AdminUserDetailScreen> {
       messenger,
       ok: ok,
       success: 'Litige ouvert',
-      error: disputes.actionError ?? 'Échec',
+      error: disputes.actionError ?? kGenericErrorMessage,
     );
   }
 

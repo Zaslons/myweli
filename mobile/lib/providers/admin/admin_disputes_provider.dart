@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../core/constants/failure_messages.dart';
 import '../../services/admin/admin_service.dart';
 
 /// Dispute case list state: filterable list + open-a-dispute (invoked from a
@@ -55,7 +56,7 @@ class AdminDisputesProvider extends ChangeNotifier {
     try {
       final res = await _service.openDispute(appointmentId, reason);
       if (res.success) return true;
-      _actionError = res.error ?? 'Action impossible';
+      _actionError = res.error ?? kGenericErrorMessage;
       return false;
     } finally {
       _acting = false;

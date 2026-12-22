@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/constants/failure_messages.dart';
 import '../../../core/utils/validation_labels.dart';
 import '../../../models/admin_salon_validation.dart';
 import '../../../widgets/common/app_snack_bar.dart';
@@ -23,7 +24,11 @@ void showRestoreOutcome(
   required String? error,
 }) {
   if (!ok || outcome == null) {
-    AppSnackBar.showOn(messenger, error ?? 'Échec', kind: SnackKind.error);
+    AppSnackBar.showOn(
+      messenger,
+      error ?? kGenericErrorMessage,
+      kind: SnackKind.error,
+    );
     return;
   }
   AppSnackBar.showOn(

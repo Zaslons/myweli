@@ -10,6 +10,7 @@ import '../../../services/admin/admin_service.dart';
 import '../../../widgets/common/app_text_field.dart';
 import '../../../widgets/common/form_dialog.dart';
 import '../../../widgets/common/inline_feedback.dart';
+import 'admin_detail_widgets.dart';
 
 /// What the refusal dialog's caller hears back.
 enum RefusalDialogResult {
@@ -99,7 +100,7 @@ const kRefusalNoteRules =
     'd’instruction de paiement.';
 
 /// The counter under the note — « 12 / 500 ».
-String refusalNoteCounter(int used) => '$used / $kRefusalNoteMaxCodePoints';
+String refusalNoteCounter(int used) => AdminNoteFooter.counter(used);
 
 enum _Submit { stay, refused, conflict }
 
@@ -199,12 +200,7 @@ class _RefusalFieldsState extends State<_RefusalFields> {
 
   @override
   Widget build(BuildContext context) {
-    final noteLength = refusalNoteLength(_note.text);
-    final over = noteLength > kRefusalNoteMaxCodePoints;
     final noteRequired = _code == 'other';
-    final muted = AppTextStyles.bodySmall.copyWith(
-      color: AppColors.textTertiary,
-    );
     final codeError = _errors['code'];
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -256,24 +252,7 @@ class _RefusalFieldsState extends State<_RefusalFields> {
           errorText: _errors['note'],
           onChanged: (v) => setState(() => _errors.revalidate('note', v)),
         ),
-        Padding(
-          padding: const EdgeInsets.only(top: AppTheme.spacingXS),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: Text(kRefusalNoteRules, style: muted)),
-              const SizedBox(width: AppTheme.spacingS),
-              Text(
-                refusalNoteCounter(noteLength),
-                semanticsLabel:
-                    '$noteLength caractères sur $kRefusalNoteMaxCodePoints',
-                style: over
-                    ? AppTextStyles.bodySmall.copyWith(color: AppColors.error)
-                    : muted,
-              ),
-            ],
-          ),
-        ),
+        AdminNoteFooter(rules: kRefusalNoteRules, note: _note.text),
         InlineFeedback(_formError),
       ],
     );

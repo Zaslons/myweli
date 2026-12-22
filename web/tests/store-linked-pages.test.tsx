@@ -325,6 +325,16 @@ describe('the app and this list: every page of ours the app holds, and no other'
     expect(code).toMatch(/static const String siteBaseUrl\s*=/);
   });
 
+  /// The admin console is no store app: it is a website of its own, in neither binary. Its
+  /// salon's page links to that salon's public page
+  /// (docs/design/admin-salon-page-offer-payment.md §2.5), which is on no list here. What
+  /// keeps this true is in the other language: `admin_public_page_link_guard_test.dart`
+  /// fails if this file enters the import closure of a store app, and
+  /// `consumer_site_links_test.dart` and `pro_site_links_test.dart` fail on any file of
+  /// their closure that says `siteBaseUrl`. Only that word is let through: a host written
+  /// out in this file still fails below.
+  const CONSOLE_ONLY = new Set(['screens/admin/admin_provider_detail_screen.dart']);
+
   it('no other file of the app builds a link to the site', () => {
     const NOT_PAGES = new Set(['api.myweli.com', 'cdn.myweli.com']);
     const files = dartFiles(LIB);
@@ -334,7 +344,9 @@ describe('the app and this list: every page of ours the app holds, and no other'
     for (const file of files) {
       if (file === CONFIG) continue;
       const source = stripDartComments(readFileSync(file, 'utf-8'));
-      if (/siteBaseUrl/.test(source)) offenders.push(`${relative(LIB, file)}: siteBaseUrl`);
+      if (/siteBaseUrl/.test(source) && !CONSOLE_ONLY.has(relative(LIB, file))) {
+        offenders.push(`${relative(LIB, file)}: siteBaseUrl`);
+      }
       for (const host of hostsOfTheSite(source)) {
         // Hosts no one reads as a page: the API's, and the photos' — which the
         // Android app tells its network stack speaks HTTP/3
@@ -343,6 +355,12 @@ describe('the app and this list: every page of ours the app holds, and no other'
       }
     }
     expect(offenders).toEqual([]);
+  });
+
+  it('each file let through exists and builds such a link: an exception for nothing is stale', () => {
+    for (const file of CONSOLE_ONLY) {
+      expect(stripDartComments(readFileSync(join(LIB, file), 'utf-8')), file).toMatch(/siteBaseUrl/);
+    }
   });
 
   it('the config itself names the site once, as the default of its base', () => {

@@ -239,6 +239,89 @@ void main() {
     });
   });
 
+  group('the submit button and the focus after a failure (§15)', () {
+    bool submitHasFocus(WidgetTester t) =>
+        submitButton(t).focusNode!.hasPrimaryFocus;
+
+    testWidgets('`focusSubmit`: the button, disabled while the submit was '
+        'out, has the focus again once the dialog stays', (t) async {
+      late BuildContext inside;
+      final gate = Completer<void>();
+      await open(
+        t,
+        below: Builder(
+          builder: (context) {
+            inside = context;
+            return const SizedBox.shrink();
+          },
+        ),
+        onSubmit: () async {
+          await gate.future;
+          if (inside.mounted) FormDialog.focusSubmit(inside);
+          return false;
+        },
+      );
+      submitButton(t).focusNode!.requestFocus();
+      await t.pump();
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pump();
+      expect(submitButton(t).isLoading, isTrue, reason: 'the scenario');
+      expect(submitHasFocus(t), isFalse, reason: 'disabled: it cannot');
+      gate.complete();
+      await t.pumpAndSettle();
+      expect(submitHasFocus(t), isTrue);
+    });
+
+    testWidgets('not asked for: the focus is where the caller left it', (
+      t,
+    ) async {
+      await open(t, onSubmit: () async => false);
+      await t.tap(noteField());
+      await t.pump();
+      await t.tap(find.byType(AppButton));
+      await t.pumpAndSettle();
+      expect(submitHasFocus(t), isFalse);
+      expect(
+        t
+            .state<EditableTextState>(
+              find.descendant(
+                of: noteField(),
+                matching: find.byType(EditableText),
+              ),
+            )
+            .widget
+            .focusNode
+            .hasFocus,
+        isTrue,
+      );
+    });
+  });
+
+  testWidgets('a submit that ends with another route above closes its own '
+      'route, from under it, and never the other', (t) async {
+    final gate = Completer<bool>();
+    await open(t, onSubmit: () => gate.future);
+    await t.tap(find.byType(AppButton));
+    await t.pump();
+    unawaited(
+      Navigator.of(
+        t.element(find.byType(FormDialog)),
+      ).push(MaterialPageRoute<void>(builder: (_) => const Text('au-dessus'))),
+    );
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('au-dessus'), findsOneWidget, reason: 'the scenario');
+    gate.complete(true);
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('au-dessus'), findsOneWidget);
+    expect((closed, closedWith), (true, true), reason: 'its caller is told');
+    t.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await t.pumpAndSettle();
+    expect(find.text('au-dessus'), findsNothing, reason: 'the scenario');
+    expect(find.byType(FormDialog), findsNothing);
+  });
+
   group('an `onSubmit` that throws leaves the dialog usable (§15)', () {
     TextButton closeButton(WidgetTester t) =>
         t.widget<TextButton>(find.widgetWithText(TextButton, 'Fermer'));
