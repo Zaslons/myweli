@@ -3,12 +3,12 @@
 | | |
 |---|---|
 | **Module** | Admin console (Flutter Web, `mobile/lib/main_admin.dart`) and its API (`backend/routes/admin/`) |
-| **Status** | **Approved 2026-12-21.** The owner signed off the UX, every sentence of §2.10 and the eight questions of §11 with « Approve as recommended » (decisions 347–354). Drafted 2026-12-20 and checked against the code by three reviewers the same day (37 findings, all folded in). **The backend half is built** on `feat/admin-salons-owner-backend` (2026-12-21; reviewed by four readers, one blocker and eleven smaller findings folded in; not merged, not deployed). The console half is not built. |
+| **Status** | **Approved 2026-12-21.** The owner signed off the UX, every sentence of §2.10 and the eight questions of §11 with « Approve as recommended » (decisions 347–354). Drafted 2026-12-20 and checked against the code by three reviewers the same day (37 findings, all folded in). **The backend half is merged and live**: PR #991 (`2c831c0f`), in production since 2026-12-21, revision `myweli-api-00073-nww` (built on `feat/admin-salons-owner-backend`; reviewed by four readers, one blocker and eleven smaller findings folded in). **The console half is built and reviewed** on `feat/admin-salons-owner-console` (2026-12-21): **not merged, not deployed**. An independent review confirmed 23 findings, no blocker, all fixed. Its three new goldens are authored on Linux and looked at. Nothing of it has been looked at in a real browser. Where the build differs from this text is listed in the console's roadmap entry (« Ce qui diffère de la spec »). |
 | **Owner** | the project owner: the sign-off, each merge, the backend deploy, the console deploy |
 | **Last updated** | 2026-12-21 |
 | **PRD ref / phase** | §11.4 (FR-WEB-AD-*) · V1 |
 | **BACKLOG item** | Batch 20 (the admin console), B20.1 · decisions 340–346 (answered 2026-12-20) and 347–354 (§11, answered 2026-12-21) |
-| **ROADMAP entry** | [2026-12-20-admin-salons-list-owner-spec.md](../roadmap/entries/2026-12-20-admin-salons-list-owner-spec.md) · backend: [2026-12-21-admin-salons-list-owner-backend.md](../roadmap/entries/2026-12-21-admin-salons-list-owner-backend.md) |
+| **ROADMAP entry** | [2026-12-20-admin-salons-list-owner-spec.md](../roadmap/entries/2026-12-20-admin-salons-list-owner-spec.md) · backend: [2026-12-21-admin-salons-list-owner-backend.md](../roadmap/entries/2026-12-21-admin-salons-list-owner-backend.md) · console: [2026-12-21-admin-salons-list-owner-console.md](../roadmap/entries/2026-12-21-admin-salons-list-owner-console.md) |
 | **Skills checked** | myweli-dev-guardrails · myweli-backend-guardrails (both invoked for this spec) · [SYSTEM.md](SYSTEM.md) §11.2, §12, §13, §14, §15, §17 · [admin-console-ui.md](admin-console-ui.md) §2, §3 |
 
 The owner's request, 2026-12-20: « I want to be able to see salon emails in the salons page ».
@@ -858,6 +858,12 @@ the console changes nothing on screen.
   list shows neither, and the contract says so. Recorded in the twin survey as A-P7.
 - **The four other lists** still stop at 50 rows, keep old rows under a new tab, and say nothing
   when a reload fails. Their stores are not emptied when the session ends.
+- **« Salons à valider » and a request's page keep an owner's contact after the session ends.**
+  Their two stores (`AdminSalonValidationsProvider`, `AdminSalonValidationDetailProvider`) hold
+  the same address and phone this round empties from the Salons list and the salon's page, and
+  nothing empties them at sign-out. After the next sign-in on the same tab, a request's page can
+  draw the last session's owner card for a frame, and keep it when its read fails. Older than this
+  round; found by the console PR's review (2026-12-21); not fixed here.
 - **The search** still matches the salon's name or address only, and a `_` or `%` typed in it is
   still a wildcard on Postgres (B16.8).
 - **Not measured.** Every width in §2.4 and §2.9 is computed from the tokens, not rendered. The

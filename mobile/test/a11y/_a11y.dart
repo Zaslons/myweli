@@ -570,6 +570,103 @@ void expectEmailAddressOnItsOwnLine(
   }
 }
 
+/// The lines the ONE paragraph under [text] is drawn on, top to bottom, each
+/// trimmed of the space it was broken at.
+///
+/// Read off the laid-out paragraph, character by character: each character's
+/// box says which line it is on. So a value that « fits » only by breaking is
+/// seen as two lines, whatever the box around it measures.
+///
+/// Moved here from `booking_contact_test.dart` (B20.1 —
+/// docs/design/admin-salons-list-owner.md §8 « Console » item 10), where a
+/// client's phone number was first read this way: the console's lists read an
+/// owner's phones and address with it too.
+List<String> linesOf(WidgetTester tester, Finder text) {
+  final p = tester.renderObject<RenderParagraph>(
+    find.descendant(of: text, matching: find.byType(RichText), matchRoot: true),
+  );
+  return _linesOfRange(p, 0, p.text.toPlainText().length);
+}
+
+/// The lines the characters `[from, to)` of [p] are drawn on.
+List<String> _linesOfRange(RenderParagraph p, int from, int to) {
+  final drawn = p.text.toPlainText();
+  final lines = <int, String>{};
+  for (var i = from; i < to; i++) {
+    final boxes = p.getBoxesForSelection(
+      TextSelection(baseOffset: i, extentOffset: i + 1),
+    );
+    if (boxes.isEmpty) continue;
+    final top = boxes.first.top.round();
+    lines[top] = (lines[top] ?? '') + drawn[i];
+  }
+  return [for (final l in lines.values) l.trim()];
+}
+
+/// Fails unless the phone number [shown] — as `Formatters.formatPhoneNumber`
+/// writes it — is drawn **whole on ONE line** wherever it is on screen
+/// (SYSTEM.md §13.3: a phone number may not break).
+///
+/// **Why [expectNoMidWordBreak] cannot be the gate.** It splits a value where
+/// the engine may break it, and a formatted number is pairs of digits joined
+/// by plain spaces: « +225 07 07 » / « 07 07 07 » keeps every pair whole and
+/// passes it. A number on two lines is two half-numbers to the person who has
+/// to dial it. So the drawn lines themselves are read ([linesOf]'s way), and
+/// there must be exactly one, equal to the number.
+///
+/// Found by what the user sees, not by widget: every painted paragraph whose
+/// text holds [shown] — the number alone, or after a label on the same line
+/// (« Salon : +225 … »); given [within], only those under that subtree. Only
+/// the number's own characters are read: a label that wraps before it is not
+/// this gate's.
+///
+/// [count], when given, is how many paragraphs must draw it: a caller that
+/// knows the number shows twice says so, and a rendering that went missing is
+/// not a pass.
+void expectPhoneOnOneLine(
+  WidgetTester tester,
+  String shown,
+  String at, {
+  Finder? within,
+  int? count,
+}) {
+  final scope = within == null
+      ? null
+      : tester
+            .renderObjectList<RenderParagraph>(
+              find.descendant(of: within, matching: find.byType(RichText)),
+            )
+            .toSet();
+  final drawn = [
+    for (final p
+        in tester.allRenderObjects.whereType<RenderParagraph>().toSet())
+      if ((scope == null || scope.contains(p)) &&
+          p.hasSize &&
+          _isPainted(p) &&
+          p.text.toPlainText().contains(shown))
+        p,
+  ];
+  expect(
+    drawn,
+    count == null ? isNotEmpty : hasLength(count),
+    reason: count == null
+        ? 'C: « $shown » is not on screen at $at, so this asserts nothing'
+        : 'C: « $shown » should be drawn $count time(s) at $at',
+  );
+  for (final p in drawn) {
+    final from = p.text.toPlainText().indexOf(shown);
+    final lines = _linesOfRange(p, from, from + shown.length);
+    expect(
+      lines,
+      [shown],
+      reason:
+          '« $shown » is drawn on ${lines.length} lines at $at — $lines — in '
+          'a box ${p.size.width.toStringAsFixed(1)}dp wide. §13.3: a phone '
+          'number stays whole on one line; what is beside it moves first.',
+    );
+  }
+}
+
 /// U+00A0, the no-break space: [expectKeptTogether] reads it as a space.
 const String _kNoBreakSpace = '\u00A0';
 

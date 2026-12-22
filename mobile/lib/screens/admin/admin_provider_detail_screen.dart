@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/salon_id.dart';
+import '../../core/utils/text_fit.dart';
 import '../../providers/admin/admin_disputes_provider.dart';
 import '../../providers/admin/admin_provider_detail_provider.dart';
 import '../../providers/admin/admin_providers_provider.dart';
@@ -14,12 +15,22 @@ import '../../widgets/common/app_button.dart';
 import '../../widgets/common/app_skeleton.dart';
 import '../../widgets/common/app_snack_bar.dart';
 import 'widgets/admin_detail_widgets.dart';
+import 'widgets/admin_owner_card.dart';
+import 'widgets/admin_owner_contact.dart';
 import 'widgets/admin_scaffold.dart';
 import 'widgets/reason_dialog.dart';
 import 'widgets/restore_outcome.dart';
 
 /// Salon support view: profile + recent bookings + suspend/restore/feature.
 /// Design: docs/design/admin-console-ui.md §3.
+///
+/// **Under the salon's card, « Propriétaire »** (B20.1 —
+/// docs/design/admin-salons-list-owner.md §2.9): the owner's address and
+/// phone, each with its copy button ([AdminOwnerCard]), read beside the
+/// salon and never awaited by it. The cards and the bookings sit in two
+/// columns, 2 : 3, while the left one holds the address at its seams, the
+/// phones on one line and — after a failed owner read — « Réessayer » on
+/// one line; else in one column.
 class AdminProviderDetailScreen extends StatefulWidget {
   const AdminProviderDetailScreen({super.key, required this.id});
 
@@ -31,6 +42,12 @@ class AdminProviderDetailScreen extends StatefulWidget {
 }
 
 class _AdminProviderDetailScreenState extends State<AdminProviderDetailScreen> {
+  /// The cards' column is one element in both layouts: going from two
+  /// columns to one MOVES it. Mounted again, the owner's card would lose its
+  /// focus node — and the focus that waits there while « Réessayer » reads
+  /// (an answer can stack the page, and so can the press itself).
+  final _cardsKey = GlobalKey(debugLabel: 'cartes du salon');
+
   @override
   void initState() {
     super.initState();
@@ -163,25 +180,72 @@ class _AdminProviderDetailScreenState extends State<AdminProviderDetailScreen> {
     builder: (context, s) => _detail(p, s),
   );
 
+  /// The left column's share of the page, the bookings', and the gap
+  /// between them.
+  static const int _leftFlex = 2;
+  static const int _rightFlex = 3;
+  static const double _columnGap = AppTheme.spacingL;
+
   Widget _detail(AdminProviderDetailProvider p, Map<String, dynamic> s) {
+    final profile = _profile(s);
+    // Not drawn at all against a server without the route (§2.9).
+    final owner = p.ownerRead == AdminOwnerRead.routeMissing
+        ? null
+        : AdminOwnerCard(
+            read: p.ownerRead,
+            owner: p.owner,
+            onRetry: () =>
+                context.read<AdminProviderDetailProvider>().retryOwner(),
+          );
+    final bookings = AdminBookingsCard(
+      items: p.appointments,
+      onOpenDispute: _openDispute,
+    );
     return Column(
       children: [
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(AppTheme.spacingL),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(flex: 2, child: _profile(s)),
-                const SizedBox(width: AppTheme.spacingL),
-                Expanded(
-                  flex: 3,
-                  child: AdminBookingsCard(
-                    items: p.appointments,
-                    onOpenDispute: _openDispute,
-                  ),
-                ),
-              ],
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final cards = Column(
+                  key: _cardsKey,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    profile,
+                    if (owner != null) ...[
+                      const SizedBox(height: AppTheme.spacingM),
+                      owner,
+                    ],
+                  ],
+                );
+                final left =
+                    (box.maxWidth - _columnGap) *
+                    _leftFlex /
+                    (_leftFlex + _rightFlex);
+                // Two columns while the left one holds the owner's address
+                // at its seams, each phone on one line and « Réessayer » on
+                // one line; else one column, the cards at full width (§2.9:
+                // measured, never a constant).
+                if (!_leftColumnHolds(context, left, p, s)) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      cards,
+                      const SizedBox(height: AppTheme.spacingL),
+                      bookings,
+                    ],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(flex: _leftFlex, child: cards),
+                    const SizedBox(width: _columnGap),
+                    Expanded(flex: _rightFlex, child: bookings),
+                  ],
+                );
+              },
             ),
           ),
         ),
@@ -190,9 +254,51 @@ class _AdminProviderDetailScreenState extends State<AdminProviderDetailScreen> {
     );
   }
 
+  /// Whether a left column [width] wide draws what may not break (§2.9
+  /// « Narrow windows »; SYSTEM.md §13.3): the salon's own phone on one line
+  /// in its card, and — once the owner is read — the owner's address at its
+  /// seams and the owner's phone on one line, beside their copy buttons; or,
+  /// when that read failed, the card's « Réessayer » on one line.
+  static bool _leftColumnHolds(
+    BuildContext context,
+    double width,
+    AdminProviderDetailProvider p,
+    Map<String, dynamic> s,
+  ) {
+    final fit = TextFit.of(context);
+    final salonPhone = _salonPhone(s);
+    if (salonPhone != null &&
+        fit.lineWidth(
+                  adminPhoneShown(salonPhone),
+                  AdminProfileCard.valueStyle,
+                ) +
+                TextFit.slack >
+            width - AdminDetailCard.inset) {
+      return false;
+    }
+    if (p.ownerRead == AdminOwnerRead.failed &&
+        !AdminOwnerCard.holdsRetry(context, fit, width)) {
+      return false;
+    }
+    final owner = p.ownerRead == AdminOwnerRead.loaded ? p.owner : null;
+    return AdminOwnerCard.holds(
+      fit,
+      width,
+      email: owner?.email,
+      phone: owner?.phone,
+    );
+  }
+
+  /// The salon's own phone as stored; null when it has none.
+  static String? _salonPhone(Map<String, dynamic> s) {
+    final phone = '${s['phoneNumber'] ?? s['phone'] ?? ''}';
+    return phone.trim().isEmpty ? null : phone;
+  }
+
   Widget _profile(Map<String, dynamic> s) {
     final featured = s['featured'] == true;
     final rating = (s['rating'] as num?)?.toDouble();
+    final phone = _salonPhone(s);
     return AdminProfileCard(
       title: '${s['name'] ?? '—'}',
       status: '${s['status'] ?? 'active'}',
@@ -200,7 +306,8 @@ class _AdminProviderDetailScreenState extends State<AdminProviderDetailScreen> {
         ('Commune', '${s['commune'] ?? '—'}'),
         if ((s['address'] ?? '').toString().isNotEmpty)
           ('Adresse', '${s['address']}'),
-        ('Téléphone', '${s['phoneNumber'] ?? s['phone'] ?? '—'}'),
+        // Written as the owner's card under this one writes a number (§2.9).
+        ('Téléphone', phone == null ? '—' : adminPhoneShown(phone)),
         (
           'Note',
           rating == null

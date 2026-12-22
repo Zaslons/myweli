@@ -8,6 +8,7 @@ import '../../core/constants/failure_messages.dart';
 import '../../core/net/app_http_transport.dart';
 import '../../core/utils/salon_id.dart';
 import '../../core/utils/validation_labels.dart';
+import '../../models/admin_provider_account_lookup.dart';
 import '../../models/admin_salon_validation.dart';
 import '../../models/api_response.dart';
 import '../../models/salon_validation.dart';
@@ -211,6 +212,35 @@ class AdminService {
         ? ApiResponse.error(kPaymentMaybeRecordedMessage, code: 'network')
         : res;
   }
+
+  // --- Pro accounts (B20.1, docs/design/admin-salons-list-owner.md §3.6) -----
+
+  /// « Trouver par e-mail »: the Pro account behind ONE exact address, with
+  /// the salons it owns and its accesses (§2.8).
+  ///
+  /// **The address travels in the body, never in a web address:** the web
+  /// address of every call is in the host's request log (decision 296), which
+  /// is why this is a box of its own and not the list's search field
+  /// (decision 342).
+  ///
+  /// **A caller words a failure by its [ApiResponse.code]**
+  /// ([AdminLookupFailure.ofCode]), never by its sentence: `not_found` (no
+  /// account at that address), `invalid_input` (the server refuses the
+  /// address), `network` (nothing answered), anything else. A 404 is never
+  /// read as « a server without the route » (`routeMayBeMissing: false`):
+  /// that outcome's sentence is « Le serveur ne gère pas encore la validation
+  /// des salons. », and here the server's JSON 404 means « no account ». A
+  /// 404 that is not the server's JSON is « anything else ».
+  Future<AdminResponse<AdminProviderAccountLookup>> findProviderAccount(
+    String email,
+  ) async => _typed(
+    await _rawPost(
+      '/admin/provider-accounts/lookup',
+      body: {'email': email.trim()},
+    ),
+    AdminProviderAccountLookup.fromJson,
+    routeMayBeMissing: false,
+  );
 
   // --- consumer management ---------------------------------------------------
   Future<ApiResponse<Map<String, dynamic>>> users({
@@ -461,8 +491,9 @@ class AdminService {
   /// not the server's JSON `not_found` — or any 404, for a route that never
   /// answers one ([anyNotFoundIsRouteMissing]) — which is
   /// [kRouteMissingCode]: a server from before B0.18 (dart_frog's plain-text
-  /// `Route not found`). Every caller is a salon route (B0.18), so a code is
-  /// worded by [salonSentenceFor].
+  /// `Route not found`). Every caller but one is a salon route (B0.18), so a
+  /// code is worded by [salonSentenceFor]; the other, [findProviderAccount],
+  /// reads the code and words it itself.
   AdminResponse<T> _typed<T>(
     http.Response? res,
     T Function(Map<String, dynamic> json) parse, {

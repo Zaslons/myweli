@@ -9,14 +9,21 @@ import 'package:http/testing.dart';
 import 'package:myweli/core/constants/failure_messages.dart';
 import 'package:myweli/core/router/admin_router.dart';
 import 'package:myweli/core/theme/app_theme.dart';
+import 'package:myweli/providers/admin/admin_provider_detail_provider.dart';
 import 'package:myweli/screens/admin/admin_dashboard_screen.dart';
 import 'package:myweli/screens/admin/admin_login_screen.dart';
+import 'package:myweli/screens/admin/admin_provider_detail_screen.dart';
+import 'package:myweli/screens/admin/admin_providers_screen.dart';
 import 'package:myweli/screens/admin/admin_salon_validation_detail_screen.dart';
+import 'package:myweli/screens/admin/widgets/account_lookup_dialog.dart';
+import 'package:myweli/screens/admin/widgets/admin_owner_card.dart';
 import 'package:myweli/screens/admin/widgets/admin_session_watch.dart';
 import 'package:myweli/services/interfaces/session_store.dart';
 import 'package:myweli/widgets/common/brand_loader.dart';
+import 'package:myweli/widgets/common/form_dialog.dart';
 
 import '../support/admin_console.dart';
+import '../support/drawn_email.dart';
 import '../support/fonts.dart';
 import '../support/pump_app.dart';
 import '../support/surface.dart';
@@ -211,6 +218,274 @@ void main() {
     expect(find.byType(AdminLoginScreen), findsOneWidget);
     expect(find.text(kSessionEndedMessage), findsNothing);
     expect(await store.read(), isNull);
+  });
+
+  // B20.1 — docs/design/admin-salons-list-owner.md §6, §8 « Console » item
+  // 9: the Salons list and a salon's page hold owners' addresses and phones
+  // in stores that outlive their screens. Read on the real router, through
+  // the real screens, on both ways out.
+  group('the Salons list and the salon’s page hold nothing once the session '
+      'ended', () {
+    /// The list, then one of its salons opened over it: both stores full.
+    Future<ConsoleProviders> filled(WidgetTester t) async {
+      final p = await open(t, '/admin/providers');
+      expect(find.byType(AdminProvidersScreen), findsOneWidget);
+      await t.tap(find.text('Salon Suspendu'));
+      await t.pumpAndSettle();
+      expect(find.byType(AdminProviderDetailScreen), findsOneWidget);
+
+      expect(p.providers.items.single['owner'], isNotNull, reason: 'scenario');
+      expect(p.providerDetail.provider, isNotNull);
+      expect(p.providerDetail.ownerRead, AdminOwnerRead.loaded);
+      expect(p.providerDetail.owner!.email, 'awa@example.com');
+      // …and the page draws it: the « Propriétaire » card (§2.9).
+      expect(
+        find.descendant(
+          of: find.byType(AdminOwnerCard),
+          matching: drawnEmail('awa@example.com'),
+        ),
+        findsOneWidget,
+        reason: 'the scenario: the owner is on screen',
+      );
+      return p;
+    }
+
+    void holdNothing(ConsoleProviders p) {
+      expect(p.providers.items, isEmpty);
+      expect(p.providers.total, 0);
+      expect(p.providerDetail.id, isNull);
+      expect(p.providerDetail.provider, isNull);
+      expect(p.providerDetail.owner, isNull);
+      expect(p.providerDetail.ownerRead, AdminOwnerRead.idle);
+      // Nor does the screen: no card, no address, no phone.
+      expect(find.byType(AdminOwnerCard), findsNothing);
+      expect(drawnEmail('awa@example.com'), findsNothing);
+      expect(find.textContaining('+225'), findsNothing);
+    }
+
+    testWidgets('the server ends it', (t) async {
+      final p = await filled(t);
+
+      server.refusing = true;
+      await p.dashboard.load(); // any action of any page
+      await t.pumpAndSettle();
+
+      expect(find.byType(AdminLoginScreen), findsOneWidget);
+      expect(find.text(kSessionEndedMessage), findsOneWidget);
+      holdNothing(p);
+      expect(find.text('Salon Suspendu'), findsNothing);
+    });
+
+    testWidgets('« Déconnexion »', (t) async {
+      final p = await filled(t);
+
+      await t.tap(signOut());
+      await t.pumpAndSettle();
+
+      expect(find.byType(AdminLoginScreen), findsOneWidget);
+      expect(find.text(kSessionEndedMessage), findsNothing);
+      holdNothing(p);
+    });
+
+    testWidgets('another tab signed out: on coming back to this one', (
+      t,
+    ) async {
+      final p = await filled(t);
+      await store.clear();
+
+      for (final s in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        t.binding.handleAppLifecycleStateChanged(s);
+      }
+      await t.pumpAndSettle();
+
+      expect(find.byType(AdminLoginScreen), findsOneWidget);
+      holdNothing(p);
+    });
+
+    testWidgets('signed in again, the page it left asks for its salon and '
+        'its owner again: nothing is shown from the session before', (t) async {
+      final p = await filled(t);
+      server.refusing = true;
+      await p.dashboard.load();
+      await t.pumpAndSettle();
+      holdNothing(p);
+
+      server.refusing = false;
+      const salon = '/admin/providers/provider_9';
+      const owner = '/admin/salons/provider_9/validation';
+      final salonReads = server.to(salon).length;
+      final ownerReads = server.to(owner).length;
+      expect(await p.auth.login('admin@myweli.com', 'secret'), isTrue);
+      await t.pumpAndSettle();
+
+      expect(find.byType(AdminProviderDetailScreen), findsOneWidget);
+      expect(server.to(salon).length, greaterThan(salonReads));
+      expect(server.to(owner).length, greaterThan(ownerReads));
+      expect(p.providerDetail.ownerRead, AdminOwnerRead.loaded);
+      expect(p.providerDetail.owner!.email, 'awa@example.com');
+      // The list is not on screen (the page was opened over it): nobody
+      // asked for it, and it holds none of the last session's rows.
+      expect(p.providers.items, isEmpty);
+    });
+  });
+
+  // B20.1 §2.8, §5.2, §8 « Console » items 7 and 9: « Trouver par e-mail »
+  // keeps the address typed and the account found in the dialog alone. When
+  // the session ends under it, the dialog goes with its page, and nothing of
+  // either is left — on screen, or to come back after a new sign-in.
+  group('« Trouver par e-mail » closes when the session ends, and nothing of '
+      'it remains', () {
+    const address = 'awa@example.com';
+    const created = 'Compte créé le 12 nov. 2026';
+
+    /// The Salons list, the dialog over it, and an account found in it.
+    Future<ConsoleProviders> found(WidgetTester t) async {
+      final p = await open(t, '/admin/providers');
+      await t.tap(find.text(kFindByEmail));
+      await t.pumpAndSettle();
+      await t.enterText(
+        find.descendant(
+          of: find.byType(FormDialog),
+          matching: find.byType(TextField),
+        ),
+        address,
+      );
+      await t.tap(find.text('Rechercher'));
+      await t.pumpAndSettle();
+      expect(find.text(created), findsOneWidget, reason: 'the scenario');
+      expect(find.text('Institut Plateau'), findsOneWidget);
+      return p;
+    }
+
+    void nothingRemains() {
+      expect(find.byType(AdminLoginScreen), findsOneWidget);
+      expect(find.byType(FormDialog), findsNothing);
+      expect(find.byType(ModalBarrier).hitTestable(), findsNothing);
+      expect(find.text(created), findsNothing);
+      expect(find.text('Institut Plateau'), findsNothing);
+      expect(find.text(address), findsNothing);
+      expect(find.byType(AdminProvidersScreen), findsNothing);
+    }
+
+    testWidgets('the server ends it', (t) async {
+      final p = await found(t);
+
+      server.refusing = true;
+      await p.dashboard.load(); // any action of any page
+      await t.pumpAndSettle();
+
+      nothingRemains();
+      expect(find.text(kSessionEndedMessage), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('signed out under it (the dialog covers « Déconnexion »: '
+        'the sign-out of another page’s action)', (t) async {
+      final p = await found(t);
+
+      await p.auth.logout();
+      await t.pumpAndSettle();
+
+      nothingRemains();
+      expect(find.text(kSessionEndedMessage), findsNothing);
+    });
+
+    testWidgets('another tab signed out: on coming back to this one', (
+      t,
+    ) async {
+      await found(t);
+      await store.clear();
+
+      for (final s in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        t.binding.handleAppLifecycleStateChanged(s);
+      }
+      await t.pumpAndSettle();
+
+      nothingRemains();
+    });
+
+    testWidgets('« Déconnexion », the dialog closed first: the login, and '
+        'nothing of the account', (t) async {
+      await found(t);
+      await t.tap(find.text('Fermer'));
+      await t.pumpAndSettle();
+
+      await t.tap(signOut());
+      await t.pumpAndSettle();
+
+      nothingRemains();
+    });
+
+    testWidgets('signed in again: the list, no dialog; opened again, the '
+        'dialog is empty and asks nothing', (t) async {
+      final p = await found(t);
+      server.refusing = true;
+      await p.dashboard.load();
+      await t.pumpAndSettle();
+      nothingRemains();
+
+      server.refusing = false;
+      final asked = server.to(kLookupPath).length;
+      expect(await p.auth.login('admin@myweli.com', 'secret'), isTrue);
+      await t.pumpAndSettle();
+
+      expect(find.byType(AdminProvidersScreen), findsOneWidget);
+      expect(find.byType(FormDialog), findsNothing);
+      expect(find.text(created), findsNothing);
+
+      await t.tap(find.text(kFindByEmail));
+      await t.pumpAndSettle();
+      final field = t.widget<TextField>(
+        find.descendant(
+          of: find.byType(FormDialog),
+          matching: find.byType(TextField),
+        ),
+      );
+      expect(field.controller!.text, isEmpty);
+      expect(find.text(created), findsNothing);
+      expect(server.to(kLookupPath), hasLength(asked));
+    });
+
+    testWidgets('an answer that lands after the session ended shows '
+        'nowhere, and breaks nothing', (t) async {
+      final p = await open(t, '/admin/providers');
+      await t.tap(find.text(kFindByEmail));
+      await t.pumpAndSettle();
+      final answer = Completer<void>();
+      server.hold(kLookupPath, answer.future);
+      await t.enterText(
+        find.descendant(
+          of: find.byType(FormDialog),
+          matching: find.byType(TextField),
+        ),
+        address,
+      );
+      await t.tap(find.text('Rechercher'));
+      await t.pump();
+      // (This file's server records a request twice: once as it arrives,
+      // once as it is passed on.)
+      expect(server.to(kLookupPath), isNotEmpty, reason: 'the scenario');
+
+      await p.auth.logout();
+      await t.pumpAndSettle();
+      expect(find.byType(AdminLoginScreen), findsOneWidget);
+      expect(find.byType(FormDialog), findsNothing);
+
+      answer.complete();
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      nothingRemains();
+    });
   });
 
   // `MyweliAdminApp` runs on the real service, which no test can answer for.

@@ -383,6 +383,7 @@ class ValidationOwner extends Equatable {
     this.createdAt,
     this.accountAgeDays,
     this.kycStatus,
+    this.reviewAccount = false,
   });
 
   /// The account — the target of the « KYC » link (`/admin/kyc/:id`).
@@ -403,6 +404,12 @@ class ValidationOwner extends Equatable {
   final int kycDocCount;
   final List<ValidationOwnedSalon> otherSalons;
 
+  /// The address is the stores' review account — « Compte de revue » on the
+  /// salon's page (B20.1, docs/design/admin-salons-list-owner.md §2.9, §3.2).
+  /// Computed by the server; false from a server older than B20.1's backend,
+  /// which sends no such key (§9: the card is drawn without the mark).
+  final bool reviewAccount;
+
   factory ValidationOwner.fromJson(Map<String, dynamic> json) =>
       ValidationOwner(
         accountId: (json['accountId'] as String?) ?? '',
@@ -419,6 +426,7 @@ class ValidationOwner extends Equatable {
           for (final s in (json['otherSalons'] as List?) ?? const [])
             if (s is Map) ValidationOwnedSalon.fromJson(_map(s)),
         ]),
+        reviewAccount: json['reviewAccount'] == true,
       );
 
   @override
@@ -434,6 +442,7 @@ class ValidationOwner extends Equatable {
     kycStatus,
     kycDocCount,
     otherSalons,
+    reviewAccount,
   ];
 }
 

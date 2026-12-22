@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show File;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -8,9 +10,15 @@ import 'package:myweli/core/utils/salon_id.dart';
 import 'package:myweli/models/api_response.dart';
 import 'package:myweli/models/salon_validation.dart';
 import 'package:myweli/providers/admin/admin_auth_provider.dart';
+import 'package:myweli/providers/admin/admin_provider_detail_provider.dart';
+import 'package:myweli/providers/admin/admin_providers_provider.dart';
 import 'package:myweli/services/admin/admin_service.dart';
 import 'package:myweli/services/api/refreshing_http_client.dart';
 import 'package:myweli/services/interfaces/session_store.dart';
+
+import '../support/admin_salon_validation_fixtures.dart';
+import '../support/admin_salons_fixtures.dart';
+import '../support/dart_source.dart';
 
 /// F3 in the admin console (docs/design/backend-session-end.md §3.7, §17): its
 /// « Déconnexion » ends the session on the server, and a session that ended
@@ -304,6 +312,284 @@ void main() {
         visitor.dispose();
       },
     );
+  });
+
+  // B20.1 — docs/design/admin-salons-list-owner.md §6 « The session's end »,
+  // §8 « Console » item 9. The Salons list and a salon's page are app-wide
+  // stores that hold owners' addresses and phones: when the session ends —
+  // « Déconnexion », or the server's word — they hold nothing.
+  group('the stores that hold owners’ contacts are emptied', () {
+    final refused = json({'error': 'refresh_invalid'}, 401);
+    final expired = json({'error': 'unauthorized'}, 401);
+    final p1 = SalonId('provider_1');
+
+    late AdminProvidersProvider list;
+    late AdminProviderDetailProvider page;
+
+    /// The console's routes, answering: a list of 120 salons with their
+    /// owners, a salon, its owner.
+    Future<http.Response> answering(http.Request req) async =>
+        switch (req.url.path) {
+          '/admin/providers' => json(
+            providersPage(items: salonRows(50), total: 120),
+          ),
+          '/admin/providers/provider_1' => json({
+            ...salonRow(owner: kNoOwnerKey),
+            'recentAppointments': [
+              {'id': 'a1', 'status': 'completed'},
+            ],
+          }),
+          '/admin/salons/provider_1/validation' => json(detailJson()),
+          '/admin/auth/logout' => http.Response('', 204),
+          _ => json(salonRow(status: 'suspended', owner: kNoOwnerKey)),
+        };
+
+    /// Both stores full, and far from their first state: a tab, a search,
+    /// page 2, a failed refresh's line; a salon, its bookings, its owner.
+    Future<void> fill() async {
+      server = answering;
+      list = AdminProvidersProvider(service: service, auth: auth);
+      page = AdminProviderDetailProvider(service: service, auth: auth);
+      addTearDown(list.dispose);
+      addTearDown(page.dispose);
+      list.setTab(AdminSalonsTab.active);
+      expect(list.search('divine'), isTrue);
+      await pumpEventQueue();
+      list.nextPage();
+      await pumpEventQueue();
+      server = (req) async => req.url.path == '/admin/providers'
+          ? throw http.ClientException('offline')
+          : answering(req);
+      await list.load();
+      server = answering;
+      await page.load(p1);
+      await pumpEventQueue();
+
+      expect(list.items, hasLength(50), reason: 'the scenario');
+      expect(list.items.first['owner'], isNotNull);
+      expect((list.page, list.total, list.query), (2, 120, 'divine'));
+      expect(list.refreshError, isNotNull);
+      expect(page.provider, isNotNull);
+      expect(page.appointments, hasLength(1));
+      expect(page.owner!.email, 'awa@example.com');
+    }
+
+    void holdNothing() {
+      expect(list.items, isEmpty);
+      expect((list.page, list.total, list.query), (1, 0, ''));
+      expect(list.tab, AdminSalonsTab.all);
+      expect(list.error, isNull);
+      expect(list.refreshError, isNull);
+      expect(list.actionError, isNull);
+      expect(list.lastRestore, isNull);
+      expect(list.isLoading, isFalse);
+      expect(list.hasAnswer, isFalse);
+      expect(list.isRefreshing, isFalse);
+      expect(list.acting, isFalse);
+      expect((list.hasPrev, list.hasNext), (false, false));
+
+      expect(page.id, isNull);
+      expect(page.provider, isNull);
+      expect(page.appointments, isEmpty);
+      expect(page.owner, isNull);
+      expect(page.ownerRead, AdminOwnerRead.idle);
+      expect(page.ownerError, isNull);
+      expect(page.error, isNull);
+      expect(page.actionError, isNull);
+      expect(page.lastRestore, isNull);
+      expect(page.isLoading, isFalse);
+      expect(page.acting, isFalse);
+    }
+
+    test('after « Déconnexion »', () async {
+      await fill();
+      var listTold = 0;
+      var pageTold = 0;
+      list.addListener(() => listTold++);
+      page.addListener(() => pageTold++);
+
+      await auth.logout();
+
+      expect(auth.isAuthenticated, isFalse);
+      holdNothing();
+      expect((listTold, pageTold), (1, 1), reason: 'each screen is told once');
+    });
+
+    test('after the server ended the session', () async {
+      await fill();
+      server = (req) async =>
+          req.url.path == '/admin/auth/refresh' ? refused : expired;
+
+      await service.overview(); // any action of any page
+      await pumpEventQueue();
+
+      expect(auth.sessionExpired, isTrue);
+      holdNothing();
+    });
+
+    test('after another tab signed out, seen on coming back', () async {
+      await fill();
+      await store.clear();
+      await auth.recheck();
+      expect(auth.sessionExpired, isTrue);
+      holdNothing();
+    });
+
+    test('CONTROL: while the session lasts they keep what they hold — a '
+        'wrong password elsewhere, a recheck, are no ending', () async {
+      await fill();
+      await auth.recheck();
+      auth.notifyListeners();
+      expect(list.items, hasLength(50));
+      expect(page.owner, isNotNull);
+    });
+
+    test('CONTROL: nobody signed in (a screen pumped alone, its auth '
+        'provider never restored) — its news empties nothing', () async {
+      server = answering;
+      final nobody = AdminAuthProvider(service: service);
+      addTearDown(nobody.dispose);
+      expect(nobody.isAuthenticated, isFalse, reason: 'the scenario');
+      list = AdminProvidersProvider(service: service, auth: nobody);
+      page = AdminProviderDetailProvider(service: service, auth: nobody);
+      addTearDown(list.dispose);
+      addTearDown(page.dispose);
+      await list.load();
+      await page.load(p1);
+      await pumpEventQueue();
+
+      nobody.notifyListeners();
+      expect(list.items, hasLength(50));
+      expect(page.owner, isNotNull);
+    });
+
+    test('a read still out when the session ends is nobody’s: the list, '
+        'the salon, its owner', () async {
+      await fill();
+      final lists = Completer<http.Response>();
+      final salons = Completer<http.Response>();
+      final owners = Completer<http.Response>();
+      server = (req) => switch (req.url.path) {
+        '/admin/providers' => lists.future,
+        '/admin/providers/provider_1' => salons.future,
+        '/admin/salons/provider_1/validation' => owners.future,
+        _ => answering(req),
+      };
+      asked.clear();
+      final refreshed = list.refresh();
+      unawaited(page.load(p1));
+      await pumpEventQueue();
+      expect(asked, hasLength(3), reason: 'the scenario: all three are out');
+
+      await auth.logout();
+      holdNothing();
+
+      lists.complete(json(providersPage(items: salonRows(50), total: 120)));
+      salons.complete(json(salonRow(owner: kNoOwnerKey)));
+      owners.complete(json(detailJson()));
+      expect(await refreshed, isFalse);
+      await pumpEventQueue();
+      holdNothing();
+    });
+
+    test('an action still out when the session ends writes nothing, and '
+        'asks for nothing more', () async {
+      await fill();
+      final suspension = Completer<http.Response>();
+      final lift = Completer<http.Response>();
+      server = (req) => switch (req.url.path) {
+        '/admin/providers/provider_1/suspend' => suspension.future,
+        '/admin/providers/provider_1/restore' => lift.future,
+        _ => answering(req),
+      };
+      final suspended = list.suspend(p1, 'abus');
+      final lifted = page.restore(p1);
+      await pumpEventQueue();
+      expect((list.acting, page.acting), (true, true), reason: 'the scenario');
+
+      await auth.logout();
+      holdNothing();
+      asked.clear();
+
+      // Each would have succeeded.
+      suspension.complete(
+        json(salonRow(status: 'suspended', owner: kNoOwnerKey)),
+      );
+      lift.complete(json({'status': 'active', 'reason': null}));
+      expect(await suspended, isFalse);
+      expect(await lifted, isFalse);
+      await pumpEventQueue();
+      holdNothing();
+      expect(asked, isEmpty, reason: 'no re-read for a session that is over');
+    });
+
+    test('the next session starts from nothing, and fills again', () async {
+      await fill();
+      await auth.logout();
+      server = (req) async => req.url.path == '/admin/auth/login'
+          ? json({'accessToken': 'a2', 'refreshToken': 'r2'})
+          : answering(req);
+      expect(await auth.login('admin@example.com', 'oui'), isTrue);
+      holdNothing();
+
+      await list.load();
+      await page.load(p1);
+      await pumpEventQueue();
+      expect(list.items, hasLength(50));
+      expect(page.owner, isNotNull);
+
+      // And that session's end empties them again.
+      await auth.logout();
+      holdNothing();
+    });
+
+    test('a store disposed no longer hears the session', () async {
+      server = answering;
+      final gone = AdminProvidersProvider(service: service, auth: auth);
+      final gonePage = AdminProviderDetailProvider(
+        service: service,
+        auth: auth,
+      );
+      gone.dispose();
+      gonePage.dispose();
+      // A store that still listened would be told to empty itself, and a
+      // disposed notifier that notifies is an error — one the auth provider
+      // reports rather than throws.
+      final reported = <FlutterErrorDetails>[];
+      final before = FlutterError.onError;
+      FlutterError.onError = reported.add;
+      addTearDown(() => FlutterError.onError = before);
+      await auth.logout();
+      expect(auth.isAuthenticated, isFalse);
+      expect(reported, isEmpty);
+    });
+
+    // `MyweliAdminApp` runs on the real service, which no test can answer
+    // for: the wiring is read in its source.
+    test('the console gives both stores its auth provider', () {
+      final src = stripDartComments(
+        File('lib/main_admin.dart').readAsStringSync(),
+      );
+      for (final ctor in [
+        'AdminProvidersProvider(',
+        'AdminProviderDetailProvider(',
+      ]) {
+        expect(ctor.allMatches(src), hasLength(1), reason: ctor);
+        final start = src.indexOf(ctor);
+        var depth = 0;
+        var end = src.indexOf('(', start);
+        do {
+          if (src[end] == '(') depth++;
+          if (src[end] == ')') depth--;
+          end++;
+        } while (depth > 0);
+        expect(
+          src.substring(start, end),
+          contains('auth: ctx.read<AdminAuthProvider>()'),
+          reason: ctor,
+        );
+      }
+    });
   });
 
   group('what is stored cannot be used', () {

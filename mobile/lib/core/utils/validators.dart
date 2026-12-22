@@ -25,18 +25,20 @@ class Validators {
     if (value == null || value.trim().isEmpty) {
       return 'Saisissez une adresse e-mail.';
     }
-    return _emailFormat.hasMatch(value.trim())
-        ? null
-        : 'Saisissez une adresse e-mail valide.';
+    return _emailFormat.hasMatch(value.trim()) ? null : emailInvalid;
   }
+
+  /// What [email] says of a text that is not an address — and what a form
+  /// says when the SERVER refuses an address this check let through: the
+  /// server agreeing with the local check says the same thing (SYSTEM.md
+  /// §14).
+  static const String emailInvalid = 'Saisissez une adresse e-mail valide.';
 
   /// An e-mail the user may leave blank (the consumer profile). Empty passes;
   /// anything typed must still be a real address.
   static String? optionalEmail(String? value) {
     if (value == null || value.trim().isEmpty) return null;
-    return _emailFormat.hasMatch(value.trim())
-        ? null
-        : 'Saisissez une adresse e-mail valide.';
+    return _emailFormat.hasMatch(value.trim()) ? null : emailInvalid;
   }
 
   static final RegExp _emailFormat = RegExp(

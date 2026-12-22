@@ -27,8 +27,15 @@ const String kSessionEndedMessage = 'Votre session a expiré. Reconnectez-vous.'
 /// employee who signed in with another address.
 /// docs/design/pro-app-login-only.md §4.2 · docs/design/app-review-round-2.md §4.
 const kNoProAccountMessage =
-    'Aucun compte MyWeli Pro n’est associé à cette adresse. Si votre salon '
+    '$kNoProAccountAtAddress Si votre salon '
     'vous a invité, connectez-vous avec l’adresse qui a reçu l’invitation.';
+
+/// The first sentence of [kNoProAccountMessage], alone: what the admin
+/// console's « Trouver par e-mail » says when no Pro account holds the
+/// address (docs/design/admin-salons-list-owner.md §2.8, §2.10). One
+/// definition, so the two cannot drift apart.
+const kNoProAccountAtAddress =
+    'Aucun compte MyWeli Pro n’est associé à cette adresse.';
 
 /// A Google (or Apple) sign-in whose verified address belongs to a Pro
 /// account linked to ANOTHER Google account (Apple ID): `409

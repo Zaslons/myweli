@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import 'formatters.dart';
+
 /// One string a layout is about to draw, with the style it will draw it in.
 typedef FitText = ({String text, TextStyle style});
 
@@ -53,8 +55,14 @@ class TextFit {
   /// Not `\s` — Dart's `\s` also matches U+00A0, U+2007, U+202F and U+FEFF,
   /// the characters whose job is to forbid a break. French numbers are
   /// grouped with U+202F.
+  ///
+  /// **U+200B, the zero-width space, is one** (UAX #14 LB8: the engine breaks
+  /// after it and draws nothing). The app puts it where an e-mail address
+  /// may break ([Formatters.breakableEmail]); without it here a marked
+  /// address measured as ONE token, as wide as the whole address, and no
+  /// column ever held it.
   static final RegExp _breakingSpace = RegExp(
-    '[\\u0009-\\u000D\\u0020\\u1680\\u2000-\\u2006\\u2008-\\u200A'
+    '[\\u0009-\\u000D\\u0020\\u1680\\u2000-\\u2006\\u2008-\\u200B'
     '\\u2028\\u2029\\u205F\\u3000]+',
   );
 
@@ -114,6 +122,48 @@ class TextFit {
   /// inside a token.
   bool holds(double width, Iterable<FitText> texts) =>
       texts.every((t) => widestToken(t.text, t.style) + slack <= width);
+
+  /// How many lines [text] takes in a box [width] wide, the engine breaking
+  /// it where it would on screen.
+  int lineCount(String text, TextStyle style, double width) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: _resolve(style)),
+      textDirection: _textDirection,
+      textScaler: _textScaler,
+      locale: _locale,
+    )..layout(maxWidth: math.max(0, width));
+    final lines = painter.computeLineMetrics().length;
+    painter.dispose();
+    return lines;
+  }
+
+  /// Whether a box [width] wide draws the e-mail [address] the way §13.3
+  /// asks, when it is drawn through [Formatters.breakableEmail]
+  /// (docs/design/admin-salons-list-owner.md §2.4, rule 2):
+  ///
+  /// 1. **each seam piece is no wider than the box** — the pieces between
+  ///    the marks, before its « @ » and before each « . » of its name part.
+  ///    A piece wider than the box is cut wherever the line runs out
+  ///    (« aminata.kone@exem » / « ple.ci »), which is the break the marks
+  ///    exist to prevent. A hyphen between two letters stays the engine's
+  ///    own legal break, here as in [tokens] (« @mon- » / « salon.ci »);
+  /// 2. **the marked address takes [maxLines] lines at most.** Pieces that
+  ///    each fit can still pile up: three seams in a narrow cell are four
+  ///    lines, and a table row is not the place for them.
+  ///
+  /// [address] is the RAW address: the marks are put here, by the function
+  /// that draws them, so the measure and the drawing cannot come apart.
+  bool holdsEmail(
+    double width,
+    String address,
+    TextStyle style, {
+    required int maxLines,
+  }) {
+    assert(maxLines >= 1);
+    final marked = Formatters.breakableEmail(address);
+    return holds(width, [(text: marked, style: style)]) &&
+        lineCount(marked, style, width - slack) <= maxLines;
+  }
 
   /// The first of [candidates] — column counts, widest shape first — whose
   /// cell holds every one of [texts]; the last candidate when none does

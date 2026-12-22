@@ -11,6 +11,35 @@ import 'status_chip.dart';
 /// Shared building blocks for the admin support views (salon / client detail).
 /// Design: docs/design/admin-console-ui.md §3.
 
+/// The box of a support view's card: white on the page, the medium radius, a
+/// hairline, `spacingM` inside — [AdminProfileCard]'s, and the salon page's
+/// « Propriétaire » card under it (`AdminOwnerCard`).
+class AdminDetailCard extends StatelessWidget {
+  const AdminDetailCard({super.key, required this.child});
+
+  final Widget child;
+
+  /// The hairline's width — `Border.all`'s default, named so [inset] and
+  /// the box cannot come apart.
+  static const double _line = 1;
+
+  /// What the box takes of its own width, both sides together: the padding
+  /// and the hairline. A layout that measures a card's text takes it off
+  /// (docs/design/admin-salons-list-owner.md §2.9).
+  static const double inset = 2 * (AppTheme.spacingM + _line);
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(AppTheme.spacingM),
+    decoration: BoxDecoration(
+      color: AppColors.secondary,
+      borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
+      border: Border.all(color: AppColors.border, width: _line),
+    ),
+    child: child,
+  );
+}
+
 /// A titled profile card: entity name + status chip, then label/value rows.
 class AdminProfileCard extends StatelessWidget {
   const AdminProfileCard({
@@ -24,23 +53,35 @@ class AdminProfileCard extends StatelessWidget {
   final String status;
   final List<(String, String)> rows;
 
+  /// A row's label, and its value — the styles a card beside this one draws
+  /// its own rows in, and a layout measures a value with.
+  static final TextStyle labelStyle = AppTextStyles.bodySmall.copyWith(
+    color: AppColors.textTertiary,
+  );
+  static const TextStyle valueStyle = AppTextStyles.bodyMedium;
+
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppTheme.spacingM),
-      decoration: BoxDecoration(
-        color: AppColors.secondary,
-        borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
-        border: Border.all(color: AppColors.border),
-      ),
+    return AdminDetailCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(child: Text(title, style: AppTextStyles.titleMedium)),
-              StatusChip.forStatus(status),
-            ],
+          // A name and its badge (SYSTEM.md §13.3): at opposite ends while
+          // both fit, and the pill under the name when they do not — a
+          // `Row` gave the name what the pill left, and at 200 % text in the
+          // salon page's left column that broke « Suspendu » in two.
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppTheme.spacingS,
+              runSpacing: AppTheme.spacingXS,
+              children: [
+                Text(title, style: AppTextStyles.titleMedium),
+                StatusChip.forStatus(status),
+              ],
+            ),
           ),
           const SizedBox(height: AppTheme.spacingM),
           for (final (label, value) in rows)
@@ -49,13 +90,8 @@ class AdminProfileCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    label,
-                    style: AppTextStyles.bodySmall.copyWith(
-                      color: AppColors.textTertiary,
-                    ),
-                  ),
-                  Text(value, style: AppTextStyles.bodyMedium),
+                  Text(label, style: labelStyle),
+                  Text(value, style: valueStyle),
                 ],
               ),
             ),

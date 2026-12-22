@@ -8,15 +8,15 @@ import '../../core/theme/colors.dart';
 import '../../core/theme/text_styles.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/salon_time.dart';
-import '../../core/utils/text_fit.dart';
 import '../../models/admin_salon_validation.dart';
 import '../../models/salon_validation.dart';
 import '../../providers/admin/admin_salon_validation_count_provider.dart';
 import '../../providers/admin/admin_salon_validations_provider.dart';
-import '../../widgets/common/label_value_row.dart';
 import 'widgets/admin_data_table.dart';
+import 'widgets/admin_pager.dart';
 import 'widgets/admin_scaffold.dart';
 import 'widgets/admin_segmented_control.dart';
+import 'widgets/admin_stacked_table.dart';
 import 'widgets/status_chip.dart';
 import 'widgets/validation_unavailable.dart';
 
@@ -107,32 +107,24 @@ class _AdminSalonValidationsScreenState
         // Six columns while each column holds its words whole; one stacked
         // column when it cannot — a narrow window at 200 % text broke
         // « Pays », « Documents » and « aucun » inside the word (§13.3).
-        // Measured with [TextFit], never a constant.
-        LayoutBuilder(
-          builder: (context, box) {
-            final stacked = !_columnsFit(context, box.maxWidth, tab, p.items);
-            return AdminDataTable(
-              isLoading: p.isLoading,
-              error: p.error,
-              onRetry: () =>
-                  context.read<AdminSalonValidationsProvider>().load(),
-              emptyIcon: empty.icon,
-              emptyTitle: empty.title,
-              emptyDescription: empty.description,
-              columns: stacked
-                  ? const [AdminColumn('Salon')]
-                  : [
-                      for (final (label, flex) in _columns(tab))
-                        AdminColumn(label, flex: flex),
-                    ],
-              rows: [
-                for (final item in p.items)
-                  stacked
-                      ? _stackedRow(context, item, tab)
-                      : _row(context, item, tab),
-              ],
-            );
-          },
+        // Measured by [AdminStackedTable], never a constant.
+        AdminStackedTable(
+          isLoading: p.isLoading,
+          error: p.error,
+          onRetry: () => context.read<AdminSalonValidationsProvider>().load(),
+          emptyIcon: empty.icon,
+          emptyTitle: empty.title,
+          emptyDescription: empty.description,
+          stackedLabel: 'Salon',
+          columns: _columns(tab, p.items),
+          rows: [
+            for (final item in p.items)
+              AdminStackedRow(
+                onTap: () => _open(context, item),
+                cells: _cells(item, tab),
+                block: _block(item, tab),
+              ),
+          ],
         ),
         // Whenever there is a page to go to — an empty page past the first
         // keeps « Précédent », the way out. Kept while the next page loads:
@@ -140,57 +132,53 @@ class _AdminSalonValidationsScreenState
         // a keyboard admin started again from the sidebar on every page. A
         // page asked for meanwhile wins (the provider's sequence).
         if (p.error == null && (p.items.isNotEmpty || p.hasPrev || p.hasNext))
-          _Pager(provider: p),
+          AdminPager(
+            total: p.total,
+            one: 'demande',
+            other: 'demandes',
+            page: p.page,
+            hasPrev: p.hasPrev,
+            hasNext: p.hasNext,
+            onPrev: () =>
+                context.read<AdminSalonValidationsProvider>().prevPage(),
+            onNext: () =>
+                context.read<AdminSalonValidationsProvider>().nextPage(),
+          ),
       ],
     );
   }
 
-  /// §4.2's columns, and their shares of the row.
-  static List<(String, int)> _columns(SalonValidationState tab) => [
-    ('Salon', 3),
-    ('Commune, ville', 3),
-    ('Pays', 1),
-    (_dateColumn(tab), 2),
-    ('Propriétaire (e-mail ou téléphone)', 4),
-    ('Documents KYC', 2),
-  ];
-
-  /// Whether every column's header, and every cell that wraps, keeps its
-  /// longest word whole at [width] — the table's own padding taken off. The
-  /// owner's contact is one ellipsised line, and is not asked.
-  static bool _columnsFit(
-    BuildContext context,
-    double width,
+  /// §4.2's columns, their shares of the row, and the strings each must
+  /// hold whole on this page: every cell that wraps. The owner's contact is
+  /// one ellipsised line, and is not asked.
+  static List<AdminStackedColumn> _columns(
     SalonValidationState tab,
     List<SalonValidationQueueItem> items,
   ) {
-    final columns = _columns(tab);
-    final share =
-        (width - 2 * AppTheme.spacingM) /
-        columns.fold<int>(0, (n, c) => n + c.$2);
-    final fit = TextFit.of(context);
-    final header = AppTextStyles.bodySmall;
     const cell = AppTextStyles.bodyMedium;
-    for (final (i, (label, flex)) in columns.indexed) {
-      final values = [
-        for (final item in items)
-          switch (i) {
-            0 => salonNameOr(item.name, kUnnamedSalon),
-            1 => _place(item),
-            2 => item.countryCode ?? '—',
-            3 => _date(item.dateFor(tab)),
-            5 => _kyc(item),
-            _ => '',
-          },
-      ];
-      if (!fit.holds(share * flex, [
-        (text: label, style: header),
-        for (final v in values) (text: v, style: cell),
-      ])) {
-        return false;
-      }
-    }
-    return true;
+    List<AdminCellText> words(String Function(SalonValidationQueueItem) of) => [
+      for (final item in items) AdminCellText.words(of(item), cell),
+    ];
+    return [
+      AdminStackedColumn(
+        'Salon',
+        flex: 3,
+        texts: words((item) => salonNameOr(item.name, kUnnamedSalon)),
+      ),
+      AdminStackedColumn('Commune, ville', flex: 3, texts: words(_place)),
+      AdminStackedColumn(
+        'Pays',
+        flex: 1,
+        texts: words((item) => item.countryCode ?? '—'),
+      ),
+      AdminStackedColumn(
+        _dateColumn(tab),
+        flex: 2,
+        texts: words((item) => _date(item.dateFor(tab))),
+      ),
+      const AdminStackedColumn('Propriétaire (e-mail ou téléphone)', flex: 4),
+      AdminStackedColumn('Documents KYC', flex: 2, texts: words(_kyc)),
+    ];
   }
 
   void _open(BuildContext context, SalonValidationQueueItem item) => context
@@ -201,59 +189,27 @@ class _AdminSalonValidationsScreenState
 
   /// One request as a block: its name, then each column's label and value —
   /// the table's facts, when its columns are too narrow to hold them.
-  AdminRow _stackedRow(
-    BuildContext context,
+  static List<Widget> _block(
     SalonValidationQueueItem item,
     SalonValidationState tab,
-  ) {
-    final label = AppTextStyles.bodySmall.copyWith(
-      color: AppColors.textTertiary,
-    );
-    final value = AppTextStyles.bodyMedium.copyWith(
-      color: AppColors.textSecondary,
-    );
-    Widget fact(String l, String v) => Padding(
-      padding: const EdgeInsets.only(top: AppTheme.spacingXS),
-      child: LabelValueRow(
-        label: l,
-        value: v,
-        labelStyle: label,
-        valueStyle: value,
+  ) => [
+    _salonCell(item),
+    AdminStackedFact(label: 'Commune, ville', value: _place(item)),
+    AdminStackedFact(label: 'Pays', value: item.countryCode ?? '—'),
+    AdminStackedFact(label: _dateColumn(tab), value: _date(item.dateFor(tab))),
+    // One line, as in the table: an e-mail is one long word, and a declared
+    // ellipsis beats a break inside it (§13.3).
+    AdminStackedFact.below(
+      label: 'Propriétaire',
+      child: Text(
+        item.ownerContact ?? 'sans propriétaire',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AdminStackedTable.blockValueStyle,
       ),
-    );
-    return AdminRow(
-      onTap: () => _open(context, item),
-      cells: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _salonCell(item),
-            fact('Commune, ville', _place(item)),
-            fact('Pays', item.countryCode ?? '—'),
-            fact(_dateColumn(tab), _date(item.dateFor(tab))),
-            // One line, as in the table: an e-mail is one long word, and
-            // a declared ellipsis beats a break inside it (§13.3).
-            Padding(
-              padding: const EdgeInsets.only(top: AppTheme.spacingXS),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Propriétaire', style: label),
-                  Text(
-                    item.ownerContact ?? 'sans propriétaire',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: value,
-                  ),
-                ],
-              ),
-            ),
-            fact('Documents KYC', _kyc(item)),
-          ],
-        ),
-      ],
-    );
-  }
+    ),
+    AdminStackedFact(label: 'Documents KYC', value: _kyc(item)),
+  ];
 
   /// The salon's name, and what in the row asks for attention.
   static Widget _salonCell(SalonValidationQueueItem item) {
@@ -284,31 +240,28 @@ class _AdminSalonValidationsScreenState
     );
   }
 
-  AdminRow _row(
-    BuildContext context,
+  /// One request as the table's six cells.
+  static List<Widget> _cells(
     SalonValidationQueueItem item,
     SalonValidationState tab,
   ) {
     final muted = AppTextStyles.bodyMedium.copyWith(
       color: AppColors.textSecondary,
     );
-    return AdminRow(
-      onTap: () => _open(context, item),
-      cells: [
-        _salonCell(item),
-        Text(_place(item), style: muted),
-        Text(item.countryCode ?? '—', style: muted),
-        Text(_date(item.dateFor(tab)), style: muted),
-        Text(
-          // The server's « no active owner » — the restore's own word for it.
-          item.ownerContact ?? 'sans propriétaire',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: muted,
-        ),
-        Text(_kyc(item), style: muted),
-      ],
-    );
+    return [
+      _salonCell(item),
+      Text(_place(item), style: muted),
+      Text(item.countryCode ?? '—', style: muted),
+      Text(_date(item.dateFor(tab)), style: muted),
+      Text(
+        // The server's « no active owner » — the restore's own word for it.
+        item.ownerContact ?? 'sans propriétaire',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: muted,
+      ),
+      Text(_kyc(item), style: muted),
+    ];
   }
 
   /// « Demandé le » on « En attente »; the decision's date elsewhere — the
@@ -359,45 +312,4 @@ class _Empty {
       'Les nouvelles demandes de mise en ligne arriveront ici.',
     ),
   };
-}
-
-/// Previous / next, 50 per page — the audit log's pattern.
-class _Pager extends StatelessWidget {
-  const _Pager({required this.provider});
-
-  final AdminSalonValidationsProvider provider;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: AppTheme.spacingM),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              Formatters.count(provider.total, 'demande', 'demandes'),
-              style: AppTextStyles.bodySmall.copyWith(
-                color: AppColors.textTertiary,
-              ),
-            ),
-          ),
-          IconButton(
-            tooltip: 'Précédent',
-            icon: const Icon(Icons.chevron_left, size: AppTheme.iconS),
-            onPressed: provider.hasPrev
-                ? () => context.read<AdminSalonValidationsProvider>().prevPage()
-                : null,
-          ),
-          Text('Page ${provider.page}', style: AppTextStyles.bodyMedium),
-          IconButton(
-            tooltip: 'Suivant',
-            icon: const Icon(Icons.chevron_right, size: AppTheme.iconS),
-            onPressed: provider.hasNext
-                ? () => context.read<AdminSalonValidationsProvider>().nextPage()
-                : null,
-          ),
-        ],
-      ),
-    );
-  }
 }

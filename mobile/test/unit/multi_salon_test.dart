@@ -721,6 +721,13 @@ const _reviewedProviderIdReads = <String, ({int reads, String why})>{
     reads: 1,
     why: 'the request a queue row opens (B0.18)',
   ),
+  // The salon an access row of a looked-up Pro account names
+  // (AdminLookupMembership.providerId) in the console's « Trouver par
+  // e-mail » (B20.1 §2.8): the console has no signed-in salon.
+  'lib/screens/admin/widgets/account_lookup_dialog.dart · access': (
+    reads: 1,
+    why: 'the salon whose page a press on an « Autres accès » line opens',
+  ),
 };
 
 /// The reviewed salon-id slots fed by an `.id` — each the id of a SALON

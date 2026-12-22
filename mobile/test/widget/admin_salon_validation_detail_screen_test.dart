@@ -583,10 +583,17 @@ void main() {
       server.detail['provider_1'] = jsonResponse(detail());
       await t.tap(find.text('Lever la suspension'));
       await t.pumpAndSettle();
+      // B20.1 (admin-salons-list-owner.md §2.9, §3.6): the salon's page is
+      // this route's second caller — its « Propriétaire » card reads it.
+      expect(
+        server.to(detailPath),
+        hasLength(2),
+        reason: 'the request’s page, then the salon’s page for its owner',
+      );
       await t.tap(find.byTooltip('Retour'));
       await t.pumpAndSettle();
       expect(find.byType(AdminSalonValidationDetailScreen), findsOneWidget);
-      expect(server.to(detailPath), hasLength(2), reason: 'read again');
+      expect(server.to(detailPath), hasLength(3), reason: 'read again');
       expect(enabled(t, 'Valider la mise en ligne'), isTrue);
       expect(
         find.text('Salon suspendu : levez d’abord la suspension.'),

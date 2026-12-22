@@ -103,16 +103,21 @@ class MyweliAdminApp extends StatelessWidget {
           ChangeNotifierProvider(create: (_) => AdminKycProvider()),
           ChangeNotifierProvider(create: (_) => AdminModerationProvider()),
           // A suspension takes a pending request out of the count, a lift
-          // brings it back.
+          // brings it back. `auth`: the Salons list and a salon's page hold
+          // owners' addresses and phones, and are emptied when the session
+          // ends — « Déconnexion » or the server's word (B20.1,
+          // admin-salons-list-owner.md §6).
           ChangeNotifierProvider(
             create: (ctx) => AdminProvidersProvider(
               validationCount: ctx.read<AdminSalonValidationCountProvider>(),
+              auth: ctx.read<AdminAuthProvider>(),
             ),
           ),
           ChangeNotifierProvider(create: (_) => AdminUsersProvider()),
           ChangeNotifierProvider(
             create: (ctx) => AdminProviderDetailProvider(
               validationCount: ctx.read<AdminSalonValidationCountProvider>(),
+              auth: ctx.read<AdminAuthProvider>(),
             ),
           ),
           ChangeNotifierProvider(create: (_) => AdminUserDetailProvider()),

@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myweli/core/theme/app_theme.dart';
 import 'package:myweli/core/theme/text_styles.dart';
+import 'package:myweli/core/utils/formatters.dart';
 import 'package:myweli/core/utils/text_fit.dart';
 
 import '../support/fonts.dart';
@@ -60,6 +61,37 @@ void main() {
         '01',
       ]);
       expect(TextFit.tokens('  '), isEmpty);
+    });
+
+    // docs/design/admin-salons-list-owner.md §2.4, §2.11: the split did not
+    // know U+200B, so a marked address measured as one token, whole.
+    test('an e-mail address splits at its break marks (U+200B)', () {
+      expect(TextFit.tokens('awa\u200B@example.com'), ['awa', '@example.com']);
+      expect(
+        TextFit.tokens(Formatters.breakableEmail('aminata.kone@example.com')),
+        ['aminata', '.kone', '@example.com'],
+      );
+      // Unmarked, it is one token: nothing tells the engine where to break.
+      expect(TextFit.tokens('aminata.kone@example.com'), [
+        'aminata.kone@example.com',
+      ]);
+      // No mark in the domain, and none is invented.
+      expect(
+        TextFit.tokens(Formatters.breakableEmail('awa@mail.example.com')),
+        ['awa', '@mail.example.com'],
+      );
+    });
+
+    test('a hyphen in an address stays the engine’s own break', () {
+      expect(TextFit.tokens(Formatters.breakableEmail('awa@mon-salon.test')), [
+        'awa',
+        '@mon-',
+        'salon.test',
+      ]);
+      expect(TextFit.tokens(Formatters.breakableEmail('a-2@example.com')), [
+        'a-2',
+        '@example.com',
+      ]);
     });
   });
 
@@ -218,6 +250,204 @@ void main() {
       expect(pick(200), 2); // 50dp cells are too narrow, 100dp are not
       expect(pick(100), 1);
       expect(pick(40), 1, reason: 'nothing wider is left to give');
+    });
+  });
+
+  // docs/design/admin-salons-list-owner.md §2.4 rule 2, §8 « Console » item
+  // 11 — the measure for an address drawn through `Formatters.breakableEmail`.
+  group('lineCount / holdsEmail — an address, at its seams', () {
+    const style = AppTextStyles.bodyMedium;
+    const address = 'aminata.kouassi@example.com';
+    final marked = Formatters.breakableEmail(address);
+
+    Widget host(Widget body, {double scale = 1}) => MaterialApp(
+      theme: AppTheme.themeData(fontFamily: kRealFont),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: TextScaler.linear(scale)),
+        child: child!,
+      ),
+      home: Scaffold(body: body),
+    );
+
+    Future<TextFit> fitOf(WidgetTester tester, {double scale = 1}) async {
+      late TextFit fit;
+      await tester.pumpWidget(
+        host(
+          Builder(
+            builder: (context) {
+              fit = TextFit.of(context);
+              return const SizedBox.shrink();
+            },
+          ),
+          scale: scale,
+        ),
+      );
+      return fit;
+    }
+
+    /// The lines `Text` really draws [text] on, in a box [width] wide.
+    Future<List<String>> drawnLines(
+      WidgetTester tester,
+      String text,
+      double width, {
+      double scale = 1,
+    }) async {
+      await tester.pumpWidget(
+        host(
+          Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: width,
+              child: Text(text, style: style),
+            ),
+          ),
+          scale: scale,
+        ),
+      );
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(of: find.text(text), matching: find.byType(RichText)),
+      );
+      final lines = <int, StringBuffer>{};
+      for (var i = 0; i < text.length; i++) {
+        if (text[i] == '\u200B') continue;
+        final top = paragraph
+            .getBoxesForSelection(
+              TextSelection(baseOffset: i, extentOffset: i + 1),
+            )
+            .first
+            .top
+            .round();
+        (lines[top] ??= StringBuffer()).write(text[i]);
+      }
+      final tops = lines.keys.toList()..sort();
+      return [for (final top in tops) '${lines[top]}'];
+    }
+
+    testWidgets('the pieces of the fixture, measured', (tester) async {
+      final fit = await fitOf(tester);
+      expect(TextFit.tokens(marked), ['aminata', '.kouassi', '@example.com']);
+      // The domain is the widest piece, and two pieces together are wider
+      // than it: what the cases below are built on.
+      final domain = fit.lineWidth('@example.com', style);
+      expect(fit.widestToken(marked, style), domain);
+      expect(fit.lineWidth('aminata.kouassi', style), greaterThan(domain + 1));
+    });
+
+    testWidgets('a box as wide as the address holds it, on one line', (
+      tester,
+    ) async {
+      final fit = await fitOf(tester);
+      // The MARKED address is what is drawn, so it is what is measured. A
+      // mark draws nothing, but it parts two letters the font would have
+      // kerned: marked, this address is 0.5dp wider than raw (read on the
+      // engine, 2026-12-21) — enough to tip a line that just fits.
+      final whole = fit.lineWidth(marked, style);
+      expect(whole, closeTo(fit.lineWidth(address, style), 2));
+      expect(fit.lineCount(marked, style, whole + 1), 1);
+      expect(fit.holdsEmail(whole + 1, address, style, maxLines: 1), isTrue);
+      expect(await drawnLines(tester, marked, whole + 1), [address]);
+    });
+
+    testWidgets('a narrower box breaks it at a seam — and the measure counts '
+        'the lines Text draws', (tester) async {
+      final fit = await fitOf(tester);
+      final whole = fit.lineWidth(marked, style);
+      final name = fit.lineWidth('aminata\u200B.kouassi', style);
+
+      // Room for the name part, not for the whole: two lines, cut at « @ ».
+      final two = (name + whole) / 2;
+      expect(fit.lineCount(marked, style, two), 2);
+      expect(fit.holdsEmail(two, address, style, maxLines: 2), isTrue);
+      expect(fit.holdsEmail(two, address, style, maxLines: 1), isFalse);
+      expect(await drawnLines(tester, marked, two), [
+        'aminata.kouassi',
+        '@example.com',
+      ]);
+    });
+
+    testWidgets('every piece fits, and it still takes too many lines', (
+      tester,
+    ) async {
+      final fit = await fitOf(tester);
+      // Just wide enough for the widest piece: each piece on a line of its
+      // own. No piece is cut — and a table cell of two lines does not hold
+      // it.
+      final width = fit.widestToken(marked, style) + TextFit.slack + 0.1;
+      expect(fit.holds(width, [(text: marked, style: style)]), isTrue);
+      expect(fit.holdsEmail(width, address, style, maxLines: 3), isTrue);
+      expect(fit.holdsEmail(width, address, style, maxLines: 2), isFalse);
+      expect(await drawnLines(tester, marked, width), [
+        'aminata',
+        '.kouassi',
+        '@example.com',
+      ]);
+    });
+
+    testWidgets('a piece wider than the box: no number of lines makes it '
+        'hold', (tester) async {
+      final fit = await fitOf(tester);
+      final widest = fit.widestToken(marked, style);
+      expect(fit.holdsEmail(widest - 1, address, style, maxLines: 99), isFalse);
+      // On the edge the narrower shape wins, as in `holds`.
+      expect(fit.holdsEmail(widest, address, style, maxLines: 99), isFalse);
+      expect(
+        fit.holdsEmail(widest + TextFit.slack, address, style, maxLines: 99),
+        isTrue,
+      );
+      // What the engine does there is the break the marks exist to prevent:
+      // the domain cut where the line runs out.
+      final drawn = await drawnLines(tester, marked, widest - 4);
+      expect(drawn.length, greaterThan(3));
+      expect(drawn, isNot(contains('@example.com')));
+    });
+
+    testWidgets('an address with no seam but its « @ » is two pieces', (
+      tester,
+    ) async {
+      final fit = await fitOf(tester);
+      const relay = 'relaistest01@privaterelay.appleid.com';
+      final domain = fit.lineWidth('@privaterelay.appleid.com', style);
+      final whole = fit.lineWidth(Formatters.breakableEmail(relay), style);
+      expect(fit.widestToken(Formatters.breakableEmail(relay), style), domain);
+      expect(fit.holdsEmail(domain + 1, relay, style, maxLines: 2), isTrue);
+      expect(fit.holdsEmail(domain - 1, relay, style, maxLines: 2), isFalse);
+      expect(fit.holdsEmail(whole + 1, relay, style, maxLines: 1), isTrue);
+    });
+
+    testWidgets('it follows the text size: held at 1×, not at 2×', (
+      tester,
+    ) async {
+      final normal = await fitOf(tester);
+      final width = normal.lineWidth(marked, style) + 1;
+      expect(normal.holdsEmail(width, address, style, maxLines: 1), isTrue);
+
+      final large = await fitOf(tester, scale: 2);
+      expect(large.holdsEmail(width, address, style, maxLines: 1), isFalse);
+      final lines = large.lineCount(marked, style, width);
+      expect(lines, greaterThan(1));
+      expect(
+        (await drawnLines(tester, marked, width, scale: 2)).length,
+        lines,
+        reason: 'the measure counts the lines Text draws at 2× too',
+      );
+    });
+
+    testWidgets('lineCount on plain text: the lines Text draws', (
+      tester,
+    ) async {
+      final fit = await fitOf(tester);
+      const text = 'Institut de beauté du Plateau';
+      for (final width in [400.0, 120.0, 80.0]) {
+        expect(
+          fit.lineCount(text, style, width),
+          (await drawnLines(tester, text, width)).length,
+          reason: 'at $width dp',
+        );
+      }
+      expect(fit.lineCount(text, style, 400), 1);
+      expect(fit.lineCount(text, style, 80), greaterThan(1));
     });
   });
 }
