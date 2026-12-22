@@ -5,24 +5,34 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myweli/core/theme/app_theme.dart';
 import 'package:myweli/core/utils/text_fit.dart';
+import 'package:myweli/screens/admin/widgets/payment_dialog.dart';
 import 'package:myweli/widgets/common/confirm_dialog.dart';
 
 import '../support/fonts.dart';
 import '../support/pump_app.dart';
 import '_a11y.dart';
 
-/// Every literal title passed to `showConfirmDialog` / `showInputDialog` in
-/// `lib/` — read from the source, so a new dialog is swept the day it lands.
+/// Every title passed to `showConfirmDialog`, `showInputDialog` or
+/// `showFormDialog` in `lib/`, as a literal or as a `k…` constant — read from
+/// the source, so a new dialog is swept the day it lands.
 List<String> _dialogTitles() {
   final titles = <String>{};
   final call = RegExp(
-    r'''show(?:Confirm|Input)Dialog\([^;]*?title:\s*'([^'$]+)'\s*,''',
+    r'''show(?:Confirm|Input|Form)Dialog\([^;]*?title:\s*(?:'([^'$]+)'|(k[A-Z]\w*))\s*,''',
     dotAll: true,
   );
-  for (final f in Directory('lib').listSync(recursive: true)) {
-    if (f is! File || !f.path.endsWith('.dart')) continue;
-    for (final m in call.allMatches(f.readAsStringSync())) {
-      titles.add(m.group(1)!);
+  final constant = RegExp(r"const (?:String )?(k[A-Z]\w*)\s*=\s*'([^'$]+)';");
+  final sources = [
+    for (final f in Directory('lib').listSync(recursive: true))
+      if (f is File && f.path.endsWith('.dart')) f.readAsStringSync(),
+  ];
+  final constants = {
+    for (final src in sources)
+      for (final m in constant.allMatches(src)) m.group(1)!: m.group(2)!,
+  };
+  for (final src in sources) {
+    for (final m in call.allMatches(src)) {
+      titles.add(m.group(1) ?? constants[m.group(2)] ?? m.group(2)!);
     }
   }
   return titles.toList()..sort();
@@ -45,6 +55,11 @@ void main() {
 
   test('the sweep found the dialogs (17 literal titles on 2026-10-22)', () {
     expect(titles.length, greaterThanOrEqualTo(17));
+  });
+
+  test('…and those named by a constant: « Marquer payé »’s', () {
+    expect(titles, contains(kPaymentDialogTitle));
+    expect(titles.where((t) => t.startsWith('k')), isEmpty);
   });
 
   for (final title in titles) {

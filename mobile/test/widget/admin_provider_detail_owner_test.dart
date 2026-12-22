@@ -61,7 +61,7 @@ void main() {
     server.detail['provider_9'] = jsonResponse(
       salonPageValidationJson(owner: owner, noOwner: noOwner),
     );
-    server.providerDetail = jsonResponse({
+    server.providerDetail['provider_9'] = jsonResponse({
       ...suspendedSalonRow(),
       'phoneNumber': salonPhone,
       'recentAppointments': <Object>[],
@@ -198,7 +198,7 @@ void main() {
       await t.pump();
 
       // The salon and its bookings are drawn while the owner is still out.
-      expect(p.providerDetail.ownerRead, AdminOwnerRead.loading);
+      expect(p.providerDetail.viewRead, AdminSalonViewRead.loading);
       expect(inSalonCard(find.text('Salon Suspendu')), findsOneWidget);
       expect(bookings(), findsOneWidget);
       expect(card(), findsOneWidget);
@@ -307,7 +307,11 @@ void main() {
     ) async {
       final p = await pumpConsole(t, withOwner(noOwner: true), location: page);
 
-      expect(p.providerDetail.ownerRead, AdminOwnerRead.loaded, reason: 'read');
+      expect(
+        p.providerDetail.viewRead,
+        AdminSalonViewRead.loaded,
+        reason: 'read',
+      );
       expect(inCard(find.text('Propriétaire')), findsOneWidget);
       expect(inCard(find.text('sans propriétaire')), findsOneWidget);
       expect(inCard(find.text('E-mail')), findsNothing);
@@ -322,13 +326,13 @@ void main() {
       server.detail['provider_9'] = jsonResponse({'error': 'internal'}, 500);
       final p = await pumpConsole(t, server, location: page);
 
-      expect(p.providerDetail.ownerRead, AdminOwnerRead.failed);
+      expect(p.providerDetail.viewRead, AdminSalonViewRead.failed);
       expect(inCard(find.text('Propriétaire')), findsOneWidget);
       expect(inCard(find.text('Propriétaire non chargé.')), findsOneWidget);
       expect(inCard(find.text('Réessayer')), findsOneWidget);
       expect(inCard(find.text('E-mail')), findsNothing);
       // Never the service's own sentence.
-      expect(find.text(p.providerDetail.ownerError!), findsNothing);
+      expect(find.text(p.providerDetail.viewError!), findsNothing);
       // The salon and its bookings are untouched.
       expect(inSalonCard(find.text('Salon Suspendu')), findsOneWidget);
       expect(bookings(), findsOneWidget);
@@ -418,7 +422,7 @@ void main() {
         location: page,
       );
 
-      expect(p.providerDetail.ownerRead, AdminOwnerRead.routeMissing);
+      expect(p.providerDetail.viewRead, AdminSalonViewRead.routeMissing);
       expect(card(), findsNothing);
       expect(find.text('Propriétaire'), findsNothing);
       expect(find.text('Propriétaire non chargé.'), findsNothing);
@@ -820,7 +824,7 @@ void main() {
         wrapApp(
           home: const Scaffold(
             body: Column(
-              children: [AdminOwnerCard(read: AdminOwnerRead.routeMissing)],
+              children: [AdminOwnerCard(read: AdminSalonViewRead.routeMissing)],
             ),
           ),
         ),
@@ -835,7 +839,9 @@ void main() {
       await t.pumpWidget(
         wrapApp(
           home: const Scaffold(
-            body: Column(children: [AdminOwnerCard(read: AdminOwnerRead.idle)]),
+            body: Column(
+              children: [AdminOwnerCard(read: AdminSalonViewRead.idle)],
+            ),
           ),
         ),
       );
@@ -850,7 +856,7 @@ void main() {
         wrapApp(
           home: const Scaffold(
             body: Column(
-              children: [AdminOwnerCard(read: AdminOwnerRead.failed)],
+              children: [AdminOwnerCard(read: AdminSalonViewRead.failed)],
             ),
           ),
         ),
@@ -930,7 +936,7 @@ void main() {
                 child: SizedBox(
                   width: width,
                   child: AdminOwnerCard(
-                    read: AdminOwnerRead.failed,
+                    read: AdminSalonViewRead.failed,
                     onRetry: () {},
                   ),
                 ),

@@ -744,7 +744,8 @@ Merged as #951 and live since 2026-12-02 22:54 UTC (§18.1).
 - **« Paiement reçu » with no answer** never says « Réessayez ». The server adds the months to the date it
   has, so a payment recorded twice credits the salon twice, and the salon's page does not show that date.
   It says: « Pas de connexion. Le paiement a peut-être été enregistré : vérifiez dans le Journal avant de
-  recommencer. »
+  recommencer. » *(Replaced 2026-12-22 by [admin-salon-page-offer-payment.md](admin-salon-page-offer-payment.md)
+  §2.7: the console sends the date it showed, reads it again after no answer, and says what it found.)*
 - **The browser's storage runs one operation at a time** (`SecureSessionStore`, on the web only). The web
   plugin encrypts before it writes and erases at once, so a sign-out during a renewal was undone by the
   write that landed after it. The phones' plugins already keep the order.
@@ -791,8 +792,8 @@ that a login screen no longer imports the client app's notice and its routes.
   same payment twice.~~ **Closed on the server, 2026-12-22**
   ([admin-salon-page-offer-payment.md](admin-salon-page-offer-payment.md) §3.1, §6), without a key: a caller
   that sends the paid-until date it showed (`expectedPaidUntil`) is refused with 409 `paid_until_changed` once
-  that date has moved. A console that sends no date is not compared: for it, the sentence stays the only
-  guard.
+  that date has moved. The console sends it (same spec, §5.2); a console build from before that change sends
+  no date and is not compared: for it, the sentence stays the only guard.
 - **What the console read stays in its memory** until the page is reloaded, behind the login screen.
 
 ### 17.5 An independent review (2026-12-02)

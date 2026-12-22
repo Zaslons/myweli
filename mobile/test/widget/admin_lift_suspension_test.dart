@@ -50,6 +50,10 @@ void main() {
           // page — which, scripted, still lists the salon as suspended.
           final reread = Completer<void>();
           server.hold('/admin/providers', reread.future);
+          // The salon's page reads itself again too, after its own lift.
+          if (location != '/admin/providers') {
+            server.hold(location, reread.future);
+          }
           await t.tap(find.text('Lever la suspension'));
           await t.pump();
           await t.pump();

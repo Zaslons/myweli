@@ -4,18 +4,18 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/salon_categories.dart';
 import '../../core/constants/unnamed_salon.dart';
+import '../../core/router/admin_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/colors.dart';
 import '../../core/theme/text_styles.dart';
 import '../../core/utils/external_link.dart';
 import '../../core/utils/formatters.dart';
+import '../../core/utils/offer_labels.dart';
 import '../../core/utils/phone_numbering.dart';
 import '../../core/utils/salon_id.dart';
 import '../../core/utils/salon_time.dart';
-import '../../core/utils/status_labels.dart';
 import '../../core/utils/validation_labels.dart';
 import '../../models/admin_salon_validation.dart';
-import '../../models/salon_subscription.dart';
 import '../../providers/admin/admin_salon_validation_detail_provider.dart';
 import '../../services/admin/admin_service.dart';
 import '../../widgets/common/app_async_view.dart';
@@ -25,6 +25,8 @@ import '../../widgets/common/app_snack_bar.dart';
 import '../../widgets/common/empty_state.dart';
 import '../../widgets/common/inline_feedback.dart';
 import '../../widgets/common/label_value_row.dart';
+import 'widgets/admin_detail_widgets.dart';
+import 'widgets/admin_owner_card.dart';
 import 'widgets/admin_remote_image.dart';
 import 'widgets/admin_scaffold.dart';
 import 'widgets/refusal_dialog.dart';
@@ -116,6 +118,16 @@ class _AdminSalonValidationDetailScreenState
       'Salon validé : il est en ligne.',
       kind: SnackKind.success,
     );
+    _leaveDecided();
+  }
+
+  /// After a decision: back to this salon's page when it is underneath, else
+  /// to the queue (docs/design/admin-salon-page-offer-payment.md §2.4). An
+  /// answer that comes once the admin opened another page over this one, or
+  /// left it, moves nobody.
+  void _leaveDecided() {
+    if (!isPageInFront(context)) return;
+    if (goBackToPage(context, _salonPage(widget.id))) return;
     context.go('/admin/salon-validations');
   }
 
@@ -144,7 +156,7 @@ class _AdminSalonValidationDetailScreenState
           'Mise en ligne refusée',
           kind: SnackKind.success,
         );
-        context.go('/admin/salon-validations');
+        _leaveDecided();
       case RefusalDialogResult.conflict:
         // The bar says it: the request was decided elsewhere.
         break;
@@ -154,13 +166,17 @@ class _AdminSalonValidationDetailScreenState
     }
   }
 
-  /// The fix is on the salon's page — « Lever la suspension », « Marquer
-  /// payé ». Back from it, the request is read again: this screen's State
-  /// waited under the pushed page (no initState), and nothing there re-reads
-  /// it, so « Valider » stayed disabled on what the admin had just fixed.
-  Future<void> _openSalonPage() async {
-    await context.push('/admin/providers/${Uri.encodeComponent(widget.id)}');
-    if (mounted) _load();
+  static String _salonPage(SalonId id) =>
+      '/admin/providers/${Uri.encodeComponent(id)}';
+
+  /// The page of this salon, or of another one of its owner's. Back from it,
+  /// the request is read again: what was fixed there — « Lever la
+  /// suspension », « Marquer payé » — is what « Valider » waits for, and
+  /// another salon's request opened from there took this one's place in the
+  /// store.
+  Future<void> _openSalonPage(SalonId id) async {
+    final left = await openPageOrGoBack(context, _salonPage(id));
+    if (left && mounted) _load();
   }
 
   @override
@@ -226,8 +242,14 @@ class _AdminSalonValidationDetailScreenState
             padding: const EdgeInsets.all(AppTheme.spacingL),
             child: LayoutBuilder(
               builder: (context, box) {
-                final salon = _SalonColumn(detail: d);
-                final owner = _OwnerColumn(detail: d);
+                final salon = _SalonColumn(
+                  detail: d,
+                  onOpenSalonPage: () => _openSalonPage(widget.id),
+                );
+                final owner = _OwnerColumn(
+                  detail: d,
+                  onOpenSalon: _openSalonPage,
+                );
                 if (box.maxWidth < _twoColumnsMinWidth * _textScale(context)) {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -260,7 +282,7 @@ class _AdminSalonValidationDetailScreenState
           suspendedAnswer: p.actionCode == 'provider_suspended',
           onApprove: _approve,
           onRefuse: _refuse,
-          onOpenSalonPage: _openSalonPage,
+          onOpenSalonPage: () => _openSalonPage(widget.id),
         ),
       ],
     );
@@ -276,9 +298,10 @@ class _AdminSalonValidationDetailScreenState
 // --- the salon ---------------------------------------------------------------
 
 class _SalonColumn extends StatelessWidget {
-  const _SalonColumn({required this.detail});
+  const _SalonColumn({required this.detail, required this.onOpenSalonPage});
 
   final SalonValidationDetail detail;
+  final VoidCallback onOpenSalonPage;
 
   @override
   Widget build(BuildContext context) {
@@ -301,12 +324,18 @@ class _SalonColumn extends StatelessWidget {
             ),
             _Fact(
               'Statut du salon',
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: StatusChip.forStatus(s.status),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  StatusChip.forStatus(s.status),
+                  _SalonPageLink(onPressed: onOpenSalonPage),
+                ],
               ),
             ),
-            _Fact('Offre', value: _offer(detail.offer, s.timezone)),
+            _Fact(
+              'Offre',
+              value: OfferLabels.sentence(detail.offer, tz: s.timezone),
+            ),
             if ((s.description ?? '').trim().isNotEmpty)
               _Fact('Description', value: s.description!.trim()),
           ],
@@ -347,23 +376,22 @@ class _SalonColumn extends StatelessWidget {
 
   static String _category(String? key) =>
       key == null ? '—' : (salonCategoryLabel(key) ?? '—');
+}
 
-  static String _offer(SalonSubscription? o, String? tz) {
-    if (o == null) return 'Aucune offre : l’essai démarrera à la validation';
-    String until(DateTime d) => 'jusqu’au ${_day(d, tz)}';
-    return switch (o.status) {
-      SalonOfferStatus.trial =>
-        'Essai gratuit · ${o.tierLabel} · ${until(o.trialEndsAt)}',
-      SalonOfferStatus.paid =>
-        o.paidUntil == null
-            ? 'Offre ${o.tierLabel} active'
-            : 'Offre ${o.tierLabel} active · ${until(o.paidUntil!)}',
-      SalonOfferStatus.grace =>
-        'Période de grâce · ${o.tierLabel} · ${until(o.graceEndsAt)}',
-      SalonOfferStatus.expired =>
-        o.unpublishedForBilling ? 'Salon dépublié' : 'Offre expirée',
-    };
-  }
+/// « Ouvrir la fiche du salon »: in the salon's first card, always, and in the
+/// decision bar beside the sentence that sends there.
+class _SalonPageLink extends StatelessWidget {
+  const _SalonPageLink({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => AppButton(
+    text: 'Ouvrir la fiche du salon',
+    type: AppButtonType.text,
+    isFullWidth: false,
+    onPressed: onPressed,
+  );
 }
 
 /// The photos, in the salon's order, with the logo first when there is one.
@@ -613,9 +641,10 @@ class _Pin extends StatelessWidget {
 // --- the owner ---------------------------------------------------------------
 
 class _OwnerColumn extends StatelessWidget {
-  const _OwnerColumn({required this.detail});
+  const _OwnerColumn({required this.detail, required this.onOpenSalon});
 
   final SalonValidationDetail detail;
+  final ValueChanged<SalonId> onOpenSalon;
 
   @override
   Widget build(BuildContext context) {
@@ -650,7 +679,7 @@ class _OwnerColumn extends StatelessWidget {
         const SizedBox(height: AppTheme.spacingM),
         _Section(
           title: 'Autres salons du propriétaire',
-          children: [_OtherSalons(owner: o)],
+          children: [_OtherSalons(owner: o, onOpen: onOpenSalon)],
         ),
         const SizedBox(height: AppTheme.spacingM),
         _Section(
@@ -684,16 +713,12 @@ class _Kyc extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final n = owner.kycDocCount;
-    if (n <= 0) return Text('aucun document', style: _body);
-    final status = StatusLabels.ofRaw(owner.kycStatus) ?? '—';
+    final line = Text(adminKycLine(owner), style: _body);
+    if (owner.kycDocCount <= 0) return line;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          '${Formatters.count(n, 'document', 'documents')} · $status',
-          style: _body,
-        ),
+        line,
         AppButton(
           text: 'Ouvrir le dossier KYC',
           type: AppButtonType.text,
@@ -708,9 +733,10 @@ class _Kyc extends StatelessWidget {
 }
 
 class _OtherSalons extends StatelessWidget {
-  const _OtherSalons({required this.owner});
+  const _OtherSalons({required this.owner, required this.onOpen});
 
   final ValidationOwner? owner;
+  final ValueChanged<SalonId> onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -730,8 +756,7 @@ class _OtherSalons extends StatelessWidget {
                 style: AppTextStyles.bodyMedium,
               ),
               trailing: StatusChip.forStatus(s.status),
-              onTap: () =>
-                  context.push('/admin/providers/${Uri.encodeComponent(s.id)}'),
+              onTap: () => onOpen(s.id),
             ),
         ],
       ),
@@ -850,7 +875,7 @@ class _DecisionBar extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (hasApprove && detail.isFinishing)
-            const _BarNote(
+            const AdminBarNote(
               icon: Icons.info_outline,
               text:
                   '${ValidationLabels.finishing} : la validation est '
@@ -859,7 +884,7 @@ class _DecisionBar extends StatelessWidget {
           // Disabled, and why — in words and with a glyph, not by the grey
           // of the button alone (§13.6). The spec's own sentence.
           if (hasApprove && suspended && !suspendedAnswer)
-            _BarNote(
+            AdminBarNote(
               icon: Icons.pause_circle_outline,
               text: AdminService.sentenceFor('provider_suspended'),
             ),
@@ -867,12 +892,7 @@ class _DecisionBar extends StatelessWidget {
           if (salonPageHelps)
             Align(
               alignment: Alignment.centerLeft,
-              child: AppButton(
-                text: 'Ouvrir la fiche du salon',
-                type: AppButtonType.text,
-                isFullWidth: false,
-                onPressed: onOpenSalonPage,
-              ),
+              child: _SalonPageLink(onPressed: onOpenSalonPage),
             ),
           if (canRefuse || hasApprove)
             Padding(
@@ -905,28 +925,6 @@ class _DecisionBar extends StatelessWidget {
                 ],
               ),
             ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BarNote extends StatelessWidget {
-  const _BarNote({required this.icon, required this.text});
-
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: AppTheme.spacingS),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: AppTheme.iconS, color: AppColors.textSecondary),
-          const SizedBox(width: AppTheme.spacingS),
-          Expanded(child: Text(text, style: _body)),
         ],
       ),
     );

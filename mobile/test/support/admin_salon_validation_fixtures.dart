@@ -44,8 +44,98 @@ Map<String, dynamic> queuePage({
   'total': total,
 };
 
+/// The marker for « the usual offer »: [trialOfferJson]. `offer: null` is
+/// another answer: the salon has no offer.
+const Object kUsualOffer = _UsualOffer();
+
+class _UsualOffer {
+  const _UsualOffer();
+}
+
+/// The server's now in the offers below, where paid months would count from
+/// it (grace, expired).
+const kOfferNow = '2026-12-22T09:00:00.000Z';
+
+/// The offer object, key by key as `SalonSubscriptionService._derive` builds
+/// it (docs/design/admin-salon-page-offer-payment.md §3.3). One builder per
+/// state follows; « none » is `offer: null`.
+Map<String, dynamic> offerJson({
+  Object? tier = 'pro',
+  Object? status = 'trial',
+  Object? trialEndsAt = '2027-02-10T00:00:00.000Z',
+  Object? paidUntil,
+  Object? graceEndsAt = '2027-02-17T00:00:00.000Z',
+  bool unpublishedForBilling = false,
+  Object? nextPaymentFrom = '2027-02-10T00:00:00.000Z',
+}) => {
+  'tier': tier,
+  'status': status,
+  'trialEndsAt': trialEndsAt,
+  'paidUntil': paidUntil,
+  'graceEndsAt': graceEndsAt,
+  'unpublishedForBilling': unpublishedForBilling,
+  'seats': {'cap': 5, 'used': 1},
+  'nextPaymentFrom': nextPaymentFrom,
+};
+
+/// In its free trial, never paid: paid months count from the trial's end.
+Map<String, dynamic> trialOfferJson() => offerJson();
+
+/// Paid until [paidUntil], past the trial: paid months count from there.
+/// Also what a payment answers.
+Map<String, dynamic> paidOfferJson({
+  String paidUntil = '2027-06-30T00:00:00.000Z',
+  bool unpublishedForBilling = false,
+}) => offerJson(
+  status: 'paid',
+  paidUntil: paidUntil,
+  graceEndsAt: '2027-07-07T00:00:00.000Z',
+  unpublishedForBilling: unpublishedForBilling,
+  nextPaymentFrom: paidUntil,
+);
+
+/// The trial ended three days ago: paid months count from the server's now.
+Map<String, dynamic> graceOfferJson() => offerJson(
+  status: 'grace',
+  trialEndsAt: '2026-12-19T00:00:00.000Z',
+  graceEndsAt: '2026-12-26T00:00:00.000Z',
+  nextPaymentFrom: kOfferNow,
+);
+
+/// The trial and its grace are over, and nobody paid.
+Map<String, dynamic> expiredOfferJson({bool unpublishedForBilling = false}) =>
+    offerJson(
+      status: 'expired',
+      trialEndsAt: '2026-11-01T00:00:00.000Z',
+      graceEndsAt: '2026-11-08T00:00:00.000Z',
+      unpublishedForBilling: unpublishedForBilling,
+      nextPaymentFrom: kOfferNow,
+    );
+
+/// Expired, and the salon was unpublished for it.
+Map<String, dynamic> unpublishedOfferJson() =>
+    expiredOfferJson(unpublishedForBilling: true);
+
+/// Paid, and the salon still carries the unpublished mark.
+Map<String, dynamic> paidUnpublishedOfferJson() =>
+    paidOfferJson(unpublishedForBilling: true);
+
+/// What a server from before `nextPaymentFrom` sends: no such key.
+Map<String, dynamic> olderServerOfferJson() =>
+    offerJson()..remove('nextPaymentFrom');
+
+/// A paid-until date with microseconds, as the database keeps it: a browser's
+/// date would lose the last three digits.
+const kMicrosecondDate = '2027-06-30T18:45:12.301457Z';
+Map<String, dynamic> microsecondOfferJson() =>
+    paidOfferJson(paidUntil: kMicrosecondDate);
+
+/// A status a newer server could send.
+Map<String, dynamic> unknownStatusOfferJson() => offerJson(status: 'paused');
+
 /// [owner] is laid over the default owner (one key changed, the rest kept);
-/// [noOwner] answers `owner: null`, a salon with no active owner.
+/// [noOwner] answers `owner: null`, a salon with no active owner. [offer] is
+/// one of the builders above, or null for a salon with no offer.
 Map<String, dynamic> detailJson({
   String id = 'provider_1',
   String name = 'Beauté Divine',
@@ -54,6 +144,7 @@ Map<String, dynamic> detailJson({
   bool neverAsked = false,
   Map<String, dynamic>? owner,
   bool noOwner = false,
+  Object? offer = kUsualOffer,
 }) => {
   'salon': {
     'id': id,
@@ -111,15 +202,7 @@ Map<String, dynamic> detailJson({
     'phoneNumber': '+2250707070707',
     'whatsapp': null,
   },
-  'offer': {
-    'tier': 'pro',
-    'status': 'trial',
-    'trialEndsAt': '2027-02-10T00:00:00.000Z',
-    'paidUntil': null,
-    'graceEndsAt': '2027-02-17T00:00:00.000Z',
-    'unpublishedForBilling': false,
-    'seats': {'cap': 5, 'used': 1},
-  },
+  'offer': identical(offer, kUsualOffer) ? trialOfferJson() : offer,
   'owner': noOwner
       ? null
       : {

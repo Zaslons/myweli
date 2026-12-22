@@ -7,8 +7,11 @@ import 'package:http/http.dart' as http;
 import 'package:myweli/core/constants/failure_messages.dart';
 import 'package:myweli/core/utils/salon_id.dart';
 import 'package:myweli/models/admin_provider_account_lookup.dart';
+import 'package:myweli/models/admin_salon_offer.dart';
 import 'package:myweli/models/admin_salon_owner.dart';
 import 'package:myweli/models/admin_salon_validation.dart';
+import 'package:myweli/models/salon_subscription.dart' show SalonOfferStatus;
+import 'package:myweli/services/admin/admin_response.dart';
 
 import 'admin_console.dart';
 import 'admin_salons_fixtures.dart';
@@ -391,6 +394,54 @@ void main() {
       clipboard.refuse = false;
       await Clipboard.setData(const ClipboardData(text: 'awa@example.com'));
       expect(clipboard.text, 'awa@example.com');
+    });
+  });
+
+  // docs/design/admin-salon-page-offer-payment.md §8, « Console » item 0.
+  group('a salon’s page', () {
+    test('one answer per id; an id with none does not exist', () async {
+      final server = FakeAdminServer()
+        ..providerDetail['provider_1'] = jsonResponse(salonRow());
+      final p = await on(server);
+      expect(
+        (await p.service.providerDetail(SalonId('provider_1'))).data!['name'],
+        'Beauté Divine',
+      );
+      expect(
+        (await p.service.providerDetail(SalonId('provider_9'))).data!['name'],
+        'Salon Suspendu',
+      );
+      expect(
+        (await p.service.providerDetail(SalonId('provider_404'))).code,
+        'not_found',
+      );
+    });
+
+    test('suspend, feature and a payment answer, and are scripted', () async {
+      final server = FakeAdminServer();
+      final p = await on(server);
+      const id = SalonId('provider_1');
+      Future<AdminResponse<AdminSalonOffer>> pay() => p.service
+          .markSubscriptionPaid(id, months: 3, expectedPaidUntil: null);
+
+      final suspended = (await p.service.suspendProvider(id, 'abus')).data!;
+      expect((suspended['id'], suspended['status']), (id, 'suspended'));
+      for (final on in [true, false]) {
+        expect((await p.service.featureProvider(id, on)).data!['featured'], on);
+      }
+      expect((await pay()).data!.status, SalonOfferStatus.paid);
+      expect(server.paidBodies, [
+        {'months': 3, 'expectedPaidUntil': null},
+      ]);
+
+      final no = jsonResponse({'error': 'forbidden'}, 403);
+      server
+        ..suspend = no
+        ..feature = no
+        ..paid = no;
+      expect((await p.service.suspendProvider(id, 'abus')).code, 'forbidden');
+      expect((await p.service.featureProvider(id, true)).code, 'forbidden');
+      expect((await pay()).code, 'forbidden');
     });
   });
 

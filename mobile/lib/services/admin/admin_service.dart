@@ -9,6 +9,7 @@ import '../../core/net/app_http_transport.dart';
 import '../../core/utils/salon_id.dart';
 import '../../core/utils/validation_labels.dart';
 import '../../models/admin_provider_account_lookup.dart';
+import '../../models/admin_salon_offer.dart';
 import '../../models/admin_salon_validation.dart';
 import '../../models/api_response.dart';
 import '../../models/salon_validation.dart';
@@ -17,10 +18,32 @@ import '../api/refreshing_http_client.dart';
 import '../interfaces/session_store.dart';
 import 'admin_response.dart';
 
-/// « Paiement reçu » with no answer ([AdminService.markSubscriptionPaid]).
-const kPaymentMaybeRecordedMessage =
-    'Pas de connexion. Le paiement a peut-être été enregistré : vérifiez dans '
-    'le Journal avant de recommencer.';
+/// A payment nothing confirmed ([AdminService.markSubscriptionPaid],
+/// [paymentInDoubt]). It may say « confirmer de nouveau »: the payment sent
+/// again carries the same paid-until date, and the server refuses it when the
+/// first one moved that date.
+const kPaymentUnansweredMessage =
+    'Pas de connexion. Le paiement a peut-être été enregistré. Vous pouvez '
+    'confirmer de nouveau : il ne sera pas compté deux fois.';
+
+/// The refusals that prove a payment was not recorded: the codes the route
+/// is known to write (docs/design/admin-salon-page-offer-payment.md §3.1).
+const _paymentRefusals = {
+  'paid_until_changed',
+  'no_offer',
+  'not_found',
+  'invalid_body',
+  'invalid_input',
+  'note_too_long',
+  'forbidden',
+  'unauthorized',
+};
+
+/// Whether a FAILED payment with this [code] may have been recorded all the
+/// same (§5.2 « What counts as no answer »). Told by exclusion: a dropped
+/// connection, a 5xx, an answer that is not the server's (no code) and a
+/// success that cannot be read are all in doubt.
+bool paymentInDoubt(String? code) => !_paymentRefusals.contains(code);
 
 /// The admin/ops console's single backend client (design:
 /// docs/design/admin-console-ui.md). Auth + data in one place since the console
@@ -195,21 +218,64 @@ class AdminService {
     bool featured,
   ) => _post('/admin/providers/$id/feature', body: {'featured': featured});
 
-  /// Manual billing (T54): record a payment of [months] months.
+  /// Manual billing (T54): record that the salon paid [months] months, with
+  /// an optional [note] for « Journal »
+  /// (docs/design/admin-salon-page-offer-payment.md §3.1). Answers the offer
+  /// as it is after the payment.
   ///
-  /// **Never « Réessayez » when nothing answered:** the server adds the months
-  /// to the date it has, so a payment recorded twice credits the salon twice,
-  /// and the salon's page does not show that date. « Journal » lists each one.
-  Future<ApiResponse<Map<String, dynamic>>> markSubscriptionPaid(
-    SalonId id,
-    int months,
-  ) async {
-    final res = await _post(
-      '/admin/providers/$id/subscription/paid',
-      body: {'months': months},
-    );
-    return res.code == 'network'
-        ? ApiResponse.error(kPaymentMaybeRecordedMessage, code: 'network')
+  /// **[expectedPaidUntil] is the paid-until date the admin was shown**, as
+  /// the server wrote it ([AdminSalonOffer.paidUntilRaw]); null says « no
+  /// payment yet ». The key is always sent: absent, the server compares
+  /// nothing, and the same click sent twice credits the salon twice.
+  ///
+  /// A failure that proves nothing ([paymentInDoubt]) is worded
+  /// [kPaymentUnansweredMessage]. A 200 without a paid-until date is one of
+  /// them (`bad_response`). So is a request that left and got nothing back
+  /// while the session ended: [_send] answers that as a 401, which would
+  /// prove a refusal nobody made. So is anything that throws on the way (the
+  /// stored session cannot be read): a throw would reach the dialog as no
+  /// outcome at all, for a payment that may have been recorded.
+  Future<AdminResponse<AdminSalonOffer>> markSubscriptionPaid(
+    SalonId id, {
+    required int months,
+    String? note,
+    required String? expectedPaidUntil,
+  }) async {
+    final trimmed = note?.trim() ?? '';
+    var unanswered = false;
+    http.Response? answer;
+    try {
+      answer = await _send((t) async {
+        unanswered = true;
+        final res = await _client.post(
+          Uri.parse(
+            '$_baseUrl/admin/providers/${_segment(id)}/subscription/paid',
+          ),
+          headers: {
+            'Authorization': 'Bearer $t',
+            'content-type': 'application/json',
+          },
+          body: jsonEncode({
+            'months': months,
+            if (trimmed.isNotEmpty) 'reason': trimmed,
+            'expectedPaidUntil': expectedPaidUntil,
+          }),
+        );
+        unanswered = false;
+        return res;
+      });
+    } catch (_) {
+      unanswered = true;
+    }
+    final res = _typed(unanswered ? null : answer, (json) {
+      final offer = AdminSalonOffer.fromJson(json);
+      if (offer.paidUntil == null) {
+        throw const FormatException('a payment answers its paid-until date');
+      }
+      return offer;
+    }, routeMayBeMissing: false);
+    return !res.success && paymentInDoubt(res.code)
+        ? AdminResponse.failure(kPaymentUnansweredMessage, code: res.code)
         : res;
   }
 
@@ -503,7 +569,7 @@ class AdminService {
     if (res == null) {
       return AdminResponse.failure(kNoConnectionMessage, code: 'network');
     }
-    final body = _jsonObject(res.body);
+    final body = _jsonObject(res);
     if (res.statusCode >= 200 && res.statusCode < 300) {
       try {
         return AdminResponse.ok(parse(body ?? const <String, dynamic>{}));
@@ -539,9 +605,11 @@ class AdminService {
     return AdminResponse.failure(salonSentenceFor(code), code: code);
   }
 
-  static Map<String, dynamic>? _jsonObject(String body) {
+  static Map<String, dynamic>? _jsonObject(http.Response res) {
     try {
-      final decoded = jsonDecode(body);
+      // `body` decodes the bytes as it is read, and throws on what is not
+      // text in the charset the answer claims.
+      final decoded = jsonDecode(res.body);
       return decoded is Map ? decoded.cast<String, dynamic>() : null;
     } catch (_) {
       return null; // `Route not found`, an HTML error page, an empty body
@@ -599,6 +667,12 @@ class AdminService {
     // `invalid_state` keeps the shared, neutral case above; the salon
     // routes word it for the salon in [salonSentenceFor].
     'not_suspended' => 'Ce salon n’est pas suspendu.',
+    // A payment (admin-salon-page-offer-payment.md §2.7).
+    'no_offer' => 'Ce salon n’a pas encore d’offre : rien à marquer payé.',
+    'paid_until_changed' =>
+      'La date de paiement de ce salon a changé depuis l’ouverture de cette '
+          'fenêtre. Rien n’a été enregistré. Vérifiez les dates ci-dessus '
+          'avant de confirmer.',
     'note_required' => 'Une note est obligatoire pour le motif « Autre ».',
     'note_too_long' => 'La note dépasse 500 caractères.',
     // Only the owner's publish answers it; worded here for completeness.

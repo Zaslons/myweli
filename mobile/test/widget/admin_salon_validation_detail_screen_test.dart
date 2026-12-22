@@ -59,6 +59,15 @@ void main() {
     matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
   );
 
+  /// The decision bar's « Ouvrir la fiche du salon »: the salon's first card
+  /// always has its own, inside the page's scroll view.
+  Finder barLink() => find.byElementPredicate((e) {
+    final w = e.widget;
+    return w is Text &&
+        w.data == 'Ouvrir la fiche du salon' &&
+        e.findAncestorWidgetOfExactType<SingleChildScrollView>() == null;
+  });
+
   bool enabled(WidgetTester t, String label) =>
       t.widget<ButtonStyleButton>(button(label).first).enabled;
 
@@ -565,7 +574,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.byIcon(Icons.pause_circle_outline), findsOneWidget);
-      await t.tap(find.text('Ouvrir la fiche du salon'));
+      await t.tap(barLink());
       await t.pumpAndSettle();
       expect(server.to('/admin/providers/provider_1'), isNotEmpty);
     });
@@ -575,31 +584,38 @@ void main() {
       final server = serving(
         detail(salonStatus: 'suspended'),
       )..restore = jsonResponse({'status': 'draft', 'reason': 'not_validated'});
+      server.providerDetail['provider_1'] = jsonResponse({
+        ...suspendedSalonRow(id: 'provider_1'),
+        'recentAppointments': <Object>[],
+      });
       await pumpConsole(t, server, location: path);
       expect(enabled(t, 'Valider la mise en ligne'), isFalse);
-      await t.tap(find.text('Ouvrir la fiche du salon'));
+      await t.tap(barLink());
       await t.pumpAndSettle();
       // What the server holds once the suspension is lifted.
       server.detail['provider_1'] = jsonResponse(detail());
       await t.tap(find.text('Lever la suspension'));
       await t.pumpAndSettle();
-      // B20.1 (admin-salons-list-owner.md §2.9, §3.6): the salon's page is
-      // this route's second caller — its « Propriétaire » card reads it.
+      // The salon's page is this route's second caller: its offer, its
+      // request and its owner, read again after an action there
+      // (admin-salon-page-offer-payment.md §5.2).
       expect(
         server.to(detailPath),
-        hasLength(2),
-        reason: 'the request’s page, then the salon’s page for its owner',
+        hasLength(3),
+        reason:
+            'the request’s page, the salon’s page, and again after the '
+            'lift',
       );
       await t.tap(find.byTooltip('Retour'));
       await t.pumpAndSettle();
       expect(find.byType(AdminSalonValidationDetailScreen), findsOneWidget);
-      expect(server.to(detailPath), hasLength(3), reason: 'read again');
+      expect(server.to(detailPath), hasLength(4), reason: 'read again');
       expect(enabled(t, 'Valider la mise en ligne'), isTrue);
       expect(
         find.text('Salon suspendu : levez d’abord la suspension.'),
         findsNothing,
       );
-      expect(find.text('Ouvrir la fiche du salon'), findsNothing);
+      expect(barLink(), findsNothing);
     });
 
     testWidgets('a validation that did not take the salon live: « Validation '
@@ -775,7 +791,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('Ouvrir la fiche du salon'), findsOneWidget);
+      expect(barLink(), findsOneWidget);
     });
 
     testWidgets('« Rafraîchir » after a 409: the request as it is now — the '
@@ -790,14 +806,14 @@ void main() {
         find.text('Salon suspendu : levez d’abord la suspension.'),
         findsOneWidget,
       );
-      expect(find.text('Ouvrir la fiche du salon'), findsOneWidget);
+      expect(barLink(), findsOneWidget);
       await t.tap(find.byTooltip('Rafraîchir'));
       await t.pumpAndSettle();
       expect(
         find.text('Salon suspendu : levez d’abord la suspension.'),
         findsNothing,
       );
-      expect(find.text('Ouvrir la fiche du salon'), findsNothing);
+      expect(barLink(), findsNothing);
       expect(enabled(t, 'Valider la mise en ligne'), isTrue);
     });
   });

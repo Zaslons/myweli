@@ -20,7 +20,9 @@ import 'package:myweli/screens/admin/admin_salon_validation_detail_screen.dart';
 import 'package:myweli/screens/admin/widgets/account_lookup_dialog.dart';
 import 'package:myweli/screens/admin/widgets/admin_owner_card.dart';
 import 'package:myweli/screens/admin/widgets/admin_session_watch.dart';
+import 'package:myweli/screens/admin/widgets/payment_dialog.dart';
 import 'package:myweli/services/interfaces/session_store.dart';
+import 'package:myweli/widgets/common/app_button.dart';
 import 'package:myweli/widgets/common/brand_loader.dart';
 import 'package:myweli/widgets/common/form_dialog.dart';
 
@@ -247,7 +249,7 @@ void main() {
 
       expect(p.providers.items.single['owner'], isNotNull, reason: 'scenario');
       expect(p.providerDetail.provider, isNotNull);
-      expect(p.providerDetail.ownerRead, AdminOwnerRead.loaded);
+      expect(p.providerDetail.viewRead, AdminSalonViewRead.loaded);
       expect(p.providerDetail.owner!.email, 'awa@example.com');
       // …and the page draws it: the « Propriétaire » card (§2.9).
       expect(
@@ -267,7 +269,7 @@ void main() {
       expect(p.providerDetail.id, isNull);
       expect(p.providerDetail.provider, isNull);
       expect(p.providerDetail.owner, isNull);
-      expect(p.providerDetail.ownerRead, AdminOwnerRead.idle);
+      expect(p.providerDetail.viewRead, AdminSalonViewRead.idle);
       // Nor does the screen: no card, no address, no phone.
       expect(find.byType(AdminOwnerCard), findsNothing);
       expect(drawnEmail('awa@example.com'), findsNothing);
@@ -337,12 +339,149 @@ void main() {
       expect(find.byType(AdminProviderDetailScreen), findsOneWidget);
       expect(server.to(salon).length, greaterThan(salonReads));
       expect(server.to(owner).length, greaterThan(ownerReads));
-      expect(p.providerDetail.ownerRead, AdminOwnerRead.loaded);
+      expect(p.providerDetail.viewRead, AdminSalonViewRead.loaded);
       expect(p.providerDetail.owner!.email, 'awa@example.com');
       // The list is not on screen (the page was opened over it): nobody
       // asked for it, and it holds none of the last session's rows.
       expect(p.providers.items, isEmpty);
     });
+  });
+
+  // docs/design/admin-salon-page-offer-payment.md §2.7 « The session ends
+  // under the dialog »: a payment that may have been recorded is not lost
+  // without a word.
+  group('« Marquer payé » and the session’s end', () {
+    const page = '/admin/providers/provider_9';
+    const paidPath = '$page/subscription/paid';
+
+    Future<ConsoleProviders> withDialog(WidgetTester t) async {
+      final p = await open(t, page);
+      await t.tap(find.text('Marquer payé'));
+      await t.pumpAndSettle();
+      expect(
+        find.text(kPaymentDialogTitle),
+        findsOneWidget,
+        reason: 'scenario',
+      );
+      return p;
+    }
+
+    testWidgets('under the open dialog: it goes with its page, and nothing is '
+        'said of a payment', (t) async {
+      final p = await withDialog(t);
+      server.refusing = true;
+      await p.dashboard.load();
+      await t.pumpAndSettle();
+      expect(find.byType(AdminLoginScreen), findsOneWidget);
+      expect(find.byType(FormDialog), findsNothing);
+      expect(find.byType(ModalBarrier).hitTestable(), findsNothing);
+      expect(p.providerDetail.latePayment, isNull);
+    });
+
+    testWidgets('the payment is what the server refuses, for the session: '
+        'nothing at the login but why, and the page says it afterwards', (
+      t,
+    ) async {
+      final p = await withDialog(t);
+      await t.tap(find.text('1 mois'));
+      await t.pump();
+      server.refusing = true;
+      await t.tap(
+        find.descendant(
+          of: find.byType(FormDialog),
+          matching: find.byType(AppButton),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(find.byType(AdminLoginScreen), findsOneWidget);
+      expect(find.byType(FormDialog), findsNothing);
+      expect(find.textContaining('paiement'), findsNothing);
+
+      server.refusing = false;
+      expect(await p.auth.login('admin@myweli.com', 'secret'), isTrue);
+      await t.pump();
+      await settleFrames(t);
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pump();
+      expect(
+        find.text(
+          'Un paiement envoyé juste avant la fin de la session précédente '
+          'n’a pas été enregistré.',
+        ),
+        findsOneWidget,
+      );
+      await t.pumpAndSettle();
+    });
+
+    for (final (name, script, sentence) in [
+      (
+        'recorded',
+        () => server.paid = jsonResponse(paidOfferJson()),
+        'Un paiement envoyé juste avant la fin de la session précédente a '
+            'été enregistré.',
+      ),
+      (
+        'refused',
+        () => server.paid = jsonResponse({'error': 'paid_until_changed'}, 409),
+        'Un paiement envoyé juste avant la fin de la session précédente n’a '
+            'pas été enregistré.',
+      ),
+      (
+        'no answer',
+        () => server.unreachable.add(paidPath),
+        'Un paiement envoyé juste avant la fin de la session précédente est '
+            'resté sans réponse : vérifiez la date dans la carte « Offre ».',
+      ),
+    ]) {
+      testWidgets('under a dialog whose payment is out, $name: the dialog '
+          'goes although it refuses to be dismissed; the page says it, once, '
+          'when it is opened again', (t) async {
+        final p = await withDialog(t);
+        script();
+        final answer = Completer<void>();
+        server.hold(paidPath, answer.future);
+        await t.tap(find.text('1 mois'));
+        await t.pump();
+        await t.tap(
+          find.descendant(
+            of: find.byType(FormDialog),
+            matching: find.byType(AppButton),
+          ),
+        );
+        await settleFrames(t);
+        expect(server.to(paidPath), isNotEmpty, reason: 'the scenario');
+
+        server.refusing = true;
+        await p.dashboard.load();
+        await t.pumpAndSettle();
+        expect(find.byType(AdminLoginScreen), findsOneWidget);
+        expect(find.byType(FormDialog), findsNothing);
+
+        answer.complete();
+        await t.pumpAndSettle();
+        expect(find.byType(AdminLoginScreen), findsOneWidget);
+        expect(find.textContaining('paiement'), findsNothing);
+        expect(p.providerDetail.offer, isNull);
+
+        server.refusing = false;
+        expect(await p.auth.login('admin@myweli.com', 'secret'), isTrue);
+        await t.pump();
+        await settleFrames(t);
+        // The login has slid out: until then its scaffold draws the bar too.
+        await t.pump(const Duration(milliseconds: 500));
+        await t.pump();
+        expect(find.byType(AdminProviderDetailScreen), findsOneWidget);
+        expect(find.text(sentence), findsOneWidget);
+        await t.pumpAndSettle(const Duration(seconds: 1));
+
+        router.go('/admin/providers');
+        await t.pump(const Duration(seconds: 10));
+        await t.pumpAndSettle();
+        router.go(page);
+        await t.pumpAndSettle();
+        expect(find.text(sentence), findsNothing);
+      });
+    }
   });
 
   // Decision 356 (2026-12-22): « Salons à valider » and a request's page

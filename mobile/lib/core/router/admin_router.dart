@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../providers/admin/admin_auth_provider.dart';
@@ -115,6 +117,48 @@ Uri shownPlace(Uri location, RouteMatchList shown) {
   return last is ImperativeRouteMatch && shown.uri == location
       ? last.matches.uri
       : location;
+}
+
+/// Opens [location] over the page [context] is in, or goes back to it when it
+/// is the page right underneath: a salon's page and its request's lead to each
+/// other, and never stack a third (docs/design/
+/// admin-salon-page-offer-payment.md §2.4).
+///
+/// True once the page it opened is left: each kind of page has one store for
+/// the whole console, so the caller then reads its own page again. False at
+/// once when it went back: the caller's page is gone, and the one underneath
+/// reads itself again if it was the one that opened it.
+Future<bool> openPageOrGoBack(BuildContext context, String location) async {
+  if (!isPageInFront(context) || goBackToPage(context, location)) return false;
+  await context.push(location);
+  return true;
+}
+
+/// Goes back to [location] when it is the page right underneath the one
+/// [context] is in; false, and nothing moves, otherwise.
+bool goBackToPage(BuildContext context, String location) {
+  final router = GoRouter.of(context);
+  if (!isPageInFront(context) ||
+      !_isUnderneath(location, router.routerDelegate.currentConfiguration)) {
+    return false;
+  }
+  router.pop();
+  return true;
+}
+
+/// Whether the page [context] is in is the one the admin has in front of
+/// them: not one under another page, nor one on its way out.
+bool isPageInFront(BuildContext context) =>
+    ModalRoute.of(context)?.isCurrent ?? true;
+
+/// Compared by decoded segments: the same id reaches an address written
+/// encoded or not.
+bool _isUnderneath(String location, RouteMatchList shown) {
+  final pages = shown.matches;
+  if (pages.length < 2) return false;
+  final page = pages[pages.length - 2];
+  final at = page is ImperativeRouteMatch ? page.matches.uri : shown.uri;
+  return listEquals(at.pathSegments, Uri.parse(location).pathSegments);
 }
 
 /// Where the console sends [location] (a GoRouter redirect: null stays).

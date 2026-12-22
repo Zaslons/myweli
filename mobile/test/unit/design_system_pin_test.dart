@@ -116,15 +116,26 @@ void main() {
       );
     });
 
+    test('…nor a SimpleDialog (§15)', () {
+      expect(
+        offenders(RegExp(r'(?:^|[^A-Za-z0-9_])SimpleDialog\(')),
+        isEmpty,
+        reason:
+            'a list of choices where one tap acts has no confirm button and '
+            'nowhere to say a failure: « Marquer payé » recorded a payment on '
+            'the first click. Choices belong in a FormDialog.',
+      );
+    });
+
     test('…and its entry points (§15)', () {
       expect(
         offenders(
-          RegExp(r'showDialog<(?:bool|String)>'),
+          RegExp(r'showDialog<(?:bool|String|int)>'),
           allow: [dialogComponent, formDialogComponent],
         ),
         isEmpty,
         reason:
-            'a bool/String dialog IS a confirm, an input or a form — they '
+            'a bool/String/int dialog IS a confirm, an input or a form — they '
             'belong to ConfirmDialog / FormDialog, whose entry points own the '
             'raw showDialog so this stays a grep rather than a convention. '
             '(showDialog<void> for a lightbox is fine.)',
