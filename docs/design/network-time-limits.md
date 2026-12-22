@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Approved 2026-12-22** (« Yes, all three steps », decisions 384–387). Step 1 merged (§12, #999), step 2 in its pull request (§13, #1001), step 3 built (§14) |
+| **Status** | **Approved 2026-12-22** (« Yes, all three steps », decisions 384–387). Step 1 merged (§12, #999), step 2 merged and live in production (§13, #1001, rev `myweli-api-00075-kpd`), step 3 in its pull request (§14) |
 | **Owner** | Sadreddine |
 | **Last updated** | 2026-12-22 |
 | **PRD ref / phase** | Performance and offline tolerance (ROADMAP Part 6) · V1 |
