@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import '../../core/constants/failure_messages.dart';
 import '../../models/api_response.dart';
+import 'refreshing_http_client.dart';
 
 /// The two shared helpers every API service words its failures through
 /// (docs/design/app-failure-messages.md §2.1). Before them, eleven services
@@ -17,6 +18,16 @@ import '../../models/api_response.dart';
 /// set it, and « Accueil » relied on it from another that did not.
 ApiResponse<T> networkError<T>() =>
     ApiResponse.error(kNoConnectionMessage, code: 'network');
+
+/// A save that got no answer in time ([kNoAnswerCode]): it may be there.
+///
+/// **The code stays `network`; only the sentence changes.** Several places
+/// decide on that code — the console's « Paiement reçu », « may have landed »
+/// at the Pro sign-up, the second try of a notification marked as read — and a
+/// code of its own would switch them off without a word
+/// (docs/design/network-time-limits.md §5.2).
+ApiResponse<T> maybeSaved<T>() =>
+    ApiResponse.error(kMaybeSavedMessage, code: 'network');
 
 /// An answer the app cannot read: a captive portal's HTML in a 200, a body
 /// cut off, JSON of the wrong shape.
@@ -50,7 +61,9 @@ ApiResponse<T> readOrUnreadable<T>(
 /// says the generic sentence: something answered, so it is not « Pas de
 /// connexion » (the owner's words, §8; the web keeps that one for status 0
 /// too). A 401 without a code asks to sign in again; a 429 without one is
-/// the edge's rate limit, read as `rate_limited`.
+/// the edge's rate limit, read as `rate_limited`. [kNoAnswerCode] is said
+/// before [messageFor] is asked: a service's own « Échec de… » would deny what
+/// nobody knows.
 ApiResponse<T> errorFromResponse<T>(
   http.Response res, {
   String? Function(String? code)? messageFor,
@@ -62,6 +75,7 @@ ApiResponse<T> errorFromResponse<T>(
   } catch (_) {
     code = null;
   }
+  if (code == kNoAnswerCode) return maybeSaved();
   if (code == null && res.statusCode == 401) {
     return ApiResponse.error(
       'Veuillez vous reconnecter.',

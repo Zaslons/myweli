@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Draft — waits for the owner's yes** (§11). No code before it |
+| **Status** | **Approved 2026-12-22** (« Yes, all three steps », decisions 384–387). Step 1 built (§12); steps 2 and 3 to come |
 | **Owner** | Sadreddine |
 | **Last updated** | 2026-12-22 |
 | **PRD ref / phase** | Performance and offline tolerance (ROADMAP Part 6) · V1 |
@@ -134,6 +134,7 @@ plane mode with nothing else connected it stays immediate.
 | Protected by a key | Nothing: the app asks again by itself. If there is still no answer: « Pas de connexion. Réessayez. », and « Réessayer » stays safe |
 | Any other save, the phone could not connect | « Pas de connexion. Réessayez. », as today |
 | Any other save, **the limit was reached** | **New:** « Pas de réponse. C'est peut-être enregistré : vérifiez avant de réessayer. » On a booking, the page is read again behind it, so the status on screen is the true one |
+| A sign-in, or a code asked for | « Pas de connexion. Réessayez. », as today: there is nothing to go and check |
 | « Paiement reçu » in the console | Its own sentence, as today |
 | Done twice today (service, profile) | They get a key (§5.4) and move to the first line |
 
@@ -264,10 +265,37 @@ Hence 15 s rather than 10 s, and a check on that network before the numbers are 
       state the rule « whoever waits gives up last ».
 - [ ] BACKLOG batch, roadmap entry, this status updated.
 
-## 11. Questions for the owner
+## 11. Questions for the owner — answered 2026-12-22: « Yes, all three steps »
+All four as recommended: decisions **384** (Q1), **385** (Q2), **386** (Q3), **387** (Q4) in
+[BACKLOG.md](../BACKLOG.md) §2.
+
 | # | Question | Recommended |
 |---|---|---|
 | **Q1** | The waiting times: 15 s to load, 30 s to save? | **Yes.** 10 s would feel faster but could cut a slow line that works |
 | **Q2** | The new sentence: « Pas de réponse. C'est peut-être enregistré : vérifiez avant de réessayer. »? | **Yes**, for every save without a key that reached its limit |
 | **Q3** | Protect « add a service » and « add a team profile » against duplicates? | **Yes**, with step 2 |
 | **Q4** | All three steps, or the apps only? | **All three**, one after the other |
+
+## 12. Building step 1: what the code taught
+- **`NetworkLimits.forRequest` and `sendWithinLimits`** are in `mobile/lib/core/net/network_limits.dart`;
+  the shared client calls them. Giving up throws `NoAnswerException`, which knows whether a save was
+  out. `answerOf` (`refreshing_http_client.dart`) turns it into the 504 of §5.2, for the session client
+  and for the account service, which had its own copy of « nothing answered ».
+- **Three POSTs are reads:** asking for the right to send a photo, the console's search by e-mail, and
+  the renewal. They change nothing a person could check.
+- **Two screens said nothing at all when a save failed**, so the new sentence would never have shown:
+  « Accepter », « Rejeter », « Marquer comme terminé » and « Marquer comme absent » on a booking's page
+  in MyWeli Pro, and « Créer la fiche » in the invitation sheet. Both now say why. On the booking's
+  page the pressed button spins and the others wait, so a second press cannot be refused for the first.
+- **Read again behind the message, after any failure**, not only a missing answer: a refusal often
+  means that somebody else moved the booking. The client's page, the salon's page and « Ma journée »
+  do it; a read that fails too changes nothing on screen, and an older answer never replaces a newer one.
+- **A photo's upload keeps its own words** (« Échec de l'envoi. Réessayez. »): sending it again is safe.
+- **Cronet, measured on 2026-12-22** by a throwaway app holding this very file, on an Android 16
+  emulator with `cronet_http` 1.10.1, limits shortened to 3 s: an address nobody answers at, a server
+  that never answers and an answer that stops halfway are each given up at 3.0 to 3.1 s; an answer that
+  takes 2 s, and one that keeps moving for 7 s, arrive whole; the server sees the line closed; a 300 KB
+  upload arrives with its method, headers and body. `dart:io` gives the same answers there. That was
+  plain HTTP/1.1 to a local server: **not** HTTP/3, not the real API, not a real phone.
+- **Not verified: any device.** Plane mode, a Wi-Fi without internet and HTTP/3 on a real network are the
+  device checks of §8, on the next build of each app.

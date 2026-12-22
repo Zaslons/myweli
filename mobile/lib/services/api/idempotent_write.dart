@@ -3,10 +3,10 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../../core/net/network_limits.dart';
 import 'refreshing_http_client.dart';
 
-/// The header the four creating POSTs carry (docs/design/write-idempotency.md).
-const kIdempotencyKeyHeader = 'Idempotency-Key';
+export '../../core/net/network_limits.dart' show kIdempotencyKeyHeader;
 
 /// How long « already running » (409 `request_in_progress`) is waited for
 /// before asking again, and how many times.
@@ -19,7 +19,8 @@ const kMaxInProgressWaits = 3;
 Future<void> Function(Duration) idempotencyWait = Future.delayed;
 
 /// Nothing came back is `null`; a gateway answering instead of the server
-/// (502/503/504) is the same fact. A 500 is the server's own answer.
+/// (502/503/504) is the same fact, and so is the app giving up in time
+/// ([kNoAnswerCode], a 504 of our own). A 500 is the server's own answer.
 bool _lost(http.Response? res) =>
     res == null ||
     res.statusCode == 502 ||

@@ -1328,12 +1328,16 @@ not read as the brand. §21 row 89 is what happens without this line.
 - **The error formula: what happened → why → what to do.** "Paiement non confirmé
   — le justificatif n'a pas été reçu. Renvoyez la capture d'écran."
 - **Never blame the user**, never show them an error code alone.
-- **Two sentences for « it failed », and only two** (docs/design/app-failure-messages.md §8):
+- **Two sentences for « it failed », and one for « nobody knows »** (docs/design/app-failure-messages.md §8,
+  network-time-limits.md §4.2):
   **« Pas de connexion. Réessayez. »** when *nothing answered* — app
   `kNoConnectionMessage`, web `NO_CONNECTION_MESSAGE`, the code `network`;
   **« Une erreur est survenue. Réessayez. »** for an answer that cannot be read,
   a refusal whose code has no words of its own, or an exception — app
-  `kGenericErrorMessage`, web `GENERIC_ERROR_MESSAGE`. A refusal whose code has
+  `kGenericErrorMessage`, web `GENERIC_ERROR_MESSAGE`;
+  **« Pas de réponse. C’est peut-être enregistré : vérifiez avant de réessayer. »** for a
+  save the app gave up waiting for, without a key to repeat it safely — app
+  `kMaybeSavedMessage`, still the code `network`. A refusal whose code has
   its own sentence keeps it. **Never** an exception's text (« FormatException… »),
   **never** « Erreur » alone, **never** the server's own `message`, and no third
   offline sentence (« Connexion au serveur impossible » is retired). The app's

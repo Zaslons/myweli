@@ -142,8 +142,10 @@ the router exists, before DI-owned providers mount, and before push replay has a
 router to push onto (C2). No splash change, no router change, no new escape
 surface — the `misconfiguredBuildScreen()` shape exactly.
 
-**A dedicated 1500 ms deadline.** Not `AppConstants.apiTimeout` — that is 30 s and
-is referenced by nothing (dead code; its cleanup is a separate slice).
+**A dedicated 1500 ms deadline.** Not `AppConstants.apiTimeout` — that was 30 s and
+referenced by nothing. It went on 2026-12-22, when every request got a limit
+([network-time-limits.md](network-time-limits.md)): a read's 15 s is still ten times
+too long for something the first frame waits on.
 
 **Fail open on everything**: timeout, socket error, DNS failure, 4xx, 5xx,
 unparseable JSON, missing field, **unrecognised `status`**. Only a well-formed

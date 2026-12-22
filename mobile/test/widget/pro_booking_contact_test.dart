@@ -72,6 +72,9 @@ class _Salon extends MockProService {
     list = [];
     day = [];
     switchRefusal = null;
+    saveAnswer = ApiResponse.success(true);
+    saveGate = null;
+    saves.clear();
   }
 
   @override
@@ -104,13 +107,38 @@ class _Salon extends MockProService {
     JournalDay(date: '2026-03-11', artists: const [], appointments: day),
   );
 
-  @override
-  Future<ApiResponse<bool>> markArrived(String appointmentId) async =>
-      ApiResponse.success(true);
+  /// How the server answers the page's saves, and what they wait for.
+  ApiResponse<bool> saveAnswer = ApiResponse.success(true);
+  Completer<void>? saveGate;
+  final List<String> saves = [];
+
+  Future<ApiResponse<bool>> _save(String what) async {
+    saves.add(what);
+    await saveGate?.future;
+    return saveAnswer;
+  }
 
   @override
-  Future<ApiResponse<bool>> acceptAppointment(String appointmentId) async =>
-      ApiResponse.success(true);
+  Future<ApiResponse<bool>> markArrived(String appointmentId) =>
+      _save('arrived');
+
+  @override
+  Future<ApiResponse<bool>> acceptAppointment(String appointmentId) =>
+      _save('accept');
+
+  @override
+  Future<ApiResponse<bool>> rejectAppointment(
+    String appointmentId,
+    String? reason,
+  ) => _save('reject');
+
+  @override
+  Future<ApiResponse<bool>> markAppointmentComplete(String appointmentId) =>
+      _save('complete');
+
+  @override
+  Future<ApiResponse<bool>> markNoShow(String appointmentId) =>
+      _save('no-show');
 
   @override
   Future<ApiResponse<String>> depositScreenshotUrl(String appointmentId) async {
@@ -238,6 +266,121 @@ void main() {
   }
 
   Finder button(String text) => find.widgetWithText(AppButton, text);
+
+  // docs/design/network-time-limits.md §4.2. The page used to say nothing when
+  // one of these failed: the button just came back.
+  group('a save that did not go through', () {
+    final unanswered = ApiResponse<bool>.error(
+      kMaybeSavedMessage,
+      code: 'network',
+    );
+
+    for (final (text, call, status) in [
+      ('Accepter', 'accept', AppointmentStatus.pending),
+      ('Rejeter', 'reject', AppointmentStatus.pending),
+      ('Marquer comme terminé', 'complete', AppointmentStatus.confirmed),
+      ('Client arrivé', 'arrived', AppointmentStatus.confirmed),
+      ('Marquer comme absent', 'no-show', AppointmentStatus.confirmed),
+    ]) {
+      testWidgets('« $text »: says so, stays, and reads the booking again', (
+        tester,
+      ) async {
+        final before = booking(status: status);
+        salon
+          // « Absent » is offered once the hour has passed.
+          ..answers = [
+            ok(before.copyWith(appointmentDate: DateTime.utc(2026, 3, 11, 9))),
+            // It had gone through: only its answer was lost.
+            ok(booking(status: AppointmentStatus.completed)),
+          ]
+          ..saveAnswer = unanswered;
+        await open(tester);
+        await settleMocks(tester);
+        expect(salon.asked, hasLength(1));
+
+        await tester.tap(button(text));
+        await tester.pump();
+        if (call == 'no-show') {
+          await settleMocks(tester);
+          await tester.tap(find.text('Marquer absent'));
+        }
+        await settleMocks(tester);
+
+        expect(salon.saves, [call]);
+        expect(find.text(kMaybeSavedMessage), findsOneWidget);
+        expect(salon.asked, ['b1', 'b1'], reason: 'read again');
+        expect(find.text('Terminé'), findsOneWidget, reason: 'the truth');
+        expect(button(text), findsNothing);
+        await tester.pump(const Duration(seconds: 10)); // the bar's own timer
+      });
+    }
+
+    testWidgets('a refusal says the server’s sentence', (tester) async {
+      salon
+        ..answers = [ok(booking())]
+        ..saveAnswer = ApiResponse.error('Refusé.', code: 'invalid_state');
+      await open(tester);
+      await settleMocks(tester);
+      await tester.tap(button('Accepter'));
+      await settleMocks(tester);
+      expect(find.text('Refusé.'), findsOneWidget);
+      expect(find.text('Rendez-vous accepté'), findsNothing);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('the booking stays on screen when it cannot be read again', (
+      tester,
+    ) async {
+      salon
+        ..answers = [ok(booking()), offline]
+        ..saveAnswer = unanswered;
+      await open(tester);
+      await settleMocks(tester);
+      await tester.tap(button('Accepter'));
+      await settleMocks(tester);
+      expect(find.text('Awa Koné'), findsOneWidget);
+      expect(button('Accepter'), findsOneWidget, reason: 'and can be pressed');
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('two presses in the same instant send one save', (
+      tester,
+    ) async {
+      salon
+        ..answers = [ok(booking())]
+        ..saveAnswer = ApiResponse.error('Refusé.');
+      await open(tester);
+      await settleMocks(tester);
+      // Both before the page is drawn again without its buttons.
+      final accept = tester.widget<AppButton>(button('Accepter')).onPressed!;
+      final reject = tester.widget<AppButton>(button('Rejeter')).onPressed!;
+      accept();
+      reject();
+      await settleMocks(tester);
+      expect(salon.saves, ['accept']);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('while it is out, its button spins and the other waits', (
+      tester,
+    ) async {
+      salon
+        ..answers = [ok(booking())]
+        ..saveGate = Completer();
+      await open(tester);
+      await settleMocks(tester);
+      await tester.tap(button('Accepter'));
+      await tester.pump();
+      expect(find.text('Accepter'), findsNothing, reason: 'the spinner');
+      expect(tester.widget<AppButton>(button('Rejeter')).onPressed, isNull);
+      salon.saveAnswer = ApiResponse.error('Refusé.');
+      salon.saveGate!.complete();
+      await settleMocks(tester);
+      expect(button('Accepter'), findsOneWidget);
+      expect(tester.widget<AppButton>(button('Rejeter')).onPressed, isNotNull);
+      await tester.pump(const Duration(seconds: 10));
+    });
+  });
 
   group('the number', () {
     testWidgets('a client’s own, unproven: read grouped, used as stored, and '

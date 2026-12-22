@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -146,6 +148,40 @@ class _ProAppointmentDetailScreenState
     }
   }
 
+  /// The button whose save is out, by its words: it alone spins, and no other
+  /// can be pressed meanwhile.
+  String? _saving;
+
+  /// One of the page's saves. Accepted, it says so, and closes the page when
+  /// [closes]. Refused or unanswered, the page stays and says why — it used to
+  /// say nothing, and the button looked broken — and the booking is read again
+  /// behind the message, because the answer may be all that was lost
+  /// (docs/design/network-time-limits.md §4.2).
+  Future<void> _save(
+    String button,
+    Future<bool> Function() run, {
+    required String done,
+    required String? Function() error,
+    bool closes = true,
+  }) async {
+    if (_saving != null) return;
+    setState(() => _saving = button);
+    final ok = await run();
+    if (!mounted) return;
+    setState(() => _saving = null);
+    AppSnackBar.outcome(
+      context,
+      ok: ok,
+      success: done,
+      error: error() ?? kGenericErrorMessage,
+    );
+    if (!ok) {
+      unawaited(_load());
+    } else if (closes) {
+      popOwnRoute(context);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -178,6 +214,42 @@ class _ProAppointmentDetailScreenState
       ),
     );
   }
+
+  Future<bool> _confirmNoShow() => showConfirmDialog(
+    context,
+    title: 'Client absent ?',
+    message:
+        'Le client ne s’est pas présenté. '
+        'L’acompte est conservé selon votre politique '
+        'd’annulation.',
+    confirmLabel: 'Marquer absent',
+    // Not a deletion — a state change. §15: red is for destruction; spending
+    // it here would dilute it.
+    isDestructive: false,
+  );
+
+  /// A button of this page and its [_save]; [confirm] is asked first.
+  Widget _button(
+    String text,
+    Future<bool> Function() run, {
+    required String done,
+    required String? Function() error,
+    AppButtonType type = AppButtonType.primary,
+    IconData? icon,
+    Future<bool> Function()? confirm,
+    bool closes = true,
+  }) => AppButton(
+    text: text,
+    type: type,
+    icon: icon,
+    isLoading: _saving == text,
+    onPressed: _saving != null
+        ? null
+        : () async {
+            if (confirm != null && (!await confirm() || !mounted)) return;
+            await _save(text, run, done: done, error: error, closes: closes);
+          },
+  );
 
   Widget _details(BuildContext context, Appointment appointment) {
     final authProvider = context.watch<ProAuthProvider>();
@@ -344,42 +416,26 @@ class _ProAppointmentDetailScreenState
           ),
           const SizedBox(height: AppTheme.spacingL),
           if (!ownMode && appointment.status == AppointmentStatus.pending) ...[
-            AppButton(
-              text: 'Accepter',
-              onPressed: () async {
-                final success = await appointmentProvider.acceptAppointment(
-                  appointment.id,
-                  known: appointment,
-                );
-                if (success && context.mounted) {
-                  AppSnackBar.show(
-                    context,
-                    'Rendez-vous accepté',
-                    kind: SnackKind.success,
-                  );
-                  popOwnRoute(context);
-                }
-              },
+            _button(
+              'Accepter',
+              () => appointmentProvider.acceptAppointment(
+                appointment.id,
+                known: appointment,
+              ),
+              done: 'Rendez-vous accepté',
+              error: () => appointmentProvider.error,
             ),
             const SizedBox(height: AppTheme.spacingSM),
-            AppButton(
-              text: 'Rejeter',
+            _button(
+              'Rejeter',
+              () => appointmentProvider.rejectAppointment(
+                appointment.id,
+                null,
+                known: appointment,
+              ),
               type: AppButtonType.secondary,
-              onPressed: () async {
-                final success = await appointmentProvider.rejectAppointment(
-                  appointment.id,
-                  null,
-                  known: appointment,
-                );
-                if (success && context.mounted) {
-                  AppSnackBar.show(
-                    context,
-                    'Rendez-vous rejeté',
-                    kind: SnackKind.success,
-                  );
-                  popOwnRoute(context);
-                }
-              },
+              done: 'Rendez-vous rejeté',
+              error: () => appointmentProvider.error,
             ),
           ] else if (appointment.status == AppointmentStatus.confirmed) ...[
             // Same-day gate for « Client arrivé » — the ACTIVE SALON's
@@ -391,77 +447,43 @@ class _ProAppointmentDetailScreenState
                   AppClock.now(),
                   tz: authProvider.salonTimezone,
                 )) ...[
-              AppButton(
-                text: 'Client arrivé',
+              // Once it is accepted, this page hears it as every other does
+              // ([ProBookingProvider.bookingChanged]), and stays.
+              _button(
+                'Client arrivé',
+                () => context.read<ProJournalProvider>().arrive(
+                  appointment.id,
+                  salonId: appointment.providerId,
+                ),
                 icon: Icons.how_to_reg_outlined,
                 type: AppButtonType.secondary,
-                onPressed: () async {
-                  // Once it is accepted, this page hears it as every
-                  // other does ([ProBookingProvider.bookingChanged]).
-                  final ok = await context.read<ProJournalProvider>().arrive(
-                    appointment.id,
-                    salonId: appointment.providerId,
-                  );
-                  if (!context.mounted) return;
-                  AppSnackBar.outcome(
-                    context,
-                    ok: ok,
-                    success: 'Arrivée enregistrée',
-                    error: 'Impossible d’enregistrer l’arrivée.',
-                  );
-                },
+                done: 'Arrivée enregistrée',
+                error: () => context.read<ProJournalProvider>().error,
+                closes: false,
               ),
               const SizedBox(height: AppTheme.spacingSM),
             ],
-            AppButton(
-              text: 'Marquer comme terminé',
-              onPressed: () async {
-                final success = await appointmentProvider.markComplete(
-                  appointment.id,
-                  known: appointment,
-                );
-                if (success && context.mounted) {
-                  AppSnackBar.show(
-                    context,
-                    'Rendez-vous terminé',
-                    kind: SnackKind.success,
-                  );
-                  popOwnRoute(context);
-                }
-              },
+            _button(
+              'Marquer comme terminé',
+              () => appointmentProvider.markComplete(
+                appointment.id,
+                known: appointment,
+              ),
+              done: 'Rendez-vous terminé',
+              error: () => appointmentProvider.error,
             ),
             if (!appointment.appointmentDate.isAfter(AppClock.now())) ...[
               const SizedBox(height: AppTheme.spacingSM),
-              AppButton(
-                text: 'Marquer comme absent',
+              _button(
+                'Marquer comme absent',
+                () => appointmentProvider.markNoShow(
+                  appointment.id,
+                  known: appointment,
+                ),
                 type: AppButtonType.secondary,
-                onPressed: () async {
-                  final confirmed = await showConfirmDialog(
-                    context,
-                    title: 'Client absent ?',
-                    message:
-                        'Le client ne s’est pas présenté. '
-                        'L’acompte est conservé selon votre politique '
-                        'd’annulation.',
-                    confirmLabel: 'Marquer absent',
-                    // Not a deletion — a state change. §15: red is for
-                    // destruction; spending it here would dilute it.
-                    isDestructive: false,
-                  );
-                  if (!confirmed || !context.mounted) return;
-                  final success = await appointmentProvider.markNoShow(
-                    appointment.id,
-                    known: appointment,
-                  );
-                  if (success && context.mounted) {
-                    AppSnackBar.show(
-                      context,
-                      'Marqué comme absent',
-                      kind: SnackKind.success,
-                    );
-                    popOwnRoute(context);
-                  }
-                },
+                confirm: _confirmNoShow,
+                done: 'Marqué comme absent',
+                error: () => appointmentProvider.error,
               ),
             ],
           ],
