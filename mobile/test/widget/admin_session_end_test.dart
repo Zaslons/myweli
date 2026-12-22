@@ -609,6 +609,9 @@ void main() {
       await settleFrames(t);
       expect(t.takeException(), isNull);
       expect(server.to(otherApprove), isEmpty);
+      // …and the page it was pressed on does not go on saying it is busy.
+      expect(p.detail.id, other);
+      expect(p.detail.acting, isFalse);
     });
   });
 
