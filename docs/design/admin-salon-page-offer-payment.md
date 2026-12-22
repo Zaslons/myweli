@@ -4,7 +4,7 @@
 |---|---|
 | **Module** | Admin console (Flutter Web, `mobile/lib/main_admin.dart`) and its API (`backend/routes/admin/`) |
 | **Surfaces** | The salon's page (`/admin/providers/:id`) · the request's page (`/admin/salon-validations/:id`: its « Offre » line and its link to the salon's page) · « Journal » (the line of a payment) · `POST /admin/providers/{id}/subscription/paid` · the offer object every offer read returns |
-| **Status** | **Approved 2026-12-22.** The owner signed off the UX, every sentence of §2.12 and the 21 questions of §11 with « Approve as recommended » (decisions 363–383). Nothing is built yet. Drafted on 2026-12-22 from a read-only study of the page and its backend, then read against the code by three reviewers (40 findings, one blocker, all folded in). The body is written to each recommendation of §11, and each recommendation is now the answer. |
+| **Status** | **Approved 2026-12-22.** The owner signed off the UX, every sentence of §2.12 and the 21 questions of §11 with « Approve as recommended » (decisions 363–383). The backend half is built on branch `feat/admin-subscription-paid-safe`, not merged and not deployed; the console half is not started. Drafted on 2026-12-22 from a read-only study of the page and its backend, then read against the code by three reviewers (40 findings, one blocker, all folded in). The body is written to each recommendation of §11, and each recommendation is now the answer. |
 | **Owner** | the project owner: the sign-off, each merge, the backend deploy, the console deploy |
 | **Last updated** | 2026-12-22 |
 | **PRD ref / phase** | §11.4 (FR-WEB-AD-*) · V1 |
