@@ -12,6 +12,8 @@ import 'package:myweli/models/salon_validation.dart';
 import 'package:myweli/providers/admin/admin_auth_provider.dart';
 import 'package:myweli/providers/admin/admin_provider_detail_provider.dart';
 import 'package:myweli/providers/admin/admin_providers_provider.dart';
+import 'package:myweli/providers/admin/admin_salon_validation_detail_provider.dart';
+import 'package:myweli/providers/admin/admin_salon_validations_provider.dart';
 import 'package:myweli/services/admin/admin_service.dart';
 import 'package:myweli/services/api/refreshing_http_client.dart';
 import 'package:myweli/services/interfaces/session_store.dart';
@@ -589,6 +591,334 @@ void main() {
           reason: ctor,
         );
       }
+    });
+  });
+
+  // Decision 356 (2026-12-22): « Salons à valider » and a request's page
+  // hold the same contact, in stores that live as long, and are emptied the
+  // same way (docs/design/admin-salons-list-owner.md §6). Their wiring in
+  // `main_admin.dart` is read by test/infra/admin_session_end_guard_test.dart.
+  group('« Salons à valider » and a request’s page are emptied too', () {
+    final refused = json({'error': 'refresh_invalid'}, 401);
+    final expired = json({'error': 'unauthorized'}, 401);
+    const p1 = SalonId('provider_1');
+    const queuePath = '/admin/salon-validations';
+    const view = '/admin/salons/provider_1/validation';
+
+    late AdminSalonValidationsProvider queue;
+    late AdminSalonValidationDetailProvider page;
+
+    /// The console's routes, answering: 120 requests with their owners'
+    /// addresses, one request, and a decision the server refuses.
+    Future<http.Response> answering(http.Request req) async =>
+        switch (req.url.path) {
+          queuePath => json(
+            queuePage(
+              items: [
+                for (var i = 1; i <= 50; i++) queueItem(id: 'provider_$i'),
+              ],
+              total: 120,
+            ),
+          ),
+          view => json(detailJson()),
+          '$view/approve' => json({
+            'error': 'incomplete',
+            'missing': ['photos'],
+          }, 409),
+          '/admin/auth/logout' => http.Response('', 204),
+          _ => json({}),
+        };
+
+    void make() {
+      queue = AdminSalonValidationsProvider(service: service, auth: auth);
+      page = AdminSalonValidationDetailProvider(
+        service: service,
+        queue: queue,
+        auth: auth,
+      );
+      addTearDown(queue.dispose);
+      addTearDown(page.dispose);
+    }
+
+    /// Both stores full, and far from their first state: another tab,
+    /// page 2; a request, and the sentence of a decision the server refused.
+    Future<void> fill() async {
+      server = answering;
+      make();
+      queue.setTab(SalonValidationState.refused);
+      await pumpEventQueue();
+      queue.nextPage();
+      await pumpEventQueue();
+      await page.load(p1);
+      expect(await page.approve(p1), isFalse, reason: 'the scenario');
+      await pumpEventQueue();
+
+      expect(queue.items, hasLength(50), reason: 'the scenario');
+      expect(queue.items.first.ownerContact, 'awa@example.com');
+      expect((queue.page, queue.total), (2, 120));
+      expect(queue.tab, SalonValidationState.refused);
+      expect(queue.hasAnswer, isTrue);
+      expect(page.id, p1);
+      expect(page.detail!.owner!.email, 'awa@example.com');
+      expect(page.actionError, isNotNull);
+      expect(page.actionCode, 'incomplete');
+      expect(page.actionMissing, ['photos']);
+    }
+
+    void holdNothing() {
+      expect(queue.items, isEmpty);
+      expect((queue.page, queue.total), (1, 0));
+      expect(queue.tab, SalonValidationState.pending);
+      expect(queue.error, isNull);
+      expect(queue.unavailable, isFalse);
+      expect(queue.isLoading, isFalse);
+      expect(queue.hasAnswer, isFalse, reason: 'nothing asked yet');
+      expect((queue.hasPrev, queue.hasNext), (false, false));
+
+      expect(page.id, isNull);
+      expect(page.detail, isNull);
+      expect(page.error, isNull);
+      expect(page.errorCode, isNull);
+      expect(page.unavailable, isFalse);
+      expect(page.isLoading, isFalse);
+      expect(page.acting, isFalse);
+      expect(page.actionError, isNull);
+      expect(page.actionCode, isNull);
+      expect(page.actionMissing, isEmpty);
+    }
+
+    test('after « Déconnexion »', () async {
+      await fill();
+      var queueTold = 0;
+      var pageTold = 0;
+      queue.addListener(() => queueTold++);
+      page.addListener(() => pageTold++);
+
+      await auth.logout();
+
+      expect(auth.isAuthenticated, isFalse);
+      holdNothing();
+      expect((queueTold, pageTold), (1, 1), reason: 'each screen is told once');
+    });
+
+    test('after the server ended the session', () async {
+      await fill();
+      server = (req) async =>
+          req.url.path == '/admin/auth/refresh' ? refused : expired;
+
+      await service.overview(); // any action of any page
+      await pumpEventQueue();
+
+      expect(auth.sessionExpired, isTrue);
+      holdNothing();
+    });
+
+    test('after another tab signed out, seen on coming back', () async {
+      await fill();
+      await store.clear();
+      await auth.recheck();
+      expect(auth.sessionExpired, isTrue);
+      holdNothing();
+    });
+
+    test('CONTROL: while the session lasts they keep what they hold', () async {
+      await fill();
+      await auth.recheck();
+      auth.notifyListeners();
+      expect(queue.items, hasLength(50));
+      expect(queue.tab, SalonValidationState.refused);
+      expect(page.detail, isNotNull);
+      expect(page.actionError, isNotNull);
+    });
+
+    test('a failed read’s sentence goes too', () async {
+      server = (req) async => switch (req.url.path) {
+        queuePath || view => json({'error': 'internal_error'}, 500),
+        _ => answering(req),
+      };
+      make();
+      await queue.load();
+      await page.load(p1);
+      expect(queue.hasAnswer, isTrue, reason: 'a refusal is an answer');
+      expect(queue.error, isNotNull, reason: 'the scenario');
+      expect(page.error, isNotNull, reason: 'the scenario');
+      expect(page.errorCode, 'internal_error', reason: 'the scenario');
+
+      await auth.logout();
+      holdNothing();
+    });
+
+    test('« not available yet » (a server older than the console) goes '
+        'too', () async {
+      server = (req) async => switch (req.url.path) {
+        queuePath || view => http.Response('Route not found', 404),
+        _ => answering(req),
+      };
+      make();
+      await queue.load();
+      await page.load(p1);
+      expect(
+        (queue.unavailable, page.unavailable),
+        (true, true),
+        reason: 'the scenario',
+      );
+
+      await auth.logout();
+      holdNothing();
+    });
+
+    test('a read still out when the session ends is nobody’s: the queue, '
+        'the request', () async {
+      await fill();
+      final queues = Completer<http.Response>();
+      final views = Completer<http.Response>();
+      server = (req) => switch (req.url.path) {
+        queuePath => queues.future,
+        view => views.future,
+        _ => answering(req),
+      };
+      asked.clear();
+      unawaited(queue.load());
+      unawaited(page.load(p1));
+      await pumpEventQueue();
+      expect(asked, hasLength(2), reason: 'the scenario: both are out');
+      expect((queue.isLoading, page.isLoading), (true, true));
+
+      await auth.logout();
+      holdNothing();
+
+      queues.complete(json(queuePage(total: 120)));
+      views.complete(json(detailJson()));
+      await pumpEventQueue();
+      holdNothing();
+    });
+
+    test('a decision still out when the session ends writes nothing, and '
+        'asks for nothing more', () async {
+      await fill();
+      final decision = Completer<http.Response>();
+      server = (req) =>
+          req.url.path == '$view/approve' ? decision.future : answering(req);
+      final decided = page.approve(p1);
+      await pumpEventQueue();
+      expect(page.acting, isTrue, reason: 'the scenario');
+
+      await auth.logout();
+      holdNothing();
+      asked.clear();
+
+      // It would have succeeded.
+      decision.complete(
+        json({
+          'salonStatus': 'active',
+          'validation': validationJson(state: 'approved', wentLive: true),
+        }),
+      );
+      expect(await decided, isFalse);
+      await pumpEventQueue();
+      holdNothing();
+      expect(asked, isEmpty, reason: 'no re-read for a session that is over');
+      expect(auth.sessionExpired, isFalse, reason: 'it was a plain sign-out');
+    });
+
+    test('the next session starts from nothing, and fills again', () async {
+      await fill();
+      await auth.logout();
+      server = (req) async => req.url.path == '/admin/auth/login'
+          ? json({'accessToken': 'a2', 'refreshToken': 'r2'})
+          : answering(req);
+      expect(await auth.login('admin@example.com', 'oui'), isTrue);
+      holdNothing();
+
+      await queue.load();
+      await page.load(p1);
+      expect(queue.items, hasLength(50));
+      expect(page.detail!.owner, isNotNull);
+
+      // And that session's end empties them again.
+      await auth.logout();
+      holdNothing();
+    });
+
+    // A store is app-wide and is not disposed while the console runs; a
+    // test's teardown does it. What is still out then is nobody's either.
+    test('a store disposed with an answer still out: it writes nothing, '
+        'asks nothing and tells nobody', () async {
+      await fill();
+      final queues = Completer<http.Response>();
+      final decision = Completer<http.Response>();
+      server = (req) => switch (req.url.path) {
+        queuePath => queues.future,
+        '$view/approve' => decision.future,
+        _ => answering(req),
+      };
+      unawaited(queue.load());
+      final decided = page.approve(p1);
+      await pumpEventQueue();
+      expect((queue.isLoading, page.acting), (true, true), reason: 'scenario');
+
+      final lone = AdminSalonValidationsProvider(service: service);
+      final gonePage = AdminSalonValidationDetailProvider(
+        service: service,
+        queue: lone,
+      );
+      addTearDown(lone.dispose);
+      await gonePage.load(p1);
+      final goneDecided = gonePage.approve(p1);
+      await pumpEventQueue();
+      final goneQueue = AdminSalonValidationsProvider(service: service);
+      unawaited(goneQueue.load());
+      await pumpEventQueue();
+
+      final reported = <FlutterErrorDetails>[];
+      final before = FlutterError.onError;
+      FlutterError.onError = reported.add;
+      addTearDown(() => FlutterError.onError = before);
+      gonePage.dispose();
+      goneQueue.dispose();
+      asked.clear();
+
+      // Each would have succeeded.
+      queues.complete(json(queuePage(total: 120)));
+      decision.complete(
+        json({
+          'salonStatus': 'active',
+          'validation': validationJson(state: 'approved', wentLive: true),
+        }),
+      );
+      expect(await goneDecided, isFalse);
+      await pumpEventQueue();
+      expect(reported, isEmpty, reason: 'a disposed notifier that notifies');
+      // The live stores of the same session did take theirs: a control that
+      // the answers were good ones.
+      expect(await decided, isTrue);
+      await pumpEventQueue();
+      expect(
+        asked.where((r) => r.url.path == view),
+        hasLength(1),
+        reason: 'the live page’s re-read, and none for the disposed one',
+      );
+    });
+
+    test('a store disposed no longer hears the session', () async {
+      server = answering;
+      final gone = AdminSalonValidationsProvider(service: service, auth: auth);
+      final gonePage = AdminSalonValidationDetailProvider(
+        service: service,
+        auth: auth,
+      );
+      gone.dispose();
+      gonePage.dispose();
+      // A store that still listened would be told to empty itself, and a
+      // disposed notifier that notifies is an error — one the auth provider
+      // reports rather than throws.
+      final reported = <FlutterErrorDetails>[];
+      final before = FlutterError.onError;
+      FlutterError.onError = reported.add;
+      addTearDown(() => FlutterError.onError = before);
+      await auth.logout();
+      expect(auth.isAuthenticated, isFalse);
+      expect(reported, isEmpty);
     });
   });
 

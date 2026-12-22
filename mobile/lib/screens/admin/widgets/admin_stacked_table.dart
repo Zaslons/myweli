@@ -115,7 +115,7 @@ class AdminStackedRow {
 ///
 /// Whether the columns fit is **measured, never a constant**. The table stays
 /// a table only while, in the width the measure gives each column
-/// ([columnWidth], which says how close that is to the width drawn):
+/// ([columnWidth], the width its cells are drawn in):
 ///
 /// 1. every header and every wrapping string keeps its longest word whole,
 ///    in what its controls and padding leave it;
@@ -128,10 +128,11 @@ class AdminStackedRow {
 /// « Documents » and « aucun » inside the word.
 ///
 /// The measure was private to « Salons à valider », where it read plain
-/// strings and skipped the owner's column. It is the queue's measure still —
-/// the same shares, the same [TextFit] — with the three kinds of
-/// [AdminCellText] and the fixed widths added, and the queue's blocks moved
-/// here box for box (its golden and its layout test hold both to that).
+/// strings and skipped the owner's column. It is the queue's measure — the
+/// same shares, the same [TextFit] — with the three kinds of [AdminCellText]
+/// and the fixed widths added, the table's frame taken off (decision 357),
+/// and the queue's blocks moved here box for box (its golden and its layout
+/// test hold them to that).
 ///
 /// The four states are [AdminDataTable]'s; this widget only chooses its
 /// columns and its rows.
@@ -186,21 +187,21 @@ class AdminStackedTable extends StatelessWidget {
   );
 
   /// The width the measure gives column [index] of a table [width] wide: its
-  /// share of what [AdminDataTable]'s row padding leaves.
+  /// share of what [AdminDataTable]'s hairline frame and row padding leave —
+  /// the width its cells are drawn in, which a test holds it to.
   ///
-  /// **The queue's own formula, kept to the letter**, so « Salons à valider »
-  /// changes shape at the very width it always did. It does not take off the
-  /// table's hairline frame (1 dp on each side), so it gives a column
-  /// `2 × flex / shares` dp more than its cells get: 0.13 dp for a 1/15
-  /// column, 0.53 dp for a 4/15 one, against [TextFit.slack]'s 0.5. A test
-  /// draws the table and holds the gap to exactly that.
+  /// Until decision 357 this was the queue's own formula, which forgot the
+  /// frame and gave a column `2 × flex / shares` dp more than its cells got
+  /// (0.53 dp for a 4/15 column, against [TextFit.slack]'s 0.5). With the
+  /// frame off, a table becomes blocks up to 2 dp of window width earlier.
   static double columnWidth(
     double width,
     List<AdminStackedColumn> columns,
     int index,
   ) {
     final shares = columns.fold<int>(0, (n, c) => n + c.flex);
-    return (width - 2 * AppTheme.spacingM) / shares * columns[index].flex;
+    final rows = width - 2 * AdminDataTable.frameWidth - 2 * AppTheme.spacingM;
+    return rows / shares * columns[index].flex;
   }
 
   /// Whether a table [width] wide draws every column's header and strings

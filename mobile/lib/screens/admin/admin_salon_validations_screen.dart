@@ -109,7 +109,10 @@ class _AdminSalonValidationsScreenState
         // « Pays », « Documents » and « aucun » inside the word (§13.3).
         // Measured by [AdminStackedTable], never a constant.
         AdminStackedTable(
-          isLoading: p.isLoading,
+          // Nothing asked yet is the loading shape (SYSTEM.md §12.1): a
+          // store emptied by the session's end, under this page, never
+          // reads « Aucun salon en attente. » while the login comes in.
+          isLoading: p.isLoading || !p.hasAnswer,
           error: p.error,
           onRetry: () => context.read<AdminSalonValidationsProvider>().load(),
           emptyIcon: empty.icon,

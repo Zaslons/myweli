@@ -89,13 +89,19 @@ class MyweliAdminApp extends StatelessWidget {
               auth: ctx.read<AdminAuthProvider>(),
             ),
           ),
+          // `auth`: the queue's rows and a request's page hold owners'
+          // addresses and phones too, and are emptied when the session ends
+          // (decision 356, admin-salons-list-owner.md §6).
           ChangeNotifierProvider(
-            create: (_) => AdminSalonValidationsProvider(),
+            create: (ctx) => AdminSalonValidationsProvider(
+              auth: ctx.read<AdminAuthProvider>(),
+            ),
           ),
           ChangeNotifierProvider(
             create: (ctx) => AdminSalonValidationDetailProvider(
               queue: ctx.read<AdminSalonValidationsProvider>(),
               count: ctx.read<AdminSalonValidationCountProvider>(),
+              auth: ctx.read<AdminAuthProvider>(),
             ),
           ),
           ChangeNotifierProvider(create: (_) => AdminDashboardProvider()),

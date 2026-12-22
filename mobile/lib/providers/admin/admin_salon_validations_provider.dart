@@ -6,6 +6,8 @@ import '../../core/utils/salon_id.dart';
 import '../../models/admin_salon_validation.dart';
 import '../../models/salon_validation.dart';
 import '../../services/admin/admin_service.dart';
+import 'admin_auth_provider.dart';
+import 'admin_session_end.dart';
 
 /// « Salons à valider » — the queue (B0.18,
 /// docs/design/salon-go-live-approval.md §4.2): three tabs, « En attente »
@@ -15,11 +17,20 @@ import '../../services/admin/admin_service.dart';
 /// **Before the backend deploy** (§9.2) the route answers 404: [unavailable]
 /// is then true and [error] null — the screen shows a calm, explicit state,
 /// never an error.
+///
+/// **The session's end empties it** ([clear]; decision 356,
+/// docs/design/admin-salons-list-owner.md §6): each row holds its owner's
+/// address, and the store outlives the screen.
 class AdminSalonValidationsProvider extends ChangeNotifier {
-  AdminSalonValidationsProvider({AdminService? service})
-    : _service = service ?? adminService;
+  AdminSalonValidationsProvider({
+    AdminService? service,
+    AdminAuthProvider? auth,
+  }) : _service = service ?? adminService {
+    _sessionEnd = AdminSessionEnd(auth, clear);
+  }
 
   final AdminService _service;
+  late final AdminSessionEnd _sessionEnd;
 
   static const pageSize = 50;
 
@@ -47,6 +58,13 @@ class AdminSalonValidationsProvider extends ChangeNotifier {
   int get page => _page;
   int get total => _total;
   SalonValidationState get tab => _tab;
+
+  /// The last read asked for has answered, whatever it said. False on a
+  /// store just made or just emptied ([clear]): nothing asked yet is the
+  /// loading shape, never « Aucun salon en attente. » (SYSTEM.md §12.1).
+  bool get hasAnswer => _answered;
+  bool _answered = false;
+
   bool get hasPrev => _page > 1;
   bool get hasNext => _page * pageSize < _total;
 
@@ -75,6 +93,7 @@ class AdminSalonValidationsProvider extends ChangeNotifier {
       pageSize: pageSize,
     );
     if (seq != _seq) return;
+    _answered = true;
     final data = res.data;
     if (res.success && data != null) {
       // A page past the last: requests were decided meanwhile (by another
@@ -159,5 +178,28 @@ class AdminSalonValidationsProvider extends ChangeNotifier {
     }
     notifyListeners();
     if (before > _page * pageSize) unawaited(_read(quiet: true));
+  }
+
+  /// The session ended (§6): the store is as it was made — no row, and so
+  /// no owner's address; the first tab, the first page; nothing asked yet —
+  /// and an answer still out is nobody's.
+  void clear() {
+    _seq++;
+    _answered = false;
+    _isLoading = false;
+    _error = null;
+    _unavailable = false;
+    _items = const [];
+    _page = 1;
+    _total = 0;
+    _tab = SalonValidationState.pending;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _seq++; // an answer still out is nobody's
+    _sessionEnd.dispose();
+    super.dispose();
   }
 }
