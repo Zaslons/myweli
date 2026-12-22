@@ -282,6 +282,9 @@ void main() {
         'lib/src/validation',
         // B0.24: the salon purge writes `salon.purge` to the admin log.
         'lib/src/maintenance',
+        // B20.2: a payment and its `subscription.paid` row are one write,
+        // built where the dates are known.
+        'lib/src/subscription',
         'routes/admin',
       ]) {
         for (final f in Directory(
