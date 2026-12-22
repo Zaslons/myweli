@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
-import { apiBase } from './server-api';
+import { ApiTime, unanswered } from './api-call';
+import { NoAnswerError } from './network-limits';
 import {
   AT_COOKIE,
   clearSessionCookies,
@@ -21,8 +22,8 @@ export type ApiResult = {
   ended?: boolean;
 };
 
-function call(path: string, init: RequestInit, accessToken: string) {
-  return fetch(`${apiBase}${path}`, {
+function call(time: ApiTime, path: string, init: RequestInit, accessToken: string) {
+  return time.fetch(path, {
     ...init,
     headers: {
       ...(init.headers ?? {}),
@@ -50,15 +51,25 @@ export function renewalUnavailable(): ApiResult {
 /// other people's calls, its visitors sharing one address in the API's per-IP
 /// limit (T71). Signing someone out on one would end a live session. The apps
 /// follow the same rule (docs/design/backend-session-end.md §3.7, §15).
+///
+/// Nothing answered in time, twice ([ApiTime.renew]): `unavailable` too. A line
+/// broken twice is thrown on: the 502 of a lost connection, as before.
 export async function exchangeRefreshToken(
+  time: ApiTime,
   path: '/auth/refresh' | '/auth/provider/refresh',
   refreshToken: string,
 ): Promise<{ at: string; rt: string } | 'refused' | 'unavailable'> {
-  const r = await fetch(`${apiBase}${path}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ refreshToken }),
-  });
+  let r: Response;
+  try {
+    r = await time.renew(path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ refreshToken }),
+    });
+  } catch (cause) {
+    if (cause instanceof NoAnswerError) return 'unavailable';
+    throw cause;
+  }
   if (r.status === 401) return 'refused';
   if (!r.ok) return 'unavailable';
   const b = (await r.json().catch(() => ({}))) as {
@@ -95,9 +106,10 @@ export function lostBodyIsBadGateway(res: Response, init: RequestInit): boolean 
   return read && res.ok && res.status !== 204;
 }
 
-/// The browser's `Idempotency-Key`, for the four creating POSTs to hand to
+/// The browser's `Idempotency-Key`, for the six creating POSTs to hand to
 /// the API — `/api/bookings`, `/api/pro/appointments`, the client notes,
-/// `/api/pro/members` — and nothing else: each of those routes passes it
+/// `/api/pro/members`, and since decision 386 a service and a team profile
+/// (`/api/pro/catalogue/*`) — and nothing else: each of those routes passes it
 /// explicitly; the cores never forward a header on their own
 /// (docs/design/write-idempotency.md §4).
 export function idempotencyKeyHeader(req: NextRequest): Record<string, string> {
@@ -124,23 +136,25 @@ export async function callApi(
   const rt = req.cookies.get(RT_COOKIE)?.value;
   if (!at && !rt) return { status: 401, body: { error: 'not_authenticated' } };
 
+  const time = new ApiTime(path, init);
   let res: Response;
   let tokens: { at: string; rt: string } | undefined;
   try {
-    res = at ? await call(path, init, at) : new Response(null, { status: 401 });
+    res = at ? await call(time, path, init, at) : new Response(null, { status: 401 });
     if (res.status === 401 && rt) {
-      const refreshed = await exchangeRefreshToken('/auth/refresh', rt);
+      const refreshed = await exchangeRefreshToken(time, '/auth/refresh', rt);
       if (refreshed === 'refused') return sessionEnded();
       if (refreshed === 'unavailable') return renewalUnavailable();
       tokens = refreshed;
-      res = await call(path, init, refreshed.at);
+      res = await call(time, path, init, refreshed.at);
     }
-  } catch {
+  } catch (cause) {
     // The API never answered (the connection to it broke — possibly after
     // it acted): a 502, the « lost answer » the browser's creating writes
     // ask again with the same Idempotency-Key (lib/api/network.ts). It used
-    // to escape the route as an unhandled throw.
-    return badGateway(tokens);
+    // to escape the route as an unhandled throw. A save that reached its limit
+    // is a 504 instead: it may be there (docs/design/network-time-limits.md §4.2).
+    return { ...unanswered(cause, init), tokens };
   }
   let body: unknown;
   try {

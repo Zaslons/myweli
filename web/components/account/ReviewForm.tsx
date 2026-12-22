@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { writeFailureMessage } from '../../lib/api/network';
 import { focusOnMount } from '../../lib/focusOnMount';
 import { isValidRating } from '../../lib/account/extras';
 import {
@@ -57,7 +58,7 @@ export function ReviewForm({ appointmentId }: { appointmentId: string }) {
       setError(
         r.error === 'demo_account_locked'
           ? DEMO_ACCOUNT_LOCKED_MESSAGE
-          : 'L’envoi a échoué. Réessayez.',
+          : writeFailureMessage(r.status, 'L’envoi a échoué. Réessayez.'),
       );
       return;
     }

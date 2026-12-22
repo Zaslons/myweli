@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { ErrorState } from '../ErrorState';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { writeFailureMessage } from '../../lib/api/network';
 import { getKycStatus, getMyProvider, submitKyc } from '../../lib/api/pro';
 import { loadFailure, loadFailureMessage, type LoadFailure } from '../../lib/api/load-failure';
 import {
@@ -95,7 +96,7 @@ export function VerificationClient() {
     const r = await submitKyc(docs);
     setSubmitting(false);
     if (r.status !== 200 || !r.kyc) {
-      show('L’envoi a échoué. Réessayez.', 'error');
+      show(writeFailureMessage(r.status, 'L’envoi a échoué. Réessayez.'), 'error');
       return;
     }
     setStatus(r.kyc.status);

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { writeFailureMessage } from '../../lib/api/network';
 import { useFieldErrors } from '../../lib/forms/useFieldErrors';
 import {
   PHONE_INVALID,
@@ -51,7 +52,7 @@ export function AddSalonClient() {
   // enforces it (T57).
   const [areaId, setAreaId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [errorCode, setErrorCode] = useState<string | undefined>();
+  const [refusal, setRefusal] = useState<{ status: number; error?: string } | null>(null);
   // §14 rules 1/2/5 (web-b4-controls.md): the old fieldError <p> named the
   // failing field in a form-level message — it now renders under the field.
   const fields = useFieldErrors({
@@ -88,7 +89,7 @@ export function AddSalonClient() {
 
   async function submit() {
     if (!fields.validate({ businessName, phone })) return;
-    setErrorCode(undefined);
+    setRefusal(null);
     setBusy(true);
     const r = await addSalon({
       businessName: businessName.trim(),
@@ -105,7 +106,7 @@ export function AddSalonClient() {
         fields.set('phone', PHONE_INVALID);
         return;
       }
-      setErrorCode(r.error ?? 'unknown');
+      setRefusal(r);
       return;
     }
     // Switch to the new draft, then land on its dashboard (the GoLiveCard
@@ -115,7 +116,7 @@ export function AddSalonClient() {
     // busy stays true through the redirect — no double submit.
   }
 
-  const cta = teamErrorCta(errorCode);
+  const cta = teamErrorCta(refusal?.error);
 
   return (
     <div className="max-w-xl">
@@ -180,9 +181,9 @@ export function AddSalonClient() {
         <LocalityPicker areaId={areaId} onChange={setAreaId} />
       </div>
 
-      {errorCode ? (
+      {refusal ? (
         <p role="alert" className="mt-s text-bodyMedium text-error">
-          {teamErrorMessage(errorCode)}
+          {writeFailureMessage(refusal.status, teamErrorMessage(refusal.error))}
         </p>
       ) : null}
       {cta ? (

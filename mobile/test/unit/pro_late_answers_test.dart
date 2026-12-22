@@ -619,7 +619,11 @@ void main() {
         test('createArtist', () async {
           final held = Completer<ApiResponse<Artist>>();
           when(
-            () => artists.createArtist(any(), any()),
+            () => artists.createArtist(
+              any(),
+              any(),
+              idempotencyKey: any(named: 'idempotencyKey'),
+            ),
           ).thenAnswer((_) => held.future);
           await expectIgnored(
             'createArtist',
@@ -1374,7 +1378,11 @@ void main() {
         test('createService', () async {
           final held = Completer<ApiResponse<Service>>();
           when(
-            () => pro.createService(any(), any()),
+            () => pro.createService(
+              any(),
+              any(),
+              idempotencyKey: any(named: 'idempotencyKey'),
+            ),
           ).thenAnswer((_) => held.future);
           await expectIgnored(
             'createService',

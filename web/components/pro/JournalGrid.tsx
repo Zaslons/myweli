@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { statusLabelFr } from "../../lib/account/appointments";
+import { writeFailureMessage } from "../../lib/api/network";
 import type { ProProfile } from "../../lib/api/pro";
 import { rescheduleAppointment } from "../../lib/api/pro";
 import { formatFcfa } from "../../lib/format";
@@ -134,9 +135,10 @@ export function JournalGrid({
         conflictMessage(r.error, {
           audience: "salon",
           taken: "Créneau indisponible.",
-          fallback: "Le déplacement a échoué. Réessayez.",
+          fallback: writeFailureMessage(r.status, "Le déplacement a échoué. Réessayez."),
         }),
       );
+      if (r.status === 504) onChanged();
     }
   }
 

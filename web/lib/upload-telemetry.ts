@@ -1,4 +1,5 @@
 import * as Sentry from '@sentry/nextjs';
+import { fetchWithin, NoAnswerError, uploadLimits } from './network-limits';
 
 /// What a `prepare` report says (web-pro-upload-resize.md §6.4).
 export type PrepareFailureDetail = {
@@ -78,15 +79,20 @@ export function reportUploadFailure(
 /// `fetch` that never throws, so a CORS rejection becomes a reportable outcome
 /// rather than an unhandled rejection that the caller's `catch` turns into the
 /// same generic `null`.
+///
+/// Given up at a limit that grows with the file (docs/design/
+/// network-time-limits.md §3). Not reported: a line too slow for its photo is
+/// the person's network, and « no status » is the shape a CORS rule has.
 export async function putToStorage(
   url: string,
-  init: RequestInit,
+  init: RequestInit & { body: Blob },
   purpose: string,
 ): Promise<boolean> {
   let res: Response;
   try {
-    res = await fetch(url, init);
+    res = await fetchWithin(url, init, uploadLimits(init.body.size));
   } catch (cause) {
+    if (cause instanceof NoAnswerError) return false;
     // The CORS case lands here: opaque TypeError, no status to report.
     reportUploadFailure('put', purpose, { cause });
     return false;

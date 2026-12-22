@@ -85,8 +85,15 @@ class _SwitchableArtists extends MockProArtistService {
   @override
   Future<ApiResponse<Artist>> createArtist(
     SalonId providerId,
-    Map<String, dynamic> data,
-  ) async => failure ?? await super.createArtist(providerId, data);
+    Map<String, dynamic> data, {
+    String? idempotencyKey,
+  }) async =>
+      failure ??
+      await super.createArtist(
+        providerId,
+        data,
+        idempotencyKey: idempotencyKey,
+      );
 }
 
 /// The salon's offer state the sheet reads (« Équipe » loads it before the

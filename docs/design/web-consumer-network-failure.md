@@ -92,6 +92,11 @@ appelants disent faux** sous le statut 0, et changent ici.
 
 ### 3.1 Ceux qui disent déjà vrai — inchangés
 
+> **Changé le 2026-12-22** (décision 385, [network-time-limits.md](network-time-limits.md) §4.2 et §14) :
+> sans réponse, chaque enregistrement ci-dessous dit maintenant « Pas de connexion. Réessayez. », comme
+> l'app ; à la limite de temps, « Pas de réponse. C’est peut-être enregistré : vérifiez avant de
+> réessayer. ». La phrase de l'écran reste celle d'un vrai refus.
+
 - **401** : chaque appelant teste `=== 401` → la redirection vers
   `/connexion` ne change pas ; 0 n'est pas 401.
 - **Mon compte** : `/me` ou rendez-vous ≠ 200 → son `ErrorState` +

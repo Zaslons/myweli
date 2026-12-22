@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { apiBase } from './server-api';
+import { askApi } from './api-call';
 import { setProSessionCookies, setSessionCookies } from './session';
 
 /// Shared login BFF: forward a login payload to a backend auth endpoint, then
@@ -10,7 +10,7 @@ export async function loginViaBackend(
   backendPath: string,
   payload: unknown,
 ): Promise<NextResponse> {
-  const r = await fetch(`${apiBase}${backendPath}`, {
+  const r = await askApi(backendPath, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(payload),
@@ -34,7 +34,7 @@ export async function proLoginViaBackend(
   backendPath: string,
   payload: unknown,
 ): Promise<NextResponse> {
-  const r = await fetch(`${apiBase}${backendPath}`, {
+  const r = await askApi(backendPath, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(payload),

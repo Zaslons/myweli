@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
+import { askApi } from '../../../lib/api-call';
 import { lostBodyIsBadGateway } from '../../../lib/bff';
-import { apiBase } from '../../../lib/server-api';
 
 /// BFF: public slot lookup (same-origin proxy of GET /availability).
 export async function GET(req: NextRequest) {
@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
     const v = src.get(key);
     if (v) qs.set(key, v);
   }
-  const r = await fetch(`${apiBase}/availability?${qs.toString()}`);
+  const r = await askApi(`/availability?${qs.toString()}`);
   const body: unknown = await r.json().catch(() => undefined);
   if (body === undefined) {
     // A lost 2xx body is « we could not ask » (502), never a 200 `{}` that

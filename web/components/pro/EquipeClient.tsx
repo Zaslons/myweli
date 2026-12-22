@@ -6,6 +6,7 @@ import { DataTable } from '../DataTable';
 import { StatusChip } from '../StatusChip';
 import { ErrorState } from '../ErrorState';
 import { useRouter } from 'next/navigation';
+import { writeFailureMessage } from '../../lib/api/network';
 import {
   getMyProvider,
   getSalonSubscription,
@@ -149,8 +150,7 @@ export function EquipeClient() {
       show(
         r.status === 429
           ? 'Budget de renvois épuisé pour cette invitation.'
-          : 'Renvoi impossible. Réessayez.',
-      
+          : writeFailureMessage(r.status, 'Renvoi impossible. Réessayez.'),
         'error',
       );
       return;
@@ -168,7 +168,7 @@ export function EquipeClient() {
     setBusyId(null);
     setRevokeTarget(null);
     if (!r.ok || !r.member) {
-      show('Révocation impossible. Réessayez.', 'error');
+      show(writeFailureMessage(r.status, 'Révocation impossible. Réessayez.'), 'error');
       return;
     }
     upsert(r.member);

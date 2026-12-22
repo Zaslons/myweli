@@ -149,11 +149,17 @@ export function ClientCardClient({ clientId }: { clientId: string }) {
     return <ErrorState title="Fiche client" message={loadFailureMessage(error)} onRetry={() => { setError(false); setLoading(true); void load(); }} />;
   }
 
+  /// These three writes used to fail without a word.
+  function saveFailed(status: number, otherwise: string) {
+    show(writeFailureMessage(status, otherwise), 'error');
+  }
+
   async function saveTags(next: string[]) {
     setBusy(true);
     const r = await updateClientTags(providerId!, clientId, next);
     setBusy(false);
     if (r.ok) setCard((c) => (c ? { ...c, tags: next } : c));
+    else saveFailed(r.status, 'L’enregistrement a échoué. Réessayez.');
   }
 
   async function submitNote() {
@@ -174,7 +180,7 @@ export function ClientCardClient({ clientId }: { clientId: string }) {
       noteKey.current.settle();
       setCard((c) => (c ? { ...c, notes: [r.note!, ...c.notes] } : c));
       setNoteDraft('');
-    }
+    } else if (!r.ok) saveFailed(r.status, 'L’enregistrement a échoué. Réessayez.');
   }
 
   async function removeNote(noteId: string) {
@@ -185,7 +191,7 @@ export function ClientCardClient({ clientId }: { clientId: string }) {
       setCard((c) =>
         c ? { ...c, notes: c.notes.filter((n) => n.id !== noteId) } : c,
       );
-    }
+    } else saveFailed(r.status, 'La suppression a échoué. Réessayez.');
   }
 
   /// The history alone, again — « Réessayer » under a failed read.

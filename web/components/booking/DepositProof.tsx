@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { focusOnMount } from '../../lib/focusOnMount';
-import { NO_CONNECTION_MESSAGE } from '../../lib/api/network';
+import { NO_CONNECTION_MESSAGE, writeFailureMessage } from '../../lib/api/network';
 import { attachDepositProof, uploadDepositProof } from '../../lib/booking/deposit';
 import { formatFcfa } from '../../lib/format';
 import {
@@ -55,11 +55,13 @@ export function DepositProof({
     if (!attached?.ok) {
       // No answer is the network, not the image (§3.2): « Vérifiez l'image »
       // is for a file the sign or storage refused.
-      const offline = upload.ok ? attached?.status === 0 : upload.offline;
+      const refused = 'L’envoi a échoué. Vérifiez l’image et réessayez.';
       setError(
-        offline
-          ? NO_CONNECTION_MESSAGE
-          : 'L’envoi a échoué. Vérifiez l’image et réessayez.',
+        attached
+          ? writeFailureMessage(attached.status, refused)
+          : !upload.ok && upload.offline
+            ? NO_CONNECTION_MESSAGE
+            : refused,
       );
       return;
     }

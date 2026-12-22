@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
+import { askApi } from '../../../lib/api-call';
 import { lostBodyIsBadGateway } from '../../../lib/bff';
-import { apiBase } from '../../../lib/server-api';
 
 // A same-origin proxy, never build-time content (a parameterless GET would
 // otherwise be prerendered — and fail builds without a reachable API).
@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 /// (pickers, operator catalogs, the salon-time hint label) read it via
 /// lib/use-localities.ts; the backend's Cache-Control rides through.
 export async function GET() {
-  const r = await fetch(`${apiBase}/localities`);
+  const r = await askApi('/localities');
   const parsed: unknown = await r.json().catch(() => undefined);
   // A lost 2xx body is a 502, never an empty tree the client would cache
   // for the visit (docs/design/export-unreadable-200.md §7); an error keeps

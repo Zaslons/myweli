@@ -28,7 +28,7 @@ describe('putToStorage reports failures, and distinguishes them', () => {
       'fetch',
       vi.fn().mockRejectedValue(new TypeError('Failed to fetch')),
     );
-    const ok = await putToStorage('https://r2.example/x', { method: 'PUT' }, 'gallery');
+    const ok = await putToStorage('https://r2.example/x', { method: 'PUT', body: new Blob(['photo']) }, 'gallery');
 
     expect(ok).toBe(false);
     expect(captureMessage).toHaveBeenCalledTimes(1);
@@ -43,7 +43,7 @@ describe('putToStorage reports failures, and distinguishes them', () => {
     // are our bug, not the browser's — and grouping them with CORS failures
     // would send the next person to the wrong place entirely.
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 403 }));
-    const ok = await putToStorage('https://r2.example/x', { method: 'PUT' }, 'deposit');
+    const ok = await putToStorage('https://r2.example/x', { method: 'PUT', body: new Blob(['photo']) }, 'deposit');
 
     expect(ok).toBe(false);
     const [msg, opts] = captureMessage.mock.calls[0] as [string, any];
@@ -52,9 +52,36 @@ describe('putToStorage reports failures, and distinguishes them', () => {
     expect(opts.extra.status).toBe(403);
   });
 
+  it('a line too slow for its photo is given up, and is NOT reported', async () => {
+    // docs/design/network-time-limits.md §3: 30 s, and one more for each 40 KB.
+    // Without a status, a report would read as a CORS rule of ours.
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal(
+        'fetch',
+        (_: string, init: RequestInit) =>
+          new Promise((_resolve, reject) =>
+            init.signal!.addEventListener('abort', () => reject(new DOMException('x', 'AbortError'))),
+          ),
+      );
+      const photo = new Blob([new Uint8Array(400 * 1024)]);
+      let done: boolean | undefined;
+      void putToStorage('https://r2.example/x', { method: 'PUT', body: photo }, 'gallery').then((ok) => {
+        done = ok;
+      });
+      await vi.advanceTimersByTimeAsync(39_900);
+      expect(done).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(200);
+      expect(done).toBe(false);
+      expect(captureMessage).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('a successful PUT reports nothing', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200 }));
-    expect(await putToStorage('https://r2.example/x', { method: 'PUT' }, 'kyc')).toBe(true);
+    expect(await putToStorage('https://r2.example/x', { method: 'PUT', body: new Blob(['photo']) }, 'kyc')).toBe(true);
     expect(captureMessage).not.toHaveBeenCalled();
   });
 
@@ -63,7 +90,7 @@ describe('putToStorage reports failures, and distinguishes them', () => {
     // user content. `lib/sentry-scrub.ts` strips the request, but this event is
     // constructed by hand and would bypass none of it — so assert directly.
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('nope')));
-    await putToStorage('https://r2.example/secret?X-Amz-Signature=abc', { method: 'PUT' }, 'kyc');
+    await putToStorage('https://r2.example/secret?X-Amz-Signature=abc', { method: 'PUT', body: new Blob(['photo']) }, 'kyc');
     const serialized = JSON.stringify(captureMessage.mock.calls[0]);
     expect(serialized).not.toContain('X-Amz-Signature');
     expect(serialized).not.toContain('r2.example');

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { loadFailure, loadFailureMessage, type LoadFailure } from "../../lib/api/load-failure";
-import { SubmissionKey } from "../../lib/api/network";
+import { SubmissionKey, writeFailureMessage } from "../../lib/api/network";
 import {
   type ProProfile,
   createManualBooking,
@@ -222,7 +222,7 @@ export function ManualBookingDialog({
         text: conflictMessage(r.error, {
           audience: "salon",
           taken: "Ce créneau est déjà pris.",
-          fallback: "Création impossible. Réessayez.",
+          fallback: writeFailureMessage(r.status, "Création impossible. Réessayez."),
         }),
       });
   }

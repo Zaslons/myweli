@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Chip } from '../Chip';
 import { Rating } from '../Rating';
+import { writeFailureMessage } from '../../lib/api/network';
 import { focusOnMount } from '../../lib/focusOnMount';
 import type { Review, ReviewSummary } from '../../lib/api/providers';
 import { statsFromSummary } from '../../lib/pro/reviews';
@@ -270,9 +271,8 @@ function ReportAction({ reviewId, slug }: { reviewId: string; slug: string }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
-  const [state, setState] = useState<'idle' | 'done' | 'auth' | 'error'>(
-    'idle',
-  );
+  const [state, setState] = useState<'idle' | 'done' | 'auth'>('idle');
+  const [error, setError] = useState<string | null>(null);
 
   async function send() {
     setBusy(true);
@@ -283,7 +283,11 @@ function ReportAction({ reviewId, slug }: { reviewId: string; slug: string }) {
       setOpen(false);
       return;
     }
-    setState(r.status === 401 ? 'auth' : 'error');
+    if (r.status === 401) {
+      setState('auth');
+      return;
+    }
+    setError(writeFailureMessage(r.status, 'Le signalement a échoué. Réessayez.'));
   }
 
   if (state === 'done') {
@@ -333,9 +337,9 @@ function ReportAction({ reviewId, slug }: { reviewId: string; slug: string }) {
           </a>{' '}
           pour signaler cet avis.
         </p>
-      ) : state === 'error' ? (
+      ) : error ? (
         <p role="alert" className="mt-xs text-bodySmall text-error">
-          Le signalement a échoué. Réessayez.
+          {error}
         </p>
       ) : null}
     </div>

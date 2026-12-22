@@ -612,17 +612,22 @@ class ApiProService implements ProServiceInterface {
   @override
   Future<ApiResponse<Service>> createService(
     SalonId providerId,
-    Map<String, dynamic> serviceData,
-  ) async {
+    Map<String, dynamic> serviceData, {
+    String? idempotencyKey,
+  }) async {
     if (await _authed.accessToken() == null) {
       return ApiResponse.error('Non connecté');
     }
-    final res = await _authed.send(
-      (t) => _client.post(
+    // Asked again without its key, it was added twice (docs/design/
+    // network-time-limits.md §2.2, decision 386).
+    final res = await sendIdempotent(
+      _authed,
+      (t, key) => _client.post(
         _uri('/providers/$providerId/services'),
-        headers: _bearer(t),
+        headers: {..._bearer(t), ...key},
         body: jsonEncode(serviceData),
       ),
+      key: idempotencyKey,
     );
     if (res == null) return networkError();
     if (res.statusCode != 201) return _refused(res);

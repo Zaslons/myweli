@@ -1031,8 +1031,9 @@ class MockProService implements ProServiceInterface {
   @override
   Future<ApiResponse<Service>> createService(
     SalonId providerId,
-    Map<String, dynamic> serviceData,
-  ) async {
+    Map<String, dynamic> serviceData, {
+    String? idempotencyKey,
+  }) async {
     await Future.delayed(AppConstants.mockDelay);
     if (!await mockCan(providerId, ProCap.catalogueManage)) {
       return _refused('forbidden');

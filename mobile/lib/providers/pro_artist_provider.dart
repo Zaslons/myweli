@@ -4,6 +4,7 @@ import '../core/access/pro_salon_scope.dart';
 import '../core/constants/failure_messages.dart';
 import '../core/di/dependency_injection.dart';
 import '../core/utils/salon_id.dart';
+import '../core/utils/submission_key.dart';
 import '../models/artist.dart';
 import '../services/interfaces/image_upload_service_interface.dart';
 import '../services/interfaces/pro_artist_service_interface.dart';
@@ -13,6 +14,9 @@ class ProArtistProvider extends ChangeNotifier implements SalonScoped {
       serviceLocator.proArtistService;
   final ImageUploadServiceInterface _uploadService =
       serviceLocator.imageUploadService;
+
+  /// One Idempotency-Key per submission (docs/design/write-idempotency.md §4).
+  final SubmissionKey _createKey = SubmissionKey();
 
   List<Artist> _artists = [];
   bool _isLoading = false;
@@ -102,9 +106,25 @@ class ProArtistProvider extends ChangeNotifier implements SalonScoped {
     notifyListeners();
 
     try {
-      final response = await _artistService.createArtist(providerId, data);
+      final hours = data['workingHours'];
+      final response = await _artistService.createArtist(
+        providerId,
+        data,
+        idempotencyKey: _createKey.forForm({
+          'providerId': providerId,
+          'artist': {
+            ...data,
+            // Its days are numbers, which JSON does not take as keys.
+            if (hours is Map)
+              'workingHours': {
+                for (final day in hours.entries) '${day.key}': day.value,
+              },
+          },
+        }),
+      );
       if (scope != _scope) return response.success;
       if (response.success && response.data != null) {
+        _createKey.settle();
         _artists.add(response.data!);
         _error = null;
         notifyListeners();

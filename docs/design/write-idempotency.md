@@ -255,6 +255,6 @@ types, lint, 2 000 unitaires, les e2e de la réservation, du Pro et de l'équipe
 ## 12. Deux routes de plus — 2026-12-22 (décision 386)
 
 `POST /providers/{id}/services` et `POST /providers/{id}/artists` passent par le même `idempotent()` : même
-table, pas de migration, clé liée au compte. Sans clé, rien ne change. Les apps et le site l'envoient à
-l'étape 3 de [network-time-limits.md](network-time-limits.md) ; c'est là que « Ajouter une prestation »
-cessera de pouvoir créer un doublon.
+table, pas de migration, clé liée au compte. Sans clé, rien ne change. Le site et l'app l'envoient depuis
+l'étape 3 de [network-time-limits.md](network-time-limits.md) §14 : le catalogue, et « Créer une fiche » dans
+les deux fenêtres d'équipe du site. « Ajouter une prestation » ne crée plus de doublon.
