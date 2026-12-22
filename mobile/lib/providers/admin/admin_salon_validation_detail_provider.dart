@@ -7,8 +7,10 @@ import '../../models/admin_salon_validation.dart';
 import '../../models/salon_validation.dart';
 import '../../services/admin/admin_response.dart';
 import '../../services/admin/admin_service.dart';
+import 'admin_auth_provider.dart';
 import 'admin_salon_validation_count_provider.dart';
 import 'admin_salon_validations_provider.dart';
+import 'admin_session_end.dart';
 
 /// One request of « Salons à valider », and the decision (B0.18 —
 /// docs/design/salon-go-live-approval.md §4.3): the salon, its owner, the
@@ -22,14 +24,22 @@ import 'admin_salon_validations_provider.dart';
 /// its decision was written (the going-live failed): the request may now read
 /// « Validation à terminer ». Only the refusal's input errors (a 400 on the
 /// note or the code) change nothing and re-read nothing.
+///
+/// **The session's end empties it** ([clear]; decision 356,
+/// docs/design/admin-salons-list-owner.md §6): the request holds its
+/// owner's address and phone, and the store outlives the screen.
 class AdminSalonValidationDetailProvider extends ChangeNotifier {
   AdminSalonValidationDetailProvider({
     AdminService? service,
     this._queue,
     this._count,
-  }) : _service = service ?? adminService;
+    AdminAuthProvider? auth,
+  }) : _service = service ?? adminService {
+    _sessionEnd = AdminSessionEnd(auth, clear);
+  }
 
   final AdminService _service;
+  late final AdminSessionEnd _sessionEnd;
   final AdminSalonValidationsProvider? _queue;
   final AdminSalonValidationCountProvider? _count;
 
@@ -87,6 +97,11 @@ class AdminSalonValidationDetailProvider extends ChangeNotifier {
 
   /// Bumped by every load: only the latest read writes.
   int _seq = 0;
+
+  /// Bumped when the session ends: a decision still out then answers
+  /// nobody (it writes nothing, moves no queue and no count), and one that
+  /// was waiting its turn is never sent.
+  int _epoch = 0;
 
   /// The refusal's input errors — a 400 on what the admin typed. Nothing
   /// changed on the server, so nothing is re-read.
@@ -190,6 +205,7 @@ class AdminSalonValidationDetailProvider extends ChangeNotifier {
     required (SalonValidation?, String?) Function(T data) outcome,
     String? notReady,
   }) async {
+    final epoch = _epoch;
     while (_settled != null) {
       // Not this screen's request, or its own decision is already out or
       // waiting: nothing more to send.
@@ -197,6 +213,9 @@ class AdminSalonValidationDetailProvider extends ChangeNotifier {
       _waitingOn = id;
       notifyListeners();
       await _settled;
+      // The session ended while it waited: it was that session's to send,
+      // whoever is signed in by now.
+      if (epoch != _epoch) return false;
       if (_waitingOn == id) _waitingOn = null;
     }
     final d = _detail;
@@ -216,6 +235,14 @@ class AdminSalonValidationDetailProvider extends ChangeNotifier {
     notifyListeners();
     try {
       final res = await send(d);
+      // The session ended while it was out: its answer is nobody's — no
+      // write, no queue, no count. Only a page that shows this same request
+      // again (someone signed in meanwhile) reads it afresh, or it would go
+      // on showing a request the server has already decided.
+      if (epoch != _epoch) {
+        if (id == _id) unawaited(_refresh(id));
+        return false;
+      }
       final data = res.data;
       if (res.success && data != null) {
         final (validation, salonStatus) = outcome(data);
@@ -257,5 +284,31 @@ class AdminSalonValidationDetailProvider extends ChangeNotifier {
     _actionError = null;
     _actionCode = null;
     _actionMissing = const [];
+  }
+
+  /// The session ended (§6): the store is as it was made — no request, and
+  /// so no owner's contact — and an answer still out is nobody's. A decision
+  /// still out keeps its turn ([_settled]) until it answers, so the next
+  /// one is never sent beside it.
+  void clear() {
+    _seq++;
+    _epoch++;
+    _id = null;
+    _detail = null;
+    _isLoading = false;
+    _error = null;
+    _errorCode = null;
+    _unavailable = false;
+    _waitingOn = null;
+    _clearAction();
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _seq++; // an answer still out is nobody's
+    _epoch++;
+    _sessionEnd.dispose();
+    super.dispose();
   }
 }

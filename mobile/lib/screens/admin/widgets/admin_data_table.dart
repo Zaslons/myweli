@@ -80,13 +80,18 @@ class AdminDataTable extends StatelessWidget {
   /// line.
   final VoidCallback? onRetry;
 
+  /// The table's hairline frame, on each side. Named because what measures a
+  /// column (`AdminStackedTable.columnWidth`) must take it off: the frame is
+  /// inside the width the table is given.
+  static const double frameWidth = 1;
+
   @override
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.secondary,
         borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.border, width: frameWidth),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(

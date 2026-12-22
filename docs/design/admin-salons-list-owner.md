@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Module** | Admin console (Flutter Web, `mobile/lib/main_admin.dart`) and its API (`backend/routes/admin/`) |
-| **Status** | **Approved 2026-12-21.** The owner signed off the UX, every sentence of §2.10 and the eight questions of §11 with « Approve as recommended » (decisions 347–354). Drafted 2026-12-20 and checked against the code by three reviewers the same day (37 findings, all folded in). **The backend half is merged and live**: PR #991 (`2c831c0f`), in production since 2026-12-21, revision `myweli-api-00073-nww` (built on `feat/admin-salons-owner-backend`; reviewed by four readers, one blocker and eleven smaller findings folded in). **The console half is built and reviewed** on `feat/admin-salons-owner-console` (2026-12-21): **not merged, not deployed**. An independent review confirmed 23 findings, no blocker, all fixed. Its three new goldens are authored on Linux and looked at. Nothing of it has been looked at in a real browser. Where the build differs from this text is listed in the console's roadmap entry (« Ce qui diffère de la spec »). |
+| **Status** | **Approved 2026-12-21.** The owner signed off the UX, every sentence of §2.10 and the eight questions of §11 with « Approve as recommended » (decisions 347–354). Drafted 2026-12-20 and checked against the code by three reviewers the same day (37 findings, all folded in). **The backend half is merged and live**: PR #991 (`2c831c0f`), in production since 2026-12-21, revision `myweli-api-00073-nww` (built on `feat/admin-salons-owner-backend`; reviewed by four readers, one blocker and eleven smaller findings folded in). **The console half is merged and live**: PR #992 (`d40bb590`), deployed on 2026-12-22 at 03:27 UTC (`deploy-admin.yml`, run 50958780862, built from `d40bb590`). An independent review confirmed 23 findings, no blocker, all fixed before the merge. The live bundle cannot be read from outside its sign-in; the owner read the console and answered « It shows » to « does it show the new Salons list? ». **Decisions 355–357 (2026-12-22)**: six heard-only sentences approved; « Salons à valider » and a request's page emptied at the session's end (§6); the table's measure takes its frame off. Where the build differs from this text is listed in the console's roadmap entry (« Ce qui diffère de la spec »). |
 | **Owner** | the project owner: the sign-off, each merge, the backend deploy, the console deploy |
 | **Last updated** | 2026-12-21 |
 | **PRD ref / phase** | §11.4 (FR-WEB-AD-*) · V1 |
@@ -648,6 +648,13 @@ No table, no column, no index, no migration. The two extra reads use existing qu
   (`admin_auth_provider.dart:78-97`). With addresses in its rows, it is emptied on both, with the
   salon's page store; the dialog closes. The other lists' stores hold clients' phones today and
   are not emptied either: named in §12, not fixed here.
+  **Since decision 356 (2026-12-22)** « Salons à valider » and a request's page are emptied the
+  same way (`AdminSalonValidationsProvider`, `AdminSalonValidationDetailProvider`): they hold the
+  same owners' contact. A decision still out when the session ends writes nothing, and moves no
+  queue and no count; one that was waiting its turn behind it is never sent. If someone has signed
+  in again and the page shows that same request when the old answer lands, the page reads its
+  request again (the server did decide it). `test/infra/admin_session_end_guard_test.dart` lists which stores are emptied and
+  which are not yet, and fails when a new store is on neither list.
 - **Caching.** §3.4.
 - **Reading production after a deploy.** `docs/DEPLOYMENT.md` §10.1: nobody pastes a person's
   address into a Claude session, and the admin token is never in one. §9 names who reads what.
@@ -857,13 +864,15 @@ the console changes nothing on screen.
   `GET /admin/providers/{id}` give the live ones. Older than this round (found by its review); the
   list shows neither, and the contract says so. Recorded in the twin survey as A-P7.
 - **The four other lists** still stop at 50 rows, keep old rows under a new tab, and say nothing
-  when a reload fails. Their stores are not emptied when the session ends.
-- **« Salons à valider » and a request's page keep an owner's contact after the session ends.**
-  Their two stores (`AdminSalonValidationsProvider`, `AdminSalonValidationDetailProvider`) hold
-  the same address and phone this round empties from the Salons list and the salon's page, and
-  nothing empties them at sign-out. After the next sign-in on the same tab, a request's page can
-  draw the last session's owner card for a frame, and keep it when its read fails. Older than this
-  round; found by the console PR's review (2026-12-21); not fixed here.
+  when a reload fails.
+- **Nine stores are still not emptied when the session ends**: the dashboard, « Versions
+  client », KYC, « Avis », « Clients » and a client's page, « Litiges » and a dispute's page,
+  « Journal ». What they read (clients' names and phones among it) stays in the browser's memory
+  after sign-out until the tab is closed or the store reads again. The list is the `notYet` set
+  of `test/infra/admin_session_end_guard_test.dart`, which only shrinks.
+- ~~**« Salons à valider » and a request's page keep an owner's contact after the session
+  ends.**~~ **Closed by decision 356 (2026-12-22)**: both stores are emptied at the session's end
+  (§6). Found by the console PR's review on 2026-12-21.
 - **The search** still matches the salon's name or address only, and a `_` or `%` typed in it is
   still a wildcard on Postgres (B16.8).
 - **Not measured.** Every width in §2.4 and §2.9 is computed from the tokens, not rendered. The

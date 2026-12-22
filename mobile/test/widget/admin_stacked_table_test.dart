@@ -68,7 +68,9 @@ void main() {
     int index = 0,
   ]) {
     final shares = columns.fold<int>(0, (n, c) => n + c.flex);
-    return box * shares / columns[index].flex + 2 * AppTheme.spacingM;
+    return box * shares / columns[index].flex +
+        2 * AppTheme.spacingM +
+        2 * AdminDataTable.frameWidth;
   }
 
   bool fitsAt(
@@ -104,18 +106,20 @@ void main() {
   }
 
   group('the measure — columnWidth', () {
-    test('each column’s share of what the row padding leaves', () {
+    test('each column’s share of what the frame and the row padding '
+        'leave', () {
       const columns = [
         AdminStackedColumn('Salon', flex: 3),
         AdminStackedColumn('Propriétaire', flex: 4),
         AdminStackedColumn('Commune', flex: 2),
         AdminStackedColumn('Note'),
       ];
-      // 1032 − 2 × 16 = 1000, in ten shares.
-      expect(AdminStackedTable.columnWidth(1032, columns, 0), 300);
-      expect(AdminStackedTable.columnWidth(1032, columns, 1), 400);
-      expect(AdminStackedTable.columnWidth(1032, columns, 2), 200);
-      expect(AdminStackedTable.columnWidth(1032, columns, 3), 100);
+      // 1034 − 2 × 1 (the frame) − 2 × 16 (the padding) = 1000, in ten
+      // shares.
+      expect(AdminStackedTable.columnWidth(1034, columns, 0), 300);
+      expect(AdminStackedTable.columnWidth(1034, columns, 1), 400);
+      expect(AdminStackedTable.columnWidth(1034, columns, 2), 200);
+      expect(AdminStackedTable.columnWidth(1034, columns, 3), 100);
     });
   });
 
@@ -820,10 +824,12 @@ void main() {
     });
   });
 
-  // The measure is the queue's own formula, kept to the letter (see
-  // `AdminStackedTable.columnWidth`): it takes the row padding off and not
-  // the table's 1 dp frame. Held here to exactly that gap, so a change to
-  // the table's padding or frame cannot move the two apart unseen.
+  // The measure takes off what the table takes before its columns: the row
+  // padding and the hairline frame (`AdminDataTable.frameWidth` on each
+  // side). Until decision 357 it kept the queue's own formula, which forgot
+  // the frame and gave a column up to 0.53 dp more than its cells got,
+  // against `TextFit.slack`'s 0.5. Held here to the drawn table, so a change
+  // to the table's padding or frame cannot move the two apart unseen.
   group('the measure against the table it measures', () {
     const columns = [
       AdminStackedColumn('Salon', flex: 3),
@@ -835,8 +841,8 @@ void main() {
     ];
 
     for (final width in [900.0, 1151.0]) {
-      testWidgets('each column is drawn its measured width, less its share '
-          'of the 2 dp frame — at ${width.toInt()} dp', (t) async {
+      testWidgets('each column is drawn exactly its measured width — at '
+          '${width.toInt()} dp', (t) async {
         await pumpTable(
           t,
           const AdminStackedTable(
@@ -861,11 +867,10 @@ void main() {
               .width;
           final measured = AdminStackedTable.columnWidth(width, columns, i);
           expect(
-            measured - drawn,
-            moreOrLessEquals(2 * column.flex / 15, epsilon: 0.001),
+            measured,
+            moreOrLessEquals(drawn, epsilon: 0.001),
             reason: column.label,
           );
-          expect(measured - drawn, lessThan(0.54), reason: column.label);
         }
       });
     }

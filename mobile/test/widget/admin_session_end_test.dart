@@ -9,6 +9,8 @@ import 'package:http/testing.dart';
 import 'package:myweli/core/constants/failure_messages.dart';
 import 'package:myweli/core/router/admin_router.dart';
 import 'package:myweli/core/theme/app_theme.dart';
+import 'package:myweli/core/utils/salon_id.dart';
+import 'package:myweli/models/salon_validation.dart';
 import 'package:myweli/providers/admin/admin_provider_detail_provider.dart';
 import 'package:myweli/screens/admin/admin_dashboard_screen.dart';
 import 'package:myweli/screens/admin/admin_login_screen.dart';
@@ -23,6 +25,7 @@ import 'package:myweli/widgets/common/brand_loader.dart';
 import 'package:myweli/widgets/common/form_dialog.dart';
 
 import '../support/admin_console.dart';
+import '../support/admin_salon_validation_fixtures.dart';
 import '../support/drawn_email.dart';
 import '../support/fonts.dart';
 import '../support/pump_app.dart';
@@ -82,6 +85,14 @@ void main() {
     router.go(at);
     await t.pumpAndSettle();
     return p;
+  }
+
+  /// A few frames, where something on screen turns for as long as an answer
+  /// is out and `pumpAndSettle` would wait for ever.
+  Future<void> settleFrames(WidgetTester t) async {
+    for (var i = 0; i < 6; i++) {
+      await t.pump(const Duration(milliseconds: 50));
+    }
   }
 
   Finder signOut() => find.ancestor(
@@ -331,6 +342,273 @@ void main() {
       // The list is not on screen (the page was opened over it): nobody
       // asked for it, and it holds none of the last session's rows.
       expect(p.providers.items, isEmpty);
+    });
+  });
+
+  // Decision 356 (2026-12-22): « Salons à valider » and a request's page
+  // hold the same contact — each row's owner address, the request's owner
+  // card — in stores that outlive their screens just as long. Round 1
+  // emptied the Salons list and the salon's page only (the spec's §12 named
+  // the gap); these two are emptied the same way.
+  group('« Salons à valider » and a request’s page hold nothing once the '
+      'session ended', () {
+    const queue = '/admin/salon-validations';
+    const view = '/admin/salons/provider_1/validation';
+
+    /// The queue, then one of its requests opened over it: both stores full.
+    Future<ConsoleProviders> filled(WidgetTester t) async {
+      final p = await open(t, queue);
+      await t.tap(find.text('Beauté Divine').first);
+      await t.pumpAndSettle();
+      expect(find.byType(AdminSalonValidationDetailScreen), findsOneWidget);
+
+      expect(
+        p.queue.items.single.ownerContact,
+        'awa@example.com',
+        reason: 'the scenario',
+      );
+      expect(p.detail.id, 'provider_1');
+      expect(p.detail.detail!.owner!.email, 'awa@example.com');
+      expect(
+        drawnEmail('awa@example.com'),
+        findsWidgets,
+        reason: 'the scenario: the owner is on screen',
+      );
+      return p;
+    }
+
+    void holdNothing(ConsoleProviders p) {
+      expect(p.queue.items, isEmpty);
+      expect(p.queue.total, 0);
+      expect(p.queue.page, 1);
+      expect(p.queue.tab, SalonValidationState.pending);
+      expect(p.queue.isLoading, isFalse);
+      expect(p.queue.error, isNull);
+      expect(p.detail.id, isNull);
+      expect(p.detail.detail, isNull);
+      expect(p.detail.isLoading, isFalse);
+      expect(p.detail.error, isNull);
+      expect(p.detail.actionError, isNull);
+      expect(p.detail.acting, isFalse);
+      // Nor does the screen.
+      expect(drawnEmail('awa@example.com'), findsNothing);
+      expect(find.textContaining('+225'), findsNothing);
+    }
+
+    testWidgets('the server ends it', (t) async {
+      final p = await filled(t);
+
+      server.refusing = true;
+      await p.dashboard.load(); // any action of any page
+      await t.pumpAndSettle();
+
+      expect(find.byType(AdminLoginScreen), findsOneWidget);
+      expect(find.text(kSessionEndedMessage), findsOneWidget);
+      holdNothing(p);
+      expect(find.text('Beauté Divine'), findsNothing);
+    });
+
+    testWidgets('« Déconnexion »', (t) async {
+      final p = await filled(t);
+
+      await t.tap(signOut());
+      await t.pumpAndSettle();
+
+      expect(find.byType(AdminLoginScreen), findsOneWidget);
+      holdNothing(p);
+    });
+
+    testWidgets('another tab signed out: on coming back to this one', (
+      t,
+    ) async {
+      final p = await filled(t);
+      await store.clear();
+
+      for (final s in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        t.binding.handleAppLifecycleStateChanged(s);
+      }
+      await t.pumpAndSettle();
+
+      expect(find.byType(AdminLoginScreen), findsOneWidget);
+      holdNothing(p);
+    });
+
+    testWidgets('the tab and the page it was on go too: the next session '
+        'starts on « En attente », page 1', (t) async {
+      final p = await filled(t);
+      p.queue.setTab(SalonValidationState.refused);
+      await t.pumpAndSettle();
+      expect(p.queue.tab, SalonValidationState.refused, reason: 'scenario');
+
+      await p.auth.logout();
+      await t.pumpAndSettle();
+      holdNothing(p);
+    });
+
+    testWidgets('signed in again, the request’s page asks for its request '
+        'again: nothing is shown from the session before', (t) async {
+      final p = await filled(t);
+      server.refusing = true;
+      await p.dashboard.load();
+      await t.pumpAndSettle();
+      holdNothing(p);
+
+      server.refusing = false;
+      final reads = server.to(view).length;
+      expect(await p.auth.login('admin@myweli.com', 'secret'), isTrue);
+      await t.pumpAndSettle();
+
+      expect(find.byType(AdminSalonValidationDetailScreen), findsOneWidget);
+      expect(server.to(view).length, greaterThan(reads));
+      expect(p.detail.detail!.owner!.email, 'awa@example.com');
+      // The queue is not on screen (the request was opened over it): nobody
+      // asked for it, and it holds none of the last session's rows.
+      expect(p.queue.items, isEmpty);
+    });
+
+    testWidgets('the queue’s answer that lands after the session ended is '
+        'nobody’s', (t) async {
+      final p = await open(t, queue);
+      final answer = Completer<void>();
+      server.hold(queue, answer.future);
+      unawaited(p.queue.load());
+      await t.pump();
+      expect(p.queue.isLoading, isTrue, reason: 'the scenario: a read is out');
+
+      await p.auth.logout();
+      await t.pumpAndSettle();
+      expect(find.byType(AdminLoginScreen), findsOneWidget);
+
+      answer.complete();
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      holdNothing(p);
+    });
+
+    testWidgets('the request’s answer that lands after the session ended is '
+        'nobody’s', (t) async {
+      final p = await filled(t);
+      final answer = Completer<void>();
+      server.hold(view, answer.future);
+      unawaited(p.detail.load(const SalonId('provider_1')));
+      await t.pump();
+      expect(p.detail.isLoading, isTrue, reason: 'the scenario: a read is out');
+
+      await p.auth.logout();
+      await t.pumpAndSettle();
+      expect(find.byType(AdminLoginScreen), findsOneWidget);
+
+      answer.complete();
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      holdNothing(p);
+    });
+
+    testWidgets('a decision whose answer lands after the session ended '
+        'writes nothing and asks nothing more — no re-read, no count', (
+      t,
+    ) async {
+      final p = await filled(t);
+      final answer = Completer<void>();
+      server.hold('$view/approve', answer.future);
+      final decided = p.detail.approve(const SalonId('provider_1'));
+      await t.pump();
+      expect(p.detail.acting, isTrue, reason: 'the scenario: it is out');
+
+      await p.auth.logout();
+      await t.pumpAndSettle();
+      expect(find.byType(AdminLoginScreen), findsOneWidget);
+      holdNothing(p);
+      final asked = server.requests.length;
+
+      answer.complete();
+      expect(await decided, isFalse, reason: 'nobody is there to be told');
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      holdNothing(p);
+      expect(
+        server.requests,
+        hasLength(asked),
+        reason: 'no request leaves once the session is over',
+      );
+    });
+
+    // The decision did reach the server. Its answer is the old session's and
+    // is not written; but a page that shows that same request in a new
+    // session would go on showing it undecided. It reads the request again.
+    testWidgets('signed in again on the same request while its decision is '
+        'still out: when the answer lands, the page reads its request again '
+        'and takes nothing from the answer', (t) async {
+      final p = await filled(t);
+      final answer = Completer<void>();
+      server.hold('$view/approve', answer.future);
+      final decided = p.detail.approve(const SalonId('provider_1'));
+      await t.pump();
+
+      await p.auth.logout();
+      await t.pumpAndSettle();
+      holdNothing(p);
+      expect(await p.auth.login('admin@myweli.com', 'secret'), isTrue);
+      await settleFrames(t);
+      expect(p.detail.id, 'provider_1', reason: 'the scenario: same page');
+      expect(p.detail.acting, isTrue, reason: 'a decision on it is out');
+      final reads = server.to(view).length;
+      final counts = server.requests.length;
+
+      answer.complete();
+      expect(await decided, isFalse, reason: 'the old session’s answer');
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      expect(p.detail.acting, isFalse);
+      expect(server.to(view).length, greaterThan(reads));
+      // …and that read is all: the old answer moved no queue and no count.
+      expect(server.requests.length - counts, server.to(view).length - reads);
+    });
+
+    // One decision is sent at a time: a second one waits for the first's
+    // answer. If the session ends while it waits, it belongs to the session
+    // that pressed it — a sign-in in between does not make it this one's.
+    testWidgets('a decision that was WAITING behind another when the session '
+        'ended is never sent — not even once someone is signed in again', (
+      t,
+    ) async {
+      final p = await filled(t);
+      const other = SalonId('provider_2');
+      const otherApprove = '/admin/salons/provider_2/validation/approve';
+      server.detail['provider_2'] = jsonResponse(
+        detailJson(id: 'provider_2', name: 'Salon Deux'),
+      );
+      final answer = Completer<void>();
+      server.hold('$view/approve', answer.future);
+      final first = p.detail.approve(const SalonId('provider_1'));
+      await t.pump();
+      await p.detail.load(other);
+      final second = p.detail.approve(other);
+      await t.pump();
+      expect(p.detail.acting, isTrue, reason: 'the scenario: it waits');
+      expect(server.to(otherApprove), isEmpty, reason: 'the scenario');
+
+      await p.auth.logout();
+      await t.pumpAndSettle();
+      holdNothing(p);
+      expect(await p.auth.login('admin@myweli.com', 'secret'), isTrue);
+      // (Not `pumpAndSettle`: the page it comes back to is the first
+      // request's, whose decision is still out — its button turns.)
+      await settleFrames(t);
+      await p.detail.load(other);
+      expect(p.detail.detail, isNotNull, reason: 'the scenario: it is ready');
+
+      answer.complete();
+      expect(await first, isFalse);
+      expect(await second, isFalse);
+      await settleFrames(t);
+      expect(t.takeException(), isNull);
+      expect(server.to(otherApprove), isEmpty);
     });
   });
 
