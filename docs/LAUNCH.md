@@ -150,6 +150,9 @@ consequences, all of which change how we work:
   watch the crash rate between steps — which requires §5.2. *(2026-10-28: on
   iOS, BACKLOG B0.7's three issue alerts watch it —
   [observability §8.3](design/observability-error-reporting.md).)*
+  *(2026-12-22: the « new issue » one covers a single release, the highest
+  version Sentry knows, and had been silent since it was made; during a
+  rollout, also read the release's own count of new issues, §8.3.)*
 - **A forced-upgrade path.** A minimum-supported-version check the app honours,
   so that when we *must* retire an old client we can tell it to update rather
   than serve it something it will mishandle. **This is built** (§5.3); what is

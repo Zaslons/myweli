@@ -1049,7 +1049,8 @@ the write that triggered it already succeeded. Design:
      `store/<platform>/<flavour>/<build>`, pushed on the owner's yes. The
      script prints the two commands at the end. The next build's
      `set-commits` names the range from the previous tag of the same app and
-     platform, plus the `commitCount` the server must show. With no earlier
+     platform, plus the `commitCount` the server must show (100 at most:
+     Sentry keeps the newest 100). With no earlier
      tag, it prints no `set-commits`, because a single commit is what gave
      build 956 0 commits. A commit already tagged for that app and platform
      is refused.

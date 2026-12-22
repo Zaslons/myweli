@@ -1633,6 +1633,45 @@ Compte démo
 
 *Écrit dans App Store Connect pour le 781 le 2026-11-17 (2 708 caractères), relu à l'identique.*
 
+**Build 960** (2026-12-18, depuis `main` à `c3b7d1c3`, après #987), sur le « do ios and android » du
+propriétaire — **version 0.0.2**, le même commit que l'Android 960 du test interne. Premier build iPhone
+depuis le 781 : il porte les trois corrections des testeurs ([tester-findings-fixes.md](tester-findings-fixes.md))
+et tout ce que `main` a reçu entre les deux. Construit avec `SENTRY_CLI`
+([store-build-sentry.md](store-build-sentry.md)). IPA de 28 624 662 octets, archive
+`Runner-pro-960.xcarchive`, relue au §11.3 : **0.0.2 (960)**, `com.myweli.pro`, iPhone seul, `fr` seul,
+portrait ; 35 manifestes ; DKImagePickerController 0 ; entitlements de production ; voie compagnon `OK`
+(22 phrases à 0, 9 témoins), connexion seule `OK` (40 phrases à 0, 6 témoins) ; clé CARTO une fois, DSN
+Sentry deux fois, sans les afficher. `altool --validate-app` : « VERIFY SUCCEEDED ». **Envoyé** : reçu à
+12:59:53 UTC, build `532a5e4a-5840-4eb8-8940-57b55d0fb3d2`, relu par l'API : **`VALID`**, `locales = ["fr"]`,
+chiffrement non exempt `false`. Sentry : les cinq identifiants de débogage iOS et la carte des noms listés
+par le serveur ; les commits depuis le 781, dont Sentry garde les 100 plus récents sur 179. Étiquette
+`store/ios/pro/960` poussée et relue. Puis, sur le « Yes, as written » du propriétaire : le « What to Test »
+ci-dessous écrit et relu à l'identique ; le 960 ajouté à « Équipe MyWeli », où le 781 reste ;
+`IN_BETA_TESTING`. **Rien n'est envoyé à la revue d'Apple.** Reste au propriétaire : la passe sur un iPhone.
+
+**What to Test du 960** (fr-FR, approuvé par le propriétaire le 2026-12-18) :
+
+```text
+Ce build est la 0.0.2 (960), le même code que l’Android 960 du test interne. Profil → « À propos » : « Version 0.0.2 (960) ». Contre la production, avec le compte démo, dans cet ordre.
+
+Nouveau depuis le 781
+1. Accueil → « Revenus » : « Jour », « Mois », « Année », « Période précédente » et « Période suivante », « Comparer à », le panier moyen et les rendez-vous terminés. Toucher un collaborateur, une prestation ou un canal ouvre son détail.
+2. Un numéro de téléphone (Clients → nouveau client) : une lettre ne s’écrit pas ; coller « +225 07 07 12 34 56 » garde les chiffres ; 9 chiffres → « Le numéro doit comporter 10 chiffres après +225. ».
+3. Profil du salon → « Rechercher une commune » : la liste reste au-dessus du clavier.
+4. Profil → « À propos » → « Politique de confidentialité », puis « Conditions d’utilisation » : la page s’ouvre par-dessus l’app ; « OK » ramène à l’écran tel qu’il était.
+5. VoiceOver : chaque bouton dit son nom, y compris ceux qui n’ont qu’une icône.
+6. Un client au nom long : son nom n’est jamais coupé dans la liste des clients, sa fiche et le journal du jour.
+7. Profil → « Déconnexion », puis se reconnecter avec le compte démo.
+
+Avec un compte client
+8. Réserver chez « Maison Nala » sur myweli.com avec un compte client : la notification arrive. Dans le rendez-vous, la carte « Numéro du compte client » : « Appeler » ouvre l’appel, « WhatsApp » ouvre la conversation. Puis annuler la réservation.
+
+Comme sur le 781
+9. Tourner le téléphone : l’app reste en portrait. Lancer l’app en mode avion : « Chargement impossible », puis réessayer avec le réseau.
+```
+
+*Écrit dans App Store Connect pour le 960 le 2026-12-18 (1 598 caractères), relu à l'identique.*
+
 *Un envoi peut sembler fait sans l'être* : la validation crée déjà un
 enregistrement d'envoi, qui reste `AWAITING_UPLOAD` tant que rien n'est
 parti, et la liste des builds reste vide jusque-là. C'est
