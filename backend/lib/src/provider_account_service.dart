@@ -8,6 +8,7 @@ import 'auth/provider_auth_repository.dart';
 import 'idempotency/idempotency_store.dart';
 import 'maintenance/salon_purge_repository.dart';
 import 'maintenance/salon_purge_service.dart';
+import 'net/outside_limits.dart';
 import 'notifications/notifications_repository.dart';
 import 'providers_repository.dart';
 import 'push/device_token_repository.dart';
@@ -34,6 +35,7 @@ class ProviderAccountService {
     IdempotencyStore? idempotency,
     AppleTokenService? apple,
     http.Client? client,
+    Duration storageLimit = kStorageRequestLimit,
     SiteRebuildNotifier? rebuild,
     SalonValidationRepository? validations,
     SalonPlaceNoticeRepository? placeNotices,
@@ -44,7 +46,8 @@ class ProviderAccountService {
        _notifications = notifications,
        _idempotency = idempotency,
        _apple = apple,
-       _client = client ?? http.Client(),
+       _storageLimit = storageLimit,
+       _client = LimitedClient(kStorageCallLimit, inner: client),
        _rebuild = rebuild ?? NoopSiteRebuildNotifier(),
        _validations = validations,
        _placeNotices = placeNotices,
@@ -67,6 +70,10 @@ class ProviderAccountService {
   /// a manual booking's holds the client's name and phone for 24 h.
   final IdempotencyStore? _idempotency;
   final http.Client _client;
+
+  /// For ALL the documents one deletion erases: storage that stops answering
+  /// must not hold it one wait per document.
+  final Duration _storageLimit;
   final SiteRebuildNotifier _rebuild;
 
   /// Sign in with Apple (B6.7) — optional for the same reason; wired in
@@ -205,12 +212,13 @@ class ProviderAccountService {
     // means the documents too). Own-prefix keys only (defense in depth); a
     // storage hiccup never blocks the account erasure — the rows go next,
     // making any survivor unreachable.
+    final time = SharedLimit(_storageLimit);
     for (final doc in account.kycDocs) {
       final key = doc['key'] as String?;
       if (key == null || !key.startsWith('kyc/$accountId/')) continue;
       try {
         final url = _storage.presignDelete(key: key, bucket: StorageBucket.kyc);
-        await _client.delete(Uri.parse(url));
+        await time.run(() => _client.delete(Uri.parse(url)));
       } catch (_) {
         // Tolerated: uuid-named + private + rows deleted ⇒ unreachable.
       }

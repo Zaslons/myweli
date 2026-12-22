@@ -1,3 +1,4 @@
+import 'net/outside_limits.dart';
 import 'storage/storage_service.dart';
 
 /// The **authoritative** upload size check, run when a client claims an object.
@@ -17,11 +18,45 @@ class UploadVerificationService {
   UploadVerificationService({
     required StorageService storage,
     int maxBytes = 5 * 1024 * 1024,
+    Duration limit = kStorageRequestLimit,
   }) : _storage = storage,
-       _maxBytes = maxBytes;
+       _maxBytes = maxBytes,
+       _limit = limit;
 
   final StorageService _storage;
   final int _maxBytes;
+
+  /// For ALL the calls of one claim or one save — every check, copy and
+  /// delete — so that storage which stops answering is said while the phone
+  /// still listens (docs/design/network-time-limits.md §3). Past it the claim
+  /// is refused like any other storage failure, and stays retryable: a pending
+  /// object is deleted only once every copy has landed.
+  final Duration _limit;
+
+  /// How many objects of one save are worked on at once. Read in production on
+  /// 2026-12-22: a photo costs about 1.15 s (check, copy, delete), so the 20
+  /// photos a gallery may hold, one after the other, would pass [_limit] and be
+  /// refused on every try. Not all together either: one save must not open 20
+  /// connections.
+  static const _atOnce = 4;
+
+  /// [call] for each of [keys], [_atOnce] at a time, answers in the order of
+  /// [keys]. Stops after a group that holds a [stop] — with nothing left
+  /// running: a refused save must not go on copying behind its refusal.
+  /// [call] never throws.
+  static Future<List<R>> _each<R>(
+    List<String> keys,
+    Future<R> Function(String key) call, {
+    bool Function(R)? stop,
+  }) async {
+    final answers = <R>[];
+    for (var i = 0; i < keys.length; i += _atOnce) {
+      final group = await Future.wait(keys.skip(i).take(_atOnce).map(call));
+      answers.addAll(group);
+      if (stop != null && group.any(stop)) break;
+    }
+    return answers;
+  }
 
   /// The delivery origin public urls are built from, or null under a Fake.
   ///
@@ -41,18 +76,26 @@ class UploadVerificationService {
   Future<({bool ok, String? error})> verify(
     List<String> keys, {
     required StorageBucket bucket,
+  }) => _verify(keys, bucket: bucket, time: SharedLimit(_limit));
+
+  Future<({bool ok, String? error})> _verify(
+    List<String> keys, {
+    required StorageBucket bucket,
+    required SharedLimit time,
   }) async {
-    for (final key in keys) {
+    final refusals = await _each<String?>(keys, (key) async {
       final int? size;
       try {
-        size = await _storage.objectSize(key: key, bucket: bucket);
+        size = await time.run(
+          () => _storage.objectSize(key: key, bucket: bucket),
+        );
       } catch (_) {
-        return (ok: false, error: 'storage_unavailable');
+        return 'storage_unavailable';
       }
 
       // Absent is distinct from "could not tell" and is the client's problem:
       // it claimed a key it never uploaded.
-      if (size == null) return (ok: false, error: 'upload_not_found');
+      if (size == null) return 'upload_not_found';
 
       if (size > _maxBytes) {
         // Delete before returning. Refusing the claim while leaving the bytes
@@ -60,10 +103,15 @@ class UploadVerificationService {
         // exactly the outcome this class exists to prevent. Best-effort: a
         // failed delete must not turn a clean rejection into a 502.
         try {
-          await _storage.deleteObject(key: key, bucket: bucket);
+          await time.run(() => _storage.deleteObject(key: key, bucket: bucket));
         } catch (_) {}
-        return (ok: false, error: 'upload_too_large');
+        return 'upload_too_large';
       }
+      return null;
+    }, stop: (refusal) => refusal != null);
+    // The first in the order of [keys], as when they were read one by one.
+    for (final refusal in refusals) {
+      if (refusal != null) return (ok: false, error: refusal);
     }
     return (ok: true, error: null);
   }
@@ -136,7 +184,8 @@ class UploadVerificationService {
     // incidental: R2's CopyObject intermittently 404s on a source written
     // milliseconds earlier, measured while building the live test. Reversing
     // these two steps would make fast claims fail with storage_unavailable.
-    final v = await verify(toPromote, bucket: bucket);
+    final time = SharedLimit(_limit);
+    final v = await _verify(toPromote, bucket: bucket, time: time);
     if (!v.ok) return (ok: false, error: v.error, keys: <String>[]);
 
     // **Copy them all, THEN delete them all.** Interleaving the two — copy,
@@ -157,30 +206,34 @@ class UploadVerificationService {
     // pure function of the source (`promotedKey`), so a retry overwrites rather
     // than duplicating, and a mid-loop copy failure leaves EVERY pending source
     // intact — the whole request is retryable with the same payload.
-    final promoted = <String>[];
-    for (final k in toPromote) {
+    final landed = await _each(toPromote, (k) async {
       try {
-        await _storage.copyObject(
-          fromKey: k,
-          toKey: promotedKey(k)!,
-          bucket: bucket,
+        await time.run(
+          () => _storage.copyObject(
+            fromKey: k,
+            toKey: promotedKey(k)!,
+            bucket: bucket,
+          ),
         );
+        return true;
       } catch (_) {
-        return (ok: false, error: 'storage_unavailable', keys: <String>[]);
+        return false;
       }
-      promoted.add(promotedKey(k)!);
+    }, stop: (landed) => !landed);
+    if (landed.contains(false)) {
+      return (ok: false, error: 'storage_unavailable', keys: <String>[]);
     }
     // Best-effort, and only now that every copy has landed: failing a claim
     // over a leftover pending object would reject a booking to save a few
     // kilobytes the lifecycle rule collects anyway.
-    for (final k in toPromote) {
+    await _each<void>(toPromote, (k) async {
       try {
-        await _storage.deleteObject(key: k, bucket: bucket);
+        await time.run(() => _storage.deleteObject(key: k, bucket: bucket));
       } catch (_) {}
-    }
+    });
 
     for (var j = 0; j < slots.length; j++) {
-      result[slots[j]] = promoted[j];
+      result[slots[j]] = promotedKey(toPromote[j]);
     }
     return (ok: true, error: null, keys: result.cast<String>());
   }

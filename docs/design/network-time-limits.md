@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Approved 2026-12-22** (« Yes, all three steps », decisions 384–387). Step 1 built (§12); steps 2 and 3 to come |
+| **Status** | **Approved 2026-12-22** (« Yes, all three steps », decisions 384–387). Step 1 merged (§12, #999), step 2 built (§13), step 3 to come |
 | **Owner** | Sadreddine |
 | **Last updated** | 2026-12-22 |
 | **PRD ref / phase** | Performance and offline tolerance (ROADMAP Part 6) · V1 |
@@ -299,3 +299,42 @@ All four as recommended: decisions **384** (Q1), **385** (Q2), **386** (Q3), **3
   plain HTTP/1.1 to a local server: **not** HTTP/3, not the real API, not a real phone.
 - **Not verified: any device.** Plane mode, a Wi-Fi without internet and HTTP/3 on a real network are the
   device checks of §8, on the next build of each app.
+
+## 13. Building step 2: what the server taught
+- **One file, two tools.** `backend/lib/src/net/outside_limits.dart` holds the numbers of §3,
+  `LimitedClient` (one call: connection, answer and body included; at the limit the line is hung up) and
+  `SharedLimit` (several calls for the same person, one limit). `BACKEND.md` §4.1 is the rule.
+- **A limit per call was not enough.** Three claimed photos at 5 s each, or a person's four phones, one
+  after the other, went past the phone's own limit. They share one now. When it runs out, a claim is
+  refused with `storage_unavailable` and **nothing is deleted**, so the same request can be sent again; a
+  hang in the clean-up, after every copy has landed, is still a success.
+- **And one shared limit was too short for many photos.** Read in production on 2026-12-22: a photo
+  costs about 1.15 s (check, copy, delete). The server accepts 20 in one save, one after the other: 23 s,
+  so 10 s would have refused them on every try. It now works on four at a time, which fits. Today's app
+  and website send one new photo per save, so nobody was going to meet it; found by re-reading this step
+  against the production log.
+- **The salon's app and its browsers are told at once**, no longer one after the other.
+- **The rebuild (§5.4).** The person waits 2 s at most; the call goes on. The log now says:
+
+  | Line | Means | Alert |
+  |---|---|---|
+  | `sent … status=201` | Vercel answered within 2 s, or a request that left late got its answer | no |
+  | `sent … status=unanswered` | the whole request is out, Vercel had not answered at 2 s | no |
+  | `answered … status=201` | the late answer to the line above | no |
+  | `unanswered … error=<type>` | the line broke after the request was out | no |
+  | `FAILED … error=not_sent_in_time` | 2 s passed and the request had not left | **yes** |
+  | `FAILED … status=404` | Vercel refused it: no build starts | **yes** |
+  | `FAILED … error=<type>` | the request could not be made | **yes** |
+
+- **Two defects found in that file, both fixed.** A hook that Vercel refused (a 4xx) was logged `sent`, so
+  the alert could not hear it. And the failure line printed the exception, whose text ends with the hook's
+  address, which is a secret. The 30 days of production logs kept on 2026-12-22 held neither case.
+- **The two keys.** `POST …/services` and `POST …/artists` go through the same helper as the four others:
+  same table, no migration, the key bound to the account. Without a key nothing changes, so the apps and
+  the website already out keep working. They send one with step 3.
+- **Not solved, on purpose.** A failed read of Google's or Apple's keys still waits 5 minutes before the
+  next one on that instance, as before. Notices to several members of a salon still leave one after the
+  other. Neither is waited for by a person beyond §3's numbers.
+- **To check on the real service** (Cloud Run gives no processor between two requests): after the deploy,
+  the next suspension or validation must show `sent`, **and a deployment that starts in Vercel**. The line
+  `answered` may come late, or never: it is written only if the instance is still awake.

@@ -73,10 +73,12 @@ class PushService {
       for (final d in devices)
         if (d.platform != 'web') d.token,
     ];
-    return (
-      app: await _send(app, title: title, body: body, data: data),
-      web: await _send(web, title: title, body: body, data: data),
-    );
+    // At once: FCM that stops answering holds the caller one limit, not two.
+    final (toApp, toWeb) = await (
+      _send(app, title: title, body: body, data: data),
+      _send(web, title: title, body: body, data: data),
+    ).wait;
+    return (app: toApp, web: toWeb);
   }
 
   Future<int> _send(

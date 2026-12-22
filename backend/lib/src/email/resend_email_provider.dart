@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../net/outside_limits.dart';
 import 'email_provider.dart';
 import 'send_budget.dart';
 
@@ -15,7 +16,8 @@ class ResendEmailProvider implements EmailProvider {
     required this.from,
     this.baseUrl = 'https://api.resend.com',
     http.Client? client,
-  }) : _client = client ?? http.Client();
+    Duration limit = kEmailLimit,
+  }) : _client = LimitedClient(limit, inner: client);
 
   final String apiKey;
 

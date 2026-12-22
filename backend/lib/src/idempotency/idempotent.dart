@@ -36,7 +36,7 @@ String fingerprintOf(String body) =>
 /// ids and query: another account's same key is its own write.
 ///
 /// **Fails open**, like the rate limiter: a store error is one log line and
-/// the write runs unprotected — every one of the four writes needs the same
+/// the write runs unprotected — every one of these writes needs the same
 /// database a few lines later anyway, so refusing would only add an outage.
 Future<Response> idempotent(
   RequestContext context, {

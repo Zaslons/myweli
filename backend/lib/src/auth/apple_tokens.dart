@@ -5,6 +5,7 @@ import 'package:dart_jsonwebtoken/dart_jsonwebtoken.dart';
 import 'package:http/http.dart' as http;
 
 import '../http/body_fields.dart';
+import '../net/outside_limits.dart';
 import 'id_token_verifier.dart';
 
 /// Sign in with Apple's refresh token — exchanged from the sign-in's
@@ -268,8 +269,8 @@ class AppleTokenService {
     this._keys, {
     http.Client? client,
     void Function(String)? log,
-    Duration timeout = const Duration(seconds: 5),
-  }) : _client = client ?? http.Client(),
+    Duration timeout = kSignInKeysLimit,
+  }) : _client = LimitedClient(timeout, inner: client),
        _log = log ?? print,
        _timeout = timeout;
 

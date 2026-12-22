@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
+import '../net/outside_limits.dart';
+
 /// A signed, single-use **PUT**. The client PUTs the raw bytes to [url] with
 /// exactly [headers] and nothing else.
 ///
@@ -302,9 +304,10 @@ class R2StorageService implements StorageService {
     this.region = 'auto',
     DateTime Function()? clock,
     http.Client? client,
+    Duration limit = kStorageCallLimit,
   }) : _accessKeyId = accessKeyId,
        _secretAccessKey = secretAccessKey,
-       _client = client ?? http.Client(),
+       _client = LimitedClient(limit, inner: client),
        _kycBucket = kycBucket ?? bucket,
        _depositBucket = depositBucket ?? bucket,
        _clock = clock ?? DateTime.now;

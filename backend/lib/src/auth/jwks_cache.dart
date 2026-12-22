@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:pointycastle/asymmetric/api.dart' as pc;
 
+import '../net/outside_limits.dart';
+
 /// Fetches and caches a JWKS (JSON Web Key Set) endpoint, exposing RSA public
 /// keys by `kid` — the trust anchor for Google/Apple ID-token verification.
 /// The set is cached per the endpoint's `Cache-Control: max-age` (default
@@ -16,7 +18,8 @@ class JwksCache {
     this.defaultTtl = const Duration(hours: 1),
     this.minRefetchInterval = const Duration(minutes: 5),
     DateTime Function()? clock,
-  }) : _client = client ?? http.Client(),
+    Duration limit = kSignInKeysLimit,
+  }) : _client = LimitedClient(limit, inner: client),
        _clock = clock ?? DateTime.now;
 
   final String url;
@@ -67,7 +70,7 @@ class JwksCache {
         _expiresAt = now.add(_ttlFrom(res.headers['cache-control']));
       }
     } catch (_) {
-      // Unreachable endpoint → keep whatever we had; verification will fail
+      // Unreachable endpoint, or no answer in time → keep whatever we had; verification will fail
       // closed (no key → token rejected).
     }
   }

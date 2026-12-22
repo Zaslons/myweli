@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../net/outside_limits.dart';
 import 'messaging_models.dart';
 import 'messaging_provider.dart';
 
@@ -22,7 +23,8 @@ class TermiiMessagingProvider implements MessagingProvider {
     this.baseUrl = 'https://api.ng.termii.com',
     this.route = 'generic',
     http.Client? client,
-  }) : _client = client ?? http.Client();
+    Duration limit = kSendLimit,
+  }) : _client = LimitedClient(limit, inner: client);
 
   final String apiKey;
 

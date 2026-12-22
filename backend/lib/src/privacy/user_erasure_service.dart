@@ -7,6 +7,7 @@ import '../auth/demo_client_seam.dart';
 import '../clients/clients_service.dart';
 import '../favorites_repository.dart';
 import '../idempotency/idempotency_store.dart';
+import '../net/outside_limits.dart';
 import '../notifications/notification_prefs_repository.dart';
 import '../notifications/notifications_repository.dart';
 import '../push/device_token_repository.dart';
@@ -51,7 +52,7 @@ class UserErasureService {
     Duration storageTimeout = kStorageEraseTimeout,
   }) : _idempotency = idempotency,
        _apple = apple,
-       _client = client ?? http.Client(),
+       _client = LimitedClient(storageTimeout, inner: client),
        _log = log,
        _storageTimeout = storageTimeout;
 

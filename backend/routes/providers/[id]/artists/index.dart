@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:dart_frog/dart_frog.dart';
 import 'package:myweli_backend/src/auth/principal.dart';
+import 'package:myweli_backend/src/idempotency/idempotent.dart';
 import 'package:myweli_backend/src/provider_catalog_service.dart';
 import 'package:myweli_backend/src/responses.dart';
 
@@ -32,15 +33,24 @@ Future<Response> onRequest(RequestContext context, String id) async {
         },
       );
     case HttpMethod.post:
-      final Map<String, dynamic> body;
-      try {
-        body = await context.request.json() as Map<String, dynamic>;
-      } catch (_) {
-        return jsonError(HttpStatus.badRequest, 'invalid_body');
-      }
-      final r = await catalog.createArtist(principal.userId, id, body);
-      if (!r.ok) return resultResponse(ok: false, error: r.error, body: null);
-      return Response.json(statusCode: HttpStatus.created, body: r.data);
+      // The same key twice adds the profile once (docs/design/write-idempotency.md).
+      return idempotent(
+        context,
+        accountId: principal.userId,
+        run: () async {
+          final Map<String, dynamic> body;
+          try {
+            body = await context.request.json() as Map<String, dynamic>;
+          } catch (_) {
+            return jsonError(HttpStatus.badRequest, 'invalid_body');
+          }
+          final r = await catalog.createArtist(principal.userId, id, body);
+          if (!r.ok) {
+            return resultResponse(ok: false, error: r.error, body: null);
+          }
+          return Response.json(statusCode: HttpStatus.created, body: r.data);
+        },
+      );
     default:
       return methodNotAllowed();
   }

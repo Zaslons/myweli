@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../net/outside_limits.dart';
 import 'access_token_source.dart';
 import 'push_provider.dart';
 
@@ -13,8 +14,10 @@ class FcmV1PushProvider implements PushProvider {
     required this.projectId,
     required AccessTokenSource tokenSource,
     http.Client? client,
+    Duration limit = kSendLimit,
   }) : _tokenSource = tokenSource,
-       _client = client ?? http.Client();
+       _limit = limit,
+       _client = LimitedClient(limit, inner: client);
 
   /// The Android notification channel every MyWeli push lands in — created by
   /// the app at boot and declared in its manifest as the default. Changing it
@@ -46,6 +49,10 @@ class FcmV1PushProvider implements PushProvider {
   final AccessTokenSource _tokenSource;
   final http.Client _client;
 
+  /// For ONE [send]: the access token and every device together. FCM that
+  /// stops answering must cost a person's devices one wait, not one each.
+  final Duration _limit;
+
   Uri get _endpoint => Uri.parse(
     'https://fcm.googleapis.com/v1/projects/$projectId/messages:send',
   );
@@ -62,7 +69,13 @@ class FcmV1PushProvider implements PushProvider {
     if (tokens.isEmpty) {
       return (sent: 0, invalidTokens: const <String>[], error: null);
     }
-    final accessToken = await _tokenSource.token();
+    final time = SharedLimit(_limit);
+    String? accessToken;
+    try {
+      accessToken = await time.run(_tokenSource.token);
+    } catch (_) {
+      // No token in time is no token: said below.
+    }
     if (accessToken == null) {
       // ignore: avoid_print — this must reach the container log. A silent
       // return here is exactly how push stayed broken for months.
@@ -112,13 +125,15 @@ class FcmV1PushProvider implements PushProvider {
         },
       });
       try {
-        final res = await _client.post(
-          _endpoint,
-          headers: {
-            'Authorization': 'Bearer $accessToken',
-            'Content-Type': 'application/json',
-          },
-          body: payload,
+        final res = await time.run(
+          () => _client.post(
+            _endpoint,
+            headers: {
+              'Authorization': 'Bearer $accessToken',
+              'Content-Type': 'application/json',
+            },
+            body: payload,
+          ),
         );
         if (res.statusCode >= 200 && res.statusCode < 300) {
           sent++;
@@ -132,7 +147,8 @@ class FcmV1PushProvider implements PushProvider {
           print('WARNING: push_send_failed — FCM returned ${res.statusCode}');
         }
       } catch (_) {
-        failed++; // transient — leave the token, don't prune.
+        // Transient, or out of time — leave the token, don't prune.
+        failed++;
       }
     }
     return (
