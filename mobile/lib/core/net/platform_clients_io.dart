@@ -1,10 +1,11 @@
-import 'dart:io' show Platform;
+import 'dart:io' show HttpClient, Platform;
 
 import 'package:cronet_http/cronet_http.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
 
 import 'net_settings.dart';
+import 'network_limits.dart';
 
 /// The real OS. `defaultTargetPlatform` says Android in every widget test.
 bool get runsOnAndroid => Platform.isAndroid;
@@ -14,7 +15,11 @@ bool get runsOnAndroid => Platform.isAndroid;
 /// Built directly, never through `http.Client()`: inside `runWithClient`,
 /// `http.Client()` returns the shared client itself, which would then wait
 /// on itself.
-http.Client buildPlatformClient() => IOClient();
+///
+/// [kConnectLimit]: without it the phone's own limit applies, 75 s for an
+/// address nobody answers at (docs/design/network-time-limits.md §2.1).
+http.Client buildPlatformClient() =>
+    IOClient(HttpClient()..connectionTimeout = kConnectLimit);
 
 /// The Cronet client of docs/design/android-http3-transport.md §4.1. Throws
 /// when there is no Cronet to build (no Play Services, a provider that fails

@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:myweli/core/constants/failure_messages.dart';
 import 'package:myweli/core/di/dependency_injection.dart';
 import 'package:myweli/core/utils/salon_id.dart';
 import 'package:myweli/core/utils/team_error_messages.dart';
 import 'package:myweli/models/api_response.dart';
+import 'package:myweli/models/artist.dart';
 import 'package:myweli/models/provider.dart' as models;
 import 'package:myweli/models/salon_subscription.dart';
 import 'package:myweli/models/team_invitation.dart';
@@ -76,6 +78,17 @@ class _SwitchableTeam implements ProTeamServiceInterface {
       inner.declineInvitation(invitationId);
 }
 
+/// The team profiles, with a server that can go silent.
+class _SwitchableArtists extends MockProArtistService {
+  ApiResponse<Artist>? failure;
+
+  @override
+  Future<ApiResponse<Artist>> createArtist(
+    SalonId providerId,
+    Map<String, dynamic> data,
+  ) async => failure ?? await super.createArtist(providerId, data);
+}
+
 /// The salon's offer state the sheet reads (« Équipe » loads it before the
 /// sheet opens) — swapped per scenario like the team service.
 class _SwitchableSubs implements SubscriptionServiceInterface {
@@ -129,6 +142,7 @@ void main() {
 
   final team = _SwitchableTeam();
   final subs = _SwitchableSubs();
+  final artists = _SwitchableArtists();
   // The refusals are what App Review meets on an iPhone: run them on BOTH
   // platforms — no platform branch may exist (pro-companion-path §8), and
   // `flutter test` alone only ever renders Android.
@@ -174,7 +188,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     // ProAuthProvider's ctor resolves the auth service (no one signed in).
     serviceLocator.authService = MockAuthService();
-    serviceLocator.proArtistService = MockProArtistService();
+    serviceLocator.proArtistService = artists;
     // ProArtistProvider's ctor resolves the upload service too.
     serviceLocator.imageUploadService = MockImageUploadService();
     serviceLocator.proTeamService = team;
@@ -184,6 +198,7 @@ void main() {
 
   setUp(() {
     MockData.resetTeam();
+    artists.failure = null;
     useLiveOffer();
     sessionSalon = salonIn('active');
   });
@@ -353,6 +368,41 @@ void main() {
     expect(find.text('Invitation envoyée.'), findsOneWidget);
     final row = MockData.teamMembers.singleWhere((m) => m.email == 'ama@b.com');
     expect(row.artistName, 'Fatou');
+  });
+
+  // docs/design/network-time-limits.md §4.2: it said nothing at all.
+  testWidgets('« Créer la fiche » that fails says why, under the name, and '
+      'can be pressed again', (tester) async {
+    await reachRoleStep(tester);
+    await tester.tap(find.text('Collaborateur'));
+    await tester.pump();
+    await tester.tap(find.text('Continuer'));
+    await settle(tester);
+    await tester.tap(find.text('Créer une fiche'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).last, 'Fatou');
+    await tester.pump();
+
+    artists.failure = ApiResponse.error(kMaybeSavedMessage, code: 'network');
+    await tester.tap(find.text('Créer la fiche'));
+    await settle(tester);
+    expect(find.text(kMaybeSavedMessage), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byType(TextField).last).controller!.text,
+      'Fatou',
+      reason: 'what was typed stays',
+    );
+
+    artists.failure = null;
+    await tester.tap(find.text('Créer la fiche'));
+    await settle(tester);
+    expect(find.text('Créer la fiche'), findsNothing);
+
+    // Another profile, later: the old failure is not this one's.
+    await tester.tap(find.text('Créer une fiche'));
+    await tester.pump();
+    expect(find.text('Créer la fiche'), findsOneWidget);
+    expect(find.text(kMaybeSavedMessage), findsNothing);
   });
 
   testWidgets('a duplicate shows the inline member_exists copy', (

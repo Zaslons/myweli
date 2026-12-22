@@ -123,8 +123,9 @@ carte « Vos rendez-vous ici » et le bouton « Réserver ».
    *Avant la revue* : le focus attendait `loadProviders()` puis
    `loadFavorites()` — sur un réseau lent, la caméra restait sur Abidjan et la
    feuille fermée aussi longtemps que la liste, même quand le salon était déjà
-   en main (aucun délai d'expiration n'est appliqué aux requêtes :
-   `AppConstants.apiTimeout` est déclaré, jamais lu). Le prix : quand ni la
+   en main (aucun délai d'expiration n'était alors appliqué aux requêtes ;
+   depuis le 2026-12-22 une lecture attend 15 s au plus,
+   [network-time-limits.md](network-time-limits.md)). Le prix : quand ni la
    liste en mémoire ni la page salon ne tiennent le salon, une lecture de plus
    que si l'on avait attendu une liste qui l'aurait contenu.
 3. Coordonnées connues → caméra sur le salon au zoom 14 (inchangé), feuille du

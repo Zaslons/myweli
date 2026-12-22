@@ -105,10 +105,10 @@ class ClientVersionGate {
 
   /// How long the whole check may take before we give up and let the app run.
   ///
-  /// **Its own constant, deliberately.** `AppConstants.apiTimeout` is 30s and is
-  /// referenced by nothing — 20× too long for something the first frame waits
-  /// on. A gate with no deadline hangs the splash forever behind a captive
-  /// portal, which is the failure mode most likely to be blamed on the app.
+  /// **Its own constant, deliberately.** Every read has a limit (`kReadLimit`,
+  /// 15 s) — ten times too long for something the first frame waits on. A gate
+  /// with no deadline hangs the splash forever behind a captive portal, which
+  /// is the failure mode most likely to be blamed on the app.
   static const Duration deadline = Duration(milliseconds: 1500);
 
   static const ClientVersionResult _allow = kClientVersionAllowed;

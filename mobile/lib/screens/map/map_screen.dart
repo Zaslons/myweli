@@ -116,8 +116,8 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final providerProvider = _providers;
       // The markers, and their hearts when signed in — STARTED, not awaited
-      // before the salon below (salon-location-map.md §2.3). Nothing bounds a
-      // request in time (`AppConstants.apiTimeout` is declared, never read),
+      // before the salon below (salon-location-map.md §2.3). A read may
+      // take up to `kReadLimit` (it had no limit at all when this was written),
       // so awaiting them kept the camera on Abidjan and the sheet shut for as
       // long as the list took — even for a salon the page beneath already
       // held. Both catch their own failures; the layer redraws as they land.

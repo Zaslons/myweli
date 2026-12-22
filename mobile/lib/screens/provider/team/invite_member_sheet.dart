@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/constants/failure_messages.dart';
 import '../../../core/forms/field_errors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/colors.dart';
@@ -55,6 +56,10 @@ class _InviteMemberSheetState extends State<InviteMemberSheet> {
   TeamRole? _role;
   String? _artistId;
   bool _creatingArtist = false;
+
+  /// Why « Créer la fiche » failed. The sheet used to say nothing, and the
+  /// button looked broken.
+  String? _artistFailure;
   final _newArtistController = TextEditingController();
 
   // A7/§14 — the LAST of the five e-mail regexes. It also accepted a
@@ -135,9 +140,12 @@ class _InviteMemberSheetState extends State<InviteMemberSheet> {
     }
     final name = _newArtistController.text.trim();
     final artists = context.read<ProArtistProvider>();
+    setState(() => _artistFailure = null);
     final ok = await artists.createArtist(widget.providerId, {'name': name});
     if (!mounted) return;
-    if (ok && artists.artists.isNotEmpty) {
+    if (!ok) {
+      setState(() => _artistFailure = artists.error ?? kGenericErrorMessage);
+    } else if (artists.artists.isNotEmpty) {
       setState(() {
         _artistId = artists.artists.last.id;
         _creatingArtist = false;
@@ -396,6 +404,7 @@ class _InviteMemberSheetState extends State<InviteMemberSheet> {
             onChanged: (v) =>
                 setState(() => _errors.revalidate('artistName', v)),
           ),
+          InlineFeedback(_artistFailure),
           const SizedBox(height: AppTheme.spacingS),
           AppButton(
             text: 'Créer la fiche',

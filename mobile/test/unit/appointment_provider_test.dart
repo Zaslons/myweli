@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:myweli/core/di/dependency_injection.dart';
@@ -277,5 +279,147 @@ void main() {
 
     await provider.cancelAppointment('a1');
     expect(provider.selectedAppointment?.status, AppointmentStatus.cancelled);
+  });
+
+  // docs/design/network-time-limits.md §4.2: the server may have cancelled or
+  // moved it and lost only the answer. The page reads the booking again behind
+  // the message, so what it shows is true.
+  group('a cancellation or a move that got no answer', () {
+    Future<AppointmentProvider> opened() async {
+      when(
+        () => appointments.getAppointmentById('a1'),
+      ).thenAnswer((_) async => ApiResponse.success(confirmed()));
+      final provider = AppointmentProvider();
+      await provider.loadAppointmentById('a1');
+      return provider;
+    }
+
+    void unanswered() {
+      when(() => appointments.cancelAppointment(any())).thenAnswer(
+        (_) async => ApiResponse.error('Peut-être', code: 'network'),
+      );
+      when(
+        () => appointments.rescheduleAppointment(
+          id: any(named: 'id'),
+          newDateTime: any(named: 'newDateTime'),
+        ),
+      ).thenAnswer((_) async => ApiResponse.error('Peut-être'));
+    }
+
+    test('it had been cancelled: the page says so', () async {
+      final provider = await opened();
+      unanswered();
+      when(() => appointments.getAppointmentById('a1')).thenAnswer(
+        (_) async => ApiResponse.success(
+          confirmed().copyWith(status: AppointmentStatus.cancelled),
+        ),
+      );
+      expect(await provider.cancelAppointment('a1'), isFalse);
+      await pumpEventQueue();
+      expect(provider.selectedAppointment?.status, AppointmentStatus.cancelled);
+      expect(provider.error, 'Peut-être', reason: 'the message stays');
+      expect(provider.isLoading, isFalse);
+    });
+
+    test('it had been moved: the page has the new hour', () async {
+      final provider = await opened();
+      unanswered();
+      final moved = DateTime(2024, 6, 25, 11);
+      when(() => appointments.getAppointmentById('a1')).thenAnswer(
+        (_) async =>
+            ApiResponse.success(confirmed().copyWith(appointmentDate: moved)),
+      );
+      await provider.rescheduleAppointment(id: 'a1', newDateTime: moved);
+      await pumpEventQueue();
+      expect(provider.selectedAppointment?.appointmentDate, moved);
+    });
+
+    test('that read fails: the booking stays as it was', () async {
+      final provider = await opened();
+      unanswered();
+      when(
+        () => appointments.getAppointmentById('a1'),
+      ).thenAnswer((_) async => ApiResponse.error('Hors ligne'));
+      await provider.cancelAppointment('a1');
+      await pumpEventQueue();
+      expect(provider.selectedAppointment?.status, AppointmentStatus.confirmed);
+      expect(provider.error, 'Peut-être');
+    });
+
+    // Three things outdate a quiet read that is still out: each leaves the
+    // page with something newer than what that read was asked for.
+    final moved = DateTime(2024, 6, 25, 11);
+    for (final (what, act, status, date) in [
+      (
+        'a second « Annuler » that works',
+        (AppointmentProvider p) => p.cancelAppointment('a1'),
+        AppointmentStatus.cancelled,
+        DateTime(2024, 6, 24, 10),
+      ),
+      (
+        'a second « Reporter » that works',
+        (AppointmentProvider p) =>
+            p.rescheduleAppointment(id: 'a1', newDateTime: moved),
+        AppointmentStatus.confirmed,
+        moved,
+      ),
+      (
+        'the page read again',
+        (AppointmentProvider p) => p.loadAppointmentById('a1'),
+        AppointmentStatus.completed,
+        DateTime(2024, 6, 24, 10),
+      ),
+    ]) {
+      test('$what is not undone by the first press’s late read', () async {
+        final provider = await opened();
+        unanswered();
+        final late = Completer<ApiResponse<Appointment>>();
+        when(
+          () => appointments.getAppointmentById('a1'),
+        ).thenAnswer((_) => late.future);
+        await provider.cancelAppointment('a1');
+
+        when(
+          () => appointments.cancelAppointment(any()),
+        ).thenAnswer((_) async => ApiResponse.success(null));
+        when(
+          () => appointments.rescheduleAppointment(
+            id: any(named: 'id'),
+            newDateTime: any(named: 'newDateTime'),
+          ),
+        ).thenAnswer(
+          (_) async =>
+              ApiResponse.success(confirmed().copyWith(appointmentDate: moved)),
+        );
+        when(() => appointments.getAppointmentById('a1')).thenAnswer(
+          (_) async => ApiResponse.success(
+            confirmed().copyWith(status: AppointmentStatus.completed),
+          ),
+        );
+        await act(provider);
+
+        late.complete(ApiResponse.success(confirmed())); // the old answer
+        await pumpEventQueue();
+        expect(provider.selectedAppointment?.status, status);
+        expect(provider.selectedAppointment?.appointmentDate, date);
+      });
+    }
+
+    test('« Mes rendez-vous » under the page learns it too', () async {
+      final provider = await opened();
+      when(
+        () => appointments.getUserAppointments(status: any(named: 'status')),
+      ).thenAnswer((_) async => ApiResponse.success([confirmed()]));
+      await provider.loadAppointments();
+      unanswered();
+      when(() => appointments.getAppointmentById('a1')).thenAnswer(
+        (_) async => ApiResponse.success(
+          confirmed().copyWith(status: AppointmentStatus.cancelled),
+        ),
+      );
+      await provider.cancelAppointment('a1');
+      await pumpEventQueue();
+      expect(provider.appointments.single.status, AppointmentStatus.cancelled);
+    });
   });
 }
