@@ -4,7 +4,7 @@
 |---|---|
 | **Module** | Admin console (Flutter Web, `mobile/lib/main_admin.dart`) and its API (`backend/routes/admin/`) |
 | **Surfaces** | The salon's page (`/admin/providers/:id`) · the request's page (`/admin/salon-validations/:id`: its « Offre » line and its link to the salon's page) · « Journal » (the line of a payment) · `POST /admin/providers/{id}/subscription/paid` · the offer object every offer read returns |
-| **Status** | **Approved 2026-12-22.** The owner signed off the UX, every sentence of §2.12 and the 21 questions of §11 with « Approve as recommended » (decisions 363–383). The backend half is merged (#995, `702a06ca`) and in production since 2026-12-22 16:21 UTC (revision `myweli-api-00074-9x9`; no payment was recorded to try it); the console half is built on branch `feat/admin-salon-page-console` (#998, 2026-12-22), not merged and not deployed, and §13 lists where it differs from the text below. Drafted on 2026-12-22 from a read-only study of the page and its backend, then read against the code by three reviewers (40 findings, one blocker, all folded in). The body is written to each recommendation of §11, and each recommendation is now the answer. |
+| **Status** | **Approved 2026-12-22.** The owner signed off the UX, every sentence of §2.12 and the 21 questions of §11 with « Approve as recommended » (decisions 363–383). The backend half is merged (#995, `702a06ca`) and in production since 2026-12-22 16:21 UTC (revision `myweli-api-00074-9x9`; no payment was recorded to try it); the console half is merged (#998, `ec9a3864`) and deployed since 2026-12-22 17:31 UTC (run 51123099352; the live page was not read from a session, it is behind Cloudflare Access), and §13 lists where it differs from the text below. Still open: the owner's two reads of §9 (step 4, the counts; step 7, the look), and the link to the public page tried in a real browser. Drafted on 2026-12-22 from a read-only study of the page and its backend, then read against the code by three reviewers (40 findings, one blocker, all folded in). The body is written to each recommendation of §11, and each recommendation is now the answer. |
 | **Owner** | the project owner: the sign-off, each merge, the backend deploy, the console deploy |
 | **Last updated** | 2026-12-22 |
 | **PRD ref / phase** | §11.4 (FR-WEB-AD-*) · V1 |
@@ -1282,19 +1282,21 @@ a real network that never answers.
 
 ## 10. Definition of done
 
-- [ ] `dart analyze` 0 · `flutter analyze` 0 · format clean · full suites green, one at a time.
-- [ ] The contract, `web/lib/api/schema.ts`, BACKEND.md (T54, §3.7's sentence), SYSTEM.md §11.2
+- [x] `dart analyze` 0 · `flutter analyze` 0 · format clean · full suites green, one at a time.
+- [x] The contract, `web/lib/api/schema.ts`, BACKEND.md (T54, §3.7's sentence), SYSTEM.md §11.2
       (the new shared widgets) and §21 (any row this closes), admin-console-ui.md §3 item 5,
       `docs/design/backend-session-end.md` §17.4 (the gap it names is closed),
       `docs/design/team-access-r2a-offers.md` (`:51-53`: the rule decision 359 replaces, and the
       guard) and `docs/design/pro-companion-path.md` (`:408`: the minor it lists is closed),
       updated in the PR that changes them.
-- [ ] Every new guard watched red once on committed work.
-- [ ] Goldens authored on Linux; every changed PNG looked at.
+- [x] Every new guard watched red once on committed work.
+- [x] Goldens authored on Linux; every changed PNG looked at.
 - [ ] The link to the public page tried in a real browser.
-- [ ] A roadmap entry per PR; this spec's status updated; BACKLOG B20.2.
-- [ ] Feature branches and PRs; owner-authored commits; no attribution line.
-- [ ] Each deploy read back as §9 says before it is called live.
+- [x] A roadmap entry per PR; this spec's status updated; BACKLOG B20.2.
+- [x] Feature branches and PRs; owner-authored commits; no attribution line.
+- [ ] Each deploy read back as §9 says before it is called live. *(2026-12-22: Claude's part of
+      step 4 is done, the revision, its digest, health and the 401; the owner's counts and the
+      owner's look at the console, step 7, are not reported yet.)*
 
 ## 11. The sign-off's questions, all answered
 
