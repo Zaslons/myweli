@@ -1011,6 +1011,34 @@ void main() {
       expect(out(r), contains('commitCount must be 2,'));
     });
 
+    // Sentry keeps the newest 100 commits of a release: 100 of 162 for build
+    // 956, 100 of 179 for build 960. A check that asked for the range's own
+    // count would call every long, correct range a failure.
+    test('G17: a range of exactly 100 commits is asked for whole', () {
+      repo.advance(101); // HEAD is build 102
+      repo.tag('store/android/pro/2', repo.shaOf(2));
+      final r = repo.run('android', 'pro');
+      final o = out(r);
+      expect(r.exitCode, 0, reason: o);
+      expect(o, contains(range(2)));
+      expect(o, contains('commitCount must be 100, the\n'));
+      expect(o, isNot(contains('keeps the newest')));
+    });
+
+    test('G17: past 100, the check asks for the 100 Sentry keeps, names the '
+        'real count, and the range itself is not shortened', () {
+      repo.advance(102); // HEAD is build 103
+      repo.tag('store/android/pro/2', repo.shaOf(2));
+      final r = repo.run('android', 'pro');
+      final o = out(r);
+      expect(r.exitCode, 0, reason: o);
+      expect(o, contains(range(2)));
+      expect(o, contains('commitCount must be 100, not 101.'));
+      expect(o, contains('counts 101 commits'));
+      expect(o, contains('Sentry keeps the newest 100 of a release'));
+      expect(o, isNot(contains('commitCount must be 101')));
+    });
+
     test('G11: a store tag that exists on origin only is still found', () {
       repo.advance(2); // HEAD is build 3
       repo.tag('store/android/pro/2', repo.shaOf(2), local: false);
