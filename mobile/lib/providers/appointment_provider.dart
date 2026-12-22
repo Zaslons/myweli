@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../core/access/account_scope.dart';
@@ -255,6 +257,7 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     if (_selectedAppointment?.id != id) _selectedAppointment = null;
     final account = _account;
     _selectedId = id;
+    _bookingTurn++;
     _isLoading = true;
     _error = null;
     notifyListeners();
@@ -282,8 +285,33 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     notifyListeners();
   }
 
+  /// Moved by whatever settles a booking's state here, so that
+  /// [_readAgainQuietly] never lays an older answer over a newer one.
+  int _bookingTurn = 0;
+
+  /// A save about [id] failed, perhaps only by its answer: the booking is read
+  /// again behind the message, so that its page shows what is true
+  /// (docs/design/network-time-limits.md §4.2). Nothing is said, and a failed
+  /// read changes nothing.
+  Future<void> _readAgainQuietly(String id) async {
+    final account = _account;
+    final turn = ++_bookingTurn;
+    final Appointment? booking;
+    try {
+      booking = (await _appointmentService.getAppointmentById(id)).data;
+    } catch (_) {
+      return;
+    }
+    if (booking == null || account != _account || turn != _bookingTurn) return;
+    final index = _appointments.indexWhere((a) => a.id == id);
+    if (index != -1) _appointments[index] = booking;
+    if (_selectedAppointment?.id == id) _selectedAppointment = booking;
+    notifyListeners();
+  }
+
   Future<bool> cancelAppointment(String id) async {
     final account = _account;
+    _bookingTurn++;
     _isLoading = true;
     _error = null;
     notifyListeners();
@@ -315,6 +343,7 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
       _error = response == null
           ? kGenericErrorMessage
           : response.error ?? 'Erreur lors de l’annulation';
+      unawaited(_readAgainQuietly(id));
     }
     _isLoading = false;
     notifyListeners();
@@ -326,6 +355,7 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     required DateTime newDateTime,
   }) async {
     final account = _account;
+    _bookingTurn++;
     _isLoading = true;
     _error = null;
     notifyListeners();
@@ -355,6 +385,7 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
       _error = response == null
           ? kGenericErrorMessage
           : response.error ?? 'Erreur lors du report';
+      unawaited(_readAgainQuietly(id));
     }
     _isLoading = false;
     notifyListeners();

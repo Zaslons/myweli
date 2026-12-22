@@ -1030,21 +1030,14 @@ class ApiAuthService implements AuthServiceInterface {
     'Authorization': 'Bearer $token',
   };
 
-  Future<http.Response?> _post(String path, Map<String, dynamic> body) => _send(
-    () => _client.post(
-      _uri(path),
-      headers: const {'content-type': 'application/json'},
-      body: jsonEncode(body),
-    ),
-  );
-
-  Future<http.Response?> _send(Future<http.Response> Function() run) async {
-    try {
-      return await run();
-    } catch (_) {
-      return null;
-    }
-  }
+  Future<http.Response?> _post(String path, Map<String, dynamic> body) =>
+      answerOf(
+        () => _client.post(
+          _uri(path),
+          headers: const {'content-type': 'application/json'},
+          body: jsonEncode(body),
+        ),
+      );
 
   Map<String, dynamic> _decode(String body) =>
       jsonDecode(body) as Map<String, dynamic>;

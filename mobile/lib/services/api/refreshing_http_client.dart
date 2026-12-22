@@ -3,11 +3,16 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../../core/net/network_limits.dart';
 import '../interfaces/session_store.dart';
 
 /// How long a sign-out waits for the server to end the session
 /// (docs/design/backend-session-end.md §3.7). The website's `LOGOUT_TIMEOUT_MS`.
 const kLogoutTimeout = Duration(seconds: 5);
+
+/// The code of the answer made up for a save that got none in time: the
+/// server may have done it (docs/design/network-time-limits.md §5.2).
+const kNoAnswerCode = 'no_answer';
 
 /// Wraps authenticated HTTP calls with transparent **silent refresh**, so a
 /// short-lived access token expiring mid-session is invisible to the user.
@@ -25,8 +30,8 @@ const kLogoutTimeout = Duration(seconds: 5);
 ///   « Une erreur est survenue. Réessayez. ». Never the original 401, which
 ///   asked a person whose session is alive to sign in again; never a 502 or
 ///   503, which a creating write reads as a lost answer and asks again;
-/// - no answer at all → `null`, « Pas de connexion. Réessayez. », like any
-///   other call nothing answered.
+/// - no answer at all, twice ([RefreshingHttpClient._askForPair]) → `null`,
+///   « Pas de connexion. Réessayez. », like any other call nothing answered.
 ///
 /// [signOut] ends the session on the server before this phone forgets it.
 ///
@@ -67,14 +72,15 @@ class RefreshingHttpClient {
   /// Runs [run] (which builds a request given a bearer token). On 401 it
   /// refreshes once and retries. Returns null on a transport failure (the
   /// refresh's included) or when not signed in; any non-401 response is
-  /// returned as-is.
+  /// returned as-is. A SAVE the app gave up waiting for is neither: it comes
+  /// back as `504 no_answer`, because the server may have done it.
   Future<http.Response?> send(
     Future<http.Response> Function(String token) run,
   ) async {
     final since = serial;
     final token = await accessToken();
     if (token == null) return null;
-    final first = await _guard(() => run(token));
+    final first = await answerOf(() => run(token));
     if (first == null || first.statusCode != 401) return first;
 
     // Another request already rotated the session while this one was in
@@ -83,10 +89,10 @@ class RefreshingHttpClient {
     // The session ended meanwhile, and the token stored now may be the next
     // person's: never this request under their name.
     if (stored == null || serial != since) return first;
-    if (stored != token) return _guard(() => run(stored));
+    if (stored != token) return answerOf(() => run(stored));
 
     return switch (await _refresh()) {
-      _Renewed(:final token) => _guard(() => run(token)),
+      _Renewed(:final token) => answerOf(() => run(token)),
       _Ended() => first,
       _Unavailable() => http.Response(
         jsonEncode(const {'error': 'session_unavailable'}),
@@ -112,7 +118,7 @@ class RefreshingHttpClient {
       /* unreadable: nothing to tell the server, still something to clear */
     }
     if (refreshToken != null && refreshToken.isNotEmpty) {
-      await _guard(
+      await answerOf(
         () => _client
             .post(
               Uri.parse('$_baseUrl$logoutPath'),
@@ -235,13 +241,7 @@ class RefreshingHttpClient {
       await _end(); // nothing to renew it with
       return const _Ended();
     }
-    final res = await _guard(
-      () => _client.post(
-        Uri.parse('$_baseUrl$refreshPath'),
-        headers: const {'content-type': 'application/json'},
-        body: jsonEncode({'refreshToken': refreshToken}),
-      ),
-    );
+    final res = await _askForPair(refreshToken, since);
     // Read again: the answer is about the session that was asked for. One
     // signed out meanwhile, or the next person's, is neither rotated nor
     // ended by it — and what was saved meanwhile (a profile edit, the chosen
@@ -266,6 +266,35 @@ class RefreshingHttpClient {
     return _Renewed(pair.access);
   }
 
+  /// Asks for the new pair, and asks once more, at once, when nothing answers.
+  ///
+  /// The server may have renewed the session and lost only its answer. It
+  /// takes the same token again for 30 s (`kRefreshReuseGrace`); after that it
+  /// reads a second use as theft and ends the whole session. Waiting for the
+  /// person to press « Réessayer » could miss that window, and used to: the
+  /// phone alone could wait 75 s. Two tries of [kRefreshLimit] end well inside
+  /// it (docs/design/network-time-limits.md §5.3).
+  Future<http.Response?> _askForPair(String refreshToken, int since) async {
+    Future<http.Response?> ask() async {
+      try {
+        return await _client
+            .post(
+              Uri.parse('$_baseUrl$refreshPath'),
+              headers: const {'content-type': 'application/json'},
+              body: jsonEncode({'refreshToken': refreshToken}),
+            )
+            // Around the whole call: the body counts too.
+            .timeout(kRefreshLimit);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    final first = await ask();
+    if (first != null || serial != since) return first;
+    return ask();
+  }
+
   /// The new pair in a refresh's 200, or null: a page, a body cut off, or JSON
   /// without both.
   static ({String access, String refresh})? _pairIn(String body) {
@@ -279,13 +308,22 @@ class RefreshingHttpClient {
       return null;
     }
   }
+}
 
-  Future<http.Response?> _guard(Future<http.Response> Function() run) async {
-    try {
-      return await run();
-    } catch (_) {
-      return null;
-    }
+/// [run]'s answer, or `null` when nothing answered — except a save the app
+/// gave up waiting for: `504 no_answer`, because the server may have done it.
+Future<http.Response?> answerOf(Future<http.Response> Function() run) async {
+  try {
+    return await run();
+  } on NoAnswerException catch (e) {
+    if (!e.maySave) return null;
+    return http.Response(
+      jsonEncode(const {'error': kNoAnswerCode}),
+      504,
+      headers: const {'content-type': 'application/json'},
+    );
+  } catch (_) {
+    return null;
   }
 }
 

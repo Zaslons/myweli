@@ -239,6 +239,12 @@ class ProJournalProvider extends ChangeNotifier implements ShowsSalonBookings {
       if (!res.success) {
         _error = res.error ?? 'Action impossible.';
         ProAccessGuard.report(res.code);
+        // The answer may be all that was lost: the day is read again behind
+        // the message (docs/design/network-time-limits.md §4.2).
+        if (_day != null && _dayKey == keyOf(_selectedDate)) {
+          _isLoading = false;
+          unawaited(_reloadQuietly());
+        }
         notifyListeners();
         return false;
       }

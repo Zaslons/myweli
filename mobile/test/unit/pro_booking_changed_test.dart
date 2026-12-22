@@ -286,6 +286,53 @@ void main() {
       },
     );
 
+    // docs/design/network-time-limits.md §4.2.
+    test('a gesture that failed: the message, and the day is read again '
+        'quietly — it may have gone through', () async {
+      final p = await openDay([appt(id: 'a1')]);
+      final before = server.journalCalls;
+      server
+        ..refuseWrites = true
+        // Another phone accepted it, or this one did and never heard.
+        ..bookings[0] = server.bookings[0].copyWith(
+          status: AppointmentStatus.confirmed,
+        );
+      expect(await p.accept('a1'), isFalse);
+      expect(p.error, 'Refusé');
+      expect(p.isLoading, isFalse, reason: 'no loader');
+      await pumpEventQueue();
+      expect(server.journalCalls, greaterThan(before));
+      expect(row(p, 'a1').status, AppointmentStatus.confirmed);
+      expect(p.error, 'Refusé', reason: 'the message stays');
+    });
+
+    test('a refresh of the day that was out does not leave its loader up: '
+        'the quiet read replaces it', () async {
+      final p = await openDay([appt(id: 'a1')]);
+      server
+        ..refuseWrites = true
+        ..journalGate = Completer<void>();
+      unawaited(p.load(SalonId('p1'), date: DateTime.utc(2026, 7, 13)));
+      await pumpEventQueue();
+      expect(p.isLoading, isTrue, reason: 'the case this is about');
+      await p.accept('a1');
+      expect(p.isLoading, isFalse);
+      server.journalGate!.complete();
+      await pumpEventQueue();
+      expect(p.isLoading, isFalse);
+      expect(row(p, 'a1').id, 'a1');
+    });
+
+    test('and when that read fails too, the day stays on screen', () async {
+      final p = await openDay([appt(id: 'a1')]);
+      server
+        ..refuseWrites = true
+        ..journalFailure = 'error';
+      await p.accept('a1');
+      await pumpEventQueue();
+      expect(row(p, 'a1').status, AppointmentStatus.pending);
+    });
+
     test(
       'rejected: cancelled, so hidden by default, and the day’s dot drops',
       () async {

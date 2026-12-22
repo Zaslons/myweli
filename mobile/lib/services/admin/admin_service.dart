@@ -548,6 +548,9 @@ class AdminService {
     } catch (_) {
       code = null;
     }
+    if (code == kNoAnswerCode) {
+      return ApiResponse.error(kMaybeSavedMessage, code: 'network');
+    }
     return ApiResponse.error(sentenceFor(code), code: code);
   }
 
@@ -581,6 +584,9 @@ class AdminService {
     }
     final error = body?['error'];
     final code = error is String ? error : null;
+    if (code == kNoAnswerCode) {
+      return AdminResponse.failure(kMaybeSavedMessage, code: 'network');
+    }
     if (routeMayBeMissing &&
         res.statusCode == 404 &&
         (anyNotFoundIsRouteMissing || code != 'not_found')) {

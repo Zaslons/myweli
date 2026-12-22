@@ -1,12 +1,22 @@
 /// What the app says when something fails (docs/design/app-failure-messages.md
 /// §8, the owner's words of 2026-10-21). Two sentences, the same on the web
 /// (`NO_CONNECTION_MESSAGE` and `GENERIC_ERROR_MESSAGE` in
-/// `web/lib/api/network.ts`).
+/// `web/lib/api/network.ts`), and since 2026-12-22 a third for a save nobody
+/// can vouch for ([kMaybeSavedMessage]).
 library;
 
 /// Nothing answered — no network, the connection dropped. The ONLY sentence
 /// for it: « Connexion au serveur impossible » is retired.
 const kNoConnectionMessage = 'Pas de connexion. Réessayez.';
+
+/// A save without a key that got no answer in time: the server may have done
+/// it, so « Réessayez » alone would be a lie, and a second try could be
+/// refused for something that worked (docs/design/network-time-limits.md
+/// §4.2, decision 385). A save under a key never says it: the app asks again
+/// by itself, and that replays.
+const kMaybeSavedMessage =
+    'Pas de réponse. C’est peut-être enregistré : vérifiez avant de '
+    'réessayer.';
 
 /// Something answered that the app cannot use, a refusal whose code has no
 /// sentence of its own, or an exception. Never « Erreur » alone, never an

@@ -6,9 +6,11 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import '../config/app_config.dart';
 import 'net_settings.dart';
+import 'network_limits.dart';
 import 'platform_clients.dart';
 
 export 'net_settings.dart';
+export 'network_limits.dart';
 
 /// The one HTTP transport of the app, shared by every call
 /// (docs/design/android-http3-transport.md §4.1).
@@ -136,15 +138,17 @@ class AppHttpTransport {
 }
 
 /// The client handed out. It resolves the transport on its first request and
-/// forwards every request to it.
+/// forwards every request to it — and gives up on the ones that get no answer
+/// (docs/design/network-time-limits.md §5.1): it is the one door they all go
+/// through, photos and map tiles included.
 class _SharedClient extends http.BaseClient {
   _SharedClient(this._transport);
 
   final AppHttpTransport _transport;
 
   @override
-  Future<http.StreamedResponse> send(http.BaseRequest request) async =>
-      (await _transport._client()).send(request);
+  Future<http.StreamedResponse> send(http.BaseRequest request) =>
+      sendWithinLimits(_transport._client(), request);
 
   /// Does nothing, deliberately. The whole process shares this client, and
   /// cronet_http refuses every request once its client is closed — so a

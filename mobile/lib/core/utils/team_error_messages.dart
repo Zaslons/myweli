@@ -122,7 +122,8 @@ const String invitationDeclineFailedMessage = 'Refus impossible.';
 /// by the « Invitations » screen, the rejoin gate and the « Accueil » /
 /// « Journée » card (pro-app-batch7.md §2.6).
 ///
-/// - `network` — no answer at all — is the offline sentence (S4). It used to
+/// - `network` — no answer at all — is the offline sentence (S4), or the one
+///   that says it may be saved, whichever the service sent. It used to
 ///   fall to [failed]: every API service sends that code, and only the tests
 ///   scripted the sentence without it.
 /// - `forbidden` here is the server's address check (T37), where
@@ -136,7 +137,7 @@ String invitationActionError({
   required String failed,
 }) => switch (code) {
   null => message ?? failed,
-  'network' => kNoConnectionMessage,
+  'network' => message ?? kNoConnectionMessage,
   'forbidden' => failed,
   _ => teamErrorMessage(code, fallback: failed),
 };

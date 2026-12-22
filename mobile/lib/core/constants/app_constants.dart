@@ -29,7 +29,6 @@ class AppConstants {
   static const int itemsPerPage = 20;
 
   // Timeouts
-  static const Duration apiTimeout = Duration(seconds: 30);
   static const Duration mockDelay = Duration(milliseconds: 300);
 
   /// How long the re-read of a salon that follows a published review may
@@ -37,7 +36,7 @@ class AppConstants {
   /// dropped and the figures the app worked out stay: nothing waits for this
   /// read, but an answer landing long after « Publier » would move a page the
   /// user has been reading since. Ten seconds is a slow 3G round trip with
-  /// room to spare — and its own constant, because [apiTimeout] is read by
-  /// nothing.
+  /// room to spare — and shorter than the limit every read has
+  /// (`kReadLimit`, docs/design/network-time-limits.md §3).
   static const Duration reviewRereadTimeout = Duration(seconds: 10);
 }

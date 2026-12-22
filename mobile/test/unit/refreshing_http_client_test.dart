@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:myweli/core/constants/failure_messages.dart';
+import 'package:myweli/core/net/network_limits.dart';
 import 'package:myweli/services/api/api_errors.dart';
 import 'package:myweli/services/api/idempotent_write.dart';
 import 'package:myweli/services/api/refreshing_http_client.dart';
@@ -344,6 +345,116 @@ void main() {
       expect(res!.statusCode, 200);
       expect(seen, ['Bearer old-access', 'Bearer new-access']);
       expect(refreshes, isEmpty);
+    });
+  });
+
+  // docs/design/network-time-limits.md §5.3: the server may have renewed the
+  // session and lost only its answer. It takes the same token again for 30 s.
+  group('a lost answer to a renewal', () {
+    /// A server that renews every time, and whose first [lost] answers never
+    /// arrive. Ours replays inside its grace, so the same token works again.
+    (MockClient, List<String>) losing(int lost, {Object? failure}) {
+      final asked = <String>[];
+      final mock = MockClient((req) async {
+        if (req.url.path == '/auth/refresh') {
+          asked.add((jsonDecode(req.body) as Map)['refreshToken'] as String);
+          if (asked.length <= lost) {
+            throw failure ?? NoAnswerException(maySave: false);
+          }
+          return http.Response(
+            jsonEncode({'accessToken': 'new-access', 'refreshToken': 'r2'}),
+            200,
+          );
+        }
+        return http.Response(
+          '',
+          req.headers['Authorization'] == 'Bearer new-access' ? 200 : 401,
+        );
+      });
+      return (mock, asked);
+    }
+
+    for (final (what, failure) in [
+      ('the limit reached', NoAnswerException(maySave: false)),
+      ('the line cut', http.ClientException('reset')),
+    ]) {
+      test('$what: asked again once, same token, still signed in', () async {
+        final store = await _store();
+        final (mock, asked) = losing(1, failure: failure);
+
+        final res = await _client(mock, store).send((t) => _get(mock, t));
+
+        expect(res!.statusCode, 200);
+        expect(asked, ['r1', 'r1']);
+        final stored = jsonDecode((await store.read())!) as Map;
+        expect(stored['refreshToken'], 'r2');
+      });
+    }
+
+    test('lost twice: not a third time, and the session is kept', () async {
+      final store = await _store();
+      final before = await store.read();
+      final (mock, asked) = losing(2);
+
+      expect(await _client(mock, store).send((t) => _get(mock, t)), isNull);
+      expect(asked, ['r1', 'r1']);
+      expect(await store.read(), before);
+    });
+
+    test('ten requests at once still make one renewal, asked twice', () async {
+      final store = await _store();
+      final (mock, asked) = losing(1);
+      final all = await Future.wait([
+        for (var i = 0; i < 10; i++)
+          _client(mock, store).send((t) => _get(mock, t)),
+      ]);
+      expect(all.map((r) => r!.statusCode), everyElement(200));
+      expect(asked, ['r1', 'r1']);
+    });
+
+    test('signed out meanwhile: not asked again', () async {
+      final store = await _store();
+      late RefreshingHttpClient client;
+      var asked = 0;
+      final mock = MockClient((req) async {
+        if (req.url.path != '/auth/refresh') return http.Response('', 401);
+        asked++;
+        await client.forget(since: client.serial);
+        throw NoAnswerException(maySave: false);
+      });
+      client = _client(mock, store);
+      await client.send((t) => _get(mock, t));
+      expect(asked, 1);
+      expect(await store.read(), isNull);
+    });
+
+    // The answer may start and then stop: the body counts in the 10 s too, or
+    // two tries could outlast the server's 30 s.
+    testWidgets('each try is given up at 10 s, body included', (tester) async {
+      final store = await _store();
+      var asked = 0;
+      final mock = MockClient((req) {
+        if (req.url.path != '/auth/refresh') {
+          return Future.value(http.Response('', 401));
+        }
+        asked++;
+        return Completer<http.Response>().future;
+      });
+      var done = false;
+      unawaited(
+        _client(
+          mock,
+          store,
+        ).send((t) => _get(mock, t)).then((_) => done = true),
+      );
+      await tester.pump();
+      expect(asked, 1);
+      await tester.pump(const Duration(seconds: 10));
+      expect(asked, 2);
+      expect(done, isFalse);
+      await tester.pump(const Duration(seconds: 10));
+      expect(done, isTrue);
+      expect(asked, 2);
     });
   });
 
