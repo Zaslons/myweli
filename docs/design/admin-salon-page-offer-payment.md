@@ -4,7 +4,7 @@
 |---|---|
 | **Module** | Admin console (Flutter Web, `mobile/lib/main_admin.dart`) and its API (`backend/routes/admin/`) |
 | **Surfaces** | The salon's page (`/admin/providers/:id`) · the request's page (`/admin/salon-validations/:id`: its « Offre » line and its link to the salon's page) · « Journal » (the line of a payment) · `POST /admin/providers/{id}/subscription/paid` · the offer object every offer read returns |
-| **Status** | **Approved 2026-12-22.** The owner signed off the UX, every sentence of §2.12 and the 21 questions of §11 with « Approve as recommended » (decisions 363–383). The backend half is built on branch `feat/admin-subscription-paid-safe`, not merged and not deployed; the console half is not started. Drafted on 2026-12-22 from a read-only study of the page and its backend, then read against the code by three reviewers (40 findings, one blocker, all folded in). The body is written to each recommendation of §11, and each recommendation is now the answer. |
+| **Status** | **Approved 2026-12-22.** The owner signed off the UX, every sentence of §2.12 and the 21 questions of §11 with « Approve as recommended » (decisions 363–383). The backend half is built on branch `feat/admin-subscription-paid-safe`, not merged and not deployed; the console half is built on branch `feat/admin-salon-page-console` (2026-12-22), not merged and not deployed, and §13 lists where it differs from the text below. Drafted on 2026-12-22 from a read-only study of the page and its backend, then read against the code by three reviewers (40 findings, one blocker, all folded in). The body is written to each recommendation of §11, and each recommendation is now the answer. |
 | **Owner** | the project owner: the sign-off, each merge, the backend deploy, the console deploy |
 | **Last updated** | 2026-12-22 |
 | **PRD ref / phase** | §11.4 (FR-WEB-AD-*) · V1 |
@@ -1461,6 +1461,18 @@ decision 383. Each « Recommended » below is the answer. Nothing here is open.
   using it; the Pro app's reader is not this round's.
 - **Nine console stores are still not emptied at the session's end** (round 1's §12). This
   round adds none.
+- **A payment with no answer across the session's end leaves no doubt in the next session.** The
+  next session reads the date again and holds nothing else. If the lost payment lands later
+  still, a second attempt is refused by the server, and the dialog then says « Rien n’a été
+  enregistré » (found while building, 2026-12-22). « Journal » shows the line.
+- **A lift that succeeds while another salon's page is on top says nothing:** the store holds
+  that other salon, and has no outcome to word. Payments are said wherever the admin is (§2.7).
+- **Below the console's floor of 840 dp, at 200 % text,** « Aucune demande de mise en ligne »
+  wraps between words in the one-column layout. From 840 dp up it is whole.
+- **Not tried in a browser:** the browser's own back and forward buttons while a payment is out
+  (the tests move the router), « Voir la page publique » opening its new tab (it uses
+  `openExternalUrl`, as the request's page does for a photo), and a screen reader on Flutter Web
+  (the focus and the live lines are proven in widget tests only).
 
 **Production facts nobody could read for this spec:**
 
@@ -1470,3 +1482,55 @@ decision 383. Each « Recommended » below is the answer. Nothing here is open.
 - whether a payment was ever recorded, and so whether any trial has absorbed one;
 - whether every online salon has a slug of the shape the website serves;
 - which console build is live: its bundle sits behind the console's sign-in.
+
+## 13. As built: where the console half differs from the text above (2026-12-22)
+
+The text above is what was signed off, and the build follows it. The points below are where the
+code does something the text does not say, or says otherwise. Each was found by the builders or
+by the three reviewers of the console change. None adds or changes a French sentence of §2.12.
+
+- **§2.7, the page left while the payment is out.** The text says a refusal is told as « Paiement
+  non enregistré pour {salon}. », whatever the reason. When an earlier payment from the same page
+  is still in doubt, the bar says « Pas de réponse pour {salon} : le paiement a peut-être été
+  enregistré. Vérifiez la date sur sa fiche. » instead: the earlier payment may be what moved the
+  date, and step 7 forbids denying it.
+- **§2.7, one payment at a time per salon.** A payment still out when the admin leaves the salon
+  and opens it again keeps « Marquer payé » busy, and a second one sends nothing until the first
+  has ended. Without it, a second payment refused because the first moved the date was told as
+  « Rien n’a été enregistré ».
+- **§2.7, a dialog left under another page** (the browser's « Suivant » to the request's page
+  while the payment is out): the dialog closes whatever the outcome, and the outcome is said in
+  the bar that names the salon. `FormDialog` closes its own route wherever it is, so this also
+  holds for the refusal's, the e-mail lookup's and the version floor's dialogs.
+- **§2.7, the 401 that ends the session.** A payment whose own refusal ends the session is kept
+  as the « … n’a pas été enregistré. » notice for the next session: nothing else could say it. A
+  connection that drops while the session ends is « no answer », never that refusal.
+- **§2.7 step 8.** An answer whose bytes cannot be decoded, and anything that throws on the way,
+  count as « no answer ». So does a 200 with no paid-until date the console can read; a 200 with
+  a readable date and a status this build does not know is a recorded payment.
+- **§2.5.** A salon that is online with no slug of the served shape shows « — », not « Aucune : le
+  salon n’est pas en ligne. », which would be false for it.
+- **§2.9.** The offer card's line for a paid salon that is offline shows as soon as the payment
+  is recorded, with one exception: when the answer says the payment put the salon back online,
+  the line waits for the salon's own re-read, because the status held is the one from before. A
+  paid salon in a status that is neither suspended nor a draft gets the last line's first
+  sentence.
+- **§2.10.** A paid-until value that is not a date makes the offer unreadable: « Aucun paiement
+  enregistré » would be false there. A `not_found` on the salon's own read drops the offer, the
+  request and the owner with the salon. `no_offer` drops the offer held and any doubt.
+- **§2.4.** A decision answered while another page is over the request's page moves nobody: the
+  bar is shown, and the admin stays where they are. Before, the console pulled them to the queue.
+- **§5.2.** `clear()` keeps, besides `latePayment`, the ids of the salons with a payment out:
+  ids only, so that the bar stays busy in the next session. The store's `markPaid` takes no
+  expected date: it sends the string it holds, which is the one the page and the dialog draw.
+- **« Journal ».** « 3 mois » is written with a no-break space, as the console's other counts are.
+- **Shared widgets.** `AppButton` takes a `focusNode`, and a busy button keeps its name for a
+  screen reader (all three apps; nothing visible changes). `EmptyState` takes an
+  `actionFocusNode`. `FormDialog.focusSubmit` gives the confirm button the focus back after a
+  failure that is no field's: it lost it, which settles §2.7's first UNVERIFIED point.
+  `AdminActionBar` takes a `note`, and spans the page on the salon's page.
+- **The salon's page follows its address.** Going from one salon's address to another's in the
+  same tab loads the second salon; before this round the page kept the first.
+- **The client's page** also lost « Échec » for « Ouvrir un litige »: it is the same action and
+  the same store as the salon's page (§2.12's last replacement).
+

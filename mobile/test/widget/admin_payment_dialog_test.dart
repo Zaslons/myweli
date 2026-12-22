@@ -11,6 +11,7 @@ import 'package:myweli/core/theme/colors.dart';
 import 'package:myweli/core/utils/offer_labels.dart';
 import 'package:myweli/core/utils/salon_id.dart';
 import 'package:myweli/screens/admin/admin_provider_detail_screen.dart';
+import 'package:myweli/screens/admin/widgets/admin_detail_widgets.dart';
 import 'package:myweli/screens/admin/widgets/admin_offer_card.dart';
 import 'package:myweli/screens/admin/widgets/payment_dialog.dart';
 import 'package:myweli/services/admin/admin_service.dart';
@@ -377,6 +378,21 @@ void main() {
       await t.tap(submit());
       await frames(t);
       expectBusy(t);
+      // Under the dialog: a busy button draws its loader in the label's
+      // place, so it is found by its own text.
+      final bar = t
+          .widgetList<AppButton>(
+            find.descendant(
+              of: find.byType(AdminActionBar),
+              matching: find.byType(AppButton),
+            ),
+          )
+          .toList();
+      expect(
+        [for (final b in bar) b.isLoading],
+        [for (final b in bar) b.text == 'Marquer payé'],
+      );
+      expect(bar.map((b) => b.onPressed), everyElement(isNull));
       expect(server.paidBodies.single, {
         'months': 3,
         'expectedPaidUntil': '2027-06-30T00:00:00.000Z',
