@@ -1,0 +1,18 @@
+{
+  "about": "Where a payment ends: nextPaymentFrom (the offer object's key) + months x 30 days, in UTC. Made to be read by BOTH test suites: backend test/subscription/salon_subscription_test.dart (the date the server writes) and the console's unit test (the date its dialog shows before the click). An arithmetic changed on one side turns that side red. docs/design/admin-salon-page-offer-payment.md sections 3.2, 3.3 and 8; decision 359.",
+  "fields": {
+    "nextPaymentFrom": "the instant the paid months count from",
+    "months": "the months recorded (the console offers 1, 3, 6 and 12; the server takes 1 to 24)",
+    "paidUntil": "the paid-until date after the payment"
+  },
+  "rows": [
+    {"nextPaymentFrom": "2027-02-23T09:00:00.000Z", "months": 1, "paidUntil": "2027-03-25T09:00:00.000Z"},
+    {"nextPaymentFrom": "2027-02-23T09:00:00.000Z", "months": 3, "paidUntil": "2027-05-24T09:00:00.000Z"},
+    {"nextPaymentFrom": "2027-02-23T09:00:00.000Z", "months": 6, "paidUntil": "2027-08-22T09:00:00.000Z"},
+    {"nextPaymentFrom": "2027-02-23T09:00:00.000Z", "months": 12, "paidUntil": "2028-02-18T09:00:00.000Z"},
+    {"nextPaymentFrom": "2027-06-30T18:45:12.301Z", "months": 3, "paidUntil": "2027-09-28T18:45:12.301Z"},
+    {"nextPaymentFrom": "2026-12-31T23:59:59.999Z", "months": 1, "paidUntil": "2027-01-30T23:59:59.999Z"},
+    {"nextPaymentFrom": "2028-02-01T00:00:00.000Z", "months": 1, "paidUntil": "2028-03-02T00:00:00.000Z"},
+    {"nextPaymentFrom": "2027-03-28T00:30:00.000Z", "months": 24, "paidUntil": "2029-03-17T00:30:00.000Z"}
+  ]
+}

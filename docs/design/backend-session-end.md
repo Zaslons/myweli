@@ -787,8 +787,12 @@ that a login screen no longer imports the client app's notice and its routes.
   works for 15 minutes at most.
 - **What was being typed is lost** when the session ends: a refusal's note, a version floor. The dialog goes
   with its page.
-- **« Paiement reçu » has no idempotency key.** The sentence above is the only guard against recording the
-  same payment twice. It predates F3; a key on the route would close it.
+- ~~**« Paiement reçu » has no idempotency key.** The sentence above is the only guard against recording the
+  same payment twice.~~ **Closed on the server, 2026-12-22**
+  ([admin-salon-page-offer-payment.md](admin-salon-page-offer-payment.md) §3.1, §6), without a key: a caller
+  that sends the paid-until date it showed (`expectedPaidUntil`) is refused with 409 `paid_until_changed` once
+  that date has moved. A console that sends no date is not compared: for it, the sentence stays the only
+  guard.
 - **What the console read stays in its memory** until the page is reloaded, behind the login screen.
 
 ### 17.5 An independent review (2026-12-02)

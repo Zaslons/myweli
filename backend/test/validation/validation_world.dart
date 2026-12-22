@@ -164,8 +164,8 @@ class ValidationWorld {
   final InMemoryProvidersRepository providers;
   final members = InMemoryMembershipRepository();
   late final InMemorySalonValidationRepository validations;
-  InMemorySalonSubscriptionRepository subs =
-      InMemorySalonSubscriptionRepository();
+  late InMemorySalonSubscriptionRepository subs =
+      InMemorySalonSubscriptionRepository(audit: audit);
   final rebuild = RecordingRebuild();
   final ownerMail = RecordingEmail();
   final adminMail = RecordingEmail();

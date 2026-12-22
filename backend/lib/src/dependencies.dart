@@ -837,7 +837,10 @@ final SalonPurgeService salonPurgeService = SalonPurgeService(
 /// walk. Enforcement is config-driven (SUBSCRIPTION_ENFORCEMENT, default
 /// off — cold-start leniency).
 final SalonSubscriptionRepository salonSubscriptionRepository = _pool == null
-    ? InMemorySalonSubscriptionRepository()
+    // The audit log the console reads: a payment and its line are one write.
+    ? InMemorySalonSubscriptionRepository(
+        audit: auditLogRepository as InMemoryAuditLogRepository,
+      )
     : PostgresSalonSubscriptionRepository(_pool!);
 
 /// B0.18 — a salon goes public only once MyWeli validates it: the validation

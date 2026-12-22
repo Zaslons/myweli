@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:mocktail/mocktail.dart';
 import 'package:myweli_backend/src/access/membership_repository.dart';
 import 'package:myweli_backend/src/access/membership_service.dart';
@@ -57,6 +60,7 @@ void main() {
   late InMemoryProviderAuthRepository auth;
   late InMemoryMembershipRepository memberships;
   late InMemorySalonSubscriptionRepository subs;
+  late InMemoryAuditLogRepository audit;
   late InMemoryProvidersRepository providers;
   late MembershipService memberService;
   late _RecordingNotifier rebuild;
@@ -77,7 +81,8 @@ void main() {
   setUp(() {
     auth = InMemoryProviderAuthRepository(tokens: tokens, echoDevCode: true);
     memberships = InMemoryMembershipRepository();
-    subs = InMemorySalonSubscriptionRepository();
+    audit = InMemoryAuditLogRepository();
+    subs = InMemorySalonSubscriptionRepository(audit: audit);
     providers = InMemoryProvidersRepository();
     memberService = MembershipService(memberships, auth);
     rebuild = _RecordingNotifier();
@@ -191,25 +196,20 @@ void main() {
   });
 
   group('markPaid', () {
-    test('extends from max(now, paidUntil), reopens notices, republishes a '
-        'billing-unpublished salon when the gate passes', () async {
-      final owner = await registerOwner();
-      await service().chooseOffer(owner, 'p1', 'pro');
-
-      // Fabricate a publish-ready salon doc + billing-unpublish state.
+    /// A publish-ready salon owned by [owner], still a draft, with no offer.
+    Future<String> readySalon(String owner) async {
       final salon = await providers.createSalon(
         name: 'Salon X',
         category: 'salon',
         phoneNumber: '+22500',
       );
-      final realId = salon['id'] as String;
+      final id = salon['id'] as String;
       await memberships.ensureOwner(
-        providerId: realId,
+        providerId: id,
         accountId: owner,
         email: 'owner@x.pro',
       );
-      await service().chooseOffer(owner, realId, 'pro');
-      await providers.updateProfile(realId, {
+      await providers.updateProfile(id, {
         'description': 'desc',
         'address': 'Cocody',
         'commune': 'Cocody',
@@ -229,6 +229,29 @@ void main() {
           },
         },
       });
+      return id;
+    }
+
+    /// A validated, complete salon taken offline for non-payment, one warning
+    /// already sent: the only kind a payment puts back online.
+    Future<String> unpublishedSalon() async {
+      final owner = await registerOwner();
+      final id = await readySalon(owner);
+      await service().chooseOffer(owner, id, 'pro');
+      await validatedLive(id);
+      await providers.setStatus(id, 'draft');
+      await subs.update(id, unpublishedAt: now);
+      await subs.markNoticeIfNew(id, 'grace');
+      return id;
+    }
+
+    test("counts from the trial's end, then from the paid-until date; "
+        'reopens notices; republishes a billing-unpublished salon when the '
+        'gate passes', () async {
+      final owner = await registerOwner();
+      final realId = await readySalon(owner);
+      await service().chooseOffer(owner, realId, 'pro');
+      final trialEndsAt = now.add(const Duration(days: 90));
       // Validated and live (B0.18 §3.4: « Marquer payé » republishes only
       // such a salon), then unpublished for non-payment.
       await validatedLive(realId);
@@ -236,7 +259,7 @@ void main() {
       await subs.update(realId, unpublishedAt: now);
       await subs.markNoticeIfNew(realId, 'grace');
 
-      final r = await service().markPaid(realId, months: 2);
+      final r = await service().markPaid(realId, adminId: 'admin_1', months: 2);
       expect(r.ok, isTrue);
       expect(r.data!['status'], 'paid');
       expect(r.data!['unpublishedForBilling'], isFalse);
@@ -251,6 +274,14 @@ void main() {
       );
       // The notice cycle reopened.
       expect(await subs.markNoticeIfNew(realId, 'grace'), isTrue);
+
+      final first = trialEndsAt.add(const Duration(days: 60));
+      expect((await subs.byProvider(realId))!.paidUntil, first);
+      await service().markPaid(realId, adminId: 'admin_1', months: 1);
+      expect(
+        (await subs.byProvider(realId))!.paidUntil,
+        first.add(const Duration(days: 30)),
+      );
     });
 
     test('markPaid on an unpublished salon whose gate FAILS asks for NO '
@@ -279,7 +310,7 @@ void main() {
       await providers.setStatus(id, 'draft');
       await subs.update(id, unpublishedAt: now);
 
-      final r = await service().markPaid(id, months: 1);
+      final r = await service().markPaid(id, adminId: 'admin_1', months: 1);
       expect(r.ok, isTrue);
       expect((await providers.byId(id))!['status'], 'draft');
       expect(rebuild.reasons, isEmpty);
@@ -288,7 +319,7 @@ void main() {
     test('markPaid with nothing unpublished asks for NO rebuild', () async {
       final owner = await registerOwner();
       await service().chooseOffer(owner, 'p1', 'pro');
-      final r = await service().markPaid('p1', months: 1);
+      final r = await service().markPaid('p1', adminId: 'admin_1', months: 1);
       expect(r.ok, isTrue);
       expect(
         rebuild.reasons,
@@ -297,10 +328,589 @@ void main() {
       );
     });
 
-    test('bounds: months outside 1..24 → invalid_input; unknown salon → '
-        'not_found', () async {
-      expect((await service().markPaid('p1', months: 0)).error, isNotNull);
-      expect((await service().markPaid('nope', months: 2)).error, 'not_found');
+    /// The lines of the Journal, oldest first.
+    Future<List<Map<String, dynamic>>> lines() async =>
+        (await audit.list(pageSize: 100)).items.reversed.toList();
+
+    /// docs/design/admin-salon-page-offer-payment.md §3.2 (decision 359): the
+    /// worked examples, row by row. The trial runs from 2026-11-25 to
+    /// 2027-02-23.
+    group('where paid months start', () {
+      final trialEndsAt = DateTime.utc(2027, 2, 23, 9);
+
+      Future<void> offer(String id, {DateTime? paidUntil}) async {
+        await subs.create(
+          providerId: id,
+          tier: 'pro',
+          trialEndsAt: trialEndsAt,
+        );
+        if (paidUntil != null) await subs.update(id, paidUntil: paidUntil);
+      }
+
+      for (final (row, today, paidUntil, months, from, until) in [
+        (
+          'A — trial, day 10, never paid',
+          DateTime.utc(2026, 12, 5, 9),
+          null,
+          3,
+          trialEndsAt,
+          DateTime.utc(2027, 5, 24, 9),
+        ),
+        (
+          'B — trial, day 80, never paid',
+          DateTime.utc(2027, 2, 13, 9),
+          null,
+          1,
+          trialEndsAt,
+          DateTime.utc(2027, 3, 25, 9),
+        ),
+        (
+          'C — already paid, 20 days left',
+          DateTime.utc(2027, 6, 10, 9),
+          DateTime.utc(2027, 6, 30, 9),
+          3,
+          DateTime.utc(2027, 6, 30, 9),
+          DateTime.utc(2027, 9, 28, 9),
+        ),
+        (
+          'D — in grace: from today',
+          DateTime.utc(2027, 2, 26, 9),
+          null,
+          1,
+          DateTime.utc(2027, 2, 26, 9),
+          DateTime.utc(2027, 3, 28, 9),
+        ),
+        (
+          'E — expired: from today',
+          DateTime.utc(2027, 4, 10, 9),
+          null,
+          6,
+          DateTime.utc(2027, 4, 10, 9),
+          DateTime.utc(2027, 10, 7, 9),
+        ),
+        (
+          "H — paid until a date before the trial's end",
+          DateTime.utc(2026, 12, 20, 9),
+          DateTime.utc(2027, 1, 4, 9),
+          1,
+          trialEndsAt,
+          DateTime.utc(2027, 3, 25, 9),
+        ),
+      ]) {
+        test('$row: nextPaymentFrom, then $months × 30 days', () async {
+          now = today;
+          await offer('p1', paidUntil: paidUntil);
+          expect(
+            (await service().stateFor('p1'))!['nextPaymentFrom'],
+            from.toIso8601String(),
+          );
+
+          final r = await service().markPaid(
+            'p1',
+            adminId: 'admin_1',
+            months: months,
+          );
+          expect(r.ok, isTrue);
+          expect(r.data!['paidUntil'], until.toIso8601String());
+          expect(r.data!['status'], 'paid');
+          expect(r.data!['trialEndsAt'], trialEndsAt.toIso8601String());
+          expect(
+            r.data!['nextPaymentFrom'],
+            until.toIso8601String(),
+            reason: 'a next payment counts from the date just written',
+          );
+          expect((await subs.byProvider('p1'))!.paidUntil, until);
+        });
+      }
+
+      test('F — unpublished for non-payment, validated, complete: from today, '
+          'and back online', () async {
+        now = DateTime.utc(2027, 4, 10, 9);
+        final id = await readySalon(await registerOwner());
+        await offer(id);
+        await validatedLive(id);
+        await providers.setStatus(id, 'draft');
+        await subs.update(id, unpublishedAt: now);
+
+        final r = await service().markPaid(id, adminId: 'admin_1', months: 6);
+        expect(
+          r.data!['paidUntil'],
+          DateTime.utc(2027, 10, 7, 9).toIso8601String(),
+        );
+        expect(r.data!['unpublishedForBilling'], isFalse);
+        expect((await providers.byId(id))!['status'], 'active');
+        expect(rebuild.reasons, ['salon.republished']);
+      });
+
+      test('G — suspended: the same dates; the salon stays suspended and '
+          'the unpublished mark stays', () async {
+        now = DateTime.utc(2027, 4, 10, 9);
+        final id = await readySalon(await registerOwner());
+        await offer(id);
+        await validatedLive(id);
+        await providers.setStatus(id, 'draft');
+        await subs.update(id, unpublishedAt: now);
+        await providers.setStatus(id, 'suspended');
+
+        final r = await service().markPaid(id, adminId: 'admin_1', months: 6);
+        expect(
+          r.data!['paidUntil'],
+          DateTime.utc(2027, 10, 7, 9).toIso8601String(),
+        );
+        expect(r.data!['unpublishedForBilling'], isTrue);
+        expect((await providers.byId(id))!['status'], 'suspended');
+        expect(rebuild.reasons, isEmpty);
+      });
+
+      test('12 months are 360 days', () async {
+        now = DateTime.utc(2026, 12, 5, 9);
+        await offer('p1');
+        await service().markPaid('p1', adminId: 'admin_1', months: 12);
+        expect(
+          (await subs.byProvider('p1'))!.paidUntil!.difference(trialEndsAt),
+          const Duration(days: 360),
+        );
+      });
+
+      // The console's unit test reads the same file: the date its dialog
+      // shows before the click is the date this service writes.
+      group('the shared table '
+          '(docs/design/fixtures/subscription-paid-until.json)', () {
+        final rows =
+            ((jsonDecode(
+                          File(
+                            '../docs/design/fixtures/'
+                            'subscription-paid-until.json',
+                          ).readAsStringSync(),
+                        )
+                        as Map<String, dynamic>)['rows']
+                    as List)
+                .cast<Map<String, dynamic>>();
+
+        test('holds every duration the console offers — an emptied file '
+            'cannot pass', () {
+          expect(
+            rows.map((r) => r['months']).toSet(),
+            containsAll(<int>[1, 3, 6, 12]),
+          );
+        });
+
+        for (final row in rows) {
+          test('${row['nextPaymentFrom']} + ${row['months']} months', () async {
+            final from = DateTime.parse(row['nextPaymentFrom'] as String);
+            now = from.subtract(const Duration(days: 10));
+            await subs.create(providerId: 'p1', tier: 'pro', trialEndsAt: from);
+            expect(
+              (await service().stateFor('p1'))!['nextPaymentFrom'],
+              row['nextPaymentFrom'],
+            );
+            final r = await service().markPaid(
+              'p1',
+              adminId: 'admin_1',
+              months: row['months'] as int,
+            );
+            expect(r.data!['paidUntil'], row['paidUntil']);
+          });
+        }
+      });
+    });
+
+    /// §3.1 (decision 360): the caller says which date its page showed.
+    group('expectedPaidUntil', () {
+      // As the server stores it: microseconds, which a browser's date drops.
+      final stored = DateTime.utc(2027, 1, 4, 9, 12, 44, 301, 456);
+
+      Future<void> offer({DateTime? paidUntil}) async {
+        await subs.create(
+          providerId: 'p1',
+          tier: 'pro',
+          trialEndsAt: now.add(const Duration(days: 90)),
+        );
+        if (paidUntil != null) await subs.update('p1', paidUntil: paidUntil);
+        await subs.markNoticeIfNew('p1', 'grace');
+      }
+
+      Future<({bool ok, String? error, Map<String, dynamic>? data})> pay(
+        ({String? value})? expected,
+      ) => service().markPaid(
+        'p1',
+        adminId: 'admin_1',
+        months: 1,
+        expectedPaidUntil: expected,
+      );
+
+      for (final (what, date, expected) in [
+        ('equal to the stored date', stored, '2027-01-04T09:12:44.301456Z'),
+        ('equal to the millisecond', stored, '2027-01-04T09:12:44.301Z'),
+        (
+          'the same instant in another offset',
+          stored,
+          '2027-01-04T10:12:44.301+01:00',
+        ),
+        ('null, nothing stored', null, null),
+      ]) {
+        test('$what → recorded', () async {
+          await offer(paidUntil: date);
+          final r = await pay((value: expected));
+          expect(r.ok, isTrue, reason: '${r.error}');
+          expect((await subs.byProvider('p1'))!.paidUntil, isNot(date));
+          expect(await lines(), hasLength(1));
+        });
+      }
+
+      for (final date in [null, stored]) {
+        test('absent → recorded whatever the stored date ($date)', () async {
+          await offer(paidUntil: date);
+          expect((await pay(null)).ok, isTrue);
+          expect(await lines(), hasLength(1));
+        });
+      }
+
+      for (final (what, date, expected, error) in [
+        ('null, a date stored', stored, null, 'paid_until_changed'),
+        (
+          'another date',
+          stored,
+          '2026-12-05T09:12:44.301Z',
+          'paid_until_changed',
+        ),
+        (
+          'one millisecond away',
+          stored,
+          '2027-01-04T09:12:44.302Z',
+          'paid_until_changed',
+        ),
+        (
+          'a date, nothing stored',
+          null,
+          '2027-01-04T09:12:44.301Z',
+          'paid_until_changed',
+        ),
+        ('not a date-time', stored, 'hier', 'invalid_input'),
+        ('empty', null, '', 'invalid_input'),
+        ('a day with no time', stored, '2027-01-04', 'invalid_input'),
+        (
+          'a time with no offset',
+          stored,
+          '2027-01-04T09:12:44.301',
+          'invalid_input',
+        ),
+      ]) {
+        test('$what → $error, and nothing is written', () async {
+          await offer(paidUntil: date);
+          final r = await pay((value: expected));
+          expect(r.ok, isFalse);
+          expect(r.error, error);
+          expect(r.data, isNull);
+          expect((await subs.byProvider('p1'))!.paidUntil, date);
+          expect(
+            await subs.markNoticeIfNew('p1', 'grace'),
+            isFalse,
+            reason: 'the warnings are not cleared',
+          );
+          expect(await lines(), isEmpty);
+        });
+      }
+
+      test('the same request sent twice: the second is refused, one payment '
+          'and one line', () async {
+        await offer();
+        expect((await pay((value: null))).ok, isTrue);
+        final once = (await subs.byProvider('p1'))!.paidUntil;
+        expect((await pay((value: null))).error, 'paid_until_changed');
+        expect((await subs.byProvider('p1'))!.paidUntil, once);
+        expect(await lines(), hasLength(1));
+      });
+    });
+
+    /// On a salon a payment would put back online, so « stays offline » and
+    /// « no rebuild asked » can fail.
+    group('a refusal writes nothing and leaves the salon offline', () {
+      Future<void> refused(
+        String error, {
+        int months = 1,
+        String? note,
+        ({String? value})? expectedPaidUntil,
+      }) async {
+        final id = await unpublishedSalon();
+        final r = await service().markPaid(
+          id,
+          adminId: 'admin_1',
+          months: months,
+          note: note,
+          expectedPaidUntil: expectedPaidUntil,
+        );
+        expect(r.error, error);
+        final row = (await subs.byProvider(id))!;
+        expect(row.paidUntil, isNull);
+        expect(row.unpublishedAt, now);
+        expect(await subs.markNoticeIfNew(id, 'grace'), isFalse);
+        expect(await lines(), isEmpty);
+        expect((await providers.byId(id))!['status'], 'draft');
+        expect(rebuild.reasons, isEmpty);
+      }
+
+      for (final months in [0, -1, 25]) {
+        test('$months months → invalid_input', () async {
+          await refused('invalid_input', months: months);
+        });
+      }
+
+      test('a date that is no longer the stored one → paid_until_changed', () {
+        return refused(
+          'paid_until_changed',
+          expectedPaidUntil: (value: '2026-12-05T09:12:44.301Z'),
+        );
+      });
+
+      test('an expected date that is not one → invalid_input', () {
+        return refused('invalid_input', expectedPaidUntil: (value: 'hier'));
+      });
+
+      test('a note too long → note_too_long', () {
+        return refused(
+          'note_too_long',
+          note: 'a' * (SalonSubscriptionService.maxNoteCodePoints + 1),
+        );
+      });
+
+      test('an unknown salon → not_found', () async {
+        final r = await service().markPaid(
+          'nope',
+          adminId: 'admin_1',
+          months: 2,
+        );
+        expect(r.error, 'not_found');
+        expect(await lines(), isEmpty);
+      });
+
+      test('a salon with no offer row → no_offer, whatever date the caller '
+          'expects', () async {
+        final id = await readySalon(await registerOwner());
+        for (final expected in <({String? value})?>[null, (value: null)]) {
+          final r = await service().markPaid(
+            id,
+            adminId: 'admin_1',
+            months: 2,
+            expectedPaidUntil: expected,
+          );
+          expect(r.error, 'no_offer');
+        }
+        expect(await subs.byProvider(id), isNull);
+        expect(await lines(), isEmpty);
+      });
+    });
+
+    group('the note', () {
+      setUp(
+        () => subs.create(
+          providerId: 'p1',
+          tier: 'pro',
+          trialEndsAt: now.add(const Duration(days: 90)),
+        ),
+      );
+
+      Future<({bool ok, String? error, Map<String, dynamic>? data})> pay(
+        String? note,
+      ) => service().markPaid('p1', adminId: 'admin_1', months: 1, note: note);
+
+      test('trimmed', () async {
+        await pay('  Wave, reçu 4821 \n');
+        expect((await lines()).single['reason'], 'Wave, reçu 4821');
+      });
+
+      for (final note in [null, '', '  \n ']) {
+        test('blank (${jsonEncode(note)}) → null', () async {
+          expect((await pay(note)).ok, isTrue);
+          expect((await lines()).single['reason'], isNull);
+        });
+      }
+
+      test('500 code points are kept — counted as people see them, not in '
+          'UTF-16 units, and after trimming', () async {
+        final note = '💇' * SalonSubscriptionService.maxNoteCodePoints;
+        expect((await pay('  $note  ')).ok, isTrue);
+        expect((await lines()).single['reason'], note);
+      });
+
+      test('501 → note_too_long, and nothing is written', () async {
+        await subs.markNoticeIfNew('p1', 'grace');
+        final r = await pay(
+          'é' * (SalonSubscriptionService.maxNoteCodePoints + 1),
+        );
+        expect(r.error, 'note_too_long');
+        expect((await subs.byProvider('p1'))!.paidUntil, isNull);
+        expect(await subs.markNoticeIfNew('p1', 'grace'), isFalse);
+        expect(await lines(), isEmpty);
+      });
+
+      test('the limit is 500, and the one a refusal of a request uses', () {
+        expect(SalonSubscriptionService.maxNoteCodePoints, 500);
+        expect(
+          SalonSubscriptionService.maxNoteCodePoints,
+          SalonValidationService.maxNoteCodePoints,
+        );
+      });
+    });
+
+    test('the audit row: who, which salon, the months, the three dates and '
+        'the note — one row per payment', () async {
+      now = DateTime.utc(2026, 12, 5, 9);
+      final trialEndsAt = DateTime.utc(2027, 2, 23, 9);
+      await subs.create(
+        providerId: 'p1',
+        tier: 'pro',
+        trialEndsAt: trialEndsAt,
+      );
+      await service().markPaid(
+        'p1',
+        adminId: 'admin_1',
+        months: 3,
+        note: 'Wave',
+      );
+      await service().markPaid('p1', adminId: 'admin_2', months: 1);
+
+      final [first, second] = await lines();
+      expect(first['actorAdminId'], 'admin_1');
+      expect(first['action'], 'subscription.paid');
+      expect(first['targetType'], 'provider');
+      expect(first['targetId'], 'p1');
+      expect(first['reason'], 'Wave');
+      expect(first['metadata'], {
+        'months': 3,
+        'paidFrom': '2027-02-23T09:00:00.000Z',
+        'paidUntilBefore': null,
+        'paidUntilAfter': '2027-05-24T09:00:00.000Z',
+      });
+      expect(second['actorAdminId'], 'admin_2');
+      expect(second['reason'], isNull);
+      expect(second['metadata'], {
+        'months': 1,
+        'paidFrom': '2027-05-24T09:00:00.000Z',
+        'paidUntilBefore': '2027-05-24T09:00:00.000Z',
+        'paidUntilAfter': '2027-06-23T09:00:00.000Z',
+      });
+    });
+
+    /// §5.1 step 7: putting the salon back online comes after the payment's
+    /// write, and outside it. The admin gets an error, reads the date again
+    /// and finds the payment.
+    test('the salon cannot be put back online: it throws, the payment and its '
+        'line stay, and a later payment puts it back', () async {
+      final broken = providers = _BrokenStatusSwap();
+      validations = InMemorySalonValidationRepository(
+        providers: providers,
+        members: memberships,
+      );
+      final id = await unpublishedSalon();
+      final paidUntil = now.add(const Duration(days: 90 + 30));
+
+      broken.fails = true;
+      Future<({bool ok, String? error, Map<String, dynamic>? data})> pay() =>
+          service().markPaid(
+            id,
+            adminId: 'admin_1',
+            months: 1,
+            expectedPaidUntil: (value: null),
+          );
+      await expectLater(pay(), throwsStateError);
+      expect((await subs.byProvider(id))!.paidUntil, paidUntil);
+      expect(await lines(), hasLength(1));
+      expect((await providers.byId(id))!['status'], 'draft');
+      expect(
+        (await subs.byProvider(id))!.unpublishedAt,
+        now,
+        reason: 'without the mark, no later payment would republish the salon',
+      );
+      expect(rebuild.reasons, isEmpty);
+
+      broken.fails = false;
+      expect((await pay()).error, 'paid_until_changed');
+      expect((await subs.byProvider(id))!.paidUntil, paidUntil);
+      expect(await lines(), hasLength(1));
+
+      final next = await service().markPaid(id, adminId: 'admin_1', months: 1);
+      expect(next.ok, isTrue, reason: '${next.error}');
+      expect((await providers.byId(id))!['status'], 'active');
+      expect(rebuild.reasons, ['salon.republished']);
+    });
+
+    /// §5.1 step 6: another payment lands between this one's read and its
+    /// write.
+    group('the lost race', () {
+      late _RacingPayments racing;
+      final trialEndsAt = DateTime.utc(2027, 2, 23, 9);
+
+      setUp(() async {
+        now = DateTime.utc(2026, 12, 5, 9);
+        subs = racing = _RacingPayments(audit);
+        await subs.create(
+          providerId: 'p1',
+          tier: 'pro',
+          trialEndsAt: trialEndsAt,
+        );
+      });
+
+      Future<List<Map<String, dynamic>>> linesOf(String adminId) async => [
+        for (final l in await lines())
+          if (l['actorAdminId'] == adminId) l,
+      ];
+
+      test('an expected date sent → paid_until_changed: one change of date, '
+          "one line, both the other payment's", () async {
+        racing.losses = 1;
+        final r = await service().markPaid(
+          'p1',
+          adminId: 'admin_1',
+          months: 1,
+          expectedPaidUntil: (value: null),
+        );
+        expect(r.error, 'paid_until_changed');
+        expect(
+          (await subs.byProvider('p1'))!.paidUntil,
+          trialEndsAt.add(const Duration(days: 30)),
+        );
+        expect(await linesOf('admin_1'), isEmpty);
+        expect(await linesOf('admin_other'), hasLength(1));
+      });
+
+      for (final losses in [1, 2]) {
+        test('no expected date, $losses lost → recorded once, on top of the '
+            "other payments' date, and the line says so", () async {
+          racing.losses = losses;
+          final r = await service().markPaid(
+            'p1',
+            adminId: 'admin_1',
+            months: 3,
+          );
+          expect(r.ok, isTrue, reason: '${r.error}');
+          final before = trialEndsAt.add(Duration(days: 30 * losses));
+          final after = before.add(const Duration(days: 90));
+          expect(r.data!['paidUntil'], after.toIso8601String());
+          expect((await subs.byProvider('p1'))!.paidUntil, after);
+          expect((await linesOf('admin_1')).single['metadata'], {
+            'months': 3,
+            'paidFrom': before.toIso8601String(),
+            'paidUntilBefore': before.toIso8601String(),
+            'paidUntilAfter': after.toIso8601String(),
+          });
+          expect(await linesOf('admin_other'), hasLength(losses));
+        });
+      }
+
+      test('no expected date, three lost → paid_until_changed after three '
+          'attempts, and nothing written by this request', () async {
+        racing.losses = 100;
+        final r = await service().markPaid('p1', adminId: 'admin_1', months: 3);
+        expect(r.error, 'paid_until_changed');
+        expect(racing.attempts, 3);
+        expect(await linesOf('admin_1'), isEmpty);
+        expect(
+          (await subs.byProvider('p1'))!.paidUntil,
+          trialEndsAt.add(const Duration(days: 90)),
+          reason: 'the three other payments, and only them',
+        );
+      });
     });
   });
 
@@ -1085,5 +1695,64 @@ class _RacingSubscriptions extends InMemorySalonSubscriptionRepository {
       tier: tier,
       trialEndsAt: trialEndsAt,
     );
+  }
+}
+
+/// Another admin's payment of one month lands between a payment's read and
+/// its write, [losses] times.
+class _RacingPayments extends InMemorySalonSubscriptionRepository {
+  _RacingPayments(InMemoryAuditLogRepository audit) : super(audit: audit);
+
+  int losses = 0;
+  int attempts = 0;
+
+  @override
+  Future<SalonSubscriptionRow?> recordPayment(
+    String providerId, {
+    required DateTime? readPaidUntil,
+    required DateTime paidUntil,
+    required AuditEntry audit,
+  }) async {
+    attempts++;
+    if (losses > 0) {
+      losses--;
+      final row = (await byProvider(providerId))!;
+      await super.recordPayment(
+        providerId,
+        readPaidUntil: row.paidUntil,
+        paidUntil: (row.paidUntil ?? row.trialEndsAt).add(
+          const Duration(days: 30),
+        ),
+        audit: (
+          actorAdminId: 'admin_other',
+          action: 'subscription.paid',
+          targetType: 'provider',
+          targetId: providerId,
+          reason: null,
+          metadata: const {'months': 1},
+        ),
+      );
+    }
+    return super.recordPayment(
+      providerId,
+      readPaidUntil: readPaidUntil,
+      paidUntil: paidUntil,
+      audit: audit,
+    );
+  }
+}
+
+/// A salon store whose status change fails while [fails] is set.
+class _BrokenStatusSwap extends InMemoryProvidersRepository {
+  bool fails = false;
+
+  @override
+  Future<Map<String, dynamic>?> compareAndSetStatus(
+    String providerId, {
+    required String from,
+    required String to,
+  }) async {
+    if (fails) throw StateError('the store is down');
+    return super.compareAndSetStatus(providerId, from: from, to: to);
   }
 }

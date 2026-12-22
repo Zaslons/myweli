@@ -3,6 +3,8 @@
 /// whole `data` blob, so billing state must never live there.
 library;
 
+import '../admin/audit_log_repository.dart';
+
 class SalonSubscriptionRow {
   SalonSubscriptionRow({
     required this.providerId,
@@ -24,7 +26,7 @@ class SalonSubscriptionRow {
   final DateTime trialEndsAt;
 
   /// Manual billing (« Nous contacter ») — extended only by the audited
-  /// admin action.
+  /// admin action ([SalonSubscriptionRepository.recordPayment]).
   final DateTime? paidUntil;
 
   /// Set when the enforcement cron unpublished the salon for non-payment;
@@ -72,7 +74,8 @@ abstract interface class SalonSubscriptionRepository {
     required DateTime trialEndsAt,
   });
 
-  /// Tier switch / paid extension / unpublish bookkeeping.
+  /// Tier switch / unpublish bookkeeping, and the demo salon's paid coverage.
+  /// Unconditional: a payment goes through [recordPayment].
   Future<SalonSubscriptionRow?> update(
     String providerId, {
     String? tier,
@@ -88,12 +91,30 @@ abstract interface class SalonSubscriptionRepository {
   /// Warning idempotency: true exactly once per (provider, kind).
   Future<bool> markNoticeIfNew(String providerId, String kind);
 
+  /// Records one payment: the new date, the reopened warning cycle and the
+  /// Journal line, or nothing. Null when the row's paid-until date is no
+  /// longer [readPaidUntil] (somebody else wrote it), or when the row is gone.
+  ///
+  /// [readPaidUntil] is the date exactly as this store returned it.
+  Future<SalonSubscriptionRow?> recordPayment(
+    String providerId, {
+    required DateTime? readPaidUntil,
+    required DateTime paidUntil,
+    required AuditEntry audit,
+  });
+
   /// A payment opens a new cycle — its warnings may fire again later.
   Future<void> clearNotices(String providerId);
 }
 
 class InMemorySalonSubscriptionRepository
     implements SalonSubscriptionRepository {
+  /// [audit] is the audit log a payment's line goes to. A store built without
+  /// one refuses to record a payment ([recordPayment]).
+  InMemorySalonSubscriptionRepository({InMemoryAuditLogRepository? audit})
+    : _audit = audit;
+
+  final InMemoryAuditLogRepository? _audit;
   final Map<String, SalonSubscriptionRow> _rows = {};
   final Set<String> _notices = {};
 
@@ -158,6 +179,30 @@ class InMemorySalonSubscriptionRepository
   @override
   Future<bool> markNoticeIfNew(String providerId, String kind) async =>
       _notices.add('$providerId/$kind');
+
+  @override
+  Future<SalonSubscriptionRow?> recordPayment(
+    String providerId, {
+    required DateTime? readPaidUntil,
+    required DateTime paidUntil,
+    required AuditEntry audit,
+  }) async {
+    final log = _audit;
+    if (log == null) {
+      throw StateError('recordPayment needs the audit log its line goes to');
+    }
+    final row = _rows[providerId];
+    if (row == null ||
+        row.paidUntil?.microsecondsSinceEpoch !=
+            readPaidUntil?.microsecondsSinceEpoch) {
+      return null;
+    }
+    // The line first: if it throws, nothing else is written. And no `await`
+    // from the check to the last write, so no other call lands in between.
+    log.appendNow(audit);
+    _notices.removeWhere((k) => k.startsWith('$providerId/'));
+    return _rows[providerId] = row.copyWith(paidUntil: paidUntil);
+  }
 
   @override
   Future<void> clearNotices(String providerId) async =>

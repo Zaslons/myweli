@@ -6675,7 +6675,7 @@ export interface paths {
         put?: never;
         /**
          * Record a manual subscription payment (audited — T54)
-         * @description Extends `paidUntil` by `months` (1–24) from max(now, current); republishes a billing-unpublished salon when the publish gate passes AND MyWeli validated it and took it live once (B0.18 §3.4 — never an unvalidated or a suspended salon); reopens the warning cycle.
+         * @description docs/design/admin-salon-page-offer-payment.md §3. Records that the salon paid; MyWeli holds no money. `paidUntil` becomes the latest of now, the current `paidUntil` and `trialEndsAt`, plus `months` (1–24) × 30 days: a payment never buys days the salon already has. The date, the reopened warning cycle and the audit line (`subscription.paid`, with the months, the three dates and the note) are one write; a refusal writes nothing. Takes no `Idempotency-Key`: a caller that sends `expectedPaidUntil` is refused when the date has moved, so the same request sent twice records one payment. Then republishes a billing-unpublished salon when the publish gate passes AND MyWeli validated it and took it live once (B0.18 §3.4 — never an unvalidated or a suspended salon).
          */
         post: {
             parameters: {
@@ -6690,7 +6690,13 @@ export interface paths {
                 content: {
                     "application/json": {
                         months: number;
+                        /** @description The admin's note, trimmed (blank = none), at most 500 code points; read in the audit log only. */
                         reason?: string;
+                        /**
+                         * Format: date-time
+                         * @description The paid-until date the caller showed its user, with its offset. Absent is not null. Absent: nothing is compared. `null`: the caller showed « no payment yet », and none must be stored. A date-time: it must be the stored date, to the millisecond. Otherwise 409 `paid_until_changed`.
+                         */
+                        expectedPaidUntil?: string | null;
                     };
                 };
             };
@@ -6704,10 +6710,35 @@ export interface paths {
                         "application/json": components["schemas"]["SalonSubscription"];
                     };
                 };
-                400: components["responses"]["BadRequest"];
+                /** @description `invalid_body` — the body is not a JSON object, or `reason` or `expectedPaidUntil` is not text. `invalid_input` — `months` is not an integer from 1 to 24, or `expectedPaidUntil` is not a date-time with its offset. `note_too_long` — over 500 code points. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
-                404: components["responses"]["NotFound"];
+                /** @description No such salon (`not_found`). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Nothing is written. `no_offer` — the salon exists and has no offer yet. `paid_until_changed` — the stored paid-until date is not `expectedPaidUntil`, or other payments kept landing during this request. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -8432,6 +8463,11 @@ export interface components {
                 cap: number;
                 used: number;
             };
+            /**
+             * Format: date-time
+             * @description The instant a payment recorded now would count from: the latest of the server's now, `paidUntil` and `trialEndsAt`. When it is the server's now it is already past when read: take the later of it and the reader's clock. docs/design/admin-salon-page-offer-payment.md §3.3.
+             */
+            nextPaymentFrom?: string;
         };
         /** @description Provider plan & trial status (FR-PRO-SUB-001), derived from signup. V1 has no billing state; paid tiers/auto-renew land post-incorporation. */
         Subscription: {

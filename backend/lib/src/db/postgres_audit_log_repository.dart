@@ -10,16 +10,20 @@ class PostgresAuditLogRepository implements AuditLogRepository {
   PostgresAuditLogRepository(this._pool);
 
   final Pool<void> _pool;
-  final _rng = Random.secure();
+  static final _rng = Random.secure();
 
-  String _id() {
+  static String _id() {
     final bytes = List<int>.generate(12, (_) => _rng.nextInt(256));
     return 'audit_${base64Url.encode(bytes).replaceAll('=', '')}';
   }
 
   @override
-  Future<void> append(AuditEntry entry) async {
-    await _pool.execute(
+  Future<void> append(AuditEntry entry) => insert(_pool, entry);
+
+  /// The insert of [append] on [session]: a repository that records its own
+  /// change and the audit row as one write passes its transaction.
+  static Future<void> insert(Session session, AuditEntry entry) async {
+    await session.execute(
       Sql.named(
         'INSERT INTO audit_log '
         '(id, actor_admin_id, action, target_type, target_id, reason, metadata) '

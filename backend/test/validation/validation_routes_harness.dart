@@ -14,11 +14,13 @@ import 'package:myweli_backend/src/auth/tokens.dart';
 import 'package:myweli_backend/src/providers_repository.dart';
 import 'package:myweli_backend/src/reviews_repository.dart';
 import 'package:myweli_backend/src/salon_provisioning_service.dart';
+import 'package:myweli_backend/src/subscription/salon_subscription_service.dart';
 import 'package:myweli_backend/src/validation/salon_validation_service.dart';
 
 import '../../routes/admin/_middleware.dart' as admin_mw;
 import '../../routes/admin/analytics/overview.dart' as overview_route;
 import '../../routes/admin/providers/[id]/restore.dart' as restore_route;
+import '../../routes/admin/providers/[id]/subscription/paid.dart' as paid_route;
 import '../../routes/admin/providers/index.dart' as salons_route;
 import '../../routes/admin/salon-validations/index.dart' as queue_route;
 import '../../routes/admin/salons/[id]/validation/approve.dart'
@@ -29,6 +31,7 @@ import '../../routes/me/provider/index.dart' as me_provider_route;
 import '../../routes/me/salons/index.dart' as me_salons_route;
 import '../../routes/providers/[id]/index.dart' as public_salon_route;
 import '../../routes/providers/[id]/publish.dart' as publish_route;
+import '../../routes/providers/[id]/subscription.dart' as offer_route;
 import '../http/observed.dart';
 import 'validation_world.dart';
 
@@ -90,6 +93,9 @@ class ValidationRoutes {
     when(() => c.read<AdminProviderService>()).thenReturn(world.admin);
     when(() => c.read<AnalyticsService>()).thenReturn(analytics);
     when(() => c.read<SalonDirectoryService>()).thenReturn(directory);
+    when(
+      () => c.read<SalonSubscriptionService>(),
+    ).thenReturn(world.subscriptions);
     when(() => c.read<ReviewsRepository>()).thenReturn(_reviews);
     return c;
   }
@@ -150,6 +156,21 @@ class ValidationRoutes {
   /// `GET /me/salons`.
   Future<Response> meSalons({required String? bearer}) => me_salons_route
       .onRequest(_ctx(_request('GET', '/me/salons', bearer: bearer)));
+
+  /// `/providers/{id}/subscription` as [bearer]: `PUT {tier}` when [tier] is
+  /// set (choose or switch the offer), else the `GET`.
+  Future<Response> offer(String id, {required String? bearer, String? tier}) =>
+      offer_route.onRequest(
+        _ctx(
+          _request(
+            tier == null ? 'GET' : 'PUT',
+            '/providers/$id/subscription',
+            bearer: bearer,
+            json: tier == null ? null : {'tier': tier},
+          ),
+        ),
+        id,
+      );
 
   // ---- MyWeli's side -------------------------------------------------------
 
@@ -226,6 +247,29 @@ class ValidationRoutes {
     method,
     '/admin/providers/$id/restore',
     bearer: anonymous ? null : (bearer ?? adminToken),
+  );
+
+  /// `POST /admin/providers/{id}/subscription/paid` — « Marquer payé » — with
+  /// [json] (or the verbatim [rawBody]), behind the admin gate AND the
+  /// outermost middleware, which answers a body field of the wrong JSON type.
+  Future<Response> paid(
+    String id, {
+    Object? json,
+    String? rawBody,
+    String? bearer,
+    bool anonymous = false,
+    String method = 'POST',
+  }) => observed(
+    admin_mw.middleware((c) => paid_route.onRequest(c, id)),
+    _ctx(
+      _request(
+        method,
+        '/admin/providers/$id/subscription/paid',
+        bearer: anonymous ? null : (bearer ?? adminToken),
+        json: json,
+        rawBody: rawBody,
+      ),
+    ),
   );
 
   /// `GET /admin/providers[?query]` — the Salons list.

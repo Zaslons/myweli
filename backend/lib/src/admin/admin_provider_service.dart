@@ -229,26 +229,27 @@ class AdminProviderService {
 
   /// Manual billing (« Nous contacter », T54): record [months] months of
   /// payment for the salon; republishes a billing-unpublished salon when the
-  /// publish gate passes and MyWeli validated it (B0.18 §3.4). Audited.
+  /// publish gate passes and MyWeli validated it (B0.18 §3.4).
+  ///
+  /// Appends no audit row of its own: the payment and its line are one write,
+  /// and the line's dates are known only there
+  /// ([SalonSubscriptionService.markPaid], which also says what
+  /// [expectedPaidUntil] and the refusals are).
   Future<AdminResult> markSubscriptionPaid(
     String adminId,
     String id,
     Object? months, {
-    Object? reason,
+    String? note,
+    ({String? value})? expectedPaidUntil,
   }) async {
-    if (months is! int || months < 1 || months > 24) {
-      return (ok: false, error: 'invalid_input', data: null);
-    }
-    final r = await _subscriptions.markPaid(id, months: months);
-    if (!r.ok) return (ok: false, error: r.error, data: null);
-    await _audit.append((
-      actorAdminId: adminId,
-      action: 'subscription.paid',
-      targetType: 'provider',
-      targetId: id,
-      reason: reason is String ? reason : null,
-      metadata: {'months': months},
-    ));
-    return (ok: true, error: null, data: r.data);
+    if (months is! int) return (ok: false, error: 'invalid_input', data: null);
+    final r = await _subscriptions.markPaid(
+      id,
+      adminId: adminId,
+      months: months,
+      note: note,
+      expectedPaidUntil: expectedPaidUntil,
+    );
+    return (ok: r.ok, error: r.error, data: r.data);
   }
 }
