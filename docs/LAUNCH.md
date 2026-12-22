@@ -153,6 +153,9 @@ consequences, all of which change how we work:
   *(2026-12-22: the « new issue » one covers a single release, the highest
   version Sentry knows, and had been silent since it was made; during a
   rollout, also read the release's own count of new issues, §8.3.)*
+  *(2026-12-22: on Play, percentages exist for updates only. An app's first
+  release goes to everyone at once, in the countries chosen
+  ([android-play-release.md](design/android-play-release.md) §8).)*
 - **A forced-upgrade path.** A minimum-supported-version check the app honours,
   so that when we *must* retire an old client we can tell it to update rather
   than serve it something it will mishandle. **This is built** (§5.3); what is
@@ -1496,6 +1499,9 @@ checking rather than assuming:
 - [ ] Tested on the **reference low-end device** (2–3 GB RAM, Android 9), not
       only an emulator.
 - [ ] Staged rollout starting at a small percentage.
+      *(2026-12-22: not possible for MyWeli Pro's first release on Play, which
+      stages updates only (android-play-release.md §8). The box is for the
+      first update.)*
 - [ ] Data safety form completed, consistent with the iOS privacy answers.
       **Every answer is pre-derived** — store listing texts, App access (the
       demo review credentials), IARC and the full Data-safety tables for BOTH
@@ -1516,10 +1522,14 @@ checking rather than assuming:
       its second half: the App Store label declares « Search History » only
       after the owner's step for decision 144, which nobody has read back
       yet.)*
-- [ ] **Play's precise-location declaration** (`ACCESS_FINE_LOCATION`),
+- [x] **Play's precise-location declaration** (`ACCESS_FINE_LOCATION`),
       mandatory from **2027-01-27** (Google's policy announcement of
       2026-10-29). *(Added 2026-11-11: android-play-release.md §7.1,
       play-store-forms §5.)* *(2026-11-19: no form in the console yet.)*
+      *(2026-12-22: the form opened; filled in, read back after a reload and
+      sent with the production release (play-store-forms §5.1, §0.7). Google's
+      review of it is awaited. MyWeli needs none: approximate location only,
+      decision 272.)*
 - [x] **Play's trader status declaration**, for the account and then the app,
       by **2027-02-01**. Without it, Google may block updates and remove the
       app worldwide. *(Added 2026-11-11: decision 115, « trader », confirmed
