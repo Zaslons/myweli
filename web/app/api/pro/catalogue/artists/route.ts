@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from 'next/server';
+import { idempotencyKeyHeader } from '../../../../../lib/bff';
 import { callApiPro, respondPro } from '../../../../../lib/bff-pro';
 
 /// Pro BFF: add a team member. Client sends its own providerId; the backend
@@ -11,6 +12,7 @@ export async function POST(req: NextRequest) {
   return respondPro(
     await callApiPro(req, `/providers/${providerId}/artists`, {
       method: 'POST',
+      headers: idempotencyKeyHeader(req), // docs/design/write-idempotency.md §4
       body: JSON.stringify(artist),
     }),
   );

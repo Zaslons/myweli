@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { Card } from '../Card';
+import { writeFailureMessage } from '../../lib/api/network';
 import {
   acceptMyInvitation,
   declineMyInvitation,
@@ -128,17 +129,11 @@ export function ProInvitationsCard({
     const r = await acceptMyInvitation(inv.id);
     done();
     if (!r.ok) {
-      // Status 0 = no answer (the wrapper never throws —
-      // docs/design/web-pro-network-failure.md §3).
-      if (r.status === 0) {
-        setError(NO_CONNECTION_MESSAGE);
-        return;
-      }
       if (r.status === 401 && onUnauthenticated) {
         onUnauthenticated();
         return;
       }
-      setError(invitationActionError(r.error, 'accept'));
+      setError(writeFailureMessage(r.status, invitationActionError(r.error, 'accept')));
       if (r.error === 'invitation_expired' || r.error === 'not_found') {
         remove(inv.id, r.error);
       }
@@ -153,15 +148,11 @@ export function ProInvitationsCard({
     const r = await declineMyInvitation(inv.id);
     done();
     if (!r.ok) {
-      if (r.status === 0) {
-        setError(NO_CONNECTION_MESSAGE);
-        return;
-      }
       if (r.status === 401 && onUnauthenticated) {
         onUnauthenticated();
         return;
       }
-      setError(invitationActionError(r.error, 'decline'));
+      setError(writeFailureMessage(r.status, invitationActionError(r.error, 'decline')));
       return;
     }
     remove(inv.id);

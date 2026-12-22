@@ -322,7 +322,7 @@ export function AccountClient() {
       setDeleteError(
         r.error === 'future_bookings'
           ? 'Annulez vos rendez-vous à venir avant de supprimer votre compte.'
-          : 'La suppression a échoué. Réessayez.',
+          : writeFailureMessage(r.status, 'La suppression a échoué. Réessayez.'),
       );
       return;
     }

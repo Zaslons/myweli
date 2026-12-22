@@ -1,8 +1,8 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { SubmissionKey } from '../../lib/api/network';
-import { createArtistReturning, inviteMember } from '../../lib/api/pro';
+import { SubmissionKey, writeFailureMessage } from '../../lib/api/network';
+import { createArtist, inviteMember } from '../../lib/api/pro';
 import type { Artist } from '../../lib/pro/catalogue';
 import {
   ROLE_SUMMARIES,
@@ -47,30 +47,28 @@ export function InviteMemberDialog({
   const [busy, setBusy] = useState(false);
   // One Idempotency-Key per submission (docs/design/write-idempotency.md §4).
   const submission = useRef(new SubmissionKey());
+  const ficheKey = useRef(new SubmissionKey());
   // The machine code (not the message) — so we can render both the copy and
   // the matching CTA (offer_required/seat_limit → the picker).
-  const [errorCode, setErrorCode] = useState<string | undefined>();
+  const [refusal, setRefusal] = useState<{ status: number; error?: string } | null>(null);
 
 
   const checked = validateInviteEmail(stepEmail);
-  const cta = teamErrorCta(errorCode);
+  const cta = teamErrorCta(refusal?.error);
 
   async function createFiche() {
     const name = newFicheName.trim();
     if (!name) return;
     setBusy(true);
-    setErrorCode(undefined);
-    const r = await createArtistReturning(providerId, {
-      name,
-      specialization: null,
-      imageUrl: null,
-      workingHours: {},
-    });
+    setRefusal(null);
+    const fiche = { name, specialization: null, imageUrl: null, workingHours: {} };
+    const r = await createArtist(providerId, fiche, ficheKey.current.for(fiche));
     setBusy(false);
     if (!r.ok || !r.artist) {
-      setErrorCode(r.error ?? 'unknown');
+      setRefusal(r);
       return;
     }
+    ficheKey.current.settle();
     onArtistCreated(r.artist);
     setArtistId(r.artist.id);
     setCreatingFiche(false);
@@ -80,11 +78,11 @@ export function InviteMemberDialog({
   async function submit() {
     if (!role) return;
     if (role === 'staff' && !artistId) {
-      setErrorCode('artist_required');
+      setRefusal({ status: 400, error: 'artist_required' });
       return;
     }
     setBusy(true);
-    setErrorCode(undefined);
+    setRefusal(null);
     const invitation = {
       email: checked.email,
       role,
@@ -93,7 +91,7 @@ export function InviteMemberDialog({
     const r = await inviteMember(invitation, submission.current.for(invitation));
     setBusy(false);
     if (!r.ok || !r.member) {
-      setErrorCode(r.error ?? 'unknown');
+      setRefusal(r);
       return;
     }
     submission.current.settle();
@@ -126,7 +124,7 @@ export function InviteMemberDialog({
                 aria-pressed={role === r}
                 onClick={() => {
                   setRole(r);
-                  setErrorCode(undefined);
+                  setRefusal(null);
                 }}
                 className={`rounded-control border px-m py-s text-left ${
                   role === r
@@ -212,9 +210,9 @@ export function InviteMemberDialog({
           </div>
         ) : null}
 
-        {errorCode ? (
+        {refusal ? (
           <p role="alert" className="mt-s text-bodyMedium text-error">
-            {teamErrorMessage(errorCode, 'invite')}
+            {writeFailureMessage(refusal.status, teamErrorMessage(refusal.error, 'invite'))}
           </p>
         ) : null}
         {cta ? (

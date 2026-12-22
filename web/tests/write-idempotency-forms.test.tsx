@@ -187,7 +187,7 @@ describe('« Créer » (the salon’s booking)', () => {
   it('lost twice: « Réessayer » sends the SAME key; a changed form a new one', async () => {
     const { keys, create } = open(['throw']);
     create();
-    expect(await screen.findByText('Création impossible. Réessayez.')).toBeInTheDocument();
+    expect(await screen.findByText('Pas de connexion. Réessayez.')).toBeInTheDocument();
     create();
     await waitFor(() => expect(keys).toHaveLength(4));
     expect(new Set(keys).size).toBe(1);
@@ -315,7 +315,7 @@ describe('« Envoyer l’invitation »', () => {
     const { keys, send } = open(['throw']);
     send();
     await waitFor(() => expect(keys).toHaveLength(2));
-    await screen.findByText('Une erreur est survenue. Réessayez.');
+    await screen.findByText('Pas de connexion. Réessayez.');
     send();
     await waitFor(() => expect(keys).toHaveLength(4));
     expect(new Set(keys).size).toBe(1);

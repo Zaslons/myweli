@@ -11,6 +11,7 @@ import '../../models/provider_session.dart';
 import '../interfaces/pro_artist_service_interface.dart';
 import '../interfaces/session_store.dart';
 import 'api_errors.dart';
+import 'idempotent_write.dart';
 import 'refreshing_http_client.dart';
 
 /// Real HTTP implementation of [ProArtistServiceInterface] (backend
@@ -68,17 +69,22 @@ class ApiProArtistService implements ProArtistServiceInterface {
   @override
   Future<ApiResponse<Artist>> createArtist(
     SalonId providerId,
-    Map<String, dynamic> data,
-  ) async {
+    Map<String, dynamic> data, {
+    String? idempotencyKey,
+  }) async {
     if (await _authed.accessToken() == null) {
       return ApiResponse.error('Non connecté');
     }
-    final res = await _authed.send(
-      (t) => _client.post(
+    // Asked again without its key, it was added twice (docs/design/
+    // network-time-limits.md §2.2, decision 386).
+    final res = await sendIdempotent(
+      _authed,
+      (t, key) => _client.post(
         _uri('/providers/$providerId/artists'),
-        headers: _bearer(t),
+        headers: {..._bearer(t), ...key},
         body: jsonEncode(_wire(data)),
       ),
+      key: idempotencyKey,
     );
     if (res == null) return networkError();
     if (res.statusCode != 201) return errorFromResponse(res);

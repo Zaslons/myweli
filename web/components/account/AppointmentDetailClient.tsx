@@ -28,6 +28,7 @@ import {
   getAppointment,
   rescheduleAppointment,
 } from "../../lib/api/account";
+import { writeFailureMessage } from "../../lib/api/network";
 import { countryName } from "../../lib/localities";
 import { fetchSlots } from "../../lib/booking/client";
 import {
@@ -68,7 +69,7 @@ export function AppointmentDetailClient({ id }: { id: string }) {
   // says « Pas de connexion » under the title; a server that answered, the
   // error state's own sentence.
   const [loadFailed, setLoadFailed] = useState<LoadFailure | false>(false);
-  const [cancelError, setCancelError] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   // « Reporter » (parity 1.1) — the app's slot-picker flow, inline.
@@ -160,9 +161,12 @@ export function AppointmentDetailClient({ id }: { id: string }) {
         conflictMessage(r.error, {
           audience: "client",
           taken: "Ce créneau vient d’être pris. Choisissez-en un autre.",
-          fallback: "Le report a échoué. Réessayez.",
+          fallback: writeFailureMessage(r.status, "Le report a échoué. Réessayez."),
         }),
       );
+      // Nobody knows whether it moved: the page is read again behind the
+      // sentence (docs/design/network-time-limits.md §4.2).
+      if (r.status === 504) await load();
       return;
     }
     setRescheduling(false);
@@ -172,12 +176,13 @@ export function AppointmentDetailClient({ id }: { id: string }) {
 
   async function cancel() {
     setBusy(true);
-    setCancelError(false);
+    setCancelError(null);
     const r = await cancelAppointment(id);
     setBusy(false);
     setConfirming(false);
     if (!r.ok) {
-      setCancelError(true);
+      setCancelError(writeFailureMessage(r.status, "L’annulation a échoué. Réessayez."));
+      if (r.status === 504) await load();
       return;
     }
     await load();
@@ -498,7 +503,7 @@ export function AppointmentDetailClient({ id }: { id: string }) {
       <div className="mt-l">
         {cancelError ? (
           <p role="alert" className="mt-s text-bodyMedium text-error">
-            L’annulation a échoué. Réessayez.
+            {cancelError}
           </p>
         ) : null}
 

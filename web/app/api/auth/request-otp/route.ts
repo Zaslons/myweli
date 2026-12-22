@@ -1,10 +1,10 @@
 import { type NextRequest, NextResponse } from 'next/server';
-import { apiBase } from '../../../../lib/server-api';
+import { askApi } from '../../../../lib/api-call';
 
 /// BFF: dispatch an OTP. Same-origin (no CORS); proxies the dart_frog API.
 export async function POST(req: NextRequest) {
   const { phoneNumber } = await req.json().catch(() => ({}));
-  const r = await fetch(`${apiBase}/auth/otp/request`, {
+  const r = await askApi('/auth/otp/request', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ phoneNumber }),

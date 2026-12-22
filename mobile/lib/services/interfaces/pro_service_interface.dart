@@ -334,8 +334,11 @@ abstract class ProServiceInterface {
   Future<ApiResponse<List<Service>>> getProviderServices(SalonId providerId);
   Future<ApiResponse<Service>> createService(
     SalonId providerId,
-    Map<String, dynamic> serviceData,
-  );
+    Map<String, dynamic> serviceData, {
+
+    /// One per submission (docs/design/write-idempotency.md §4).
+    String? idempotencyKey,
+  });
   Future<ApiResponse<Service>> updateService(
     String serviceId,
     Map<String, dynamic> serviceData,

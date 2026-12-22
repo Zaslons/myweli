@@ -1,3 +1,7 @@
+import { browserLimits, fetchWithin, IDEMPOTENCY_KEY_HEADER, NoAnswerError } from '../network-limits';
+
+export { IDEMPOTENCY_KEY_HEADER };
+
 /// The browser → BFF calls' network layer (docs/design/web-consumer-network-failure.md
 /// §2): **no wrapper throws**. A request that got no usable answer is status 0
 /// (`ok: false` for a write) — and every page's « not 200 » branch is already
@@ -11,6 +15,12 @@
 /// The app's no-network sentence (`_networkError` in every `api_*_service.dart`).
 export const NO_CONNECTION_MESSAGE = 'Pas de connexion. Réessayez.';
 
+/// The sentence for a save that reached its limit: the server may have done it
+/// (docs/design/network-time-limits.md §4.2, decision 385). The app's, word for
+/// word (`failure_messages.dart`).
+export const MAYBE_SAVED_MESSAGE =
+  'Pas de réponse. C’est peut-être enregistré : vérifiez avant de réessayer.';
+
 /// The sentence for a write the BFF refused, when the screen has none of its
 /// own: the app's fallback on the ♥ (`provider_card.dart`), `ErrorState`'s
 /// default — and `lib/pro/team.ts`'s GENERIC_ERROR_MESSAGE, word for word.
@@ -18,23 +28,36 @@ export const GENERIC_ERROR_MESSAGE = 'Une erreur est survenue. Réessayez.';
 
 /// What a failed write says (docs/design/web-consumer-optimistic-revert.md
 /// §3.1): `NO_CONNECTION_MESSAGE` when nothing answered (status 0 — `send()`'s
-/// network error), the screen's own sentence for any other status.
+/// network error), [MAYBE_SAVED_MESSAGE] when a save reached its limit (504, in
+/// the browser or on our web server), the screen's own sentence for any other
+/// status.
 export function writeFailureMessage(
   status: number,
   otherwise: string = GENERIC_ERROR_MESSAGE,
 ): string {
-  return status === 0 ? NO_CONNECTION_MESSAGE : otherwise;
+  if (status === 0) return NO_CONNECTION_MESSAGE;
+  return status === 504 ? MAYBE_SAVED_MESSAGE : otherwise;
 }
 
 /// `fetch` that never throws. A request that never got an answer (no
 /// network, the connection dropped) is `Response.error()` — the Fetch
 /// standard's own network error: status 0, `ok` false, an empty body — so each
 /// wrapper's `!res.ok` branch reads it as one more non-2xx, with no error code.
+///
+/// **Nor waits for ever** (docs/design/network-time-limits.md §3): at the limit a
+/// read is that same status 0, and a save is a 504 — ours, or our web server's
+/// about the API — because the server may have done it. A 504 about anything
+/// else (a sign-in, a read a gateway gave up on) leaves nothing to go and check:
+/// status 0 too, so that [MAYBE_SAVED_MESSAGE] is only ever said of a save.
 export async function send(url: string, init?: RequestInit): Promise<Response> {
+  const limits = browserLimits(url, init);
   try {
-    return await fetch(url, init);
-  } catch {
-    return Response.error();
+    const res = await fetchWithin(url, init, limits);
+    return res.status === 504 && !limits.maySave ? Response.error() : res;
+  } catch (cause) {
+    return cause instanceof NoAnswerError && limits.maySave
+      ? Response.json({ error: 'no_answer' }, { status: 504 })
+      : Response.error();
   }
 }
 
@@ -52,9 +75,9 @@ export async function readJson<T>(res: Response): Promise<T | undefined> {
 
 // --- a write whose answer is lost (docs/design/write-idempotency.md §4) ------
 
-/// The header the four creating POSTs carry. The BFF hands it to the API on
-/// those four routes only (`idempotencyKeyHeader` in `lib/bff.ts`).
-export const IDEMPOTENCY_KEY_HEADER = 'Idempotency-Key';
+// `IDEMPOTENCY_KEY_HEADER` is the header the creating POSTs carry. The BFF
+// hands it to the API on those routes only (`idempotencyKeyHeader` in
+// `lib/bff.ts`).
 
 /// How long « already running » (409 `request_in_progress`) is waited for
 /// before asking again, and how many times.

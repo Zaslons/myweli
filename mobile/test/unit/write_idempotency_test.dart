@@ -11,13 +11,14 @@ import 'package:myweli/models/session.dart';
 import 'package:myweli/models/team_member.dart';
 import 'package:myweli/models/user.dart';
 import 'package:myweli/services/api/api_appointment_service.dart';
+import 'package:myweli/services/api/api_pro_artist_service.dart';
 import 'package:myweli/services/api/api_pro_clients_service.dart';
 import 'package:myweli/services/api/api_pro_service.dart';
 import 'package:myweli/services/api/api_pro_team_service.dart';
 import 'package:myweli/services/api/idempotent_write.dart';
 import 'package:myweli/services/interfaces/session_store.dart';
 
-/// docs/design/write-idempotency.md §4 — the app's four creating writes carry
+/// docs/design/write-idempotency.md §4 — the app's six creating writes carry
 /// one `Idempotency-Key` per submission; an answer lost on the way (nothing
 /// came back, or a gateway answered) is asked again ONCE, at once, with the
 /// SAME key, without a word: the server replays what it did. A 2xx whose body
@@ -240,7 +241,7 @@ void main() {
     );
   });
 
-  group('the salon’s three writes', () {
+  group('the salon’s five writes', () {
     test(
       '« Créer » (a booking for a client): the key, and one re-ask',
       () async {
@@ -311,6 +312,50 @@ void main() {
       );
       expect(r.success, isTrue);
       expect(s.keys, ['i-000001', 'i-000001']);
+    });
+
+    // The two of decision 386 (docs/design/network-time-limits.md §2.2).
+    test('a service: the key, and one re-ask', () async {
+      final s = _Server([
+        null,
+        _json(201, {
+          'id': 's9',
+          'name': 'Tresses',
+          'description': '',
+          'price': 15000,
+          'durationMinutes': 120,
+          'providerId': 'provider1',
+          'artistIds': <String>[],
+          'active': true,
+        }),
+      ]);
+      final svc = ApiProService(
+        client: s.client,
+        baseUrl: 'http://x',
+        providerSessionStore: await _pro(),
+      );
+      final r = await svc.createService(SalonId('provider1'), {
+        'name': 'Tresses',
+      }, idempotencyKey: 's-000001');
+      expect(r.data!.id, 's9');
+      expect(s.keys, ['s-000001', 's-000001']);
+    });
+
+    test('a team profile: the key, and one re-ask', () async {
+      final s = _Server([
+        http.Response('', 504),
+        _json(201, {'id': 'ar9', 'name': 'Awa', 'providerId': 'provider1'}),
+      ]);
+      final svc = ApiProArtistService(
+        client: s.client,
+        baseUrl: 'http://x',
+        providerSessionStore: await _pro(),
+      );
+      final r = await svc.createArtist(SalonId('provider1'), {
+        'name': 'Awa',
+      }, idempotencyKey: 'f-000001');
+      expect(r.data!.id, 'ar9');
+      expect(s.keys, ['f-000001', 'f-000001']);
     });
 
     // §8: no new words on the salon's side — each keeps the sentence its

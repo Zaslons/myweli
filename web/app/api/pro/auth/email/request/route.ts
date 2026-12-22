@@ -1,10 +1,10 @@
 import { type NextRequest, NextResponse } from 'next/server';
-import { apiBase } from '../../../../../../lib/server-api';
+import { askApi } from '../../../../../../lib/api-call';
 
 /// Pro BFF: request a salon email OTP (passthrough — no session yet).
 export async function POST(req: NextRequest) {
   const { email } = await req.json().catch(() => ({}));
-  const r = await fetch(`${apiBase}/auth/provider/email/otp/request`, {
+  const r = await askApi('/auth/provider/email/otp/request', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ email }),

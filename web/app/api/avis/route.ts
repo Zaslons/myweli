@@ -1,8 +1,8 @@
 import { type NextRequest, NextResponse } from 'next/server';
+import { askApi } from '../../../lib/api-call';
 import { lostBodyIsBadGateway } from '../../../lib/bff';
 import { SALON_ID_PATTERN } from '../../../lib/pro/notifications';
 import { AVIS_PAGE_SIZE } from '../../../lib/provider/review-pages';
-import { apiBase } from '../../../lib/server-api';
 
 /// BFF: one more page of a salon's reviews for « Afficher plus d’avis » on its
 /// page (docs/design/salon-team-and-reviews.md §2.7, A5w) — a same-origin
@@ -31,7 +31,7 @@ export async function GET(req: NextRequest) {
   const page = /^[1-9][0-9]{0,3}$/.test(raw) ? raw : '1';
   const qs = new URLSearchParams({ page, pageSize: String(AVIS_PAGE_SIZE) });
 
-  const r = await fetch(`${apiBase}/providers/${salon}/reviews?${qs.toString()}`, {
+  const r = await askApi(`/providers/${salon}/reviews?${qs.toString()}`, {
     cache: 'no-store',
   });
   const body: unknown = await r.json().catch(() => undefined);

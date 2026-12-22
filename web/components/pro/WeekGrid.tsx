@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { statusLabelFr } from "../../lib/account/appointments";
+import { writeFailureMessage } from "../../lib/api/network";
 import type { ProProfile } from "../../lib/api/pro";
 import { rescheduleAppointment } from "../../lib/api/pro";
 import { conflictMessage } from "../../lib/booking/window";
@@ -100,9 +101,10 @@ export function WeekGrid({
         conflictMessage(r.error, {
           audience: "salon",
           taken: "Créneau indisponible.",
-          fallback: "Le déplacement a échoué. Réessayez.",
+          fallback: writeFailureMessage(r.status, "Le déplacement a échoué. Réessayez."),
         }),
       );
+      if (r.status === 504) onChanged();
     }
   }
 

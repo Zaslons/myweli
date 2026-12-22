@@ -156,6 +156,18 @@ web/
   new wrapper must join its table). The Pro twin is `lib/api/pro.ts`
   ([design/web-pro-network-failure.md](design/web-pro-network-failure.md)).
   Design: [design/web-consumer-network-failure.md](design/web-consumer-network-failure.md).
+- **Nothing waits for ever, and whoever waits gives up last**
+  (`lib/network-limits.ts`, [design/network-time-limits.md](design/network-time-limits.md)
+  §3, §14). The browser: 15 s for a read or a save under a key, 30 s for any other
+  save. Our web server on the API: 12 s and 25 s, for the **whole** request, a
+  session renewal included. The browser goes through `send()` / `sendIdempotent()`,
+  a route or a BFF through `ApiTime` / `askApi` (`lib/api-call.ts`), a file through
+  `putToStorage`; a bare `fetch` anywhere else fails `tests/network-no-answer.test.ts`.
+  A save that reached its limit is a **504**: `writeFailureMessage(status, …)` says
+  « Pas de réponse. C’est peut-être enregistré : vérifiez avant de réessayer. », and a
+  screen that shows what was being changed reads it again behind the sentence.
+  Changing a number? The app's and the API's are compared in
+  `tests/network-limits.test.ts`.
 - Lists use the API's `{items,page,pageSize,total}` pagination.
 - **Market data & salon time (multi-pays MP3 — live)** — geography, operator
   catalogs, currency and timezone are **DATA from `GET /localities`**:

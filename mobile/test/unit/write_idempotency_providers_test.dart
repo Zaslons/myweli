@@ -4,13 +4,20 @@ import 'package:myweli/core/di/dependency_injection.dart';
 import 'package:myweli/core/utils/salon_id.dart';
 import 'package:myweli/models/api_response.dart';
 import 'package:myweli/models/appointment.dart';
+import 'package:myweli/models/artist.dart';
+import 'package:myweli/models/availability.dart';
 import 'package:myweli/models/salon_client.dart';
+import 'package:myweli/models/service.dart';
 import 'package:myweli/models/team_member.dart';
 import 'package:myweli/providers/appointment_provider.dart';
 import 'package:myweli/providers/pro_appointment_provider.dart';
+import 'package:myweli/providers/pro_artist_provider.dart';
 import 'package:myweli/providers/pro_clients_provider.dart';
+import 'package:myweli/providers/pro_service_provider.dart';
 import 'package:myweli/providers/pro_team_provider.dart';
 import 'package:myweli/services/mock/mock_appointment_service.dart';
+import 'package:myweli/services/mock/mock_image_upload_service.dart';
+import 'package:myweli/services/mock/mock_pro_artist_service.dart';
 import 'package:myweli/services/mock/mock_pro_clients_service.dart';
 import 'package:myweli/services/mock/mock_pro_service.dart';
 import 'package:myweli/services/mock/mock_pro_team_service.dart';
@@ -74,6 +81,44 @@ class _Pro extends MockProService {
     keys.add(idempotencyKey);
     return _answer(_appt('m${keys.length}'));
   }
+
+  @override
+  Future<ApiResponse<Service>> createService(
+    SalonId providerId,
+    Map<String, dynamic> serviceData, {
+    String? idempotencyKey,
+  }) async {
+    keys.add(idempotencyKey);
+    return _answer(
+      Service(
+        id: 's${keys.length}',
+        name: serviceData['name'] as String,
+        description: '',
+        price: 15000,
+        durationMinutes: 120,
+        providerId: providerId,
+        artistIds: const [],
+      ),
+    );
+  }
+}
+
+class _Artists extends MockProArtistService {
+  @override
+  Future<ApiResponse<Artist>> createArtist(
+    SalonId providerId,
+    Map<String, dynamic> data, {
+    String? idempotencyKey,
+  }) async {
+    keys.add(idempotencyKey);
+    return _answer(
+      Artist(
+        id: 'ar${keys.length}',
+        name: data['name'] as String,
+        providerId: providerId,
+      ),
+    );
+  }
 }
 
 class _Clients extends MockProClientsService {
@@ -126,6 +171,8 @@ void main() {
   setUpAll(() {
     serviceLocator.appointmentService = _Appointments();
     serviceLocator.proService = _Pro();
+    serviceLocator.imageUploadService = MockImageUploadService();
+    serviceLocator.proArtistService = _Artists();
     serviceLocator.proClientsService = _Clients();
     serviceLocator.proTeamService = _Team();
   });
@@ -183,6 +230,48 @@ void main() {
       same: () => p.addNote(SalonId('provider1'), 'c1', 'Allergie'),
       changed: () => p.addNote(SalonId('provider1'), 'c1', 'Allergie au henné'),
     );
+  });
+
+  test('a service', () async {
+    final p = ProServiceProvider();
+    Future<void> add(int price) => p.createService(SalonId('provider1'), {
+      'name': 'Tresses',
+      'price': price,
+      'durationVariants': <String, dynamic>{'court': 60},
+      'artistIds': ['ar1'],
+    });
+    await exercise(same: () => add(15000), changed: () => add(18000));
+  });
+
+  // Its hours are the only thing that changes: they are what a plain
+  // `jsonEncode` refuses, their days being numbers.
+  test('a team profile, with its own hours', () async {
+    final p = ProArtistProvider();
+    Future<void> add(int opens) => p.createArtist(SalonId('provider1'), {
+      'name': 'Awa',
+      'specialization': null,
+      'imageUrl': null,
+      'workingHours': <int, List<TimeSlot>>{
+        0: [
+          TimeSlot(
+            startTime: DateTime.utc(2026, 1, 5, opens),
+            endTime: DateTime.utc(2026, 1, 5, 18),
+            isAvailable: true,
+          ),
+        ],
+      },
+    });
+    await exercise(same: () => add(9), changed: () => add(10));
+  });
+
+  test('the same profile in another salon is another submission', () async {
+    final p = ProArtistProvider();
+    await p.createArtist(SalonId('provider1'), {'name': 'Awa'});
+    await p.createArtist(SalonId('provider2'), {'name': 'Awa'});
+    final s = ProServiceProvider();
+    await s.createService(SalonId('provider1'), {'name': 'Tresses'});
+    await s.createService(SalonId('provider2'), {'name': 'Tresses'});
+    expect(keys.toSet(), hasLength(4));
   });
 
   test('an invitation', () async {

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import { writeFailureMessage } from '../../lib/api/network';
 import {
   acceptInvitationPublic,
   declineInvitationPublic,
@@ -176,7 +177,9 @@ export function ProLoginOptions({ onSuccess }: { onSuccess: () => void }) {
       ...proofRef.current,
     });
     setBusy(false);
-    if (!r.ok) return setError(teamErrorMessage(r.error));
+    if (!r.ok) {
+      return setError(writeFailureMessage(r.status, teamErrorMessage(r.error)));
+    }
     signedIn();
   }
 
@@ -189,7 +192,9 @@ export function ProLoginOptions({ onSuccess }: { onSuccess: () => void }) {
       ...proofRef.current,
     });
     setBusy(false);
-    if (!r.ok) return setError(teamErrorMessage(r.error));
+    if (!r.ok) {
+      return setError(writeFailureMessage(r.status, teamErrorMessage(r.error)));
+    }
     const rest = invitations.filter((i) => i.id !== inv.id);
     setInvitations(rest);
     if (rest.length === 0) {
