@@ -252,3 +252,9 @@ types, lint, 2 000 unitaires, les e2e de la réservation, du Pro et de l'équipe
   200 sans `idempotency_prune_failed`, donc la table existe.
 - **L'app** atteint les personnes par les stores, plus tard : rien à faire ici.
 
+## 12. Deux routes de plus — 2026-12-22 (décision 386)
+
+`POST /providers/{id}/services` et `POST /providers/{id}/artists` passent par le même `idempotent()` : même
+table, pas de migration, clé liée au compte. Sans clé, rien ne change. Les apps et le site l'envoient à
+l'étape 3 de [network-time-limits.md](network-time-limits.md) ; c'est là que « Ajouter une prestation »
+cessera de pouvoir créer un doublon.

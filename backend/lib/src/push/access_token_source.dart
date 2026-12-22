@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:dart_jsonwebtoken/dart_jsonwebtoken.dart';
 import 'package:http/http.dart' as http;
 
+import '../net/outside_limits.dart';
+
 /// Supplies a Google OAuth2 access token for FCM. Behind an interface so the
 /// `messages:send` path is testable without service-account creds.
 /// Design: docs/design/push-notifications-fcm.md §3.
@@ -17,7 +19,8 @@ class ServiceAccountTokenSource implements AccessTokenSource {
     required this.clientEmail,
     required this.privateKeyPem,
     http.Client? client,
-  }) : _client = client ?? http.Client();
+    Duration limit = kSendLimit,
+  }) : _client = LimitedClient(limit, inner: client);
 
   static const _tokenUrl = 'https://oauth2.googleapis.com/token';
   static const _scope = 'https://www.googleapis.com/auth/firebase.messaging';

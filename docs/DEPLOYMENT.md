@@ -978,7 +978,10 @@ back to `draft` and could not finish).
 **Confirming that last hop:** suspend a salon in the admin console and a deployment
 starts in Vercel within seconds; the backend logs
 `site_rebuild sent reason=provider.suspend status=201` — reason and status only,
-never the URL. An unparseable URL prints a `WARNING` at boot, so a quiet boot log
+never the URL. **Since B21.2** (network-time-limits.md §13) the server waits 2 s
+at most for Vercel, which takes about 8: the usual line is `status=unanswered`,
+and `site_rebuild answered … status=201` may follow. A hook Vercel refuses (4xx)
+is now `FAILED`, where it read `sent`. An unparseable URL prints a `WARNING` at boot, so a quiet boot log
 means it resolved.
 
 Two deliberate behaviours: a **60s per-process cooldown** (rapid changes trigger

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mocktail/mocktail.dart';
@@ -300,6 +301,34 @@ void main() {
     );
     expect(await again(id), isA<ClaimReserved>(), reason: 'erased');
     expect(await again('someone-else'), isA<ClaimReplay>());
+  });
+
+  test('storage that never answers holds a deletion one limit, whatever the '
+      'number of documents (docs/design/network-time-limits.md §3)', () async {
+    var asked = 0;
+    final service = ProviderAccountService(
+      auth,
+      providers,
+      appointments,
+      FakeStorageService(),
+      InMemoryMembershipRepository(),
+      storageLimit: const Duration(milliseconds: 250),
+      client: MockClient((_) {
+        asked++;
+        return Completer<http.Response>().future;
+      }),
+    );
+    final id = await registerWithKyc(keys: const []);
+    await auth.submitKyc(id, [
+      for (final n in ['a', 'b', 'c'])
+        {'key': 'kyc/$id/$n.jpg', 'type': 'id_front'},
+    ]);
+    final clock = Stopwatch()..start();
+    final r = await service.deleteAccount(id);
+    expect(r.ok, isTrue, reason: 'a leftover document never blocks it');
+    expect(clock.elapsedMilliseconds, inInclusiveRange(200, 700));
+    expect(asked, 1);
+    expect(await auth.accountById(id), isNull);
   });
 
   test('a storage failure never blocks the account erasure', () async {

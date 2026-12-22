@@ -1678,10 +1678,13 @@ actually reach Vercel*.
 - [ ] **The rebuild fired.** Within seconds of the VALIDATION (not the
       request, and not the creation), a deployment starts in Vercel, and the
       backend log carries
-      `site_rebuild sent reason=salon.approved status=201`:
+      `site_rebuild sent reason=salon.approved status=201`. Since B21.2 the
+      server waits 2 s at most, and Vercel takes about 8: the usual line reads
+      `status=unanswered`, sometimes followed by `site_rebuild answered …
+      status=201`. **The deployment in Vercel is the proof**, not the line:
 
       ```bash
-      gcloud logging read 'resource.type="cloud_run_revision" AND textPayload=~"site_rebuild (sent|FAILED|skipped)"' --project=myweli --limit=20 --freshness=1h --format='value(timestamp,textPayload)'
+      gcloud logging read 'resource.type="cloud_run_revision" AND textPayload=~"site_rebuild (sent|answered|unanswered|FAILED|skipped)"' --project=myweli --limit=20 --freshness=1h --format='value(timestamp,textPayload)'
       ```
 
       **`FAILED` instead means egress is the problem** — the salon is still

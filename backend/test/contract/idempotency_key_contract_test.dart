@@ -4,20 +4,23 @@ import 'package:myweli_backend/src/idempotency/idempotent.dart';
 import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 
-/// `Idempotency-Key` (docs/design/write-idempotency.md §3): the four creating
+/// `Idempotency-Key` (docs/design/write-idempotency.md §3): the creating
 /// POSTs declare it, its three codes and the replay header — and NOTHING else
-/// takes it (the web BFF forwards it on these four routes only, §4).
+/// takes it. Four at first; a service and a team profile since decision 386
+/// (docs/design/network-time-limits.md §2.2).
 void main() {
   final doc =
       loadYaml(File('../docs/api/openapi.yaml').readAsStringSync()) as YamlMap;
   final paths = doc['paths'] as YamlMap;
   final components = doc['components'] as YamlMap;
 
-  const four = {
+  const creating = {
     '/appointments',
     '/providers/{id}/appointments',
     '/providers/{id}/clients/{clientId}/notes',
     '/me/provider/members',
+    '/providers/{id}/services',
+    '/providers/{id}/artists',
   };
   const ref = '#/components/parameters/IdempotencyKey';
 
@@ -41,7 +44,7 @@ void main() {
     }
   });
 
-  for (final path in four) {
+  for (final path in creating) {
     test('POST $path takes it, can answer 422, and says when it replayed', () {
       final post = (paths[path] as YamlMap)['post'] as YamlMap;
       expect(takesKey(post), isTrue);
@@ -66,7 +69,7 @@ void main() {
         for (final MapEntry(key: verb, value: op) in (value as YamlMap).entries)
           if (op is YamlMap &&
               takesKey(op) &&
-              !(verb == 'post' && four.contains(key)))
+              !(verb == 'post' && creating.contains(key)))
             '$verb $key',
     ];
     expect(others, isEmpty);

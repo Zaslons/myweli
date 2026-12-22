@@ -7,6 +7,7 @@ import '../appointments/pro_appointment_service.dart';
 import '../auth/demo_seam.dart';
 import '../auth/provider_auth_repository.dart';
 import '../clients/clients_repository.dart';
+import '../net/outside_limits.dart';
 import '../providers_repository.dart';
 import '../storage/storage_service.dart';
 import '../subscription/salon_subscription_repository.dart';
@@ -83,7 +84,7 @@ class DemoResetService {
   }) : _lifecycle = lifecycle,
        _log = log ?? print,
        _storage = storage,
-       _client = client ?? http.Client();
+       _client = LimitedClient(kStorageCallLimit, inner: client);
 
   final ProviderAuthRepository _auth;
   final ProvidersRepository _providers;

@@ -39,7 +39,8 @@ class KycService {
   /// storage call that HANGS rather than erroring must not turn a stored
   /// submit into a client timeout: past the budget, a delete is treated like
   /// a thrown one (the object survives, as any best-effort survivor does).
-  /// The R2 client sets no timeout of its own.
+  /// Shorter than one call's own limit times the documents
+  /// (`kStorageCallLimit`).
   final Duration _deleteBudget;
 
   static const _docTypes = {

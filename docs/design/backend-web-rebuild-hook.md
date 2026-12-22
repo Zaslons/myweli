@@ -209,6 +209,11 @@ system, and a checklist nobody re-reads is a wish.
 
 **2026-11-25 (B18, [web-salon-page-live-fallback.md](web-salon-page-live-fallback.md)).** The last row was exercised by the first real salon, « test » (`test-3`): five hook calls, five 201s, each build converging on the right final state. But a build takes minutes (measured: still 404 2 min 42 s after the hook, 200 at 4 min 46 s), and search listed the salon the whole time, so its page answered « Page introuvable » to whoever looked first. **The residual of §5 changed with B18:** a salon public in the API and not yet built is now served live by the web's middleware at its own address, so a failed or missing rebuild no longer 404s the page. It would therefore go unseen by visitors, and the daily production check `salonpages` (`production-checks.yml`) now alerts on any public salon not served by the build. The alert above still watches the refused hook.
 
+**2026-12-22 (B21.2, [network-time-limits.md](network-time-limits.md) §13).** The caller no longer waits for
+Vercel's answer, about 8 s on every suspension: 2 s at most, and the call goes on. New words in the log
+(`status=unanswered`, `answered`, `unanswered`, `not_sent_in_time`), and two corrections: a refused hook is
+`FAILED` instead of `sent`, and a failure logs the exception's type, never its text, which held the URL.
+
 ## 8. Open questions
 
 - **Build cost at scale.** One rebuild per approval is fine at tens-to-hundreds

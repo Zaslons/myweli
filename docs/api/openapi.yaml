@@ -2226,6 +2226,8 @@ paths:
       summary: Create a service (B-cat)
       description: Server sets `id`, `providerId`, and `active` (default true).
       security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
       requestBody:
         required: true
         content:
@@ -2234,12 +2236,22 @@ paths:
       responses:
         '201':
           description: Created
+          headers:
+            Idempotent-Replayed: { $ref: '#/components/headers/IdempotentReplayed' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Service' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: >-
+            `request_in_progress` — the same `Idempotency-Key` is still being
+            answered: ask again with it.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422': { $ref: '#/components/responses/IdempotencyKeyReused' }
 
   /providers/{id}/services/{serviceId}:
     parameters:
@@ -2303,6 +2315,8 @@ paths:
         Server sets `id`/`providerId`; `rating`/`reviewCount` come from reviews
         (read-only). `workingHours` is `{ "<0..6>": [TimeSlot] }`.
       security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
       requestBody:
         required: true
         content:
@@ -2311,6 +2325,8 @@ paths:
       responses:
         '201':
           description: The created artist
+          headers:
+            Idempotent-Replayed: { $ref: '#/components/headers/IdempotentReplayed' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Artist' }
@@ -2318,6 +2334,14 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: >-
+            `request_in_progress` — the same `Idempotency-Key` is still being
+            answered: ask again with it.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422': { $ref: '#/components/responses/IdempotencyKeyReused' }
 
   /providers/{id}/artists/{artistId}:
     parameters:
@@ -5533,14 +5557,16 @@ components:
         same submission: a write whose answer was lost is asked again with it,
         and the server REPLAYS its first success (same status, same body,
         `Idempotent-Replayed: true`) instead of writing again — no second
-        booking, note or invitation, no 409 on the caller's own booking.
+        booking, note, invitation, service or profile, no 409 on the caller's
+        own booking.
         Scoped to the caller's account and this exact route (path ids and
         query); kept 24 h. Absent → the write behaves as without keys. A
         malformed key → 400 `invalid_idempotency_key`; the same request
         still running → 409 `request_in_progress` (wait, ask again with the
         same key); the key used for ANOTHER body → 422
         `idempotency_key_reused`. A refused write (any non-2xx) frees the key.
-        Only the four creating POSTs take it. Design:
+        Only the POSTs that create take it: a booking, a manual booking, a
+        client note, an invitation, a service, a team profile. Design:
         docs/design/write-idempotency.md.
     SalonSelector:
       name: salonId

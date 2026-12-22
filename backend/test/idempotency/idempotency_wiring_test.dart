@@ -45,12 +45,14 @@ void main() {
     );
   });
 
-  test('the four creating POSTs go through the helper', () {
+  test('the creating POSTs go through the helper', () {
     for (final route in [
       'routes/appointments/index.dart',
       'routes/providers/[id]/appointments.dart',
       'routes/providers/[id]/clients/[clientId]/notes/index.dart',
       'routes/me/provider/members/index.dart',
+      'routes/providers/[id]/services/index.dart',
+      'routes/providers/[id]/artists/index.dart',
     ]) {
       expect(
         File(route).readAsStringSync(),

@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import '../net/outside_limits.dart';
+
 /// One build per minute, per process.
 ///
 /// **Denial of wallet is the risk this bounds** (BACKEND.md §7 T68): builds cost
@@ -44,16 +46,19 @@ class HttpSiteRebuildNotifier implements SiteRebuildNotifier {
     HttpClient? client,
     DateTime Function()? clock,
     Duration cooldown = kRebuildCooldown,
+    Duration wait = kRebuildWait,
     void Function(String)? log,
   }) : _client = client ?? HttpClient(),
        _clock = clock ?? DateTime.now,
        _cooldown = cooldown,
+       _wait = wait,
        _log = log ?? print;
 
   final Uri _hookUrl;
   final HttpClient _client;
   final DateTime Function() _clock;
   final Duration _cooldown;
+  final Duration _wait;
   final void Function(String) _log;
   DateTime? _lastFired;
 
@@ -92,21 +97,77 @@ class HttpSiteRebuildNotifier implements SiteRebuildNotifier {
       return;
     }
     _lastFired = now;
+    final call = _Call();
+    // [_wait] at most, and the call is NOT cancelled: Vercel takes about 8 s to
+    // answer, and the person who suspended a salon has nothing to learn from
+    // that answer (docs/design/network-time-limits.md §5.4).
+    await _ask(reason, call).timeout(
+      _wait,
+      onTimeout: () {
+        call.late = true;
+        // Two different things, and the alert must hear the second one. The
+        // whole request is out: Vercel has it, whatever happens to us. Or it
+        // is not, and nothing says it will ever leave: between two requests
+        // Cloud Run takes the processor away.
+        _log(
+          call.out
+              ? 'site_rebuild sent reason=$reason status=unanswered'
+              : 'site_rebuild FAILED reason=$reason error=not_sent_in_time',
+        );
+      },
+    );
+  }
+
+  /// Never throws: the write that triggered it already succeeded.
+  Future<void> _ask(String reason, _Call call) async {
     try {
       final req = await _client.postUrl(_hookUrl);
       req.headers.contentType = ContentType.json;
       req.write('{}');
-      final res = await req.close();
+      final wasLate = call.late;
+      // Sends all of it at once; what it answers later is Vercel's answer.
+      final answer = req.close();
+      call.out = true;
+      final res = await answer;
       await res.drain<void>();
       // **The URL is a secret** — anyone holding it can trigger unlimited
       // builds — so the reason and the status are logged and the URL never is.
-      _log('site_rebuild sent reason=$reason status=${res.statusCode}');
+      final status = res.statusCode;
+      if (status < 200 || status >= 300) {
+        // A revoked or wrong hook answers a 4xx: no build starts. It used to
+        // read `sent`, which the alert does not hear.
+        _log('site_rebuild FAILED reason=$reason status=$status');
+      } else if (call.late && !wasLate) {
+        // Already said `sent`: the answer, under a word no filter counts as a
+        // second rebuild.
+        _log('site_rebuild answered reason=$reason status=$status');
+      } else {
+        _log('site_rebuild sent reason=$reason status=$status');
+      }
     } catch (e) {
       // **Fails open, loudly.** The write that triggered this already
       // succeeded; refusing a correct admin action because Vercel could not be
       // reached would be a self-inflicted outage. The residual is written down
       // in the design doc: the salon's page 404s until the next deploy.
-      _log('site_rebuild FAILED reason=$reason error=$e');
+      //
+      // The TYPE only: `HttpException` prints `uri = …`, and the URL is the
+      // secret above.
+      _log(
+        call.late && call.out
+            // Vercel has the request, and `sent` is already said: a connection
+            // that breaks while we are not looking is no failed rebuild.
+            ? 'site_rebuild unanswered reason=$reason error=${e.runtimeType}'
+            : 'site_rebuild FAILED reason=$reason error=${e.runtimeType}',
+      );
     }
   }
+}
+
+/// Where one call to the hook is.
+class _Call {
+  /// The whole request has left: Vercel can start the build without us.
+  bool out = false;
+
+  /// [HttpSiteRebuildNotifier._wait] has passed: the caller is gone.
+  bool late = false;
 }

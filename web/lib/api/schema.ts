@@ -1166,7 +1166,7 @@ export interface paths {
                     salonId?: components["parameters"]["SalonSelector"];
                 };
                 header?: {
-                    /** @description One key per form submission (a UUID), reused on every retry of that same submission: a write whose answer was lost is asked again with it, and the server REPLAYS its first success (same status, same body, `Idempotent-Replayed: true`) instead of writing again — no second booking, note or invitation, no 409 on the caller's own booking. Scoped to the caller's account and this exact route (path ids and query); kept 24 h. Absent → the write behaves as without keys. A malformed key → 400 `invalid_idempotency_key`; the same request still running → 409 `request_in_progress` (wait, ask again with the same key); the key used for ANOTHER body → 422 `idempotency_key_reused`. A refused write (any non-2xx) frees the key. Only the four creating POSTs take it. Design: docs/design/write-idempotency.md. */
+                    /** @description One key per form submission (a UUID), reused on every retry of that same submission: a write whose answer was lost is asked again with it, and the server REPLAYS its first success (same status, same body, `Idempotent-Replayed: true`) instead of writing again — no second booking, note, invitation, service or profile, no 409 on the caller's own booking. Scoped to the caller's account and this exact route (path ids and query); kept 24 h. Absent → the write behaves as without keys. A malformed key → 400 `invalid_idempotency_key`; the same request still running → 409 `request_in_progress` (wait, ask again with the same key); the key used for ANOTHER body → 422 `idempotency_key_reused`. A refused write (any non-2xx) frees the key. Only the POSTs that create take it: a booking, a manual booking, a client note, an invitation, a service, a team profile. Design: docs/design/write-idempotency.md. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 };
                 path?: never;
@@ -2994,7 +2994,10 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description One key per form submission (a UUID), reused on every retry of that same submission: a write whose answer was lost is asked again with it, and the server REPLAYS its first success (same status, same body, `Idempotent-Replayed: true`) instead of writing again — no second booking, note, invitation, service or profile, no 409 on the caller's own booking. Scoped to the caller's account and this exact route (path ids and query); kept 24 h. Absent → the write behaves as without keys. A malformed key → 400 `invalid_idempotency_key`; the same request still running → 409 `request_in_progress` (wait, ask again with the same key); the key used for ANOTHER body → 422 `idempotency_key_reused`. A refused write (any non-2xx) frees the key. Only the POSTs that create take it: a booking, a manual booking, a client note, an invitation, a service, a team profile. Design: docs/design/write-idempotency.md. */
+                    "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                };
                 path: {
                     id: string;
                 };
@@ -3009,6 +3012,7 @@ export interface paths {
                 /** @description Created */
                 201: {
                     headers: {
+                        "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
                         [name: string]: unknown;
                     };
                     content: {
@@ -3018,6 +3022,16 @@ export interface paths {
                 400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
+                /** @description `request_in_progress` — the same `Idempotency-Key` is still being answered: ask again with it. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                422: components["responses"]["IdempotencyKeyReused"];
             };
         };
         delete?: never;
@@ -3147,7 +3161,10 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description One key per form submission (a UUID), reused on every retry of that same submission: a write whose answer was lost is asked again with it, and the server REPLAYS its first success (same status, same body, `Idempotent-Replayed: true`) instead of writing again — no second booking, note, invitation, service or profile, no 409 on the caller's own booking. Scoped to the caller's account and this exact route (path ids and query); kept 24 h. Absent → the write behaves as without keys. A malformed key → 400 `invalid_idempotency_key`; the same request still running → 409 `request_in_progress` (wait, ask again with the same key); the key used for ANOTHER body → 422 `idempotency_key_reused`. A refused write (any non-2xx) frees the key. Only the POSTs that create take it: a booking, a manual booking, a client note, an invitation, a service, a team profile. Design: docs/design/write-idempotency.md. */
+                    "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                };
                 path: {
                     id: string;
                 };
@@ -3162,6 +3179,7 @@ export interface paths {
                 /** @description The created artist */
                 201: {
                     headers: {
+                        "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
                         [name: string]: unknown;
                     };
                     content: {
@@ -3172,6 +3190,16 @@ export interface paths {
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
+                /** @description `request_in_progress` — the same `Idempotency-Key` is still being answered: ask again with it. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                422: components["responses"]["IdempotencyKeyReused"];
             };
         };
         delete?: never;
@@ -4089,7 +4117,7 @@ export interface paths {
             parameters: {
                 query?: never;
                 header?: {
-                    /** @description One key per form submission (a UUID), reused on every retry of that same submission: a write whose answer was lost is asked again with it, and the server REPLAYS its first success (same status, same body, `Idempotent-Replayed: true`) instead of writing again — no second booking, note or invitation, no 409 on the caller's own booking. Scoped to the caller's account and this exact route (path ids and query); kept 24 h. Absent → the write behaves as without keys. A malformed key → 400 `invalid_idempotency_key`; the same request still running → 409 `request_in_progress` (wait, ask again with the same key); the key used for ANOTHER body → 422 `idempotency_key_reused`. A refused write (any non-2xx) frees the key. Only the four creating POSTs take it. Design: docs/design/write-idempotency.md. */
+                    /** @description One key per form submission (a UUID), reused on every retry of that same submission: a write whose answer was lost is asked again with it, and the server REPLAYS its first success (same status, same body, `Idempotent-Replayed: true`) instead of writing again — no second booking, note, invitation, service or profile, no 409 on the caller's own booking. Scoped to the caller's account and this exact route (path ids and query); kept 24 h. Absent → the write behaves as without keys. A malformed key → 400 `invalid_idempotency_key`; the same request still running → 409 `request_in_progress` (wait, ask again with the same key); the key used for ANOTHER body → 422 `idempotency_key_reused`. A refused write (any non-2xx) frees the key. Only the POSTs that create take it: a booking, a manual booking, a client note, an invitation, a service, a team profile. Design: docs/design/write-idempotency.md. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 };
                 path: {
@@ -4462,7 +4490,7 @@ export interface paths {
             parameters: {
                 query?: never;
                 header?: {
-                    /** @description One key per form submission (a UUID), reused on every retry of that same submission: a write whose answer was lost is asked again with it, and the server REPLAYS its first success (same status, same body, `Idempotent-Replayed: true`) instead of writing again — no second booking, note or invitation, no 409 on the caller's own booking. Scoped to the caller's account and this exact route (path ids and query); kept 24 h. Absent → the write behaves as without keys. A malformed key → 400 `invalid_idempotency_key`; the same request still running → 409 `request_in_progress` (wait, ask again with the same key); the key used for ANOTHER body → 422 `idempotency_key_reused`. A refused write (any non-2xx) frees the key. Only the four creating POSTs take it. Design: docs/design/write-idempotency.md. */
+                    /** @description One key per form submission (a UUID), reused on every retry of that same submission: a write whose answer was lost is asked again with it, and the server REPLAYS its first success (same status, same body, `Idempotent-Replayed: true`) instead of writing again — no second booking, note, invitation, service or profile, no 409 on the caller's own booking. Scoped to the caller's account and this exact route (path ids and query); kept 24 h. Absent → the write behaves as without keys. A malformed key → 400 `invalid_idempotency_key`; the same request still running → 409 `request_in_progress` (wait, ask again with the same key); the key used for ANOTHER body → 422 `idempotency_key_reused`. A refused write (any non-2xx) frees the key. Only the POSTs that create take it: a booking, a manual booking, a client note, an invitation, a service, a team profile. Design: docs/design/write-idempotency.md. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 };
                 path: {
@@ -4708,7 +4736,7 @@ export interface paths {
             parameters: {
                 query?: never;
                 header?: {
-                    /** @description One key per form submission (a UUID), reused on every retry of that same submission: a write whose answer was lost is asked again with it, and the server REPLAYS its first success (same status, same body, `Idempotent-Replayed: true`) instead of writing again — no second booking, note or invitation, no 409 on the caller's own booking. Scoped to the caller's account and this exact route (path ids and query); kept 24 h. Absent → the write behaves as without keys. A malformed key → 400 `invalid_idempotency_key`; the same request still running → 409 `request_in_progress` (wait, ask again with the same key); the key used for ANOTHER body → 422 `idempotency_key_reused`. A refused write (any non-2xx) frees the key. Only the four creating POSTs take it. Design: docs/design/write-idempotency.md. */
+                    /** @description One key per form submission (a UUID), reused on every retry of that same submission: a write whose answer was lost is asked again with it, and the server REPLAYS its first success (same status, same body, `Idempotent-Replayed: true`) instead of writing again — no second booking, note, invitation, service or profile, no 409 on the caller's own booking. Scoped to the caller's account and this exact route (path ids and query); kept 24 h. Absent → the write behaves as without keys. A malformed key → 400 `invalid_idempotency_key`; the same request still running → 409 `request_in_progress` (wait, ask again with the same key); the key used for ANOTHER body → 422 `idempotency_key_reused`. A refused write (any non-2xx) frees the key. Only the POSTs that create take it: a booking, a manual booking, a client note, an invitation, a service, a team profile. Design: docs/design/write-idempotency.md. */
                     "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                     /** @description Sent by the website's booking BFF only (R0w), never by the app: the booking is stamped `channel: web`. Exactly `web`; anything else, or no header, stamps `app`. The client's word, so it only labels the salon's own statistics and is never used to authorise anything (T85; docs/design/pro-revenue-analytics.md §8.2). */
                     "X-Myweli-Channel"?: "web";
@@ -8853,7 +8881,7 @@ export interface components {
         };
     };
     parameters: {
-        /** @description One key per form submission (a UUID), reused on every retry of that same submission: a write whose answer was lost is asked again with it, and the server REPLAYS its first success (same status, same body, `Idempotent-Replayed: true`) instead of writing again — no second booking, note or invitation, no 409 on the caller's own booking. Scoped to the caller's account and this exact route (path ids and query); kept 24 h. Absent → the write behaves as without keys. A malformed key → 400 `invalid_idempotency_key`; the same request still running → 409 `request_in_progress` (wait, ask again with the same key); the key used for ANOTHER body → 422 `idempotency_key_reused`. A refused write (any non-2xx) frees the key. Only the four creating POSTs take it. Design: docs/design/write-idempotency.md. */
+        /** @description One key per form submission (a UUID), reused on every retry of that same submission: a write whose answer was lost is asked again with it, and the server REPLAYS its first success (same status, same body, `Idempotent-Replayed: true`) instead of writing again — no second booking, note, invitation, service or profile, no 409 on the caller's own booking. Scoped to the caller's account and this exact route (path ids and query); kept 24 h. Absent → the write behaves as without keys. A malformed key → 400 `invalid_idempotency_key`; the same request still running → 409 `request_in_progress` (wait, ask again with the same key); the key used for ANOTHER body → 422 `idempotency_key_reused`. A refused write (any non-2xx) frees the key. Only the POSTs that create take it: a booking, a manual booking, a client note, an invitation, a service, a team profile. Design: docs/design/write-idempotency.md. */
         IdempotencyKey: string;
         /** @description R6 multi-salons: select the acting salon among the caller's ACTIVE memberships. Absent → the caller's default salon (legacy behavior). Any invalid selection (never-member, revoked-there, unknown id) is a uniform 403 `forbidden` — no membership-existence oracle (threat T55) — and never auto-provisions. */
         SalonSelector: string;

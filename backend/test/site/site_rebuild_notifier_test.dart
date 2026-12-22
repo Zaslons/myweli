@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:myweli_backend/src/access/membership_repository.dart';
@@ -127,6 +128,130 @@ void main() {
       );
       await expectLater(n.requestRebuild('salon.published'), completes);
       expect(logs.single, contains('FAILED'));
+    });
+  });
+
+  // docs/design/network-time-limits.md §5.4: Vercel answers after about 8 s,
+  // and the person who suspended a salon waited for it.
+  group('a hook that answers late, or never', () {
+    late ServerSocket server;
+    late List<String> logs;
+    late List<Socket> lines;
+    late List<StringBuffer> heard;
+
+    setUp(() async {
+      logs = [];
+      lines = [];
+      heard = [];
+      server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((socket) {
+        lines.add(socket);
+        final text = StringBuffer();
+        heard.add(text);
+        socket.listen(
+          (bytes) => text.write(String.fromCharCodes(bytes)),
+          onError: (_) {},
+        );
+      });
+    });
+    tearDown(() async {
+      for (final l in lines) {
+        l.destroy();
+      }
+      await server.close();
+    });
+
+    HttpSiteRebuildNotifier notifier({HttpClient? client}) =>
+        HttpSiteRebuildNotifier(
+          Uri.parse('http://127.0.0.1:${server.port}/hook-secret'),
+          client: client,
+          wait: const Duration(milliseconds: 200),
+          log: logs.add,
+        );
+
+    Future<void> until(bool Function() done) async {
+      for (var i = 0; i < 200 && !done(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(done(), isTrue);
+    }
+
+    test('the caller waits the limit and no more; the WHOLE request is out, '
+        'and the line is not cut', () async {
+      final clock = Stopwatch()..start();
+      await notifier().requestRebuild('provider.suspend');
+      expect(clock.elapsedMilliseconds, inInclusiveRange(150, 1500));
+      expect(logs, [
+        'site_rebuild sent reason=provider.suspend status=unanswered',
+      ]);
+
+      await until(() => heard.isNotEmpty && heard.single.isNotEmpty);
+      final request = heard.single.toString();
+      expect(request, startsWith('POST /hook-secret HTTP/1.1'));
+      expect(
+        request,
+        endsWith('{}\r\n0\r\n\r\n'),
+        reason: 'its last byte: Vercel waits for nothing more from us',
+      );
+
+      // Its answer still arrives, and is said without the word `sent` again.
+      lines.single.write('HTTP/1.1 201 Created\r\ncontent-length: 0\r\n\r\n');
+      await until(() => logs.length == 2);
+      expect(
+        logs.last,
+        'site_rebuild answered reason=provider.suspend status=201',
+      );
+    });
+
+    test('a late REFUSAL is a failure the alert hears', () async {
+      await notifier().requestRebuild('provider.suspend');
+      lines.single.write('HTTP/1.1 404 Not Found\r\ncontent-length: 0\r\n\r\n');
+      await until(() => logs.length == 2);
+      expect(
+        logs.last,
+        'site_rebuild FAILED reason=provider.suspend status=404',
+      );
+    });
+
+    test('a line that breaks after the wait is not a failed rebuild', () async {
+      await notifier().requestRebuild('provider.suspend');
+      lines.single.destroy();
+      await until(() => logs.length == 2);
+      expect(
+        logs.last,
+        startsWith('site_rebuild unanswered reason=provider.suspend error='),
+      );
+      expect(logs.join(), isNot(contains('hook-secret')));
+    });
+
+    test('a line that breaks BEFORE it is one — and the address, which '
+        '`HttpException` prints, is not logged', () async {
+      final asked = notifier().requestRebuild('provider.suspend');
+      await until(() => heard.isNotEmpty && heard.single.isNotEmpty);
+      lines.single.destroy();
+      await asked;
+      expect(logs, [
+        'site_rebuild FAILED reason=provider.suspend error=HttpException',
+      ]);
+    });
+
+    test('a request that never left is a FAILURE, never `sent`; if it leaves '
+        'after all, that is said', () async {
+      final gate = Completer<void>();
+      final client = HttpClient()
+        ..connectionFactory = (url, proxyHost, proxyPort) async {
+          await gate.future;
+          return Socket.startConnect(url.host, url.port);
+        };
+      await notifier(client: client).requestRebuild('salon.approved');
+      expect(logs, [
+        'site_rebuild FAILED reason=salon.approved error=not_sent_in_time',
+      ]);
+      gate.complete();
+      await until(() => heard.isNotEmpty && heard.single.isNotEmpty);
+      lines.single.write('HTTP/1.1 201 Created\r\ncontent-length: 0\r\n\r\n');
+      await until(() => logs.length == 2);
+      expect(logs.last, 'site_rebuild sent reason=salon.approved status=201');
     });
   });
 
