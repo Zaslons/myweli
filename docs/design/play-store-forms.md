@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **2026-12-18, l'étape 10 : « Publication gérée » est activée et la demande d'accès à la production est envoyée ; la réponse de Google est attendue (§0.6).** **2026-12-16, décision 339 : la fiche Play de MyWeli Pro a son propre texte** — une nouvelle description courte et une nouvelle description complète, écrites à partir du rapport ASO de Testers Community et relues contre l'app ; le nom ne change pas ; enregistrée dans la console le même jour, relue, pas encore envoyée à l'examen (§0.6). **2026-12-15 : la 956 remplace la 794 dans le test fermé** ; elle porte les trois corrections des testeurs (#982), promue, envoyée à l'examen et approuvée le même jour, à 16:45 UTC ; l'étape 9 est faite, ses trois conditions cochées dans le tableau de bord (§0.5). **2026-11-20, le soir : la 794 remplace la 788 dans le test fermé** : promue dans la même piste, envoyée à l'examen et approuvée le même soir (§0.5). **2026-11-20, décision 152 : la description complète gagne un bloc « POUR VOTRE MÉTIER » (§1)** *(enregistré dans la console le 2026-12-16, avec la fiche de la décision 339)***.** **2026-11-19 et 20, l'étape 8 : le test fermé est actif.** La piste « Tests fermés - Alpha » vise 178 pays et régions, ses testeurs sont le groupe de Testers Community, et la version 788 y est promue ; envoyée à l'examen, elle est publiée le 19 novembre, « Disponible pour certains testeurs » (§0.5). **2026-11-19, dans la console (l'étape 7 d'[android-play-release.md](android-play-release.md)) : la description, les instructions des relecteurs et la Sécurité des données enregistrées et relues ; le statut de professionnel déclaré pour le compte, puis pour MyWeli Pro et MyWeli ; l'e-mail public du développeur devient `support@myweli.com` ; rien n'est envoyé pour examen (§0.4).** **2026-11-19 : l'inscription revient dans l'app Android (B0.17, décisions 116 à 123)** — la description, les instructions des relecteurs, la sécurité des données et le test fermé ; ce qui a changé est au §0.3. **2026-11-11 : mis à jour après la sortie iOS (décisions 110 à 115)** — l'ordre de la sortie Android, du build à la production, est dans [android-play-release.md](android-play-release.md) ; ce qui a changé ici est au §0.2. **Ré-audité le 2026-10-28 (BACKLOG B0.10)** contre le binaire, la politique publiée, l'étiquette App Store relue ce jour-là et les règles Play en vigueur. **MyWeli Pro seule pour l'instant** (décision 51) ; la saisie se fait dans le volet navigateur, formulaire par formulaire, montré au propriétaire avant chaque enregistrement (décision 53) ; les images, que le volet ne peut pas joindre, importées dans Chrome. **Dans la console le 2026-10-28 : tout le « Contenu de l'application » et la fiche, images comprises, enregistrés et relus ; rien envoyé pour examen (§0.1).** Historique : rédigé 2026-08-28 ; corrigé 2026-09-24 (libellés de connexion, adresse et numéro Mobile Money) ; 2026-10-05 (plus de choix d'offre dans l'app Pro Android) ; 2026-10-13 (texte d'accès amendé, verrou de suppression du compte démo) ; **2026-11-14 (B0.19) : l'URL de suppression devient `https://myweli.com/pro/suppression-compte`, en ligne et lue ce jour-là (§4) ; rien n'est encore saisi dans la console, c'est l'étape 7 d'android-play-release.** |
+| **Status** | **2026-12-22 : Google a approuvé l'accès à la production ; la déclaration de localisation (§5.1), tous les pays, le build 960 et la fiche sont à l'examen depuis 14:16 UTC (§0.7). L'app n'est pas publique : la publication attend le propriétaire.** **2026-12-18, l'étape 10 : « Publication gérée » est activée et la demande d'accès à la production est envoyée ~~; la réponse de Google est attendue~~ (§0.6).** **2026-12-16, décision 339 : la fiche Play de MyWeli Pro a son propre texte** — une nouvelle description courte et une nouvelle description complète, écrites à partir du rapport ASO de Testers Community et relues contre l'app ; le nom ne change pas ; enregistrée dans la console le même jour, relue, pas encore envoyée à l'examen (§0.6). **2026-12-15 : la 956 remplace la 794 dans le test fermé** ; elle porte les trois corrections des testeurs (#982), promue, envoyée à l'examen et approuvée le même jour, à 16:45 UTC ; l'étape 9 est faite, ses trois conditions cochées dans le tableau de bord (§0.5). **2026-11-20, le soir : la 794 remplace la 788 dans le test fermé** : promue dans la même piste, envoyée à l'examen et approuvée le même soir (§0.5). **2026-11-20, décision 152 : la description complète gagne un bloc « POUR VOTRE MÉTIER » (§1)** *(enregistré dans la console le 2026-12-16, avec la fiche de la décision 339)***.** **2026-11-19 et 20, l'étape 8 : le test fermé est actif.** La piste « Tests fermés - Alpha » vise 178 pays et régions, ses testeurs sont le groupe de Testers Community, et la version 788 y est promue ; envoyée à l'examen, elle est publiée le 19 novembre, « Disponible pour certains testeurs » (§0.5). **2026-11-19, dans la console (l'étape 7 d'[android-play-release.md](android-play-release.md)) : la description, les instructions des relecteurs et la Sécurité des données enregistrées et relues ; le statut de professionnel déclaré pour le compte, puis pour MyWeli Pro et MyWeli ; l'e-mail public du développeur devient `support@myweli.com` ; rien n'est envoyé pour examen (§0.4).** **2026-11-19 : l'inscription revient dans l'app Android (B0.17, décisions 116 à 123)** — la description, les instructions des relecteurs, la sécurité des données et le test fermé ; ce qui a changé est au §0.3. **2026-11-11 : mis à jour après la sortie iOS (décisions 110 à 115)** — l'ordre de la sortie Android, du build à la production, est dans [android-play-release.md](android-play-release.md) ; ce qui a changé ici est au §0.2. **Ré-audité le 2026-10-28 (BACKLOG B0.10)** contre le binaire, la politique publiée, l'étiquette App Store relue ce jour-là et les règles Play en vigueur. **MyWeli Pro seule pour l'instant** (décision 51) ; la saisie se fait dans le volet navigateur, formulaire par formulaire, montré au propriétaire avant chaque enregistrement (décision 53) ; les images, que le volet ne peut pas joindre, importées dans Chrome. **Dans la console le 2026-10-28 : tout le « Contenu de l'application » et la fiche, images comprises, enregistrés et relus ; rien envoyé pour examen (§0.1).** Historique : rédigé 2026-08-28 ; corrigé 2026-09-24 (libellés de connexion, adresse et numéro Mobile Money) ; 2026-10-05 (plus de choix d'offre dans l'app Pro Android) ; 2026-10-13 (texte d'accès amendé, verrou de suppression du compte démo) ; **2026-11-14 (B0.19) : l'URL de suppression devient `https://myweli.com/pro/suppression-compte`, en ligne et lue ce jour-là (§4) ; rien n'est encore saisi dans la console, c'est l'étape 7 d'android-play-release.** |
 | **Portée** | **MyWeli Pro** (`com.myweli.pro`) maintenant. MyWeli, l'app cliente (`com.myweli.app`), au §8, réécrit le 2026-12-04 : prêt, rien n'est saisi. |
 | **Source de vérité** | La politique de confidentialité publiée (`/politique-confidentialite`) et le binaire — un formulaire qui les contredit est un rejet ET une exposition légale (LAUNCH.md §6.3) |
 | **Règle** | Chaque réponse ci-dessous est dérivée du code, du binaire ou de la politique, jamais inventée. En cas de doute en saisissant : STOP, on vérifie. |
@@ -456,7 +456,34 @@ We tested the builds from Google Play on our own phone: start-up, sign-in, locat
   d'[android-play-release.md](android-play-release.md).
 - **La suite, chaque fois sur un oui** : l'e-mail de Google, puis les deux
   modifications de la fiche envoyées à l'examen, le build promu en production
-  à 20 % (956 ou 960 : O11 d'android-play-release), et la publication.
+  ~~à 20 %~~ (956 ou 960 : O11 d'android-play-release), et la publication.
+  *(2026-12-22 : tout est fait sauf la publication, §0.7. Une première sortie
+  ne peut pas être progressive.)*
+
+## 0.7 · Dans la console, le 2026-12-22 — l'accès approuvé, tout à l'examen
+
+Chaque action sur le oui du propriétaire, relue après rechargement. Heures
+UTC. Le récit complet est au §11 d'[android-play-release.md](android-play-release.md).
+
+- **L'accès à la production est approuvé**, lu sur le tableau de bord vers
+  13:50.
+- **La déclaration de localisation (14:03)** : le formulaire s'est ouvert,
+  échéance le 28 janvier 2027 dans la console. Rempli avec le texte approuvé
+  par le propriétaire (§5.1). « Contenu de l'application » n'a plus rien à
+  remplir.
+- **Les pays (14:04)** : les 178 pays et régions, tous « Ciblé », Côte
+  d'Ivoire comprise (décision 114).
+- **La version de production (14:07)** : la 960 (0.0.2), promue depuis le test
+  interne, sans notes de version ; « La release est prête », sans erreur ni
+  avertissement.
+  - **Pas de 20 % :** Play ne propose un déploiement progressif que pour une
+    mise à jour, jamais pour une première sortie (aide 6346149).
+- **Envoyé à l'examen (14:16)** : 5 modifications, la 960, les deux lignes de
+  pays et les deux descriptions de la décision 339. « Habituellement, l'examen
+  est effectué sous sept jours ».
+- **La suite** : la réponse de Google, à lire dans « Vue d'ensemble de la
+  publication », puis la publication, sur un oui. D'ici là,
+  `/pro/suppression-compte` ne change pas (décision 140).
 
 ## 1 · Fiche du Play Store (Store listing) — MyWeli Pro
 
@@ -819,8 +846,26 @@ crée : elle reste vraie (relue dans le code de la page le 2026-11-19).
 | COVID-19 (si la console la propose encore) | **Non** | |
 | Informations de connexion | le §2 | |
 | Déclarations de permissions (photos, alarmes exactes, service au premier plan, localisation en arrière-plan…) | **aucune n'est due** | aucune de ces permissions dans le manifeste fusionné (§0) |
-| **Localisation précise** (`ACCESS_FINE_LOCATION`) — *nouvelle, obligatoire le 2027-01-27 (annonce de Google du 2026-10-29)* | **à remplir** à l'étape 7 d'[android-play-release.md](android-play-release.md), une fois le formulaire lu. La justification : « Utiliser ma position », dans « Profil du salon », est une action ponctuelle lancée par l'utilisateur ; le point devient la position publique du salon sur sa page et sa carte ; une position approximative le placerait à des kilomètres ; le bouton de localisation d'Android n'existe qu'à partir d'Android 17 | Google : l'app qui garde `ACCESS_FINE_LOCATION` doit justifier « why coarse location or the location button is insufficient » ; nous ciblons l'API 36. L'emplacement du formulaire et ses questions ne sont pas encore lus (même document, §7.1). *2026-11-19 : toujours aucun formulaire dans la console (§0.4).* |
+| **Localisation précise** (`ACCESS_FINE_LOCATION`) — *obligatoire le 2027-01-27 (annonce de Google du 2026-10-29) ; le 28 dans la console* | **« Partage de position ponctuel »**, seule case cochée, et le texte du §5.1. **Enregistrée et envoyée à l'examen le 2026-12-22 (§0.7)** | « Utiliser ma position », dans « Profil du salon », est une action ponctuelle lancée par l'utilisateur ; le point devient la position publique du salon ; nous ciblons l'API 36, et le bouton de localisation d'Android n'existe qu'à partir d'Android 17. Aide Google 17033915 ; android-play-release §7.1 |
 | **Statut de professionnel** (le compte, puis chaque app) — *avant le 2027-02-01* | **Professionnel** (décision 115), **confirmé par le propriétaire le 2026-11-11** (« Rester professionnel »), en sachant que, pour un compte personnel, Google affiche alors son numéro de téléphone et son adresse, partout dans le monde, à partir du 2027-03-01. **Déclaré le 2026-11-19 (§0.4)** : le compte, puis MyWeli Pro et MyWeli (décision 150), avec les conditions d'utilisation `https://myweli.com/cgu` ; l'e-mail affiché est `support@myweli.com` (décision 149) | aide Google 17594752 ; même document, §3.6 et §7.2. Sans déclaration : blocage des mises à jour et retrait du Play Store dans le monde entier |
+
+### 5.1 La déclaration de localisation — le texte envoyé
+
+En anglais, 1 215 caractères (4 000 au plus), approuvé par le propriétaire le
+2026-12-22 et relu dans la console par empreinte. **Il devient faux** si un
+nouvel écran de MyWeli Pro lit la position, si l'app la lit en arrière-plan, ou
+si elle cible l'API 37 : `play_store_forms_test.dart` devient alors rouge, et
+la déclaration est à refaire dans la console, sur un oui.
+
+```text
+MyWeli Pro is used by owners of beauty salons in Côte d'Ivoire to run their salon. ACCESS_FINE_LOCATION serves one feature: the "Utiliser ma position" button in "Profil du salon", where the owner places the salon on the map. The owner taps it while at the salon. The app reads the position once, while it is open, and puts the salon's pin there. When the owner saves, that point becomes the salon's public position on myweli.com, where clients use it to find the salon.
+
+ACCESS_COARSE_LOCATION is not enough for this: an approximate position covers about 3 square kilometres, so the pin could land on the wrong street or in another neighbourhood, and clients would be sent to the wrong place. When a user grants approximate location only, the app says so and asks them to touch the map at the right spot.
+
+A second button, "Près de moi" in the list of communes, only finds the nearest commune. Approximate location is enough for it, and that position stays on the phone.
+
+The app never reads location in the background and does not track the user. Location is optional: if it is refused, the owner places the pin by touching the map. The app targets Android 16 (API level 36), so the location button does not apply.
+```
 
 ---
 

@@ -57,7 +57,7 @@ Future<void> loadRealFonts() async {
   if (_fontsLoaded) return;
 
   final fonts = Directory(
-    '${_flutterRoot()}/bin/cache/artifacts/material_fonts',
+    '${flutterRoot()}/bin/cache/artifacts/material_fonts',
   );
   if (!fonts.existsSync()) {
     throw StateError(
@@ -97,7 +97,7 @@ Future<void> _load(String family, Directory dir, List<String> files) async {
 
 /// `FLUTTER_ROOT` is set for the test process; if it ever isn't, the tester
 /// binary itself lives at `<root>/bin/cache/artifacts/engine/<plat>/flutter_tester`.
-String _flutterRoot() {
+String flutterRoot() {
   final env = Platform.environment['FLUTTER_ROOT'];
   if (env != null && env.isNotEmpty) return env;
   var dir = File(Platform.resolvedExecutable).parent; // .../engine/<plat>
