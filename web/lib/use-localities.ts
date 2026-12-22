@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { send } from './api/network';
 import type { LocalityTree } from './localities';
 import { emptyTree } from './localities';
 
@@ -13,7 +14,7 @@ let cache: LocalityTree | null = null;
 let inflight: Promise<LocalityTree> | null = null;
 
 async function fetchTree(): Promise<LocalityTree> {
-  const r = await fetch('/api/localities');
+  const r = await send('/api/localities');
   if (!r.ok) throw new Error(`localities ${r.status}`);
   const body = (await r.json()) as LocalityTree;
   if (!Array.isArray(body.countries)) throw new Error('localities shape');

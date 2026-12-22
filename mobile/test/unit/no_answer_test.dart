@@ -19,6 +19,7 @@ import 'package:myweli/services/api/api_auth_service.dart';
 import 'package:myweli/services/api/api_errors.dart';
 import 'package:myweli/services/api/api_notification_service.dart';
 import 'package:myweli/services/api/api_pro_artist_service.dart';
+import 'package:myweli/services/api/api_pro_clients_service.dart';
 import 'package:myweli/services/api/api_pro_service.dart';
 import 'package:myweli/services/api/refreshing_http_client.dart';
 import 'package:myweli/services/interfaces/session_store.dart';
@@ -101,7 +102,7 @@ void main() {
   });
 
   group('a salon\'s saves', () {
-    test('a booking accepted, a service, a team profile', () async {
+    test('a booking accepted, a note deleted', () async {
       final pro = ApiProService(
         client: net.client,
         baseUrl: 'http://x',
@@ -110,17 +111,43 @@ void main() {
       expectMaybeSaved(await pro.acceptAppointment('a1'));
       expectMaybeSaved(await pro.markNoShow('a1'));
       expectMaybeSaved(
-        await ApiProArtistService(
+        await ApiProClientsService(
           client: net.client,
           baseUrl: 'http://x',
           providerSessionStore: await _session(),
-        ).createArtist(salon, {'name': 'Fatou'}),
+        ).deleteNote(salon, 'c1', 'n1'),
       );
       expect(net.calls, [
         'POST /appointments/a1/accept',
         'POST /appointments/a1/no-show',
-        'POST /providers/p1/artists',
+        'DELETE /providers/p1/clients/c1/notes/n1',
       ], reason: 'asked once each: nothing is sent twice by itself');
+    });
+
+    test('a service and a team profile added under a key: asked again, and '
+        'never « peut-être » (decision 386)', () async {
+      final session = await _session();
+      final service = await ApiProService(
+        client: net.client,
+        baseUrl: 'http://x',
+        providerSessionStore: session,
+      ).createService(salon, {'name': 'Tresses'}, idempotencyKey: 's-000001');
+      final artist = await ApiProArtistService(
+        client: net.client,
+        baseUrl: 'http://x',
+        providerSessionStore: session,
+      ).createArtist(salon, {'name': 'Fatou'}, idempotencyKey: 'f-000001');
+      for (final r in [service, artist]) {
+        expect(r.success, isFalse);
+        expect(r.error, kNoConnectionMessage);
+        expect(r.code, 'network');
+      }
+      expect(net.calls, [
+        'POST /providers/p1/services',
+        'POST /providers/p1/services',
+        'POST /providers/p1/artists',
+        'POST /providers/p1/artists',
+      ]);
     });
 
     test('its reads keep « Pas de connexion »', () async {

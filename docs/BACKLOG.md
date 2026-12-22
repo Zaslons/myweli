@@ -1380,7 +1380,7 @@ Until 2026-12-22 almost nothing limited how long the apps, the console, the webs
 
 - **B21.1 The two apps and the console (P1 · M · decisions 384, 385).** One limit on the start of an answer and one on silence, in the one client every request goes through; the sentence « C’est peut-être enregistré »; a session renewal asked again once; a booking read again after a failed save. **Merged 2026-12-22** (#999, `ae3e1fee`). It reaches people with the next build of each app and the console's next deploy.
 - **B21.2 The server (P1 · M · decisions 384, 386).** A limit on every outside call; suspending or restoring a salon no longer waits about 8 s for the website's rebuild; the two keys accepted. **Built 2026-12-22** on `feat/network-time-limits-server`. One production deploy, on your yes.
-- **B21.3 The website (P1 · M · decisions 384–386).** The browser and the web server's own calls limited, inside the phone's limits; the same sentence; the two keys sent by the website and by the apps.
+- **B21.3 The website (P1 · M · decisions 384–386).** The browser and the web server's own calls limited, inside the phone's limits; the same sentence; the two keys sent by the website and by the apps. **Built 2026-12-22** on `feat/network-time-limits-web`; it goes out with its merge, **which waits for B21.2's production deploy** (the website asks again by itself, safe only with a server that knows the key); the app's part goes with the next build.
 - **On the devices, with the next build of each app:** plane mode with Wi-Fi left on, then a Wi-Fi without internet, on the iPhone and on the Galaxy; and how slowly the iPhone connects on the Orange fibre, before 15 s is called final.
 
 ---

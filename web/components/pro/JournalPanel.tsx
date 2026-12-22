@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Chip } from "../Chip";
 import { useEffect, useState } from "react";
 import { statusLabelFr } from "../../lib/account/appointments";
+import { writeFailureMessage } from "../../lib/api/network";
 import {
   arriveAppointment,
   getClientCard,
@@ -100,23 +101,25 @@ export function JournalPanel({
     };
   }, [providerId, appt.salonClientId, canViewClients, cardKey]);
 
-  async function act(fn: () => Promise<{ ok: boolean; error?: string }>) {
+  async function act(fn: () => Promise<{ ok: boolean; status: number; error?: string }>) {
     setBusy(true);
     const r = await fn();
     setBusy(false);
-    if (r.ok) onChanged();
+    if (r.ok) return onChanged();
     // A14d: this was the only surface with NO conflict branch at all — a taken
     // slot, a stale status and a server error were one sentence. `proAction`
     // has always returned the code; nothing read it.
-    else
-      onToast(
-        conflictMessage(r.error, {
-          audience: "salon",
-          taken: "Créneau indisponible.",
-          fallback: "Action impossible. Réessayez.",
-        }),
-        "error",
-      );
+    onToast(
+      conflictMessage(r.error, {
+        audience: "salon",
+        taken: "Créneau indisponible.",
+        fallback: writeFailureMessage(r.status, "Action impossible. Réessayez."),
+      }),
+      "error",
+    );
+    // Nobody knows whether it was done: the agenda is read again behind the
+    // sentence (docs/design/network-time-limits.md §4.2).
+    if (r.status === 504) onChanged();
   }
 
   const services = (appt.serviceIds ?? [])

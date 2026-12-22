@@ -5,12 +5,14 @@ import { POST as cancelBooking } from '../app/api/appointments/[id]/cancel/route
 import { POST as book } from '../app/api/bookings/route';
 import { POST as bookForClient } from '../app/api/pro/appointments/route';
 import { POST as addNote } from '../app/api/pro/clients/[clientId]/notes/route';
+import { POST as addArtist } from '../app/api/pro/catalogue/artists/route';
+import { POST as addService } from '../app/api/pro/catalogue/services/route';
 import { POST as invite } from '../app/api/pro/members/route';
 import { callApi } from '../lib/bff';
 import { callApiPro } from '../lib/bff-pro';
 
 /// docs/design/write-idempotency.md §4 — the BFF hands the browser's
-/// `Idempotency-Key` to the API on the four creating POSTs, and on nothing
+/// `Idempotency-Key` to the API on the six creating POSTs, and on nothing
 /// else. And an answer the API never gave back (the connection to it broke)
 /// is a 502, the « lost answer » the browser asks again with the same key —
 /// it used to escape the route as an unhandled throw. Only the API is faked
@@ -47,7 +49,7 @@ function api(answer: 'ok' | 'throw' = 'ok') {
 
 afterEach(() => vi.unstubAllGlobals());
 
-const FOUR: { name: string; run: (key?: string) => Promise<Response> }[] = [
+const SIX: { name: string; run: (key?: string) => Promise<Response> }[] = [
   {
     name: 'POST /api/bookings',
     run: (key) =>
@@ -84,10 +86,23 @@ const FOUR: { name: string; run: (key?: string) => Promise<Response> }[] = [
     run: (key) =>
       invite(req('/api/pro/members', PRO, { email: 'mgr@salon.ci', role: 'manager' }, key)),
   },
+  // Since decision 386 (docs/design/network-time-limits.md §2.2).
+  {
+    name: 'POST /api/pro/catalogue/services',
+    run: (key) =>
+      addService(
+        req('/api/pro/catalogue/services', PRO, { providerId: 'p1', service: { name: 'Tresses' } }, key),
+      ),
+  },
+  {
+    name: 'POST /api/pro/catalogue/artists',
+    run: (key) =>
+      addArtist(req('/api/pro/catalogue/artists', PRO, { providerId: 'p1', artist: { name: 'Awa' } }, key)),
+  },
 ];
 
-describe('the four creating POSTs', () => {
-  for (const w of FOUR) {
+describe('the six creating POSTs', () => {
+  for (const w of SIX) {
     it(`${w.name}: the key reaches the API, as it came`, async () => {
       const sent = api();
       expect((await w.run(KEY)).status).toBe(201);

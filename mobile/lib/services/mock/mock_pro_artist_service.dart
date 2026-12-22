@@ -48,8 +48,9 @@ class MockProArtistService implements ProArtistServiceInterface {
   @override
   Future<ApiResponse<Artist>> createArtist(
     SalonId providerId,
-    Map<String, dynamic> data,
-  ) async {
+    Map<String, dynamic> data, {
+    String? idempotencyKey,
+  }) async {
     await Future.delayed(AppConstants.mockDelay);
     if (!await mockCan(providerId, ProCap.catalogueManage)) {
       return _refused('forbidden');

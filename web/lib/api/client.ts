@@ -2,6 +2,7 @@ import 'server-only';
 
 import createClient from "openapi-fetch";
 import { resolvePublicApiBase } from "../api-base";
+import { API_READ_LIMIT_MS, whole, withinOnly } from "../network-limits";
 import type { paths } from "./schema";
 
 /// Typed Myweli API client — types are generated from docs/api/openapi.yaml
@@ -36,4 +37,11 @@ import type { paths } from "./schema";
 /// rests on.
 const baseUrl = resolvePublicApiBase();
 
-export const api = createClient<paths>({ baseUrl });
+/// Given up after 12 s, its body included (docs/design/network-time-limits.md
+/// §5.5). The caller sees the throw it already handles: a build that cannot read
+/// the API still fails closed, a regeneration keeps the last good page.
+export const api = createClient<paths>({
+  baseUrl,
+  fetch: (request: Request) =>
+    withinOnly(fetch(request).then(whole), API_READ_LIMIT_MS),
+});

@@ -1,5 +1,6 @@
 // Design: docs/design/web-pro-upload-resize.md (the preparation, decision 107)
 // · docs/design/web-pro-network-failure.md §5 (a sign with no network)
+import { send } from '../api/network';
 import { compressForUpload, megapixelBucket, type PrepareResult } from '../image/compress';
 import { putToStorage, reportUploadFailure } from '../upload-telemetry';
 /// Browser image upload for the pro Médias editors:
@@ -69,15 +70,12 @@ async function requestSign(
   contentType: string,
   purpose: 'logo' | 'gallery' | 'kyc',
 ): Promise<Response | null> {
-  try {
-    return await fetch('/api/pro/uploads/sign', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ contentType, purpose }),
-    });
-  } catch {
-    return null;
-  }
+  const res = await send('/api/pro/uploads/sign', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ contentType, purpose }),
+  });
+  return res.status === 0 ? null : res;
 }
 
 function reportPrepare(

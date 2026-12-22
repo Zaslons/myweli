@@ -33,9 +33,9 @@ import { providerFixture } from './fixtures';
 /// docs/design/web-consumer-network-failure.md §1/§3/§10 — every save path
 /// under a dropped connection. Before: the write threw, `setBusy(false)` never
 /// ran, and the button stayed busy for ever with no word — « Se déconnecter »
-/// did nothing at all. Now: the button comes back with its failure sentence;
-/// where that sentence blamed the person's input (the e-mail, the code, the
-/// image), it says « Pas de connexion. Réessayez. », as the app does; and
+/// did nothing at all. Now: the button comes back, and since
+/// docs/design/network-time-limits.md §4.2 every save says « Pas de connexion.
+/// Réessayez. », as the app does (its own « … a échoué » is a refusal's); and
 /// « Se déconnecter » never leaves the page over a session still alive.
 
 type Answer = 'throw' | { status: number; body?: unknown };
@@ -152,7 +152,7 @@ describe('Mon compte — the other saves', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'OK' })).toBeEnabled());
   });
 
-  it('the deletion: « La suppression a échoué. Réessayez. », and the page stays', async () => {
+  it('the deletion without network: « Pas de connexion », and the page stays', async () => {
     mockFetch({ ...ACCOUNT_READS, 'DELETE /api/me': 'throw' });
     render(<AccountClient />);
     fireEvent.click(await screen.findByRole('button', { name: 'Supprimer mon compte' }));
@@ -161,7 +161,7 @@ describe('Mon compte — the other saves', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Supprimer définitivement' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('La suppression a échoué. Réessayez.');
+    expect(await screen.findByRole('alert')).toHaveTextContent(NO_CONNECTION);
     expect(screen.getByRole('button', { name: 'Supprimer définitivement' })).toBeEnabled();
     expect(replace).not.toHaveBeenCalled();
   });
@@ -174,25 +174,25 @@ describe('Le détail d’un rendez-vous — annuler, reporter', () => {
     'GET /api/availability': { status: 200, body: { slots: ['2099-01-16T10:00:00.000Z'] } },
   };
 
-  it('« Confirmer l’annulation » without network: « L’annulation a échoué. Réessayez. »', async () => {
+  it('« Confirmer l’annulation » without network: « Pas de connexion »', async () => {
     mockFetch({ ...READS, 'POST /api/appointments/a1/cancel': 'throw' });
     render(<AppointmentDetailClient id="a1" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Annuler le rendez-vous' }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer l’annulation' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('L’annulation a échoué. Réessayez.');
+    expect(await screen.findByRole('alert')).toHaveTextContent(NO_CONNECTION);
     // The booking is still on screen, not an error page.
     expect(screen.getByRole('heading', { level: 1, name: 'Beauté Divine' })).toBeInTheDocument();
   });
 
-  it('« Confirmer le report » without network: « Le report a échoué. Réessayez. », the button comes back', async () => {
+  it('« Confirmer le report » without network: « Pas de connexion », the button comes back', async () => {
     mockFetch({ ...READS, 'POST /api/appointments/a1/reschedule': 'throw' });
     render(<AppointmentDetailClient id="a1" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Reporter' }));
     fireEvent.click(await screen.findByRole('button', { name: /^\d{2}:\d{2}$/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer le report' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Le report a échoué. Réessayez.');
+    expect(await screen.findByRole('alert')).toHaveTextContent(NO_CONNECTION);
     expect(screen.getByRole('button', { name: 'Confirmer le report' })).toBeEnabled();
   });
 });
@@ -200,13 +200,13 @@ describe('Le détail d’un rendez-vous — annuler, reporter', () => {
 describe('L’avis — the review, its photo, its report', () => {
   const file = new File(['x'], 'photo.jpg', { type: 'image/jpeg' });
 
-  it('« Envoyer l’avis » without network: « L’envoi a échoué. Réessayez. », the button comes back', async () => {
+  it('« Envoyer l’avis » without network: « Pas de connexion », the button comes back', async () => {
     mockFetch({ '*': 'throw' });
     render(<ReviewForm appointmentId="a1" />);
     fireEvent.click(screen.getByRole('radio', { name: '5 étoiles' }));
     fireEvent.click(screen.getByRole('button', { name: 'Envoyer l’avis' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('L’envoi a échoué. Réessayez.');
+    expect(await screen.findByRole('alert')).toHaveTextContent(NO_CONNECTION);
     expect(screen.getByRole('button', { name: 'Envoyer l’avis' })).toBeEnabled();
   });
 
@@ -234,7 +234,7 @@ describe('L’avis — the review, its photo, its report', () => {
     expect(screen.getByRole('button', { name: 'Envoyer l’avis' })).toBeEnabled();
   });
 
-  it('« Signaler » without network: « Le signalement a échoué. Réessayez. », the button comes back', async () => {
+  it('« Signaler » without network: « Pas de connexion », the button comes back', async () => {
     mockFetch({ '*': 'throw' });
     render(
       <ReviewList
@@ -248,13 +248,13 @@ describe('L’avis — the review, its photo, its report', () => {
     const send = screen.getAllByRole('button', { name: 'Signaler' }).at(-1)!;
     fireEvent.click(send);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Le signalement a échoué. Réessayez.');
+    expect(await screen.findByRole('alert')).toHaveTextContent(NO_CONNECTION);
     expect(screen.getAllByRole('button', { name: 'Signaler' }).at(-1)).toBeEnabled();
   });
 });
 
 describe('Notifications — a preference', () => {
-  it('without network: the switch goes back, « Impossible d’enregistrer. Réessayez. »', async () => {
+  it('without network: the switch goes back, « Pas de connexion »', async () => {
     mockFetch({
       'GET /api/me/notifications': { status: 200, body: { items: [] } },
       'GET /api/me/notification-preferences': {
@@ -268,7 +268,7 @@ describe('Notifications — a preference', () => {
     expect(toggle).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(toggle);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Impossible d’enregistrer. Réessayez.');
+    expect(await screen.findByRole('alert')).toHaveTextContent(NO_CONNECTION);
     expect(toggle).toHaveAttribute('aria-checked', 'true');
   });
 });

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Approved 2026-12-22** (« Yes, all three steps », decisions 384–387). Step 1 merged (§12, #999), step 2 built (§13), step 3 to come |
+| **Status** | **Approved 2026-12-22** (« Yes, all three steps », decisions 384–387). Step 1 merged (§12, #999), step 2 in its pull request (§13, #1001), step 3 built (§14) |
 | **Owner** | Sadreddine |
 | **Last updated** | 2026-12-22 |
 | **PRD ref / phase** | Performance and offline tolerance (ROADMAP Part 6) · V1 |
@@ -341,3 +341,41 @@ All four as recommended: decisions **384** (Q1), **385** (Q2), **386** (Q3), **3
 - **To check on the real service** (Cloud Run gives no processor between two requests): after the deploy,
   the next suspension or validation must show `sent`, **and a deployment that starts in Vercel**. The line
   `answered` may come late, or never: it is written only if the instance is still awake.
+
+## 14. Building step 3: what the website taught
+- **One file of numbers, two doors.** `web/lib/network-limits.ts` holds both columns of §3. The browser
+  goes through `send()`, our web server through `ApiTime` and `askApi` (`web/lib/api-call.ts`). The limits
+  are read from the request itself, so no screen has one to remember. `WEB.md` §3 is the rule.
+- **One time for one person's request.** The call, a renewal of the session and the second call share the
+  same 12 or 25 s. Three limits in a row would have outlasted the browser. A renewal whose line breaks is
+  asked again too, as in the app: its answer is just as lost.
+- **504 has one meaning in the browser: a save that may be there.** A gateway's 504 about a read, a
+  sign-in, a code or the right to send a photo becomes status 0 in `send()`. A connection that breaks at
+  once stays « Pas de connexion »: only the limit leaves a doubt.
+- **The sentence without network changed.** [web-consumer-network-failure.md](web-consumer-network-failure.md)
+  §3.1 had kept each screen's « … a échoué. Réessayez. » when nothing answered. The table of §4.2 is one
+  rule for every save, so they now say « Pas de connexion. Réessayez. », as the app does. A real refusal
+  keeps the screen's own words.
+- **What is read again after the doubt:** a booking, on the client's page, the salon's page and the
+  agenda. And the salon's photos: the next save sends the whole list, so one built on the old list would
+  have removed the photo that was saved after all.
+- **Found on the way, fixed.** On a client's card, a tag, a note or a deletion that failed said nothing at
+  all. They say it now.
+- **The two keys** go out from the website (the catalogue, and « Créer une fiche » in the two team dialogs)
+  and from the app (`ProServiceProvider`, `ProArtistProvider`). In the app a profile's hours are kept by
+  day number, which JSON refuses as a key: they are turned into text for the comparison only.
+- **Found by the browser tests, before any merge.** Chrome gives a « 204, nothing to say » an empty body,
+  where Node gives none, and a `Response` refuses to be rebuilt with a 204 and a body. Each heart and each
+  account deletion worked, then said « Pas de connexion ». An empty body is now none, on every status. No
+  unit test could see it: they run in Node. One now gives itself Chrome's answer.
+- **Order: the server first, deployed and not only merged.** The website goes live with its merge, and it now
+  asks a service or a profile again by itself. A server that does not know the key would make two. The same
+  holds for the app's next build. (The rule of [write-idempotency.md](write-idempotency.md) §11.)
+- **The public pages** are given up at 12 s but not cancelled. React merges the identical reads of one page
+  only while a request carries no way to cancel it.
+- **Seen on the built site** (`next build`, then `next start`, against an API that never answers, then one
+  that stops halfway): a read 12.0 s, a save under a key 12.0 s, any other save 25.0 s, each line hung up
+  (6 opened, 6 closed); the home page and a salon's page still come from the cache in 0.1 s. Control, the
+  same six requests with an API that answers: 0.1 s each.
+- **Not checked:** the longest time Vercel lets one of our functions run. The repo sets none. If it is
+  under 25 s, Vercel answers 504 first, and the person reads the same sentence.

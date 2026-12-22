@@ -9,7 +9,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import type { Review } from '../../lib/api/providers';
 import { getMyProvider, listProviderReviews, reportSalonReview } from '../../lib/api/pro';
-import { NO_CONNECTION_MESSAGE } from '../../lib/api/network';
+import { NO_CONNECTION_MESSAGE, writeFailureMessage } from '../../lib/api/network';
 import { hasCap } from '../../lib/pro/team';
 import { focusOnMount } from '../../lib/focusOnMount';
 import { loadFailure, loadFailureMessage, type LoadFailure } from '../../lib/api/load-failure';
@@ -222,7 +222,8 @@ function SalonReportAction({
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
-  const [state, setState] = useState<'idle' | 'done' | 'error' | 'offline'>('idle');
+  const [state, setState] = useState<'idle' | 'done'>('idle');
+  const [error, setError] = useState<string | null>(null);
 
   async function send() {
     setBusy(true);
@@ -234,7 +235,7 @@ function SalonReportAction({
       return;
     }
     if (r.status === 401) return onSessionGone();
-    setState(r.status === 0 ? 'offline' : 'error');
+    setError(writeFailureMessage(r.status, 'Le signalement a échoué. Réessayez.'));
   }
 
   if (state === 'done') {
@@ -278,9 +279,9 @@ function SalonReportAction({
           </div>
         </div>
       )}
-      {state === 'error' || state === 'offline' ? (
+      {error ? (
         <p role="alert" className="mt-xs text-bodySmall text-error">
-          {state === 'offline' ? NO_CONNECTION_MESSAGE : 'Le signalement a échoué. Réessayez.'}
+          {error}
         </p>
       ) : null}
     </div>

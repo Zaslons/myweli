@@ -1,4 +1,4 @@
-import { GENERIC_ERROR_MESSAGE, NO_CONNECTION_MESSAGE } from '../api/network';
+import { GENERIC_ERROR_MESSAGE, NO_CONNECTION_MESSAGE, writeFailureMessage } from '../api/network';
 
 /// What a refused e-mail sign-in step says, and where — the client sign-in,
 /// the salon sign-in and the salon sign-up share it
@@ -40,7 +40,9 @@ export function codeRefusal(r: { status: number; error?: string }): SignInRefusa
       return form('Compte suspendu.');
   }
   if (r.status === 429) return form(TOO_MANY);
-  return form(GENERIC_ERROR_MESSAGE);
+  // A sign-UP that reached its limit may have made the account; a sign-in never
+  // comes here with a 504 (`send()`).
+  return form(writeFailureMessage(r.status, GENERIC_ERROR_MESSAGE));
 }
 
 /// « Continuer avec e-mail » / « Renvoyer le code » / « Recevoir un code ».

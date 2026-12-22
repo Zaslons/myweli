@@ -18,7 +18,7 @@ import {
   updateService,
 } from '../../lib/api/pro';
 import { loadFailure, loadFailureMessage, type LoadFailure } from '../../lib/api/load-failure';
-import { writeFailureMessage } from '../../lib/api/network';
+import { SubmissionKey, writeFailureMessage } from '../../lib/api/network';
 import { formatDuration, priceRange } from '../../lib/format';
 import {
   type DayForm,
@@ -316,6 +316,8 @@ function ServiceFormCard({
   const [form, setForm] = useState<ServiceForm>(initial);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  // One Idempotency-Key per submission (docs/design/write-idempotency.md §4).
+  const submission = useRef(new SubmissionKey());
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   function set<K extends keyof ServiceForm>(k: K, v: ServiceForm[K]) {
@@ -330,9 +332,10 @@ function ServiceFormCard({
     const payload = buildServicePayload(form);
     const r = serviceId
       ? await updateService(providerId, serviceId, payload)
-      : await createService(providerId, payload);
+      : await createService(providerId, payload, submission.current.for(payload));
     setBusy(false);
     if (!r.ok) return setErr(writeFailureMessage(r.status, 'L’enregistrement a échoué. Réessayez.'));
+    submission.current.settle();
     onSaved();
   }
 
@@ -341,7 +344,7 @@ function ServiceFormCard({
     setBusy(true);
     const r = await deleteService(providerId, serviceId);
     setBusy(false);
-    if (!r.ok) return setErr('La suppression a échoué.');
+    if (!r.ok) return setErr(writeFailureMessage(r.status, 'La suppression a échoué.'));
     onSaved();
   }
 
@@ -529,6 +532,8 @@ function ArtistFormCard({
   // after the hours, below the fold on a small screen at doubled text.
   const [photoErr, setPhotoErr] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  // One Idempotency-Key per submission (docs/design/write-idempotency.md §4).
+  const submission = useRef(new SubmissionKey());
   const [confirmDelete, setConfirmDelete] = useState(false);
   // Closing the form stops an upload in progress (§2.4); the button that was
   // disabled while it worked gets the focus back (§2.7).
@@ -543,9 +548,10 @@ function ArtistFormCard({
     const payload = buildArtistPayload(form);
     const r = artistId
       ? await updateArtist(providerId, artistId, payload)
-      : await createArtist(providerId, payload);
+      : await createArtist(providerId, payload, submission.current.for(payload));
     setBusy(false);
     if (!r.ok) return setErr(writeFailureMessage(r.status, 'L’enregistrement a échoué. Réessayez.'));
+    submission.current.settle();
     onSaved();
   }
 
@@ -554,7 +560,7 @@ function ArtistFormCard({
     setBusy(true);
     const r = await deleteArtist(providerId, artistId);
     setBusy(false);
-    if (!r.ok) return setErr('La suppression a échoué.');
+    if (!r.ok) return setErr(writeFailureMessage(r.status, 'La suppression a échoué.'));
     onSaved();
   }
 

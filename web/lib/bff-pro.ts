@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from 'next/server';
+import { ApiTime, unanswered } from './api-call';
 import {
   badGateway,
   exchangeRefreshToken,
@@ -6,7 +7,6 @@ import {
   renewalUnavailable,
   sessionEnded,
 } from './bff';
-import { apiBase } from './server-api';
 import {
   clearProSessionCookies,
   PRO_AT_COOKIE,
@@ -27,8 +27,8 @@ export type ApiResult = {
   ended?: boolean;
 };
 
-function call(path: string, init: RequestInit, accessToken: string) {
-  return fetch(`${apiBase}${path}`, {
+function call(time: ApiTime, path: string, init: RequestInit, accessToken: string) {
+  return time.fetch(path, {
     ...init,
     headers: {
       ...(init.headers ?? {}),
@@ -65,24 +65,26 @@ export async function callApiPro(
   const rt = req.cookies.get(PRO_RT_COOKIE)?.value;
   if (!at && !rt) return { status: 401, body: { error: 'not_authenticated' } };
 
+  const time = new ApiTime(path, init);
   let res: Response;
   let tokens: { at: string; rt: string } | undefined;
   try {
-    res = at ? await call(path, init, at) : new Response(null, { status: 401 });
+    res = at ? await call(time, path, init, at) : new Response(null, { status: 401 });
     if (res.status === 401 && rt) {
-      const refreshed = await exchangeRefreshToken('/auth/provider/refresh', rt);
+      const refreshed = await exchangeRefreshToken(time, '/auth/provider/refresh', rt);
       // A refusal ends the session; a 429 or a 5xx does not (`callApi`'s rule).
       if (refreshed === 'refused') return sessionEnded();
       if (refreshed === 'unavailable') return renewalUnavailable();
       tokens = refreshed;
-      res = await call(path, init, refreshed.at);
+      res = await call(time, path, init, refreshed.at);
     }
-  } catch {
+  } catch (cause) {
     // The API never answered (the connection to it broke — possibly after
     // it acted): a 502, the « lost answer » the browser's creating writes
     // ask again with the same Idempotency-Key (lib/api/network.ts). It used
-    // to escape the route as an unhandled throw.
-    return badGateway(tokens);
+    // to escape the route as an unhandled throw. A save that reached its limit
+    // is a 504 instead, as in `callApi`.
+    return { ...unanswered(cause, init), tokens };
   }
   let body: unknown;
   try {

@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { Chip } from '../Chip';
 import { ErrorState } from '../ErrorState';
 import { type ChangeEvent, useEffect, useRef, useState } from 'react';
+import { writeFailureMessage } from '../../lib/api/network';
 import { getMyProvider, saveBeforeAfters, saveGallery } from '../../lib/api/pro';
 import { loadFailure, loadFailureMessage, type LoadFailure } from '../../lib/api/load-failure';
 import {
@@ -113,17 +114,23 @@ export function MediasClient() {
       setPairs(stored.pairs);
       return;
     }
+    if (await readStored()) return;
+    // Neither answer is usable: the full reload shows the page's own error.
+    setLoading(true);
+    setReloadKey((k) => k + 1);
+  }
+
+  /// What the server holds now. Also behind « C'est peut-être enregistré »: the
+  /// next write sends the whole list, so one built on the old list would drop
+  /// the photo that was saved after all (docs/design/network-time-limits.md §14).
+  async function readStored(): Promise<boolean> {
     const me = await getMyProvider();
-    if (me.status !== 200 || !me.profile) {
-      // Neither answer is usable: the full reload shows the page's own error.
-      setLoading(true);
-      setReloadKey((k) => k + 1);
-      return;
-    }
+    if (me.status !== 200 || !me.profile) return false;
     savedPhotos.current = me.profile.provider.imageUrls ?? [];
     savedPairs.current = me.profile.provider.beforeAfters ?? [];
     setPhotos(savedPhotos.current);
     setPairs(savedPairs.current);
+    return true;
   }
 
   /// One write at a time: the controls wait while it is out.
@@ -134,7 +141,8 @@ export function MediasClient() {
     if (!r.ok) {
       setBusy(false);
       setPhotos(savedPhotos.current);
-      show(failure, 'error');
+      show(writeFailureMessage(r.status, failure), 'error');
+      if (r.status === 504) await readStored();
       return false;
     }
     await adoptStored(r.stored ? { photos: r.stored } : {});
@@ -149,7 +157,8 @@ export function MediasClient() {
     if (!r.ok) {
       setBusy(false);
       setPairs(savedPairs.current);
-      show(failure, 'error');
+      show(writeFailureMessage(r.status, failure), 'error');
+      if (r.status === 504) await readStored();
       return false;
     }
     await adoptStored(r.stored ? { pairs: r.stored } : {});

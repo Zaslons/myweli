@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { writeFailureMessage } from '../../lib/api/network';
 import type { ProProfile } from '../../lib/api/pro';
 import {
   deleteProAccount,
@@ -168,7 +169,7 @@ export function CompteDangerSection({
     const r = await deleteProAccount();
     setBusy(false);
     if (!r.ok) {
-      setError(deleteErrorMessage(r.error));
+      setError(writeFailureMessage(r.status, deleteErrorMessage(r.error)));
       return;
     }
     router.replace('/pro/connexion');
