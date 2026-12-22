@@ -58,6 +58,13 @@ class AdminSalonValidationsProvider extends ChangeNotifier {
   int get page => _page;
   int get total => _total;
   SalonValidationState get tab => _tab;
+
+  /// The last read asked for has answered, whatever it said. False on a
+  /// store just made or just emptied ([clear]): nothing asked yet is the
+  /// loading shape, never « Aucun salon en attente. » (SYSTEM.md §12.1).
+  bool get hasAnswer => _answered;
+  bool _answered = false;
+
   bool get hasPrev => _page > 1;
   bool get hasNext => _page * pageSize < _total;
 
@@ -86,6 +93,7 @@ class AdminSalonValidationsProvider extends ChangeNotifier {
       pageSize: pageSize,
     );
     if (seq != _seq) return;
+    _answered = true;
     final data = res.data;
     if (res.success && data != null) {
       // A page past the last: requests were decided meanwhile (by another
@@ -173,10 +181,11 @@ class AdminSalonValidationsProvider extends ChangeNotifier {
   }
 
   /// The session ended (§6): the store is as it was made — no row, and so
-  /// no owner's address; the first tab, the first page — and an answer
-  /// still out is nobody's.
+  /// no owner's address; the first tab, the first page; nothing asked yet —
+  /// and an answer still out is nobody's.
   void clear() {
     _seq++;
+    _answered = false;
     _isLoading = false;
     _error = null;
     _unavailable = false;

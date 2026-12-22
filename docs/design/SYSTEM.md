@@ -693,9 +693,11 @@ English and lets nothing be opened over it
   the « failed refresh » that `AppAsyncView` keeps content through, now with
   words. **Nothing asked yet is the loading shape** there too: the screen
   passes `isLoading: p.isLoading || !p.hasAnswer`, so a store emptied by the
-  session's end never reads « Aucun salon ». The line is opt-in because the
-  rule has to hold first: the other admin lists still keep old rows under a
-  new tab, and each takes the rule in its own round.
+  session's end never reads « Aucun salon ». « Salons à valider » passes the
+  same line since decision 356 (its store already removed its rows on a new
+  tab). The line is opt-in because the rule has to hold first: the other
+  admin lists still keep old rows under a new tab, and each takes the rule
+  in its own round.
 
 ---
 

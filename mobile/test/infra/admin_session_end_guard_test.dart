@@ -20,22 +20,30 @@ import '../support/dart_source.dart';
 /// ## What it holds
 ///
 /// - **A new store decides.** A store wired in `lib/main_admin.dart` that is
-///   on neither list below fails here, the day it is added.
+///   on neither list below fails here, the day it is added — whatever its
+///   name and however it is made (a block body, `.value`, a named
+///   constructor): every `ChangeNotifierProvider` there must be one of the
+///   stores this test finds, or the session itself.
 /// - **The wiring is real.** The widget tests build their stores in
 ///   `test/support/admin_console.dart`, not in `main_admin.dart`: a store
 ///   that lost its `auth:` there would empty in every test and never in the
-///   console. Each store of [_emptied] must be given `auth:` in
+///   console. Each store of `emptied` must be given `auth:` in
 ///   `main_admin.dart` and must listen to it in its own file.
-/// - **The list of the others only shrinks.** A store of [_notYet] that is
-///   given `auth:` fails here until it is moved to [_emptied].
+/// - **A store that starts to be emptied changes list.** A store of `notYet`
+///   that is given `auth:` fails here until it is moved to `emptied`.
 ///
 /// ## What it cannot see
 ///
-/// That a store's `clear()` empties every field: that is each store's own
-/// test (`test/widget/admin_session_end_test.dart`,
-/// `test/unit/admin_salons_store_test.dart`). Nor a store made outside
-/// `main_admin.dart`'s provider list. Comments are stripped first, so a
-/// store named in a comment is not found.
+/// - That a store's `clear()` empties every field: that is each store's own
+///   test (`test/unit/admin_session_end_test.dart`,
+///   `test/widget/admin_session_end_test.dart`).
+/// - A new store put straight on `notYet`: nothing here refuses it. It is a
+///   line of this file in a diff, for whoever reviews it.
+/// - A store given to the tree by something other than a
+///   `ChangeNotifierProvider` in `main_admin.dart` (a plain `Provider`, a
+///   store a screen makes for itself).
+///
+/// Comments are stripped first, so a store named in a comment is not found.
 void main() {
   final root = Directory.current.path.endsWith('mobile') ? '' : 'mobile/';
   final wiring = stripDartComments(
@@ -109,13 +117,34 @@ void main() {
     );
   });
 
+  // The list above is found by its usual shape (`=> AdminXProvider(`). A
+  // store made any other way would be on no list and seen by no test: each
+  // `ChangeNotifierProvider` must be one of those found, or the session.
+  test('every ChangeNotifierProvider of main_admin.dart is one of the '
+      'stores found, or the session itself', () {
+    final providers = RegExp(r'\bChangeNotifierProvider\b').allMatches(wiring);
+    expect(
+      RegExp(r'=>\s*AdminAuthProvider\(').allMatches(wiring),
+      hasLength(1),
+      reason: 'the scenario: the session is made once, in the usual shape',
+    );
+    expect(
+      providers,
+      hasLength(stores().length + 1),
+      reason:
+          'a store is made in a shape this test does not read (a block '
+          'body, `.value`, a named constructor, another name): write it '
+          'as `create: (ctx) => AdminXProvider(…)`',
+    );
+  });
+
   test('each store that is emptied is given the session in main_admin.dart, '
       'and listens to it', () {
     final found = stores();
     for (final MapEntry(key: name, value: file) in emptied.entries) {
       expect(
         found[name],
-        contains(RegExp(r'\bauth:\s*ctx\.read<AdminAuthProvider>\(\)')),
+        contains(RegExp(r'\bauth:\s*\w+\.read<AdminAuthProvider>\(\)')),
         reason: '$name is not given `auth:` in main_admin.dart',
       );
       final source = stripDartComments(

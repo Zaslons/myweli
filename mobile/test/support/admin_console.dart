@@ -351,8 +351,10 @@ class ConsoleProviders {
         store: store,
       ) {
     // First: the Salons list, the salon's page, the queue and a request's
-    // page hear the session's end from it, as `main_admin.dart` wires them
-    // (B20.1 §6; decision 356).
+    // page hear the session's end from it (B20.1 §6; decision 356). Not
+    // `main_admin.dart`'s wiring to the letter: there the stores are made
+    // on first use, and the sidebar's count is given the session too. That
+    // file's own wiring is read by test/infra/admin_session_end_guard_test.
     auth = AdminAuthProvider(service: service);
     count = AdminSalonValidationCountProvider(service: service);
     queue = AdminSalonValidationsProvider(service: service, auth: auth);

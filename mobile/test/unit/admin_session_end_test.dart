@@ -657,6 +657,7 @@ void main() {
       expect(queue.items.first.ownerContact, 'awa@example.com');
       expect((queue.page, queue.total), (2, 120));
       expect(queue.tab, SalonValidationState.refused);
+      expect(queue.hasAnswer, isTrue);
       expect(page.id, p1);
       expect(page.detail!.owner!.email, 'awa@example.com');
       expect(page.actionError, isNotNull);
@@ -671,6 +672,7 @@ void main() {
       expect(queue.error, isNull);
       expect(queue.unavailable, isFalse);
       expect(queue.isLoading, isFalse);
+      expect(queue.hasAnswer, isFalse, reason: 'nothing asked yet');
       expect((queue.hasPrev, queue.hasNext), (false, false));
 
       expect(page.id, isNull);
@@ -737,6 +739,7 @@ void main() {
       make();
       await queue.load();
       await page.load(p1);
+      expect(queue.hasAnswer, isTrue, reason: 'a refusal is an answer');
       expect(queue.error, isNotNull, reason: 'the scenario');
       expect(page.error, isNotNull, reason: 'the scenario');
       expect(page.errorCode, 'internal_error', reason: 'the scenario');
@@ -835,6 +838,66 @@ void main() {
       // And that session's end empties them again.
       await auth.logout();
       holdNothing();
+    });
+
+    // A store is app-wide and is not disposed while the console runs; a
+    // test's teardown does it. What is still out then is nobody's either.
+    test('a store disposed with an answer still out: it writes nothing, '
+        'asks nothing and tells nobody', () async {
+      await fill();
+      final queues = Completer<http.Response>();
+      final decision = Completer<http.Response>();
+      server = (req) => switch (req.url.path) {
+        queuePath => queues.future,
+        '$view/approve' => decision.future,
+        _ => answering(req),
+      };
+      unawaited(queue.load());
+      final decided = page.approve(p1);
+      await pumpEventQueue();
+      expect((queue.isLoading, page.acting), (true, true), reason: 'scenario');
+
+      final lone = AdminSalonValidationsProvider(service: service);
+      final gonePage = AdminSalonValidationDetailProvider(
+        service: service,
+        queue: lone,
+      );
+      addTearDown(lone.dispose);
+      await gonePage.load(p1);
+      final goneDecided = gonePage.approve(p1);
+      await pumpEventQueue();
+      final goneQueue = AdminSalonValidationsProvider(service: service);
+      unawaited(goneQueue.load());
+      await pumpEventQueue();
+
+      final reported = <FlutterErrorDetails>[];
+      final before = FlutterError.onError;
+      FlutterError.onError = reported.add;
+      addTearDown(() => FlutterError.onError = before);
+      gonePage.dispose();
+      goneQueue.dispose();
+      asked.clear();
+
+      // Each would have succeeded.
+      queues.complete(json(queuePage(total: 120)));
+      decision.complete(
+        json({
+          'salonStatus': 'active',
+          'validation': validationJson(state: 'approved', wentLive: true),
+        }),
+      );
+      expect(await goneDecided, isFalse);
+      await pumpEventQueue();
+      expect(reported, isEmpty, reason: 'a disposed notifier that notifies');
+      // The live stores of the same session did take theirs: a control that
+      // the answers were good ones.
+      expect(await decided, isTrue);
+      await pumpEventQueue();
+      expect(
+        asked.where((r) => r.url.path == view),
+        hasLength(1),
+        reason: 'the live page’s re-read, and none for the disposed one',
+      );
     });
 
     test('a store disposed no longer hears the session', () async {

@@ -115,7 +115,7 @@ class AdminStackedRow {
 ///
 /// Whether the columns fit is **measured, never a constant**. The table stays
 /// a table only while, in the width the measure gives each column
-/// ([columnWidth], which says how close that is to the width drawn):
+/// ([columnWidth], the width its cells are drawn in):
 ///
 /// 1. every header and every wrapping string keeps its longest word whole,
 ///    in what its controls and padding leave it;
@@ -128,10 +128,11 @@ class AdminStackedRow {
 /// « Documents » and « aucun » inside the word.
 ///
 /// The measure was private to « Salons à valider », where it read plain
-/// strings and skipped the owner's column. It is the queue's measure still —
-/// the same shares, the same [TextFit] — with the three kinds of
-/// [AdminCellText] and the fixed widths added, and the queue's blocks moved
-/// here box for box (its golden and its layout test hold both to that).
+/// strings and skipped the owner's column. It is the queue's measure — the
+/// same shares, the same [TextFit] — with the three kinds of [AdminCellText]
+/// and the fixed widths added, the table's frame taken off (decision 357),
+/// and the queue's blocks moved here box for box (its golden and its layout
+/// test hold them to that).
 ///
 /// The four states are [AdminDataTable]'s; this widget only chooses its
 /// columns and its rows.

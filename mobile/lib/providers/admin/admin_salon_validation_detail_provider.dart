@@ -269,7 +269,7 @@ class AdminSalonValidationDetailProvider extends ChangeNotifier {
       _actingOn = null;
       _settled = null;
       settled.complete();
-      notifyListeners();
+      if (!_disposed) notifyListeners();
     }
   }
 
@@ -286,10 +286,10 @@ class AdminSalonValidationDetailProvider extends ChangeNotifier {
     _actionMissing = const [];
   }
 
-  /// The session ended (§6): the store is as it was made — no request, and
-  /// so no owner's contact — and an answer still out is nobody's. A decision
-  /// still out keeps its turn ([_settled]) until it answers, so the next
-  /// one is never sent beside it.
+  /// The session ended (§6): the store holds no request, and so no owner's
+  /// contact, and an answer still out is nobody's. One thing is kept: a
+  /// decision still out keeps its turn ([_actingOn], [_settled]) until it
+  /// answers, so the next one is never sent beside it.
   void clear() {
     _seq++;
     _epoch++;
@@ -304,10 +304,16 @@ class AdminSalonValidationDetailProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool _disposed = false;
+
   @override
   void dispose() {
-    _seq++; // an answer still out is nobody's
+    // An answer still out is nobody's: no write, no re-read (no request is
+    // this store's any more), and nobody left to tell.
+    _seq++;
     _epoch++;
+    _id = null;
+    _disposed = true;
     _sessionEnd.dispose();
     super.dispose();
   }

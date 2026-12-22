@@ -438,6 +438,27 @@ void main() {
       holdNothing(p);
     });
 
+    // SYSTEM.md §12.1: nothing asked yet is the loading shape. A queue
+    // emptied under its own page must not say there is no request while the
+    // login comes in over it.
+    testWidgets('the queue’s page, emptied under the admin’s eyes, never '
+        'says « Aucun salon en attente. »', (t) async {
+      final p = await open(t, queue);
+      expect(find.text('Beauté Divine'), findsWidgets, reason: 'the scenario');
+
+      unawaited(p.auth.logout());
+      var frames = 0;
+      while (find.byType(AdminLoginScreen).evaluate().isEmpty ||
+          t.binding.hasScheduledFrame) {
+        await t.pump(const Duration(milliseconds: 16));
+        expect(find.text('Aucun salon en attente.'), findsNothing);
+        expect(find.text('Beauté Divine'), findsNothing);
+        if (++frames > 120) fail('the login never settled');
+      }
+      expect(frames, greaterThan(1), reason: 'the scenario: a transition');
+      expect(find.byType(AdminLoginScreen), findsOneWidget);
+    });
+
     testWidgets('the tab and the page it was on go too: the next session '
         'starts on « En attente », page 1', (t) async {
       final p = await filled(t);
@@ -557,15 +578,31 @@ void main() {
       await settleFrames(t);
       expect(p.detail.id, 'provider_1', reason: 'the scenario: same page');
       expect(p.detail.acting, isTrue, reason: 'a decision on it is out');
+      expect(p.detail.detail!.validation!.state, SalonValidationState.pending);
       final reads = server.to(view).length;
       final counts = server.requests.length;
+      // What the server holds by now: the decision did reach it.
+      server.detail['provider_1'] = jsonResponse(
+        detailJson(
+          salonStatus: 'active',
+          validation: validationJson(state: 'approved', wentLive: true),
+        ),
+      );
+      final reread = Completer<void>();
+      server.hold(view, reread.future);
 
       answer.complete();
       expect(await decided, isFalse, reason: 'the old session’s answer');
+      await t.pump();
+      // Before the re-read answers: nothing of the old answer is on the page.
+      expect(p.detail.detail!.validation!.state, SalonValidationState.pending);
+      expect(p.queue.items, isEmpty);
+      reread.complete();
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
       expect(p.detail.acting, isFalse);
       expect(server.to(view).length, greaterThan(reads));
+      expect(p.detail.detail!.validation!.state, SalonValidationState.approved);
       // …and that read is all: the old answer moved no queue and no count.
       expect(server.requests.length - counts, server.to(view).length - reads);
     });
@@ -603,6 +640,7 @@ void main() {
       await p.detail.load(other);
       expect(p.detail.detail, isNotNull, reason: 'the scenario: it is ready');
       final firstReads = server.to(view).length;
+      final queueReads = server.to(queue).length;
 
       answer.complete();
       expect(await first, isFalse);
@@ -613,6 +651,8 @@ void main() {
       // The first one's late answer asks for nothing either: its request is
       // not the one on this page any more.
       expect(server.to(view), hasLength(firstReads));
+      // (The queue's route is the sidebar count's too.)
+      expect(server.to(queue), hasLength(queueReads));
       // …and the page it was pressed on does not go on saying it is busy.
       expect(p.detail.id, other);
       expect(p.detail.acting, isFalse);
