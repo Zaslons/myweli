@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myweli/core/theme/app_theme.dart';
 import 'package:myweli/core/theme/colors.dart';
@@ -261,4 +262,66 @@ void main() {
       expectNoPager(t, 'page 2’s read failed');
     });
   });
+
+  group('a payment’s line (admin-salon-page-offer-payment.md §2.12)', () {
+    for (final (metadata, label) in [
+      ({'months': 3}, 'Abonnement marqué payé · 3\u00a0mois'),
+      ({'months': 1}, 'Abonnement marqué payé · 1\u00a0mois'),
+      (<String, dynamic>{}, 'Abonnement marqué payé'),
+      ({'months': '3'}, 'Abonnement marqué payé'),
+    ]) {
+      testWidgets('$metadata reads « $label »', (t) async {
+        final server = FakeAdminServer()
+          ..audit = jsonResponse(
+            auditPage(
+              items: [
+                auditEntry(action: 'subscription.paid', metadata: metadata),
+              ],
+            ),
+          );
+        await pumpConsole(t, server, location: path);
+        expect(find.text(label), findsOneWidget);
+      });
+    }
+
+    testWidgets('another action’s metadata adds nothing to its label', (
+      t,
+    ) async {
+      final server = FakeAdminServer()
+        ..audit = jsonResponse(
+          auditPage(
+            items: [
+              auditEntry(metadata: {'months': 3}),
+            ],
+          ),
+        );
+      await pumpConsole(t, server, location: path);
+      expect(find.text('Salon suspendu'), findsOneWidget);
+    });
+  });
+
+  for (final action in ['subscription.paid', 'provider.suspend']) {
+    testWidgets('$action: a 500-character « Motif » is drawn whole', (t) async {
+      final note = List.filled(100, 'note').join(' ').padRight(500, 'x');
+      final server = FakeAdminServer()
+        ..audit = jsonResponse(
+          auditPage(
+            items: [auditEntry(action: action, reason: note)],
+          ),
+        );
+      await pumpConsole(t, server, location: path);
+      final text = find.text(note);
+      expect(text, findsOneWidget);
+      final drawn = t.renderObject<RenderParagraph>(
+        find.descendant(of: text, matching: find.byType(RichText)),
+      );
+      expect(drawn.didExceedMaxLines, isFalse);
+      expect(drawn.maxLines, isNull);
+      // The row grew with it.
+      expect(
+        t.getRect(find.byType(AdminDataTable)).bottom,
+        greaterThanOrEqualTo(t.getRect(text).bottom),
+      );
+    });
+  }
 }

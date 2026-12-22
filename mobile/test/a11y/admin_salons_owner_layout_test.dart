@@ -98,7 +98,7 @@ void main() {
         },
       ),
     )
-    ..providerDetail = jsonResponse({
+    ..providerDetail['provider_9'] = jsonResponse({
       ...suspendedSalonRow(),
       'phoneNumber': salonPhone,
       'recentAppointments': <Object>[],
@@ -247,6 +247,7 @@ void main() {
             for (final mark in marks) kOwnerMarkMeanings[mark]!,
             'Lever la suspension',
             'Mettre en avant',
+            'Marquer payé',
           ]) {
             expectNoMidWordBreak(t, words, at);
           }

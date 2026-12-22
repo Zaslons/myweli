@@ -1,3 +1,5 @@
+import '../../../core/utils/formatters.dart';
+
 /// Audit action codes → French labels (admin audit log). The map also drives the
 /// action-filter dropdown. Design: docs/design/admin-console-ui.md §3.
 ///
@@ -38,6 +40,20 @@ const Map<String, String> kAuditActions = {
   // F3 — backend-session-end.md §3.2: an admin's sign-out ends their session.
   'admin.logout': 'Déconnexion admin',
 };
+
+/// What a line of « Journal » says was done: the action's label and, for a
+/// payment, the months it recorded (docs/design/
+/// admin-salon-page-offer-payment.md §2.12, §3.5). A line whose months cannot
+/// be read says the label alone.
+String auditEntryLabel(Map<String, dynamic> entry) {
+  final action = entry['action'] as String?;
+  final label = auditActionLabel(action);
+  final metadata = entry['metadata'];
+  final months = metadata is Map ? metadata['months'] : null;
+  return action == 'subscription.paid' && months is int
+      ? '$label · ${Formatters.count(months, 'mois', 'mois')}'
+      : label;
+}
 
 /// French label for an audit action code (falls back to the raw code).
 String auditActionLabel(String? code) => kAuditActions[code] ?? (code ?? '—');

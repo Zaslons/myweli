@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/colors.dart';
+import '../../core/utils/pop_own_route.dart';
 import 'app_button.dart';
 import 'brand_loader.dart';
 
@@ -41,6 +42,13 @@ import 'brand_loader.dart';
 /// FormDialog.submit(context)`, with a `context` from inside [child]. That is
 /// the submit button's own press: the same [onSubmit], the same loader, and
 /// nothing at all while a submit is already out.
+///
+/// ## The focus after a failure
+///
+/// The submit button is disabled while the submit is out, so it loses the
+/// focus it held. An [onSubmit] about to answer `false`, whose failure is no
+/// field's, gives it back with [FormDialog.focusSubmit]; one that puts an
+/// error on a field sends the focus to that field instead.
 ///
 /// SYSTEM.md §15.
 class FormDialog extends StatefulWidget {
@@ -86,17 +94,28 @@ class FormDialog extends StatefulWidget {
     scope?.submit();
   }
 
+  /// Gives the submit button the focus once this submit is over and the
+  /// dialog stays: called from [onSubmit], with a [context] from inside
+  /// [child]. The button is still disabled at that moment.
+  static void focusSubmit(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<_FormDialogScope>()?.focusSubmit();
+
   @override
   State<FormDialog> createState() => _FormDialogState();
 }
 
 /// What [FormDialog.submit] finds above a field: the dialog's own submit.
 class _FormDialogScope extends InheritedWidget {
-  const _FormDialogScope({required this.submit, required super.child});
+  const _FormDialogScope({
+    required this.submit,
+    required this.focusSubmit,
+    required super.child,
+  });
 
   final VoidCallback submit;
+  final VoidCallback focusSubmit;
 
-  // Read, never depended on: the callback is the state's, for its lifetime.
+  // Read, never depended on: the callbacks are the state's, for its lifetime.
   @override
   bool updateShouldNotify(_FormDialogScope oldWidget) => false;
 }
@@ -104,8 +123,18 @@ class _FormDialogScope extends InheritedWidget {
 class _FormDialogState extends State<FormDialog> {
   bool _submitting = false;
 
+  final _submitFocus = FocusNode(debugLabel: 'FormDialog submit');
+  bool _focusSubmit = false;
+
+  @override
+  void dispose() {
+    _submitFocus.dispose();
+    super.dispose();
+  }
+
   Future<void> _submit() async {
     if (_submitting) return;
+    _focusSubmit = false;
     setState(() => _submitting = true);
     var close = false;
     try {
@@ -118,7 +147,17 @@ class _FormDialogState extends State<FormDialog> {
       if (mounted) setState(() => _submitting = false);
     }
     if (!mounted) return;
-    if (close) Navigator.of(context).pop(true);
+    // Its own route only, wherever it is: the page may have gone with it
+    // meanwhile, and the route on top is then another's. Under a page opened
+    // since it goes too: the way back would lead to a form already submitted,
+    // ready to be submitted again.
+    if (close) return closeOwnSheet(context, true);
+    if (_focusSubmit) {
+      // Enabled again by the frame that follows.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_submitting) _submitFocus.requestFocus();
+      });
+    }
   }
 
   @override
@@ -139,7 +178,11 @@ class _FormDialogState extends State<FormDialog> {
       title: Text(widget.title),
       content: SizedBox(
         width: 420,
-        child: _FormDialogScope(submit: _submit, child: widget.child),
+        child: _FormDialogScope(
+          submit: _submit,
+          focusSubmit: () => _focusSubmit = true,
+          child: widget.child,
+        ),
       ),
       actions: [
         TextButton(
@@ -154,6 +197,7 @@ class _FormDialogState extends State<FormDialog> {
           padding: const EdgeInsets.only(left: AppTheme.spacingS),
           child: widget.isDestructive
               ? TextButton(
+                  focusNode: _submitFocus,
                   style: TextButton.styleFrom(foregroundColor: AppColors.error),
                   onPressed: _submitting ? null : _submit,
                   child: _submitting
@@ -162,6 +206,7 @@ class _FormDialogState extends State<FormDialog> {
                 )
               : AppButton(
                   text: widget.submitLabel,
+                  focusNode: _submitFocus,
                   isLoading: _submitting,
                   onPressed: _submitting ? null : _submit,
                 ),

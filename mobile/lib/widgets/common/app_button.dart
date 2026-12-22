@@ -59,6 +59,11 @@ class AppButton extends StatelessWidget {
   /// [IconData], like the Google « G »). Takes precedence over [icon].
   final Widget? leading;
 
+  /// The caller's own node, to send the focus here (a dialog that closes gives
+  /// it back to the button that opened it, SYSTEM.md §13.5). Without one the
+  /// button makes its own.
+  final FocusNode? focusNode;
+
   const AppButton({
     super.key,
     required this.text,
@@ -68,6 +73,7 @@ class AppButton extends StatelessWidget {
     this.isFullWidth = true,
     this.icon,
     this.leading,
+    this.focusNode,
   });
 
   @override
@@ -76,9 +82,10 @@ class AppButton extends StatelessWidget {
 
     if (type == AppButtonType.text) {
       return TextButton(
+        focusNode: focusNode,
         onPressed: isEnabled ? onPressed : null,
         child: isLoading
-            ? const BrandLoader(size: AppTheme.iconS, fast: true)
+            ? _busy(const BrandLoader(size: AppTheme.iconS, fast: true))
             : Row(
                 mainAxisSize: isFullWidth ? MainAxisSize.max : MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -99,6 +106,7 @@ class AppButton extends StatelessWidget {
 
     if (type == AppButtonType.secondary) {
       return OutlinedButton(
+        focusNode: focusNode,
         onPressed: isEnabled ? onPressed : null,
         style: OutlinedButton.styleFrom(
           minimumSize: isFullWidth
@@ -106,7 +114,7 @@ class AppButton extends StatelessWidget {
               : const Size(0, 48),
         ),
         child: isLoading
-            ? const BrandLoader(size: AppTheme.iconS, fast: true)
+            ? _busy(const BrandLoader(size: AppTheme.iconS, fast: true))
             : Row(
                 mainAxisSize: isFullWidth ? MainAxisSize.max : MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -126,6 +134,7 @@ class AppButton extends StatelessWidget {
     }
 
     return ElevatedButton(
+      focusNode: focusNode,
       onPressed: isEnabled ? onPressed : null,
       style: ElevatedButton.styleFrom(
         backgroundColor: AppColors.primary,
@@ -139,7 +148,9 @@ class AppButton extends StatelessWidget {
             : const Size(0, 48),
       ),
       child: isLoading
-          ? const BrandLoader(size: AppTheme.iconS, fast: true, onDark: true)
+          ? _busy(
+              const BrandLoader(size: AppTheme.iconS, fast: true, onDark: true),
+            )
           : Row(
               mainAxisSize: isFullWidth ? MainAxisSize.max : MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
@@ -157,4 +168,8 @@ class AppButton extends StatelessWidget {
             ),
     );
   }
+
+  /// The loader in the label's place. The button keeps its name: the loader
+  /// is a node of its own (« Chargement… »), and the label is not drawn.
+  Widget _busy(Widget loader) => Semantics(label: text, child: loader);
 }

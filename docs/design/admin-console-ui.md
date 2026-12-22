@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | **Console complete** — UI-1 (auth/shell/dashboard/KYC) · UI-2 (moderation) · UI-3 (Salons/Clients mgmt + support views) · UI-4 (disputes) · **UI-5 (audit-log viewer — Journal)**. All on the shared admin design system. |
 | **Owner** | Sadreddine |
-| **Last updated** | 2026-12-21 (§2 and §3 item 5, for round 1 of the 2026-12-20 improvements: [admin-salons-list-owner.md](admin-salons-list-owner.md)) |
+| **Last updated** | 2026-12-22 (§3 items 5 and 8, for round 2 of the 2026-12-20 improvements: [admin-salon-page-offer-payment.md](admin-salon-page-offer-payment.md)) · 2026-12-21 (§2 and §3 item 5, for round 1: [admin-salons-list-owner.md](admin-salons-list-owner.md)) |
 | **Backend** | [admin-console.md](admin-console.md) (Slices 1–3 — the API this UI drives) |
 | **PRD ref** | §11.4 (FR-WEB-AD-*), §6.1 (stack — **Flutter Web**) |
 | **Skills** | myweli-dev-guardrails (**UX-first**: plan + sign-off before code) |
@@ -59,10 +59,16 @@ Every screen lives in `AdminScaffold`. States = loading · empty · error · suc
    - **Under the table**: the server's total and the pager, 50 rows a page.
    - **States**: the rows of the last query are removed when the tab, the search or the page changes; a refresh or a quiet re-read that fails says so in a line above the rows that stay; each tab and a search have their own empty words.
    - **« Trouver par e-mail »** → a dialog: one exact address, sent in the request's body → when the account was made, the salons it owns, its other accesses; a press opens the salon's page. The lookup only: erasing an account stays the written procedure (B0.25).
-   - **Row → detail** (`/admin/providers/:id`): profile + **a « Propriétaire » card** (the address and the phone, each with its copy button; what a mark means, in full) + recent bookings + **Suspendre / Lever la suspension** (reason) + **Mettre en avant** toggle + « Marquer payé ». The two columns stack when the left one cannot hold the address or a phone.
+   - **Row → detail** (`/admin/providers/:id`): profile + **a « Propriétaire » card** (the address and the phone, each with its copy button; what a mark means, in full; and its KYC line) + recent bookings + **Suspendre / Lever la suspension** (reason) + **Mettre en avant** toggle + « Marquer payé ». *(Redrawn 2026-12-22 by round 2: [admin-salon-page-offer-payment.md](admin-salon-page-offer-payment.md) §2. Not on admin.myweli.com until `deploy-admin.yml` runs.)*
+     - **Page publique**, in the salon's card: « Voir la page publique » (a new tab) for an online salon, else a sentence.
+     - **« Offre »** card: the offer in one sentence, its three dates, and one line when a payment's date is in doubt or a paid salon is still offline.
+     - **« Demande de mise en ligne »** card: the request's state and « Ouvrir la demande ». The request's page has « Ouvrir la fiche du salon » under « Statut du salon ». Each opens over the other, or goes back to it when it is the page underneath, and each reads itself again on the way back; a decision taken over the salon's page goes back to it.
+     - **« Marquer payé »** → a dialog: 1, 3, 6 or 12 months, an optional note, and the date the payment will produce, before « Enregistrer le paiement ». Where it cannot apply it is disabled, and the bar says why.
+     - **A salon that does not exist** is a state of its own, « Salon introuvable », with « Voir les salons ».
+     - The two columns stack when the left one cannot hold what may not break: the address, a phone, a button's label, the request's pill.
 6. **Clients** (`/admin/users`) — table: Nom · Téléphone · Statut · actions **Bannir/Réactiver** (reason); filter + search. Row → detail + recent bookings. *(later UI slice)*
 7. **Litiges** (`/admin/disputes`) — table: Réservation · Statut · Ouvert le · Motif; row → detail (booking + signed deposit screenshot evidence) + **Résoudre** (resolution). *(later UI slice)*
-8. **Audit** (`/admin/audit`) — read-only table of admin actions: Date · Admin · Action · Cible · Motif; filter by admin/action. *(later UI slice)*
+8. **Audit** (`/admin/audit`) — read-only table of admin actions: Date · Admin · Action · Cible · Motif; filter by admin/action. A payment's line says its months (« Abonnement marqué payé · 3 mois »), and « Motif » is shown whole. *(later UI slice)*
 
 ## 4. UI-1 rework (what changes vs. what shipped)
 UI-1 stays functionally correct but is **reworked to this system**:

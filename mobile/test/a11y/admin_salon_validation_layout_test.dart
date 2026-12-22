@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/admin_console.dart';
@@ -64,7 +65,7 @@ void main() {
           ],
         ),
       )
-      ..providerDetail = jsonResponse({
+      ..providerDetail['provider_9'] = jsonResponse({
         ...suspendedSalonRow(),
         'phoneNumber': salonPhone,
         'recentAppointments': <Object>[],
@@ -283,6 +284,44 @@ void main() {
       }
     });
   });
+
+  // Two at once on a suspended salon: under « Statut du salon », and in the
+  // decision bar beside the sentence that sends there.
+  for (final size in [kConsoleNarrow, kConsoleWide]) {
+    for (final scale in [1.0, 2.0]) {
+      final at = '${size.width.toInt()}dp × $scale×';
+      testWidgets('« Ouvrir la fiche du salon » stays on one line, 48 dp '
+          'tall, both of them, at $at', (t) async {
+        await pumpConsole(
+          t,
+          FakeAdminServer()
+            ..detail['provider_1'] = jsonResponse(
+              detailJson(salonStatus: 'suspended'),
+            ),
+          location: request,
+          size: size,
+          scale: scale,
+        );
+        final links = find.widgetWithText(
+          TextButton,
+          'Ouvrir la fiche du salon',
+        );
+        expect(links, findsNWidgets(2));
+        expectNoMidWordBreak(t, 'Ouvrir la fiche du salon', at);
+        for (var i = 0; i < 2; i++) {
+          final text = t.renderObject<RenderParagraph>(
+            find.descendant(of: links.at(i), matching: find.byType(RichText)),
+          );
+          expect(
+            text.size.width + 0.5,
+            greaterThanOrEqualTo(text.getMaxIntrinsicWidth(double.infinity)),
+            reason: 'link $i, one line',
+          );
+          expect(t.getSize(links.at(i)).height, greaterThanOrEqualTo(48));
+        }
+      });
+    }
+  }
 
   group('the request’s two columns', () {
     testWidgets('side by side on a desktop window', (t) async {

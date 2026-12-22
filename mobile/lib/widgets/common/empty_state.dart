@@ -11,6 +11,9 @@ class EmptyState extends StatelessWidget {
   final String? actionText;
   final VoidCallback? onAction;
 
+  /// The button's node, when the screen sends the focus to this way out.
+  final FocusNode? actionFocusNode;
+
   const EmptyState({
     super.key,
     required this.icon,
@@ -18,6 +21,7 @@ class EmptyState extends StatelessWidget {
     this.description,
     this.actionText,
     this.onAction,
+    this.actionFocusNode,
   });
 
   @override
@@ -58,6 +62,7 @@ class EmptyState extends StatelessWidget {
             AppButton(
               text: actionText!,
               onPressed: onAction,
+              focusNode: actionFocusNode,
               isFullWidth: false,
             ),
           ],

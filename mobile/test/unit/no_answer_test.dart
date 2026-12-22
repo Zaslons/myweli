@@ -177,9 +177,13 @@ void main() {
     );
 
     test('1. « Paiement reçu » keeps its own sentence', () async {
-      final res = await (await console()).markSubscriptionPaid(salon, 1);
+      final res = await (await console()).markSubscriptionPaid(
+        salon,
+        months: 1,
+        expectedPaidUntil: null,
+      );
       expect(res.code, 'network');
-      expect(res.error, kPaymentMaybeRecordedMessage);
+      expect(res.error, kPaymentUnansweredMessage);
     });
 
     test('   the console\'s other saves say the new one, in both shapes; '

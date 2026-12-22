@@ -165,7 +165,7 @@ void main() {
         'suspendProvider(\n    SalonId id,',
         'restoreProvider(SalonId id)',
         'featureProvider(\n    SalonId id,',
-        'markSubscriptionPaid(\n    SalonId id,',
+        'markSubscriptionPaid(\n    SalonId id, {',
         // « Salons à valider » (B0.18).
         'salonValidationDetail(\n    SalonId id,',
         'approveSalonValidation(\n    SalonId id, {',

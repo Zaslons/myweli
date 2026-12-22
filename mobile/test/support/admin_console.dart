@@ -182,11 +182,33 @@ class FakeAdminServer {
   /// `GET /admin/audit`, per `page`.
   final auditFor = <int, http.Response>{};
 
-  /// `GET /admin/providers/{id}` (a salon's page).
-  http.Response providerDetail = jsonResponse({
-    ...suspendedSalonRow(),
-    'recentAppointments': <Object>[],
-  });
+  /// `GET /admin/providers/{id}` (a salon's page), per id, as [detail] is:
+  /// an id with no answer here does not exist (404 `not_found`).
+  final providerDetail = <String, http.Response>{
+    'provider_9': jsonResponse({
+      ...suspendedSalonRow(),
+      'recentAppointments': <Object>[],
+    }),
+  };
+
+  /// `POST /admin/providers/{id}/suspend`; null answers the salon of the
+  /// path, suspended.
+  http.Response? suspend;
+
+  /// `POST /admin/providers/{id}/feature`; null answers the salon of the
+  /// path with the `featured` that was asked for.
+  http.Response? feature;
+
+  /// `POST /admin/providers/{id}/subscription/paid`: the offer after the
+  /// payment. [detail] and [providerDetail] are not moved by it: a test that
+  /// reads the page after a payment scripts them.
+  http.Response paid = jsonResponse(paidOfferJson());
+
+  /// The JSON bodies the payments sent, in order.
+  List<Map<String, dynamic>> get paidBodies => [
+    for (final r in requests)
+      if (r.url.path.endsWith('/subscription/paid')) bodyOf(r),
+  ];
 
   /// `GET /admin/analytics/overview`.
   http.Response? overview;
@@ -252,6 +274,22 @@ class FakeAdminServer {
       }
       return restore;
     }
+    final action = RegExp(
+      r'^/admin/providers/([^/]+)/(suspend|feature|subscription/paid)$',
+    ).firstMatch(path);
+    if (action != null) {
+      final id = Uri.decodeComponent(action.group(1)!);
+      return switch (action.group(2)) {
+        'suspend' => suspend ?? jsonResponse(suspendedSalonRow(id: id)),
+        'feature' =>
+          feature ??
+              jsonResponse({
+                ...suspendedSalonRow(id: id),
+                'featured': bodyOf(r)['featured'],
+              }),
+        _ => paid,
+      };
+    }
     if (path == '/admin/auth/login') {
       return jsonResponse({'accessToken': 'tok', 'refreshToken': 'r'});
     }
@@ -261,8 +299,10 @@ class FakeAdminServer {
           providersFor[query] ??
           providers;
     }
-    if (RegExp(r'^/admin/providers/[^/]+$').hasMatch(path)) {
-      return providerDetail;
+    final salon = RegExp(r'^/admin/providers/([^/]+)$').firstMatch(path);
+    if (salon != null) {
+      return providerDetail[Uri.decodeComponent(salon.group(1)!)] ??
+          jsonResponse({'error': 'not_found'}, 404);
     }
     if (path == '/admin/analytics/overview') {
       return overview ??
@@ -324,10 +364,12 @@ Map<String, dynamic> suspendedSalonRow({
 
 /// `GET /admin/salons/provider_9/validation`: the validation view of the
 /// salon page's fixture ([suspendedSalonRow]) — the same salon, and the owner
-/// the Salons list shows for it. [owner] and [noOwner] as in [detailJson].
+/// the Salons list shows for it. [owner], [noOwner] and [offer] as in
+/// [detailJson].
 Map<String, dynamic> salonPageValidationJson({
   Map<String, dynamic>? owner,
   bool noOwner = false,
+  Object? offer = kUsualOffer,
 }) {
   final base = detailJson(
     id: 'provider_9',
@@ -335,6 +377,7 @@ Map<String, dynamic> salonPageValidationJson({
     salonStatus: 'suspended',
     owner: owner,
     noOwner: noOwner,
+    offer: offer,
   );
   return {
     ...base,
@@ -457,6 +500,18 @@ GoRouter consoleRouter(String location) => GoRouter(
     ),
   ],
 );
+
+/// The pages the console has open, bottom to top, by their paths: a page
+/// opened over another adds one, « Retour » takes one.
+List<String> openPages(WidgetTester tester) {
+  final shown = GoRouter.of(
+    tester.element(find.byType(Navigator).first),
+  ).routerDelegate.currentConfiguration;
+  return [
+    for (final match in shown.matches)
+      match is ImperativeRouteMatch ? match.matches.uri.path : shown.uri.path,
+  ];
+}
 
 /// The system clipboard, scripted ([mockClipboard]).
 class FakeClipboard {
