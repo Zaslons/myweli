@@ -602,6 +602,7 @@ void main() {
       await settleFrames(t);
       await p.detail.load(other);
       expect(p.detail.detail, isNotNull, reason: 'the scenario: it is ready');
+      final firstReads = server.to(view).length;
 
       answer.complete();
       expect(await first, isFalse);
@@ -609,6 +610,9 @@ void main() {
       await settleFrames(t);
       expect(t.takeException(), isNull);
       expect(server.to(otherApprove), isEmpty);
+      // The first one's late answer asks for nothing either: its request is
+      // not the one on this page any more.
+      expect(server.to(view), hasLength(firstReads));
       // …and the page it was pressed on does not go on saying it is busy.
       expect(p.detail.id, other);
       expect(p.detail.acting, isFalse);
