@@ -90,7 +90,7 @@ nothing runs in the product.
 
 ## 2. What Apple requires (read 2026-12-23)
 
-Read in a browser on 2026-12-23, between 16:19 and 16:50 UTC, on four pages of developer.apple.com: the
+Read in a browser on 2026-12-23, between 16:17 and 16:23 UTC, on four pages of developer.apple.com: the
 screenshot specifications, the App Review Guidelines (section 2.3), « App Store asset best practices
 and resources », and « Marketing Resources and Identity Guidelines ». A fifth, « Manage your App Store
 assets », was read for the upload. All of this section is [O] unless marked.
