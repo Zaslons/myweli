@@ -132,8 +132,21 @@ abstract final class ClientLabels {
   static const erasePassword = 'Votre mot de passe admin (obligatoire)';
   static const eraseSubmit = 'Effacer définitivement';
 
+  /// Refused by bookings to come, and none is left by the time the server
+  /// lists them: the last one's hour passed during the request. Nothing is
+  /// left to cancel, so a second try is all there is to say (decision 417).
+  static const eraseBlockedBookingJustPassed =
+      'Effacement refusé : un rendez-vous était encore à venir à l’instant. '
+      'Confirmez de nouveau.';
+
   /// Refused by bookings to come. [banned]: the client cannot cancel them.
-  static String eraseBlockedByBookings(int total, {required bool banned}) => [
+  /// A [total] of 0 has its own sentence: [eraseBlockedBookingJustPassed].
+  static String eraseBlockedByBookings(int total, {required bool banned}) =>
+      total <= 0
+      ? eraseBlockedBookingJustPassed
+      : _blockedByBookings(total, banned);
+
+  static String _blockedByBookings(int total, bool banned) => [
     'Effacement refusé : $total rendez-vous à venir.',
     if (banned)
       cannotCancelWhileBanned

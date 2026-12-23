@@ -851,21 +851,26 @@ void main() {
       expect(inDialog(find.text('Les 20 premiers sur 23.')), findsOneWidget);
     });
 
-    testWidgets('none left by the time they are listed: the number sent, and '
-        'no list', (t) async {
-      server.erase = blocked(0);
-      await open(t);
-      await fill(t);
-      await send(t);
-      final all = said(t);
-      expect(all.sublist(all.indexOf(passwordLabel) + 1), [
-        'Effacement refusé : 0 rendez-vous à venir. Le client peut les '
-            'annuler. Le salon peut seulement refuser ceux qu’il n’a pas '
-            'encore confirmés.',
-        'Annuler',
-        confirm,
-      ]);
-    });
+    // The last hour passed between the server's check and its list (spec
+    // §14): nothing is left to cancel, so the sentence asks for a second try,
+    // and says nothing of who could cancel, banned or not.
+    for (final status in ['active', 'banned']) {
+      testWidgets('none left by the time they are listed, a client who is '
+          '$status: a sentence of its own, no number and no list', (t) async {
+        server.erase = blocked(0);
+        await open(t, detail: client(status: status));
+        await fill(t);
+        await send(t);
+        final all = said(t);
+        expect(all.sublist(all.indexOf(passwordLabel) + 1), [
+          'Effacement refusé : un rendez-vous était encore à venir à '
+              'l’instant. Confirmez de nouveau.',
+          'Annuler',
+          confirm,
+        ]);
+        expect(find.textContaining('0 rendez-vous'), findsNothing);
+      });
+    }
 
     for (final (count, salons) in [
       (
