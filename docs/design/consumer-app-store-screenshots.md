@@ -484,7 +484,8 @@ production waits for the owner's yes, given that day for that step.
 
 ### 10.1 Before the day
 
-1. Decision 417 is answered (R1, 2026-12-23). Decision 164 is answered too, and its salons are live.
+1. Decision 417 is answered: done (R1, 2026-12-23). Still to hold: decision 164 is answered, which it is
+   not today, and its salons are live.
 2. The tool change and the guards of §11 are merged.
 3. The build to be submitted exists, with its tag `store/ios/consumer/<n>`. The shoot runs that commit:
    `git diff store/ios/consumer/<n> HEAD -- mobile/` prints nothing, or the tag is checked out.
