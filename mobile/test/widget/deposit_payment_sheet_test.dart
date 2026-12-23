@@ -31,10 +31,19 @@ class _Server extends MockAppointmentService {
   bool refuse = false;
   Completer<void>? gate;
 
+  /// The upload of the capture: held, and refused, when asked to.
+  bool refuseUpload = false;
+  Completer<void>? uploadGate;
+
   @override
   Future<ApiResponse<String>> uploadDepositScreenshot({
     required String source,
-  }) async => ApiResponse.success('deposit/awa/capture.jpg');
+  }) async {
+    await uploadGate?.future;
+    return refuseUpload
+        ? ApiResponse.error('Capture refusée')
+        : ApiResponse.success('deposit/awa/capture.jpg');
+  }
 
   @override
   Future<ApiResponse<Appointment>> submitDeposit({
@@ -75,7 +84,9 @@ void main() {
     server
       ..sent.clear()
       ..refuse = false
-      ..gate = null;
+      ..gate = null
+      ..refuseUpload = false
+      ..uploadGate = null;
   });
 
   /// What the sheet answered when it closed, and each sending it handed over.
@@ -421,8 +432,10 @@ void main() {
           expect(tester.takeException(), isNull);
         });
 
-        testWidgets('$at: the fault of a missing capture is brought into view, '
-            'and « Envoyer l’acompte » still answers', (tester) async {
+        // Raised where the button was, so in view by its place alone: what
+        // this holds is that the sheet takes one more line at every size.
+        testWidgets('$at: the fault of a missing capture is in view, and '
+            'nothing overflows with it', (tester) async {
           await openAt(tester, size, scale);
           await tester.ensureVisible(send);
           await tester.pump();
@@ -441,6 +454,81 @@ void main() {
         });
       }
     }
+
+    // ---- what it says is seen ------------------------------------------------
+    //
+    // A sheet that scrolls can say something above or below what is on screen.
+    // « Envoyer » raises its fault where the button was, so that one is in
+    // view either way: these two are the lines that are not.
+
+    ScrollPosition position(WidgetTester tester) => tester
+        .state<ScrollableState>(
+          find.descendant(of: sheet, matching: find.byType(Scrollable)),
+        )
+        .position;
+
+    testWidgets('« Numéro copié » is raised above « Copier »: with the top of '
+        'the sheet scrolled away, it is brought into view', (tester) async {
+      await openAt(tester, const Size(360, 640), 2);
+      final copy = find.ancestor(
+        of: find.text('Copier'),
+        matching: find.byType(InkWell),
+      );
+      // « Copier » at the top of what is on screen.
+      await Scrollable.ensureVisible(tester.element(copy));
+      await tester.pump();
+      expect(position(tester).pixels, greaterThan(0), reason: 'the scenario');
+      await tester.tap(copy);
+      await settleMocks(tester);
+
+      expect(find.text('Numéro copié').hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('a capture that could not be uploaded is said under its row: '
+        'with « Envoyer » below the screen, it is brought into view', (
+      tester,
+    ) async {
+      const phone = Size(360, 640);
+      await openAt(tester, phone, 2);
+      server
+        ..refuseUpload = true
+        ..uploadGate = Completer();
+      await tester.ensureVisible(attach);
+      await tester.pump();
+      await tester.tap(attach);
+      // The sample picker is not this sheet's to fit: a taller screen while it
+      // is open, the phone's own again once it has closed.
+      tester.view.physicalSize = const Size(360, 2400);
+      await settleMocks(tester);
+      await tester.tap(
+        find
+            .descendant(
+              of: find.ancestor(
+                of: find.text('Choisir une image'),
+                matching: find.byType(BottomSheet),
+              ),
+              matching: find.byType(GestureDetector),
+            )
+            .first,
+      );
+      await settleMocks(tester);
+      tester.view.physicalSize = phone;
+      await tester.pump();
+      // « Envoyer » just under what is on screen: its row is the last thing
+      // seen, and the fault is raised between the two.
+      await Scrollable.ensureVisible(tester.element(send), alignment: 1);
+      await tester.pump();
+      position(
+        tester,
+      ).jumpTo(position(tester).pixels - tester.getSize(send).height - 32);
+      await tester.pump();
+      expect(send.hitTestable(), findsNothing, reason: 'the scenario');
+
+      server.uploadGate!.complete();
+      await settleMocks(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.text('Capture refusée').hitTestable(), findsOneWidget);
+    });
 
     // As tall as the screen at 200 %: not under the clock, where « Fermer »
     // could not be touched.

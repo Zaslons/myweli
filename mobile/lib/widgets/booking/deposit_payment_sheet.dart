@@ -342,7 +342,13 @@ class _DepositPaymentSheetState extends State<_DepositPaymentSheet>
       ),
     ),
     const SizedBox(height: AppTheme.spacingM),
-    if (_feedback != null) InlineFeedback(_feedback!.$1, kind: _feedback!.$2),
+    // Above the controls that raise it, so above what is on screen once the
+    // sheet is scrolled: brought into view, as the fault below is.
+    if (_feedback != null)
+      RevealWhenShown(
+        message: _feedback!.$1,
+        child: InlineFeedback(_feedback!.$1, kind: _feedback!.$2),
+      ),
     if (_hasHandle) ...[
       if (deepLinkKindIsWave(_operatorInfo(context)?.deepLinkKind)) ...[
         AppButton(text: 'Payer avec Wave', onPressed: _payWithWave),
