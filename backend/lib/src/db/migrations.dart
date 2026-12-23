@@ -1412,6 +1412,67 @@ CREATE TABLE IF NOT EXISTS salon_purge_queue (
           'ADD COLUMN IF NOT EXISTS family_started_at timestamptz',
     ],
   ),
+  (
+    id: '0055_notices_true_sentences',
+    // Decision 421: the lines of « Actu » already stored lose three texts the
+    // server no longer writes. Data only, no DDL. The statements, and why
+    // they are a list of their own, are at [_noticesTrueSentences].
+    statements: _noticesTrueSentences,
+  ),
+];
+
+/// What migration 0055 runs: the notices already stored lose three texts that
+/// said something about a deposit MyWeli does not know or does not do
+/// (decision 421, docs/design/booking-notices-true-sentences.md §5). The code
+/// writes none of them since that change; these are the lines of « Actu »
+/// written before it, which nothing ever deletes while the account lives.
+///
+/// **Clients' notices only, and only these three texts.** Each statement
+/// names the kind the notifier stored and the fixed words around the salon's
+/// name, so a salon's own notice, a note an admin typed and any other text
+/// are not matched. `read`, `created_at` and `route` are not written. The
+/// SMS log (`outbound_messages`) is left alone: it records what was sent.
+///
+/// **Data only, no DDL:** an older image runs on the same schema, so this is
+/// not rollback-unsafe in the reversibility test's sense. That test reads the
+/// list above and not this one, so nothing but an `UPDATE` of these words may
+/// live here (`test/db/notices_true_sentences_again_test.dart` holds it to
+/// that). What is removed is not kept, so nothing puts it back — which is
+/// the point.
+///
+/// **A list of its own, because it has to run twice.** A migration runs when
+/// the new revision boots, while the previous one still serves. A salon that
+/// accepts or refuses in those seconds is answered by the OLD code, which
+/// stores the old words after these statements have passed; a rollback does
+/// the same for as long as it lasts. Every statement changes nothing on a
+/// second run, so the next migration to be added, whatever it is for, is
+/// followed by `NNNN_notices_true_sentences_again` with this same list. The
+/// test named above fails until it is.
+const List<String> _noticesTrueSentences = [
+  // 1. A refusal promised a refund. The first sentence stays.
+  'UPDATE notifications '
+      'SET body = left(body, '
+      "length(body) - length(' Votre acompte sera remboursé.')) "
+      "WHERE type = 'cancellation' "
+      "AND body LIKE '% ne peut pas honorer le créneau du % "
+      "Votre acompte sera remboursé.'",
+  // 2. A confirmation said a deposit was received — « 0 FCFA » at a salon
+  // that asks for none. The amount holds no full stop (whole units and a
+  // unit), so the sentence ends at the first one.
+  'UPDATE notifications '
+      "SET body = regexp_replace(body, ' Acompte reçu : [^.]*[.]', '') "
+      "WHERE type = 'bookingConfirmed' "
+      "AND body LIKE 'Votre réservation chez % est confirmée. "
+      "Acompte reçu : %'",
+  // 3. A proof attached was announced as a deposit received. In the past
+  // tense and without a promise: that booking may since have been
+  // confirmed, refused or held. The salon's own notice has another title.
+  'UPDATE notifications '
+      "SET title = 'Justificatif envoyé', "
+      "body = 'Votre justificatif d’acompte a été transmis au salon.' "
+      "WHERE type = 'depositReceived' AND title = 'Acompte reçu' "
+      "AND body LIKE 'Acompte de % bien reçu pour votre rendez-vous "
+      "chez %'",
 ];
 
 /// Gives every booking with no stored currency its salon's currency, else
