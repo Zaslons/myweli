@@ -31,8 +31,12 @@ class MockNotificationService implements NotificationServiceInterface {
       AppNotification(
         id: 'notif2',
         type: AppNotificationType.depositReceived,
-        title: 'Acompte reçu',
-        body: '6 000 FCFA pour votre rendez-vous',
+        // The server's words (decision 421): a proof attached is a proof
+        // sent, not a deposit received.
+        title: 'Justificatif envoyé',
+        body:
+            'Votre justificatif d’acompte de 6 000 FCFA est transmis à Salon '
+            'Excellence. Le salon confirmera après vérification.',
         createdAt: now.subtract(const Duration(hours: 2, minutes: 1)),
         route: '/bookings',
       ),

@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:myweli/core/di/dependency_injection.dart';
@@ -8,7 +11,8 @@ import 'package:myweli/services/mock/mock_messaging_service.dart';
 
 void main() {
   group('renderTemplate', () {
-    test('booking confirmation substitutes its params', () {
+    test('booking confirmation substitutes its params, and says nothing of a '
+        'deposit', () {
       final body = renderTemplate(MessageTemplate.bookingConfirmed, const {
         'provider': 'Beauté Divine',
         'date': '23 juin',
@@ -17,7 +21,57 @@ void main() {
       });
       expect(body, contains('Beauté Divine'));
       expect(body, contains('23 juin'));
-      expect(body, contains('6 000 FCFA'));
+      expect(body, contains('10:00'));
+      // Decision 421: a salon confirms a booking, not a payment.
+      expect(body, isNot(contains('6 000 FCFA')));
+      expect(body.toLowerCase(), isNot(contains('acompte')));
+    });
+
+    // The server's suite reads the same file
+    // (backend/test/booking_notices_test.dart): the app's copy and the
+    // server's texts cannot drift apart.
+    group('the shared table '
+        '(docs/design/fixtures/booking-notices.json)', () {
+      final rows =
+          ((jsonDecode(
+                        File(
+                          '../docs/design/fixtures/booking-notices.json',
+                        ).readAsStringSync(),
+                      )
+                      as Map<String, dynamic>)['rows']
+                  as List)
+              .cast<Map<String, dynamic>>();
+
+      test('holds every template — an emptied file, or a new template '
+          'without its row, fails here', () {
+        expect(rows.map((r) => r['template']).toSet(), {
+          for (final t in MessageTemplate.values) t.name,
+        });
+      });
+
+      for (final row in rows) {
+        test('${row['template']} — ${row['case']}', () {
+          final template = MessageTemplate.values.singleWhere(
+            (t) => t.name == row['template'],
+          );
+          expect(
+            renderTemplate(
+              template,
+              (row['params'] as Map<String, dynamic>).cast<String, String>(),
+            ),
+            // One row has a text of the app's own: the rebook reminder,
+            // which no route sends.
+            row['appText'] ?? row['text'],
+          );
+        });
+      }
+
+      test('the app’s copy differs from the server’s in one row only', () {
+        expect(
+          rows.where((r) => r['appText'] != null).map((r) => r['template']),
+          ['rebookReminder'],
+        );
+      });
     });
 
     test('missing params render as empty, not an error', () {
@@ -100,8 +154,8 @@ void main() {
       expect(provider.outbox.last.template, MessageTemplate.bookingConfirmed);
     });
 
-    test('the confirmation renders the SALON wall-clock + FCFA for XAF '
-        '(multi-pays MP2)', () async {
+    test('the confirmation renders the SALON wall-clock, and its amount is '
+        'passed in FCFA for XAF (multi-pays MP2)', () async {
       final provider = MessagingProvider();
       await provider.sendBookingConfirmation(
         recipientPhone: '+2410701020305',
@@ -111,10 +165,13 @@ void main() {
         tz: 'Africa/Libreville',
         currency: 'XAF',
       );
-      final body = provider.outbox.last.body;
-      expect(body, contains('10:00')); // salon wall-clock, not 09:00Z
-      expect(body, contains('FCFA')); // XAF reads FCFA
-      expect(body, isNot(contains('XAF')));
+      final sent = provider.outbox.last;
+      expect(sent.body, contains('10:00')); // salon wall-clock, not 09:00Z
+      // Decision 421: the confirmation says nothing of a deposit. The amount
+      // is still passed, in the salon's currency: XAF reads FCFA.
+      expect(sent.body, isNot(contains('FCFA')));
+      expect(sent.params['deposit'], contains('FCFA'));
+      expect(sent.params['deposit'], isNot(contains('XAF')));
     });
   });
 }

@@ -39,7 +39,14 @@ class BookingNotifier {
     if (appointment == null) return;
     try {
       final salon = await _salon(appointment['providerId'] as String?);
-      final params = _params(appointment, salon);
+      final params = {
+        ..._params(appointment, salon),
+        // A refusal says where to turn for the deposit only when there is one
+        // to speak of (docs/design/booking-notices-true-sentences.md §3).
+        if (template == MessageTemplate.bookingDeclined &&
+            _proofSent(appointment))
+          kDepositProofParam: kDepositProofSent,
+      };
 
       // Per-user opt-out prefs (FR-NOTIF-004). Manual bookings (no app user) →
       // all-true defaults, unchanged behaviour.
@@ -122,13 +129,27 @@ class BookingNotifier {
     MessageTemplate.bookingConfirmed => 'Réservation confirmée',
     MessageTemplate.bookingAccepted => 'Réservation acceptée',
     MessageTemplate.bookingDeclined => 'Réservation refusée',
-    MessageTemplate.depositReceived => 'Acompte reçu',
+    // What happened is that a proof was sent: the server never learns that a
+    // deposit arrived. The salon's own notice says « Justificatif d’acompte
+    // reçu » (`SalonNotifier`).
+    MessageTemplate.depositReceived => 'Justificatif envoyé',
     MessageTemplate.reminder24h || MessageTemplate.reminder2h => 'Rappel',
     MessageTemplate.rescheduled => 'Rendez-vous reporté',
     MessageTemplate.cancelled => 'Rendez-vous annulé',
     MessageTemplate.refund => 'Remboursement',
     MessageTemplate.rebookReminder => 'Reprenez rendez-vous',
   };
+
+  /// A deposit is due on [a] **and** a proof is stored: the two facts the
+  /// booking page's own rule reads (`depositState`, in the app and the site).
+  bool _proofSent(Map<String, dynamic> a) {
+    final deposit = a['depositAmount'] as num?;
+    final proof = a['depositScreenshotUrl'];
+    return deposit != null &&
+        deposit > 0 &&
+        proof is String &&
+        proof.isNotEmpty;
+  }
 
   Future<String?> _recipient(Map<String, dynamic> a) async {
     final clientPhone = a['clientPhone'] as String?;
@@ -183,6 +204,19 @@ class BookingNotifier {
   /// other ISO codes render as themselves.
   String _money(num n, String currency) {
     final suffix = (currency == 'XOF' || currency == 'XAF') ? 'FCFA' : currency;
-    return '${n.round()} $suffix';
+    return '${_grouped(n.round())} $suffix';
+  }
+
+  /// « 7 500 »: whole units, thousands apart, as the app writes an amount.
+  /// The separator is a no-break space, so a figure never splits over two
+  /// lines of « Actu ».
+  String _grouped(int n) {
+    final digits = n.abs().toString();
+    final out = StringBuffer(n < 0 ? '-' : '');
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) out.write('\u00a0');
+      out.write(digits[i]);
+    }
+    return out.toString();
   }
 }

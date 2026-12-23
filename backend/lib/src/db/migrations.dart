@@ -1412,6 +1412,53 @@ CREATE TABLE IF NOT EXISTS salon_purge_queue (
           'ADD COLUMN IF NOT EXISTS family_started_at timestamptz',
     ],
   ),
+  (
+    id: '0055_notices_true_sentences',
+    statements: [
+      // Decision 421 (docs/design/booking-notices-true-sentences.md §5): three
+      // texts the server wrote to a client said something about a deposit
+      // that MyWeli does not know or does not do. The code writes none of
+      // them since this change; these are the lines of « Actu » written
+      // before it, which nothing ever deletes while the account lives.
+      //
+      // **Clients' notices only, and only these three texts.** Each statement
+      // names the kind the notifier stored and the fixed words around the
+      // salon's name, so a salon's own notice, a note an admin typed and any
+      // other text are not matched. `read`, `created_at` and `route` are not
+      // written. The SMS log (`outbound_messages`) is left alone: it records
+      // what was sent.
+      //
+      // Data only, no DDL: an older image runs on the same schema, so this is
+      // not rollback-unsafe in the reversibility test's sense. The rollback
+      // risk is the OLDER CODE writing the old words again. What is removed
+      // is not kept, so nothing puts it back — which is the point.
+      //
+      // 1. A refusal promised a refund. The first sentence stays.
+      'UPDATE notifications '
+          'SET body = left(body, '
+          "length(body) - length(' Votre acompte sera remboursé.')) "
+          "WHERE type = 'cancellation' "
+          "AND body LIKE '% ne peut pas honorer le créneau du % "
+          "Votre acompte sera remboursé.'",
+      // 2. A confirmation said a deposit was received — « 0 FCFA » at a salon
+      // that asks for none. The amount holds no full stop (whole units and a
+      // unit), so the sentence ends at the first one.
+      'UPDATE notifications '
+          "SET body = regexp_replace(body, ' Acompte reçu : [^.]*[.]', '') "
+          "WHERE type = 'bookingConfirmed' "
+          "AND body LIKE 'Votre réservation chez % est confirmée. "
+          "Acompte reçu : %'",
+      // 3. A proof attached was announced as a deposit received. In the past
+      // tense and without a promise: that booking may since have been
+      // confirmed, refused or held. The salon's own notice has another title.
+      'UPDATE notifications '
+          "SET title = 'Justificatif envoyé', "
+          "body = 'Votre justificatif d’acompte a été transmis au salon.' "
+          "WHERE type = 'depositReceived' AND title = 'Acompte reçu' "
+          "AND body LIKE 'Acompte de % bien reçu pour votre rendez-vous "
+          "chez %'",
+    ],
+  ),
 ];
 
 /// Gives every booking with no stored currency its salon's currency, else
