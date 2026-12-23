@@ -157,7 +157,11 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     notifyListeners();
   }
 
-  Future<bool> bookAppointment({
+  /// The booking made, or null when it was refused or nothing answered. The
+  /// booking, not a yes: « Confirmer » reads the deposit the SERVER set on it,
+  /// and attaches the proof to its id
+  /// (docs/design/client-book-then-deposit.md §5).
+  Future<Appointment?> bookAppointment({
     required SalonId providerId,
     required List<String> serviceIds,
     required DateTime appointmentDateTime,
@@ -195,13 +199,13 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     } catch (e) {
       response = null;
     }
-    final made = response != null && response.success && response.data != null;
+    final made = response != null && response.success ? response.data : null;
     // Made on the previous account, which is right — and not added to the
     // next one's list.
     if (account != _account) return made;
-    if (made) {
+    if (made != null) {
       _bookingKey.settle();
-      _appointments.add(response.data!);
+      _appointments.add(made);
       _error = null;
       _errorCode = null;
     } else if (response != null) {

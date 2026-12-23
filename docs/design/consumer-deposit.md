@@ -30,7 +30,7 @@ Complete the **no-custody deposit flow** on the real backend, **securely**. Per 
 **Out of scope:** real Mobile Money **aggregator** / one-tap pay (deferred, OQ-1); in-app **full payment**, wallet, tipping (V2/V3); **automated refunds** (salon↔client — Myweli surfaces the policy only, FR-PAY-005); Myweli-issued receipts (no Myweli-side transaction).
 
 ## 2. UX & flows
-**At booking** — deposit sheet (existing): "Acompte X · Solde Y", **Payer avec Wave** / copy number, **attach screenshot** (real picker in API mode → private upload → key; preview = the local file), **"J'ai payé l'acompte"** → booking `pending` with the key. Screenshot is **optional** here (decision B2-1).
+**At booking** — *changed 2026-12-23, decision 416: [client-book-then-deposit.md](client-book-then-deposit.md).* « Confirmer la réservation » **books first** (`pending`, no key). The deposit sheet then opens on the booking made, with the server's amounts: "Acompte X · Solde Y", **Payer avec Wave** / copy number, **attach screenshot** (real picker in API mode → private upload → key; preview = the local file), **"Envoyer l'acompte"** → `POST /appointments/{id}/deposit`. **« Plus tard »** leaves the booking as it is; the deposit is then sent from the appointment (below). *Before: the sheet came first and "J'ai payé l'acompte" made the booking, with an optional screenshot (decision B2-1) — a time taken meanwhile was money with the salon and no booking.*
 
 **Pay-later (consumer appointment detail)** — an **Acompte card** reflecting real state:
 - *pending, no proof* → "Acompte à envoyer" + **"Envoyer l'acompte"** → the same sheet in **submit mode** (attach → `POST /appointments/{id}/deposit`).
@@ -99,7 +99,7 @@ None new. `appointments.deposit_screenshot_url` now holds a **private object key
 - **App (B2):**
   - Consumer `AppointmentServiceInterface` (+ Api + Mock) gains `uploadDepositScreenshot({source}) → key` (compress → `/uploads/sign?purpose=deposit` on the **consumer** session → multipart POST → key), `submitDeposit({appointmentId, screenshotKey}) → Appointment`, `depositScreenshotUrl({appointmentId}) → url` (signed GET). `AppointmentProvider` exposes thin wrappers + refreshes after submit.
   - Pro service (`ApiProService` + mock) gains `depositScreenshotUrl(appointmentId) → url` (provider session GET) for the accept screen.
-  - `deposit_payment_sheet` takes an optional `appointmentId`: present → **submit mode** (`submitDeposit`), absent → **book mode** (unchanged). Picker gated by `AppConfig.useApiBackend` (real vs mock), like gallery/reviews. Holds `_screenshotKey` + `_localPreviewPath`.
+  - `deposit_payment_sheet` takes the `appointmentId` of a booking that exists and calls `submitDeposit` (`showDepositSheet`). *Until decision 416 the id was optional, and its absence was a **book mode**; that mode is gone.* Picker gated by `AppConfig.useApiBackend` (real vs mock), like gallery/reviews. Holds `_screenshotKey` + `_localPreviewPath`.
   - `Appointment.depositScreenshotUrl` stays the DTO field but now holds an **opaque key**; the UI uses its **presence** as "proof attached" and never renders it directly — it fetches the signed URL on demand.
 
 ## 6. Security & authz (this is money-adjacent PII)

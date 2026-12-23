@@ -119,7 +119,7 @@ void main() {
       ).thenAnswer((_) async => ApiResponse.success(confirmed()));
 
       final provider = AppointmentProvider();
-      final ok = await provider.bookAppointment(
+      final booked = await provider.bookAppointment(
         providerId: SalonId('p1'),
         serviceIds: const ['s1'],
         appointmentDateTime: DateTime(2024, 6, 24, 10),
@@ -127,8 +127,10 @@ void main() {
         depositScreenshotUrl: 'asset:proof.png',
       );
 
-      expect(ok, isTrue);
-      expect(provider.appointments, hasLength(1));
+      // The booking itself: « Confirmer » reads its id and its deposit
+      // (docs/design/client-book-then-deposit.md §5).
+      expect(booked, confirmed());
+      expect(provider.appointments, [booked]);
       verify(
         () => appointments.bookAppointment(
           providerId: SalonId('p1'),
@@ -142,6 +144,44 @@ void main() {
           idempotencyKey: any(named: 'idempotencyKey', that: isNotNull),
         ),
       ).called(1);
+    },
+  );
+
+  // « Confirmer » opens the deposit sheet on what this returns: a refusal
+  // must not look like a booking (client-book-then-deposit.md §2).
+  test(
+    'a refused booking returns no booking, and keeps its sentence',
+    () async {
+      when(
+        () => appointments.bookAppointment(
+          providerId: any(named: 'providerId'),
+          serviceIds: any(named: 'serviceIds'),
+          appointmentDateTime: any(named: 'appointmentDateTime'),
+          artistId: any(named: 'artistId'),
+          notes: any(named: 'notes'),
+          depositAmount: any(named: 'depositAmount'),
+          depositScreenshotUrl: any(named: 'depositScreenshotUrl'),
+          idempotencyKey: any(named: 'idempotencyKey'),
+        ),
+      ).thenAnswer(
+        (_) async => ApiResponse.error(
+          'Ce créneau n’est plus disponible. Choisissez un autre horaire.',
+          code: 'slot_unavailable',
+        ),
+      );
+
+      final provider = AppointmentProvider();
+      final booked = await provider.bookAppointment(
+        providerId: SalonId('p1'),
+        serviceIds: const ['s1'],
+        appointmentDateTime: DateTime(2024, 6, 24, 10),
+        depositAmount: 6000,
+      );
+
+      expect(booked, isNull);
+      expect(provider.appointments, isEmpty);
+      expect(provider.errorCode, 'slot_unavailable');
+      expect(provider.error, startsWith('Ce créneau n’est plus disponible'));
     },
   );
 

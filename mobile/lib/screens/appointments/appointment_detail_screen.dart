@@ -195,7 +195,7 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
     );
   }
 
-  /// Pay-later: open the deposit sheet in submit mode (the booking exists).
+  /// Pay-later: open the deposit sheet on a booking made earlier.
   ///
   /// The Mobile Money handle rides the appointment. It used to be fetched from
   /// the public route, which made this the worst of the six: a client who owed
@@ -203,7 +203,7 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
   /// **nowhere to send the money**, on the one screen whose entire job is
   /// collecting it.
   Future<void> _handleSendDeposit(Appointment appointment) async {
-    final sent = await showDepositSubmitSheet(
+    final sent = await showDepositSheet(
       context,
       appointmentId: appointment.id,
       depositAmount: appointment.depositAmount,

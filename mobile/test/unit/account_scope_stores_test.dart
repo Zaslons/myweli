@@ -92,7 +92,7 @@ void main() {
       ).thenAnswer((_) => answers[call++]);
     }
 
-    Future<bool> book(AppointmentProvider p) => p.bookAppointment(
+    Future<Appointment?> book(AppointmentProvider p) => p.bookAppointment(
       providerId: const SalonId('p1'),
       serviceIds: const ['s1'],
       appointmentDateTime: DateTime(2026, 11, 2, 10),
@@ -204,8 +204,8 @@ void main() {
         made.complete(ApiResponse.success(booking('a9')));
 
         expect(
-          await sending,
-          isTrue,
+          (await sending)?.id,
+          'a9',
           reason: 'the booking IS made — on A\'s account, which is right',
         );
         expect(p.appointments.map((a) => a.id), ['b1']);

@@ -297,7 +297,9 @@ void main() {
     });
 
     test('the salon named asks for no deposit, and the notes say so', () {
-      // With one, « Confirmer » offers « Payer l’acompte » and nothing else.
+      // With one, the booking is made and the deposit's sheet opens on a real
+      // salon's Mobile Money account (decision 416): a reviewer pays nothing,
+      // and would leave that salon a booking with a deposit owed.
       expect(
         block(notesAnchor),
         contains('The salon above asks for no deposit.'),

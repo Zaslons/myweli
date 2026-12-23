@@ -15,64 +15,37 @@ import '../../core/theme/text_styles.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/mobile_money.dart';
 import '../../core/utils/pop_own_route.dart';
-import '../../core/utils/salon_id.dart';
 import '../../models/locality.dart';
 import '../../providers/appointment_provider.dart';
 import '../../providers/locality_provider.dart';
 import '../common/app_button.dart';
 import '../common/app_snack_bar.dart';
 import '../common/inline_feedback.dart';
+import '../common/reveal_when_shown.dart';
 import '../provider/image_picker_sheet.dart';
 import '../provider/mock_image_picker_sheet.dart';
 
-/// Opens the deposit hand-off sheet in **book mode**: the deposit is paid
-/// **directly to the salon** (Wave deep link or copy-number) — Myweli holds
-/// nothing — and the (pending) booking is created on confirm. The screenshot is
-/// optional here (it can be sent later from the appointment). Returns true once
-/// the booking is created. [onAsked] is handed each booking as it is sent: the
-/// sheet can be closed by hand while one is out, and it is still being made.
-Future<bool?> showDepositPaymentSheet(
-  BuildContext context, {
-  required double depositAmount,
-  required double balanceDue,
-  required SalonId providerId,
-  required String providerName,
-  required List<String> serviceIds,
-  required DateTime appointmentDateTime,
-  String? depositOperator,
-  String? depositCountryCode,
-  String? depositNumber,
-  String? currency,
-  String? artistId,
-  String? notes,
-  void Function(Future<bool> booking)? onAsked,
-}) {
-  return showModalBottomSheet<bool>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (_) => _DepositPaymentSheet(
-      depositAmount: depositAmount,
-      balanceDue: balanceDue,
-      providerId: providerId,
-      providerName: providerName,
-      serviceIds: serviceIds,
-      appointmentDateTime: appointmentDateTime,
-      depositOperator: depositOperator,
-      depositCountryCode: depositCountryCode,
-      depositNumber: depositNumber,
-      currency: currency,
-      artistId: artistId,
-      notes: notes,
-      onAsked: onAsked,
-    ),
-  );
-}
+/// What the sheet says first when it opens right after a booking
+/// (docs/design/client-book-then-deposit.md §2, decision 416).
+const kDepositJustBooked =
+    'Créneau réservé. Il reste l’acompte à régler au salon.';
 
-/// Opens the deposit sheet in **submit mode** (pay-later): the booking already
-/// exists, so confirming attaches the screenshot to [appointmentId] instead of
-/// creating a booking. Returns true once the proof is attached.
-Future<bool?> showDepositSubmitSheet(
+/// Opens the deposit sheet for a booking that EXISTS
+/// (docs/design/client-book-then-deposit.md): the deposit is paid **directly
+/// to the salon** (Wave deep link or copy-number) — MyWeli holds nothing — and
+/// « Envoyer l’acompte » attaches the capture to [appointmentId]. Returns true
+/// once it is attached.
+///
+/// **The booking comes first, always** (decision 416). This sheet used to make
+/// it, on « J’ai payé l’acompte »: a time taken while she paid, or the app left
+/// in Wave, was money sent to the salon for a booking nobody had received.
+///
+/// - [justBooked]: opened by « Confirmer » as the booking is made — it says so
+///   first, and offers « Plus tard » (the appointment keeps « Envoyer
+///   l’acompte » until its time).
+/// - [onAsked] is handed each sending as it leaves: the sheet can be closed by
+///   hand while one is out, and the capture is still being sent.
+Future<bool?> showDepositSheet(
   BuildContext context, {
   required String appointmentId,
   required double depositAmount,
@@ -82,10 +55,14 @@ Future<bool?> showDepositSubmitSheet(
   String? depositCountryCode,
   String? depositNumber,
   String? currency,
+  bool justBooked = false,
+  void Function(Future<bool> sending)? onAsked,
 }) {
   return showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
+    // It can be as tall as the screen at 200 % text: never under the clock.
+    useSafeArea: true,
     backgroundColor: Colors.transparent,
     builder: (_) => _DepositPaymentSheet(
       appointmentId: appointmentId,
@@ -96,6 +73,8 @@ Future<bool?> showDepositSubmitSheet(
       depositCountryCode: depositCountryCode,
       depositNumber: depositNumber,
       currency: currency,
+      justBooked: justBooked,
+      onAsked: onAsked,
     ),
   );
 }
@@ -114,18 +93,15 @@ class _DepositPaymentSheet extends StatefulWidget {
   /// The salon's ISO-4217 currency (multi-pays §4; null → XOF).
   final String? currency;
 
-  /// Submit mode (pay-later) when non-null; book mode otherwise.
-  final String? appointmentId;
+  /// The booking the capture is attached to.
+  final String appointmentId;
 
-  // Book-mode only.
-  final SalonId? providerId;
-  final List<String>? serviceIds;
-  final DateTime? appointmentDateTime;
-  final String? artistId;
-  final String? notes;
-  final void Function(Future<bool> booking)? onAsked;
+  /// Opened as the booking was made: it says so, and offers « Plus tard ».
+  final bool justBooked;
+  final void Function(Future<bool> sending)? onAsked;
 
   const _DepositPaymentSheet({
+    required this.appointmentId,
     required this.depositAmount,
     required this.balanceDue,
     required this.providerName,
@@ -133,16 +109,9 @@ class _DepositPaymentSheet extends StatefulWidget {
     this.depositCountryCode,
     this.depositNumber,
     this.currency,
-    this.appointmentId,
-    this.providerId,
-    this.serviceIds,
-    this.appointmentDateTime,
-    this.artistId,
-    this.notes,
+    this.justBooked = false,
     this.onAsked,
   });
-
-  bool get isSubmitMode => appointmentId != null;
 
   @override
   State<_DepositPaymentSheet> createState() => _DepositPaymentSheetState();
@@ -171,7 +140,7 @@ class _DepositPaymentSheetState extends State<_DepositPaymentSheet>
   /// The just-picked local file, used only to preview the attachment.
   String? _localPreviewPath;
   bool _uploading = false;
-  bool _booking = false;
+  bool _sending = false;
   String? _error;
 
   bool get _hasHandle => (widget.depositNumber ?? '').trim().isNotEmpty;
@@ -234,50 +203,33 @@ class _DepositPaymentSheetState extends State<_DepositPaymentSheet>
     });
   }
 
-  Future<void> _markPaid() async {
-    // The proof IS the submission in submit mode, so its absence is a fault,
-    // not a reason to go inert (§14 rule 5).
-    if (widget.isSubmitMode && _screenshotKey == null) {
+  Future<void> _send() async {
+    // The proof IS the submission, so its absence is a fault, not a reason to
+    // go inert (§14 rule 5).
+    if (_screenshotKey == null) {
       setState(
         () => _error = 'Ajoutez la capture d’écran du paiement pour l’envoyer.',
       );
       return;
     }
     setState(() {
-      _booking = true;
+      _sending = true;
       _error = null;
     });
     final provider = context.read<AppointmentProvider>();
-    final Future<bool> asking;
-    if (widget.isSubmitMode) {
-      asking = provider.submitDeposit(
-        appointmentId: widget.appointmentId!,
-        screenshotKey: _screenshotKey!,
-      );
-    } else {
-      asking = provider.bookAppointment(
-        providerId: widget.providerId!,
-        serviceIds: widget.serviceIds!,
-        appointmentDateTime: widget.appointmentDateTime!,
-        artistId: widget.artistId,
-        notes: widget.notes,
-        depositAmount: widget.depositAmount,
-        depositScreenshotUrl: _screenshotKey,
-      );
-    }
-    widget.onAsked?.call(asking);
-    final ok = await asking;
+    final sending = provider.submitDeposit(
+      appointmentId: widget.appointmentId,
+      screenshotKey: _screenshotKey!,
+    );
+    widget.onAsked?.call(sending);
+    final ok = await sending;
     if (!mounted) return;
     if (ok) {
       closeOwnSheet(context, true);
     } else {
       setState(() {
-        _booking = false;
-        _error =
-            provider.error ??
-            (widget.isSubmitMode
-                ? 'Erreur lors de l’envoi de l’acompte'
-                : 'Erreur lors de la réservation');
+        _sending = false;
+        _error = provider.error ?? 'Erreur lors de l’envoi de l’acompte';
       });
     }
   }
@@ -293,152 +245,197 @@ class _DepositPaymentSheetState extends State<_DepositPaymentSheet>
       ),
       child: SafeArea(
         top: false,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            AppTheme.spacingL,
-            AppTheme.spacingL,
-            AppTheme.spacingL,
-            AppTheme.spacingL + MediaQuery.of(context).viewInsets.bottom,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Above what scrolls, as the commune and salon pickers have it: at
+            // 200 % text the sheet is as tall as the screen and a drag scrolls
+            // it, so « Fermer » is the way out that is always in view.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppTheme.spacingL,
+                AppTheme.spacingM,
+                AppTheme.spacingS,
+                0,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Semantics(
+                      headingLevel: 1,
+                      child: const Text(
+                        'Envoyer l’acompte',
+                        style: AppTextStyles.titleMedium,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Fermer',
+                    icon: const Icon(Icons.close),
+                    onPressed: () => closeOwnSheet(context),
+                  ),
+                ],
+              ),
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  AppTheme.spacingL,
+                  0,
+                  AppTheme.spacingL,
+                  AppTheme.spacingL + MediaQuery.of(context).viewInsets.bottom,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: _body(context),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _body(BuildContext context) => [
+    // First, and before any payment is offered: the time is hers.
+    if (widget.justBooked)
+      const Padding(
+        padding: EdgeInsets.only(bottom: AppTheme.spacingS),
+        child: InlineFeedback(kDepositJustBooked, kind: SnackKind.success),
+      ),
+    Text(
+      'Versé directement au salon. MyWeli ne prélève rien.',
+      style: AppTextStyles.bodySmall.copyWith(color: AppColors.textTertiary),
+    ),
+    const SizedBox(height: AppTheme.spacingM),
+    Container(
+      padding: const EdgeInsets.all(AppTheme.spacingM),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppTheme.radiusLarge),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Acompte',
+            style: AppTextStyles.bodySmall.copyWith(
+              color: AppColors.textSecondary,
+            ),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          Text(
+            Formatters.formatCurrency(
+              widget.depositAmount,
+              currency: widget.currency,
+            ),
+            style: AppTextStyles.headlineMedium,
+          ),
+          Text(
+            'Solde ${Formatters.formatCurrency(widget.balanceDue, currency: widget.currency)} à régler au salon',
+            style: AppTextStyles.bodySmall.copyWith(
+              color: AppColors.textTertiary,
+            ),
+          ),
+        ],
+      ),
+    ),
+    const SizedBox(height: AppTheme.spacingM),
+    // Above the controls that raise it, so above what is on screen once the
+    // sheet is scrolled: brought into view, as the fault below is.
+    if (_feedback != null)
+      RevealWhenShown(
+        message: _feedback!.$1,
+        child: InlineFeedback(_feedback!.$1, kind: _feedback!.$2),
+      ),
+    if (_hasHandle) ...[
+      if (deepLinkKindIsWave(_operatorInfo(context)?.deepLinkKind)) ...[
+        AppButton(text: 'Payer avec Wave', onPressed: _payWithWave),
+        const SizedBox(height: AppTheme.spacingS),
+      ],
+      InkWell(
+        onTap: _copyNumber,
+        borderRadius: BorderRadius.circular(AppTheme.radiusLarge),
+        child: Container(
+          padding: const EdgeInsets.all(AppTheme.spacingM),
+          decoration: BoxDecoration(
+            border: Border.all(color: AppColors.border),
+            borderRadius: BorderRadius.circular(AppTheme.radiusLarge),
+          ),
+          child: Row(
             children: [
-              Text(
-                widget.isSubmitMode ? 'Envoyer l’acompte' : 'Payer l’acompte',
-                style: AppTextStyles.titleMedium,
-              ),
-              const SizedBox(height: AppTheme.spacingXS),
-              Text(
-                'Versé directement au salon. MyWeli ne prélève rien.',
-                style: AppTextStyles.bodySmall.copyWith(
-                  color: AppColors.textTertiary,
-                ),
-              ),
-              const SizedBox(height: AppTheme.spacingM),
-              Container(
-                padding: const EdgeInsets.all(AppTheme.spacingM),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(AppTheme.radiusLarge),
-                ),
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Acompte',
-                      style: AppTextStyles.bodySmall.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    Text(
-                      Formatters.formatCurrency(
-                        widget.depositAmount,
-                        currency: widget.currency,
-                      ),
-                      style: AppTextStyles.headlineMedium,
-                    ),
-                    Text(
-                      'Solde ${Formatters.formatCurrency(widget.balanceDue, currency: widget.currency)} à régler au salon',
+                      '${_operatorInfo(context)?.label ?? 'Mobile Money'} · ${widget.providerName}',
                       style: AppTextStyles.bodySmall.copyWith(
                         color: AppColors.textTertiary,
                       ),
                     ),
+                    Text(
+                      widget.depositNumber!,
+                      style: AppTextStyles.bodyMedium,
+                    ),
                   ],
                 ),
               ),
-              const SizedBox(height: AppTheme.spacingM),
-              if (_feedback != null)
-                InlineFeedback(_feedback!.$1, kind: _feedback!.$2),
-              if (_hasHandle) ...[
-                if (deepLinkKindIsWave(
-                  _operatorInfo(context)?.deepLinkKind,
-                )) ...[
-                  AppButton(text: 'Payer avec Wave', onPressed: _payWithWave),
-                  const SizedBox(height: AppTheme.spacingS),
-                ],
-                InkWell(
-                  onTap: _copyNumber,
-                  borderRadius: BorderRadius.circular(AppTheme.radiusLarge),
-                  child: Container(
-                    padding: const EdgeInsets.all(AppTheme.spacingM),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: AppColors.border),
-                      borderRadius: BorderRadius.circular(AppTheme.radiusLarge),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '${_operatorInfo(context)?.label ?? 'Mobile Money'} · ${widget.providerName}',
-                                style: AppTextStyles.bodySmall.copyWith(
-                                  color: AppColors.textTertiary,
-                                ),
-                              ),
-                              Text(
-                                widget.depositNumber!,
-                                style: AppTextStyles.bodyMedium,
-                              ),
-                            ],
-                          ),
-                        ),
-                        Text(
-                          'Copier',
-                          style: AppTextStyles.bodySmall.copyWith(
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ] else
-                Text(
-                  'Ce salon n’a pas encore configuré de compte pour l’acompte. '
-                  'Contactez-le directement.',
-                  style: AppTextStyles.bodySmall.copyWith(
-                    color: AppColors.textTertiary,
-                  ),
-                ),
-              const SizedBox(height: AppTheme.spacingM),
-              _screenshotRow(),
-              // A7: this sheet carried TWO inline error surfaces — the A6
-              // `_feedback` record at the top (which knows its kind) and this
-              // hand-rolled red Text near the button (which did not, and was
-              // not a live region). One vocabulary now; the message stays here,
-              // beside the screenshot row it is usually about.
-              InlineFeedback(_error),
-              const SizedBox(height: AppTheme.spacingL),
-              AppButton(
-                text: widget.isSubmitMode
-                    ? 'Envoyer l’acompte'
-                    : 'J’ai payé l’acompte',
-                isLoading: _booking,
-                // §14 rule 5: work-in-progress only. The missing screenshot
-                // used to leave the primary button dead with no explanation
-                // anywhere near it — the nearest prose was the reassurance
-                // about the salon confirming.
-                onPressed: (_booking || _uploading) ? null : _markPaid,
-              ),
-              const SizedBox(height: AppTheme.spacingS),
               Text(
-                widget.isSubmitMode
-                    ? 'Le salon confirmera après réception de l’acompte.'
-                    : 'Le salon confirmera après réception. Statut : en attente.',
-                textAlign: TextAlign.center,
+                'Copier',
                 style: AppTextStyles.bodySmall.copyWith(
-                  color: AppColors.textTertiary,
+                  color: AppColors.primary,
                 ),
               ),
             ],
           ),
         ),
       ),
-    );
-  }
+    ] else
+      // A salon cannot ask for a deposit without an account (the server
+      // refuses the policy): this is one that turned deposits off, and cleared
+      // its number, while she still owed one. Her appointment has « Appeler »
+      // and « WhatsApp » (client-book-then-deposit.md §1).
+      Text(
+        'Ce salon n’a pas encore configuré de compte pour l’acompte. '
+        'Contactez-le directement.',
+        style: AppTextStyles.bodySmall.copyWith(color: AppColors.textTertiary),
+      ),
+    const SizedBox(height: AppTheme.spacingM),
+    _screenshotRow(),
+    // A7: this sheet carried TWO inline error surfaces — the A6 `_feedback`
+    // record at the top (which knows its kind) and a hand-rolled red Text near
+    // the button (which did not, and was not a live region). One vocabulary
+    // now; the message stays here, beside the screenshot row it is usually
+    // about — and is brought into view: the sheet scrolls at large text.
+    RevealWhenShown(message: _error, child: InlineFeedback(_error)),
+    const SizedBox(height: AppTheme.spacingL),
+    AppButton(
+      text: 'Envoyer l’acompte',
+      isLoading: _sending,
+      // §14 rule 5: work-in-progress only. The missing screenshot used to
+      // leave the primary button dead with no explanation anywhere near it —
+      // the nearest prose was the reassurance about the salon confirming.
+      onPressed: (_sending || _uploading) ? null : _send,
+    ),
+    const SizedBox(height: AppTheme.spacingS),
+    Text(
+      'Le salon confirmera après réception de l’acompte.',
+      textAlign: TextAlign.center,
+      style: AppTextStyles.bodySmall.copyWith(color: AppColors.textTertiary),
+    ),
+    if (widget.justBooked) ...[
+      const SizedBox(height: AppTheme.spacingS),
+      AppButton(
+        text: 'Plus tard',
+        type: AppButtonType.text,
+        // Her capture is leaving: « Fermer » stays, and the page that opened
+        // this waits for it either way.
+        onPressed: _sending ? null : () => closeOwnSheet(context),
+      ),
+    ],
+  ];
 
   Widget _screenshotRow() {
     if (_screenshotKey != null && _localPreviewPath != null) {
@@ -495,9 +492,7 @@ class _DepositPaymentSheetState extends State<_DepositPaymentSheet>
             const SizedBox(width: AppTheme.spacingM),
             Expanded(
               child: Text(
-                widget.isSubmitMode
-                    ? 'Joindre une capture du paiement'
-                    : 'Joindre une capture du paiement (optionnel)',
+                'Joindre une capture du paiement',
                 style: AppTextStyles.bodySmall.copyWith(
                   color: AppColors.textSecondary,
                 ),

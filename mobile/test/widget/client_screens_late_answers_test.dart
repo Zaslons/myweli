@@ -45,6 +45,7 @@ import 'package:myweli/services/mock/mock_notification_service.dart';
 import 'package:myweli/services/mock/mock_provider_service.dart';
 import 'package:myweli/services/mock/mock_push_notification_service.dart';
 import 'package:myweli/services/mock/mock_review_service.dart';
+import 'package:myweli/widgets/booking/deposit_payment_sheet.dart';
 import 'package:myweli/widgets/common/app_button.dart';
 import 'package:myweli/widgets/common/app_snack_bar.dart';
 import 'package:myweli/widgets/common/brand_loader.dart';
@@ -172,13 +173,19 @@ class _Appointments extends MockAppointmentService {
     required String source,
   }) async => ApiResponse.success('key');
 
+  /// The booking each capture was attached to.
+  final proofs = <String>[];
+
   @override
   Future<ApiResponse<Appointment>> submitDeposit({
     required String appointmentId,
     required String screenshotKey,
-  }) => _held.answer(
-    MockData.appointments.firstWhere((a) => a.id == appointmentId),
-  );
+  }) {
+    proofs.add(appointmentId);
+    return _held.answer(
+      MockData.appointments.firstWhere((a) => a.id == appointmentId),
+    );
+  }
 
   @override
   Future<ApiResponse<String>> depositScreenshotUrl({
@@ -204,7 +211,16 @@ class _Appointments extends MockAppointmentService {
   }) {
     bookingKeys.add(idempotencyKey);
     bookingNotes.add(notes);
-    return _held.answer(MockData.appointments.first);
+    // With the deposit its salon asks for, as the server sets it: « Confirmer »
+    // opens the deposit sheet on the booking's own figure
+    // (docs/design/client-book-then-deposit.md §3).
+    final first = MockData.appointments.first;
+    return _held.answer(
+      first.copyWith(
+        depositAmount: depositAmount,
+        balanceDue: first.totalPrice - depositAmount,
+      ),
+    );
   }
 }
 
@@ -413,7 +429,8 @@ void main() {
     appointments
       ..holdList = false
       ..bookingKeys.clear()
-      ..bookingNotes.clear();
+      ..bookingNotes.clear()
+      ..proofs.clear();
     favorites.salons = const [];
     devices.gate = null;
     push
@@ -1759,6 +1776,9 @@ void main() {
     final paid = MockData.providers.firstWhere((p) => p.depositRequired);
     const sent = 'Réservation envoyée · en attente de confirmation du salon';
     const sentPaid = 'Acompte envoyé · en attente de confirmation du salon';
+    // Booked, the deposit still to send: « Plus tard », or no sheet at all.
+    const owed = kBookedDepositOwed;
+    final sheet = find.byType(BottomSheet);
 
     Future<void> openFor(WidgetTester tester, models.Provider salon) => open(
       tester,
@@ -1767,10 +1787,6 @@ void main() {
         serviceIds: [salon.services.first.id],
         appointmentDateTime: AppClock.now().add(const Duration(days: 3)),
       ),
-    );
-
-    final pay = find.byWidgetPredicate(
-      (w) => w is AppButton && w.text.startsWith('Payer l’acompte'),
     );
 
     bool busy(WidgetTester tester, Finder button) =>
@@ -1786,14 +1802,36 @@ void main() {
       expect(_held.asked, 1, reason: 'the scenario: asked, not answered');
     }
 
+    /// At a salon that asks for a deposit: the BOOKING is out, and nothing to
+    /// pay with is on screen. The sheet opens once it is made (decision 416,
+    /// docs/design/client-book-then-deposit.md).
     Future<void> askPaid(WidgetTester tester) async {
       await openFor(tester, paid);
       _held.gate = Completer();
-      await tester.tap(pay);
+      await tester.tap(confirmButton);
       await settleMocks(tester);
-      await tester.tap(button('J’ai payé l’acompte'));
-      await tester.pump();
       expect(_held.asked, 1, reason: 'the scenario: asked, not answered');
+      expect(sheet, findsNothing, reason: 'paying comes after the booking');
+    }
+
+    /// « Plus tard » on the deposit sheet that opened as the booking was made.
+    Future<void> later(WidgetTester tester) async {
+      expect(
+        sheet,
+        findsOneWidget,
+        reason: 'the scenario: the deposit is asked',
+      );
+      await tester.tap(button('Plus tard'));
+      await settleMocks(tester, rounds: 3);
+      expect(sheet, findsNothing);
+    }
+
+    /// Her capture attached, and « Envoyer l’acompte » pressed.
+    Future<void> sendProof(WidgetTester tester) async {
+      await tester.tap(find.text('Joindre une capture du paiement'));
+      await pickImage(tester);
+      await tester.tap(button('Envoyer l’acompte'));
+      await tester.pump();
     }
 
     for (final refuse in [false, true]) {
@@ -1810,20 +1848,31 @@ void main() {
         expect(busy(tester, confirmButton), isFalse);
       });
 
-      testWidgets('its deposit, ${refuse ? 'refused' : 'made'} after the next '
-          'person signed in over the sheet: nothing of it reaches them', (
-        tester,
-      ) async {
+      testWidgets('with a deposit, ${refuse ? 'refused' : 'made'} after the '
+          'next person signed in over the page: nothing of it reaches them, her '
+          'deposit least of all', (tester) async {
         await askPaid(tester);
         _held.refuse = refuse;
         await theNextPersonSignsInOverThePage(tester);
-        expect(find.byType(BottomSheet), findsNothing);
-        expect(busy(tester, pay), isFalse, reason: 'their button is free');
+        expect(busy(tester, confirmButton), isFalse, reason: 'theirs');
         await answerNow(tester);
         expectUntouched(tester, where: '/screen');
-        expect(busy(tester, pay), isFalse);
+        expect(sheet, findsNothing, reason: 'her deposit, asked of them');
+        expect(busy(tester, confirmButton), isFalse);
       });
     }
+
+    testWidgets('the next person signs in over her deposit sheet: it goes, and '
+        'nothing of her booking reaches them', (tester) async {
+      await askPaid(tester);
+      await answerNow(tester);
+      expect(sheet, findsOneWidget, reason: 'the scenario');
+      await theNextPersonSignsInOverThePage(tester);
+      expect(sheet, findsNothing);
+      expectUntouched(tester, where: '/screen');
+      expect(busy(tester, confirmButton), isFalse, reason: 'theirs');
+      expect(appointments.proofs, isEmpty);
+    });
 
     testWidgets('the one before answered while the next person books: their '
         'own button is not freed by it', (tester) async {
@@ -1875,42 +1924,44 @@ void main() {
       expect(appointments.bookingNotes, ['Sans parfum']);
     });
 
-    testWidgets('the deposit’s sheet open, nothing sent, and the sign-in over '
-        'it closed: nothing is said of a booking she did not make', (
+    // The sheet is open: the booking IS made. It used to mean the opposite.
+    testWidgets('the deposit’s sheet open, her session ends, and the sign-in '
+        'over it is closed: she is told of the booking she made, once', (
       tester,
     ) async {
-      await openFor(tester, paid);
-      await tester.tap(pay);
-      await settleMocks(tester);
+      await askPaid(tester);
+      await answerNow(tester);
+      expect(sheet, findsOneWidget, reason: 'the scenario');
       await auth.expireSession();
       await tester.pump();
+      // « Fermer »: the notice closes the page under it too.
       router.go('/home');
       await settleMocks(tester, rounds: 3);
-      expect(find.byType(SnackBar), findsNothing);
+      expect(find.widgetWithText(SnackBar, owed), findsOneWidget);
+      expect(appointments.bookingKeys, hasLength(1));
+      expect(appointments.proofs, isEmpty);
     });
 
-    // It is written in the sheet, and the sign-in opened over it at once.
-    testWidgets('its deposit refused as her session ended, and she closes the '
-        'sign-in: she is told, with the way back in', (tester) async {
+    // The defect of decision 416: « Payer avec Wave » stood before the booking,
+    // so a refusal came AFTER the money. Now it comes before any way to pay.
+    testWidgets('refused at a salon with a deposit: said on the page, the '
+        'button is hers again, and no payment was ever offered', (
+      tester,
+    ) async {
       await askPaid(tester);
       _held.refuse = true;
       await answerNow(tester);
-      await auth.expireSession();
-      await tester.pump();
-      unawaited(openSignIn(router));
-      await settleMocks(tester, rounds: 2);
-      // « Fermer »: the notice closes the page under it too.
-      router.pop();
-      SignInGate.answer(false);
-      router.go('/home');
-      await settleMocks(tester, rounds: 4);
+      expect(sheet, findsNothing);
+      expect(find.text('Payer avec Wave'), findsNothing);
+      expect(find.text('Copier'), findsNothing);
       expect(
-        find.widgetWithText(SnackBar, 'Erreur lors de la réservation'),
+        find.widgetWithText(SnackBar, 'Refusé par le serveur'),
         findsOneWidget,
       );
-      await tester.tap(find.widgetWithText(SnackBarAction, 'Se connecter'));
-      await settleMocks(tester, rounds: 2);
-      expect(at(), '/login?reason=booking');
+      expect(busy(tester, confirmButton), isFalse);
+      expect(at(), '/screen');
+      expect(_held.asked, 1, reason: 'one request: the booking, nothing else');
+      expect(appointments.proofs, isEmpty);
     });
 
     testWidgets('refused while the sign-in is open: no « Se connecter » on top '
@@ -1930,15 +1981,18 @@ void main() {
     });
 
     // The ordinary case: the page is still hers, and so is the booking.
-    for (final (name, go, said) in [
-      ('', ask, sent),
-      (' with its deposit', askPaid, sentPaid),
+    Future<void> nothingMore(WidgetTester tester) async {}
+    for (final (name, go, afterIt, said) in [
+      ('', ask, nothingMore, sent),
+      // Hers still: the deposit is asked of her, over her page.
+      (' with its deposit', askPaid, later, owed),
     ]) {
       testWidgets('made$name after she signed in again over the page: one '
           'booking, and she is told', (tester) async {
         await go(tester);
         await sheSignsInAgainOverThePage(tester);
         await answerNow(tester);
+        await afterIt(tester);
         await settleMocks(tester);
         expect(at(), '/bookings');
         expect(find.widgetWithText(SnackBar, said), findsOneWidget);
@@ -1959,6 +2013,7 @@ void main() {
         router.pop();
         SignInGate.answer(true);
         await settleMocks(tester, rounds: 4);
+        await afterIt(tester);
         expect(at(), '/bookings');
         expect(find.widgetWithText(SnackBar, said), findsOneWidget);
       });
@@ -1975,6 +2030,8 @@ void main() {
         SignInGate.answer(false);
         await settleMocks(tester, rounds: 4);
         expect(at(), '/screen');
+        // Signed out, a capture could not be sent: no sheet, and she is told.
+        expect(sheet, findsNothing);
         expect(find.widgetWithText(SnackBar, said), findsOneWidget);
       });
 
@@ -1989,6 +2046,11 @@ void main() {
           await answerNow(tester);
           expect(tester.takeException(), isNull);
           expect(at(), '/elsewhere');
+          expect(
+            sheet,
+            findsNothing,
+            reason: 'over a page that is not its own',
+          );
           expect(
             find.widgetWithText(
               SnackBar,
@@ -2022,20 +2084,30 @@ void main() {
       expect(find.widgetWithText(SnackBar, sent), findsOneWidget);
     });
 
-    testWidgets('its deposit paid: the same', (tester) async {
+    testWidgets('with a deposit: the same, under the sheet and after it', (
+      tester,
+    ) async {
       await askPaid(tester);
       push.gate = Completer();
       await answerNow(tester);
-      expect(find.byType(BottomSheet), findsNothing, reason: 'the scenario');
+      expect(sheet, findsOneWidget, reason: 'the scenario');
+      expect(busy(tester, confirmButton), isTrue, reason: 'under the sheet');
+      await later(tester);
       expect(at(), '/screen', reason: 'the scenario: the phone is asked');
 
-      await tester.tap(pay, warnIfMissed: false);
+      await tester.tap(confirmButton, warnIfMissed: false);
       await settleMocks(tester);
-      expect(find.byType(BottomSheet), findsNothing);
+      expect(
+        appointments.bookingKeys,
+        hasLength(1),
+        reason: 'a second booking, under a key of its own',
+      );
+      expect(sheet, findsNothing);
 
       push.gate!.complete();
       await settleMocks(tester, rounds: 3);
       expect(at(), '/bookings');
+      expect(find.widgetWithText(SnackBar, owed), findsOneWidget);
     });
 
     testWidgets('a registration the server never answers holds nobody', (
@@ -2048,53 +2120,85 @@ void main() {
       expect(at(), '/bookings');
     });
 
-    // The booking is still being made; « Payer l’acompte » is not for another.
+    // Her capture is still being sent; the page waits for it, and says what it
+    // came to. The booking is made either way.
     for (final refuse in [false, true]) {
       testWidgets(
-        'the sheet closed by hand while it is out, then '
-        '${refuse ? 'refused: she is told, and can ask again' : 'made: one booking, and she is told'}',
+        'the sheet closed by hand while her capture is out, then '
+        '${refuse ? 'refused: she is told the deposit is still to send' : 'sent: she is told so'}',
         (tester) async {
           await askPaid(tester);
-          _held.refuse = refuse;
-          await tester.tapAt(const Offset(400, 20));
+          await answerNow(tester);
+          _held
+            ..gate = Completer()
+            ..refuse = refuse;
+          await sendProof(tester);
+          expect(_held.asked, 2, reason: 'the scenario: the capture is out');
+          await tester.tap(find.byTooltip('Fermer'));
           await settleMocks(tester, rounds: 2);
-          expect(
-            find.byType(BottomSheet),
-            findsNothing,
-            reason: 'the scenario',
-          );
-          expect(busy(tester, pay), isTrue);
-          await tester.tap(pay, warnIfMissed: false);
-          await settleMocks(tester);
-          expect(find.byType(BottomSheet), findsNothing);
+          expect(sheet, findsNothing, reason: 'the scenario');
+          expect(busy(tester, confirmButton), isTrue);
+          expect(at(), '/screen', reason: 'it waits for the capture');
+          expect(find.byType(SnackBar), findsNothing);
 
           await answerNow(tester);
           await settleMocks(tester);
           expect(appointments.bookingKeys, hasLength(1));
-          expect(at(), refuse ? '/screen' : '/bookings');
+          expect(appointments.proofs, ['appointment1']);
+          expect(at(), '/bookings');
           expect(
-            find.widgetWithText(
-              SnackBar,
-              refuse ? 'Refusé par le serveur' : sentPaid,
-            ),
+            find.widgetWithText(SnackBar, refuse ? owed : sentPaid),
             findsOneWidget,
           );
-          if (refuse) expect(busy(tester, pay), isFalse);
         },
       );
     }
 
-    testWidgets('refused in the sheet, then closed by hand: it was said there, '
-        'and not again', (tester) async {
+    testWidgets('her capture refused in the sheet, then closed by hand: it was '
+        'said there, and she is told the deposit is still to send', (
+      tester,
+    ) async {
       await askPaid(tester);
-      _held.refuse = true;
       await answerNow(tester);
-      expect(find.text('Refusé par le serveur'), findsOneWidget);
-      await tester.tapAt(const Offset(400, 20));
+      _held.refuse = true;
+      await sendProof(tester);
       await settleMocks(tester, rounds: 2);
-      expect(find.byType(SnackBar), findsNothing);
-      expect(busy(tester, pay), isFalse);
-      expect(at(), '/screen');
+      expect(find.text('Refusé par le serveur'), findsOneWidget);
+      expect(sheet, findsOneWidget, reason: 'she can send it again');
+      await tester.tap(find.byTooltip('Fermer'));
+      await settleMocks(tester, rounds: 3);
+      expect(at(), '/bookings');
+      expect(find.widgetWithText(SnackBar, owed), findsOneWidget);
+      expect(appointments.bookingKeys, hasLength(1));
+    });
+
+    testWidgets('her capture sent: the sheet goes, and she is told the deposit '
+        'is with the salon — attached to the booking just made', (
+      tester,
+    ) async {
+      await askPaid(tester);
+      await answerNow(tester);
+      await sendProof(tester);
+      await settleMocks(tester, rounds: 3);
+      expect(sheet, findsNothing);
+      expect(at(), '/bookings');
+      expect(find.widgetWithText(SnackBar, sentPaid), findsOneWidget);
+      expect(appointments.proofs, ['appointment1']);
+      expect(appointments.bookingKeys, hasLength(1));
+    });
+
+    testWidgets('the offer of notifications comes after the deposit, never '
+        'over it', (tester) async {
+      push.setStatus(PushPermissionStatus.notDetermined);
+      await askPaid(tester);
+      await answerNow(tester);
+      expect(find.text(kDepositJustBooked), findsOneWidget, reason: 'asked');
+      expect(find.text('Activer les notifications'), findsNothing);
+      // Not `later`: the offer that follows is a sheet too.
+      await tester.tap(button('Plus tard'));
+      await settleMocks(tester, rounds: 3);
+      expect(find.text(kDepositJustBooked), findsNothing);
+      expect(find.text('Activer les notifications'), findsOneWidget);
     });
 
     testWidgets('the offer of notifications opens over this page only', (
