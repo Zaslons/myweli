@@ -2,16 +2,16 @@
 
 | | |
 |---|---|
-| **Status** | **Approved by the owner on 2026-12-23**: « Approve as recommended », on the five questions of §0. Written the same day. It is not a word to merge or to deploy |
+| **Status** | **Built on 2026-12-23**, in the same pull request as this spec ([PR #1008](https://github.com/Zaslons/myweli/pull/1008)), after the owner's « Approve as recommended » on the five questions of §0 the same day. **Not merged and not deployed:** each waits for the owner's word. §13 says where the build differs from the text below, §14 what is left open |
 | **Owner** | the project owner: the answers of §0, the merge, the production deploy |
 | **Last updated** | 2026-12-23 |
 | **PRD ref / phase** | FR-NOTIF-001, FR-NOTIF-002 · V1 |
 | **BACKLOG item** | decision 421, answered on 2026-12-23 (« Approve as recommended ») and recorded by [PR #1007](https://github.com/Zaslons/myweli/pull/1007): « fix both in their own small PR, with its own short spec ». B0.10: the client app's submission |
-| **ROADMAP entry** | [2026-12-23-booking-notices-true-sentences-spec.md](../roadmap/entries/2026-12-23-booking-notices-true-sentences-spec.md) |
+| **ROADMAP entry** | [2026-12-23-booking-notices-true-sentences.md](../roadmap/entries/2026-12-23-booking-notices-true-sentences.md) |
 | **Skills checked** | myweli-backend-guardrails · myweli-dev-guardrails · myweli-verification-guardrails |
 | **Related** | [messaging-notifications.md](messaging-notifications.md) (the templates) · [notification-center.md](notification-center.md) (« Actu ») · [consumer-app-truth.md](consumer-app-truth.md) §2.2 and [web-true-sentences.md](web-true-sentences.md) (the same repair, on the screens) · [client-book-then-deposit.md](client-book-then-deposit.md) (decision 416) · [app-store-forms-client.md](app-store-forms-client.md) §6 (the review notes) |
 | **Read at** | `main` `c10966f6` |
-| **Will govern** | `backend/lib/src/messaging/messaging_models.dart` (`renderTemplate`) · `backend/lib/src/messaging/booking_notifier.dart` · `mobile/lib/core/utils/message_templates.dart` (the app's copy) · the guards of §8 |
+| **Governs** | `backend/lib/src/messaging/messaging_models.dart` (`renderTemplate`) · `backend/lib/src/messaging/booking_notifier.dart` · `backend/lib/src/db/migrations.dart` (0055, `_noticesTrueSentences`) · `mobile/lib/core/utils/message_templates.dart` (the app's copy) · `docs/design/fixtures/booking-notices.json` (the table both suites read) · the guards of §8 and §13 |
 
 **The marks.** **[O]** observed on 2026-12-23 in the code at `c10966f6`, at the place named. **[I]** inferred
 from what was observed. **[U]** unverified: §11 says who can check it. Nothing here was seen on a phone.
@@ -138,7 +138,7 @@ as one more parameter; `renderTemplate` stays a function of its parameters, with
 
 **Amounts (question 4):** whole units, thousands grouped by a no-break space (U+00A0), then the unit:
 « 7 500 FCFA ». The space is written in the source as an escape, never typed, and a test reads the
-character's code.
+character's code. **Built with U+202F, the app's own character: §13.1.**
 
 **The app's copy** takes the same four texts, and the sample notices the same titles.
 
@@ -162,7 +162,8 @@ the time. Rows leave it only when an account is deleted or a salon is purged
 (`backend/lib/src/db/postgres_notifications_repository.dart:95`,
 `postgres_salon_purge_repository.dart:365`) [O]: there is no expiry.
 
-If the answer is yes, one data-only migration, of the kind `migrations.dart` already holds (`:1389`):
+If the answer is yes, one data-only migration, of the kind `migrations.dart` already holds (`:1389`).
+**Built narrower than this table, and made to run a second time: §13.4.**
 
 | Rows | Change |
 |---|---|
@@ -193,6 +194,7 @@ None: the same single text per event. The migration reads one table once, at the
 ## 8. Tests and guards
 
 Each is watched red before the PR is opened, by breaking what it guards, on committed work.
+**Where each was built, and what was added: §13.3.**
 
 - **The texts, exactly** (`backend/test/messaging_test.dart`): each of the four rows of §3, as a whole
   string.
@@ -221,6 +223,8 @@ one after the other.
 2. A production deploy, on the owner's word, then the environment's approval. The migration runs with it.
 3. The app's copy ships with the next builds of the two apps. It changes nothing a person sees: only
    sample builds use it.
+4. **The next backend migration, whatever it is for, repeats the three statements** (§13.4). A guard
+   fails in that pull request until it does. A deploy that adds no migration does not repeat them.
 
 **What the deploy can and cannot show.** The image and the revision are read as usual. The new texts are
 not seen until a real salon accepts or refuses a real booking: nothing is staged in production for it.
@@ -229,13 +233,14 @@ salon anyway, is where a person first reads one.
 
 ## 10. Definition of done
 
-- [ ] the four texts and the title of §3, in the server and in the app's copy, word for word
-- [ ] amounts grouped (question 4)
-- [ ] the stored notices corrected, or left by decision (question 5)
-- [ ] every guard of §8 seen red, and the list in the commit message
-- [ ] analysis at zero, both suites green
-- [ ] one French roadmap entry; this spec's status and §0 updated with the answers
-- [ ] the review notes re-read: they do not quote a notice today [O], so nothing changes there
+- [x] the four texts and the title of §3, in the server and in the app's copy, word for word
+- [x] amounts grouped (question 4), with the app's character (§13.1)
+- [x] the stored notices corrected by migration 0055 (question 5). It runs at the deploy, which is the
+      owner's word; its second run waits for the next migration (§13.4)
+- [x] every guard of §8 and §13 seen red, and the list in the commit message
+- [x] analysis at zero, both suites green
+- [x] one French roadmap entry; this spec's status and §0 updated with the answers
+- [x] the review notes re-read: they do not quote a notice today [O], so nothing changes there
 
 ## 11. Unverified, and found while reading
 
@@ -246,7 +251,78 @@ salon anyway, is where a person first reads one.
 - **Amounts in the SMS log and in old notices** keep « 7500 »: only new texts are grouped.
 - **« Remboursement de … effectué »** stays in the code, unsent. Removing it is a larger change (it is
   part of the list the app and the server share) and is left for the day refunds are specified.
+- **A notice stored by the previous revision while the deploy runs** keeps the old words until the
+  next migration (§13.4). How long that window is in practice was not measured [U].
+- **How U+202F reads beside the app's own amounts in « Actu »** was not seen on a phone [U].
 
 ## 12. Open questions
 
 None: the five of §0 were answered on 2026-12-23.
+
+## 13. Where the build differs from the text above
+
+Found while building, by an independent review of the first commit, and by breaking each guard on
+purpose.
+
+1. **Thousands are set apart by U+202F, not U+00A0** (§3, question 4). The app writes « 7 500 » with
+   the narrow no-break space (`mobile/lib/core/utils/formatters.dart:103-108`, pinned in
+   `mobile/test/unit/formatters_test.dart`), and so does the site (`web/lib/format.ts:7`). What was
+   approved is « as the app writes them »; U+00A0 was this spec's mistake. The space before the unit
+   is a plain one, as in the app.
+2. **A no-break space (U+00A0) stands before the colon** of « voyez directement avec le salon : MyWeli
+   ne détient aucun acompte. » The sentence approved for the page has one
+   (`deposit_state.dart:34-35`); §0 and §3 show a plain space.
+3. **The tests are not in the files §8 names, and there are more of them.**
+   - The texts, the acceptance, the refusal, the amounts and the denial are in
+     `backend/test/booking_notices_test.dart`.
+   - « The app's copy equals the server's » is held by one table,
+     `docs/design/fixtures/booking-notices.json`, read by both suites
+     (`mobile/test/unit/messaging_test.dart` on the app's side). It is the way the booking page's
+     deposit wording is already held. A mobile test cannot run the server's Dart file, and a
+     comparison of two source texts would fail on a line break.
+   - The table says which texts are sent, and gives the title of each of those. A scan of the source
+     ties « sent » to the code: the templates named outside the two messaging files are exactly the
+     ones marked sent. It refuses a template picked at run time. It also counts the refund text
+     inside the two files it skips, where a helper that sends it would be written.
+   - The denial is made twice: on what `renderTemplate` returns, and on what the notifier really
+     writes (the SMS, the push and the line of « Actu », titles included) for a booking with a
+     deposit and a proof.
+   - Only « yes » counts for the refusal's parameter (`depositProof`); the table has a row for
+     another value.
+4. **The stored notices (§5).**
+   - Each statement is narrower than its row of the table. It also names the kind the notifier
+     stored (`cancellation`, `bookingConfirmed`, `depositReceived`) and the fixed words around the
+     salon's name. The kind is what keeps a note typed by an admin out. The test has one row for
+     each condition of each statement.
+   - **It has to run twice, and a guard makes it.** A migration runs when the new revision boots,
+     while the previous one still serves. A notice stored by the old code in those seconds, or
+     during a rollback, keeps the old words, and nothing runs 0055 again. The statements change
+     nothing on a second run. So they are a list of their own (`_noticesTrueSentences`), and
+     `backend/test/db/notices_true_sentences_again_test.dart` fails in the pull request that adds
+     the next migration until that migration is followed by `NNNN_notices_true_sentences_again`
+     with the same list.
+   - How the repository's migration rules treat it: data only, no DDL, so
+     `migration_reversibility_test.dart` has nothing to flag. It cannot be undone, and the list says
+     so.
+5. **The app's sample notice** is built with the app's text function and the app's amount formatter,
+   and its title is read from the table.
+6. **Found on the way, and left:** the rebook reminder, which no route sends, differs between the
+   two copies. The app writes « 6 semaines » with a no-break space and « 1 semaine » in the
+   singular; the server writes a plain space and « 1 semaines ». The table states the difference in
+   the one row that has it (`appText`).
+7. **`depositProof` is a flag carried with the text's parameters.** It is stored with them in the SMS
+   log (`outbound_messages.params`), which no route serves. It is in neither the contract nor the
+   push. The day the WhatsApp templates are registered, a refusal is two templates and this flag
+   picks one.
+
+## 14. Left open
+
+- **A proof attached after the booking's time, or where no deposit is due** (BACKLOG B12.15, found by
+  the review). The server accepts a proof on any `pending` booking
+  (`backend/lib/src/deposit_service.dart:63-65`): it looks neither at the time nor at the deposit
+  due. The app offers the button only before the booking's time and only when a deposit is due
+  (`deposit_state.dart:47-66`), so this needs a sheet left open or a direct call. The notice would
+  then say « Le salon confirmera après vérification. » for a visit whose time has passed, or
+  « … d’acompte de 0 FCFA ». The repair is in the service, which must refuse such a proof; that
+  changes what the app shows, so it is not part of this PR.
+- §11 still holds: how many stored notices there are is not known, and nothing was seen on a phone.
