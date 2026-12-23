@@ -291,6 +291,7 @@ When is a spec required? Any new feature, slice, endpoint, screen, or integratio
 | Add appointment to calendar (FR-APPT-006) | [appointment-calendar.md](appointment-calendar.md) | Built — native add (add_2_calendar) from appointment detail; iOS plist set, Android `<queries>` TODO when scaffolded |
 | In-app notification center (FR-NOTIF-002) | [notification-center.md](notification-center.md) | Complete — backend feed + write-on-events · app ApiNotificationService |
 | Consumer deposit / Mobile Money flow | [consumer-deposit.md](consumer-deposit.md) | Built (B1 + B2) |
+| MyWeli (client) : réserver d’abord, régler l’acompte ensuite, comme le site | [client-book-then-deposit.md](client-book-then-deposit.md) | **Brouillon** du 2026-12-23, en attente de la réponse du propriétaire (§11) |
 | Booking duration-overlap exclusion (btree_gist) | [booking-overlap-exclusion.md](booking-overlap-exclusion.md) | Built |
 | Pro KYC (provider verification) | [pro-kyc.md](pro-kyc.md) | Built (provider side) |
 | Pro staff (artists) management | [pro-artists.md](pro-artists.md) | Built |
