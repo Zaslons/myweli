@@ -117,6 +117,20 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
     }
   }
 
+  /// The instant every rule of this page asks: the device's — unless the
+  /// server said this booking's time has come, by refusing a deposit proof for
+  /// it: then never before that time, whatever the phone says
+  /// (docs/design/deposit-proof-late-or-not-due.md §3.3).
+  DateTime _instantFor(AppointmentProvider provider, Appointment appointment) =>
+      instantForBooking(
+        appointment.appointmentDate,
+        AppClock.now(),
+        serverSaidPassed: provider.timePassedByServer(
+          appointment.id,
+          appointment.appointmentDate,
+        ),
+      );
+
   Future<void> _handleCancel(Appointment appointment) async {
     final provider = Provider.of<AppointmentProvider>(context, listen: false);
     // Before the question: it waits for a person, and this page outlives its
@@ -124,8 +138,14 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
     // answers it, nor who is here when the server does.
     final auth = context.read<AuthProvider>();
     final asked = auth.person;
-    // The salon's rule, the web's words (consumer-app-truth.md §2.2).
-    final notice = cancellationNotice(appointment, AppClock.now());
+    // The salon's rule, the web's words (consumer-app-truth.md §2.2) — at the
+    // page's own instant: a phone that runs late would otherwise promise «
+    // car vous annulez avant l’heure du rendez-vous » under a page that says
+    // the time has passed.
+    final notice = cancellationNotice(
+      appointment,
+      _instantFor(provider, appointment),
+    );
     final confirmed = await showConfirmDialog(
       context,
       title: 'Annuler le rendez-vous ?',
@@ -212,6 +232,10 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
   Future<void> _handleSendDeposit(Appointment appointment) async {
     final auth = context.read<AuthProvider>();
     final asked = auth.person;
+    // Before the sheet: a capture still leaving when she closes it by hand is
+    // waited for, and she may have left this page when it ends. What it came
+    // to is said to her wherever she is — never to the next person.
+    final messenger = ScaffoldMessenger.of(context);
     final end = await showDepositSheet(
       context,
       appointmentId: appointment.id,
@@ -224,15 +248,15 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
       depositNumber: appointment.depositMobileMoneyNumber,
       currency: appointment.currency ?? appointment.providerCurrency,
     );
-    if (!mounted || auth.someoneElseSince(asked)) return;
+    if (auth.someoneElseSince(asked)) return;
     if (end.sent) {
-      AppSnackBar.show(
-        context,
+      AppSnackBar.showOn(
+        messenger,
         'Acompte envoyé. En attente de confirmation du salon.',
         kind: SnackKind.success,
       );
     } else if (end.refusal case final refusal?) {
-      AppSnackBar.show(context, refusal, kind: SnackKind.error);
+      AppSnackBar.showOn(messenger, refusal, kind: SnackKind.error);
     }
   }
 
@@ -355,15 +379,8 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
     Appointment appointment,
   ) {
     // One instant per build: the chip, the sentence, the deposit row and every
-    // action ask the client rule with the same clock. The device's — unless
-    // the server said this booking's time has come, by refusing a deposit
-    // proof for it: then never before that time, whatever the phone says
-    // (docs/design/deposit-proof-late-or-not-due.md §3.3).
-    final now = instantForBooking(
-      appointment.appointmentDate,
-      AppClock.now(),
-      serverSaidPassed: provider.timePassedByServer(appointment.id),
-    );
+    // action ask the client rule with the same clock ([_instantFor]).
+    final now = _instantFor(provider, appointment);
     final deposit = depositState(appointment, now);
     final currency =
         appointment.currency ?? appointment.providerCurrency ?? 'XOF';
@@ -384,7 +401,7 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
       _whenSection(context, appointment, upcoming),
       if (appointment.serviceNames.isNotEmpty) _servicesSection(appointment),
       ?_salonSection(context, appointment),
-      _paymentSection(appointment, deposit, currency),
+      _paymentSection(appointment, deposit, currency, busy: provider.isLoading),
       if ((appointment.notes ?? '').trim().isNotEmpty)
         _section(
           title: 'Notes',
@@ -682,8 +699,9 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
   Widget _paymentSection(
     Appointment a,
     DepositState? deposit,
-    String currency,
-  ) {
+    String currency, {
+    required bool busy,
+  }) {
     String money(double v) => Formatters.formatCurrency(v, currency: currency);
     return _section(
       title: 'Paiement',
@@ -706,6 +724,10 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
             AppButton(
               text: 'Envoyer l’acompte',
               icon: Icons.send_outlined,
+              // Busy like « Reporter » and « Annuler » beside it: a capture
+              // still leaving after she closed the sheet by hand must not meet
+              // a second sheet, opened over what the first one comes to.
+              isLoading: busy,
               onPressed: () => _handleSendDeposit(a),
             ),
           ] else if (deposit.action == DepositAction.viewProof) ...[

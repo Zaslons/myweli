@@ -5,7 +5,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { chipLinkClasses } from "../Chip";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   type Appointment,
   canAttachDeposit,
@@ -105,6 +105,15 @@ export function AppointmentDetailClient({ id }: { id: string }) {
     id: string;
     code: string;
   } | null>(null);
+  // The sentence takes the focus once, when the page first shows it. Each
+  // later reload rebuilds the page (a move, a cancellation): the focus is then
+  // owed to what that action came to, not to the refusal again.
+  const refusalFocused = useRef(false);
+  const focusRefusalOnce = useCallback((el: HTMLElement | null) => {
+    if (!el || refusalFocused.current) return;
+    refusalFocused.current = true;
+    el.focus();
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -487,7 +496,7 @@ export function AppointmentDetailClient({ id }: { id: string }) {
           // Refused for good: the sentence where the form stood, and no form
           // again on this page, whatever the booking read again says.
           <div className="mt-m">
-            <DepositRefused sentence={depositRefusal} />
+            <DepositRefused sentence={depositRefusal} takeFocus={focusRefusalOnce} />
           </div>
         ) : deposit?.action === "send" && canAttachDeposit(appt, now) ? (
           <div className="mt-m">
@@ -499,6 +508,7 @@ export function AppointmentDetailClient({ id }: { id: string }) {
               currency={currency}
               onAttached={load}
               onRefusedForGood={(code) => {
+                refusalFocused.current = false;
                 setDepositRefused({ id: appt.id, code });
                 // The booking as the server now holds it, under the sentence.
                 void load();

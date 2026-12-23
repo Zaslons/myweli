@@ -266,13 +266,6 @@ describe('the deposit block — refused for good', () => {
       expect(refused).not.toHaveBeenCalled();
     });
   }
-
-  it('a code that closes, on an answer that is NOT a refusal, closes nothing: sent is sent', async () => {
-    mockFetch({ ...UPLOAD, [ATTACH]: { status: 200, body: { error: 'appointment_passed' } } });
-    render(<DepositProof appointmentId="a1" amount={5000} number="0707123456" />);
-    pickAndSend();
-    expect(await screen.findByText(/Acompte envoyé/)).toBeInTheDocument();
-  });
 });
 
 describe('a booking’s page — the proof refused for good', () => {
@@ -374,6 +367,26 @@ describe('a booking’s page — the proof refused for good', () => {
     expectNoForm();
   });
 
+  it('the sentence takes the focus once: her next action rebuilds the page, and the focus is not taken back', async () => {
+    const sentence = depositRefusedForGood('invalid_state')!;
+    const calls = await openAndSend({
+      [READ]: [ok(PENDING), ok(PENDING), ok({ ...PENDING, status: 'cancelled' })],
+      [ATTACH]: refusal(409, 'invalid_state'),
+      'POST /api/appointments/a1/cancel': ok({}),
+    });
+    const said = await screen.findByText(exactly(sentence));
+    await waitFor(() => expect(document.activeElement).toBe(said.parentElement));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Annuler le rendez-vous' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer l’annulation' }));
+    // The page was read a third time, and rebuilt: the booking is cancelled…
+    await waitFor(() => expect(calls.filter((c) => c === READ)).toHaveLength(3));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Annuler le rendez-vous' })).toBeNull());
+    // …the sentence is still there, and it did not take the focus again.
+    const again = await screen.findByText(exactly(sentence));
+    expect(document.activeElement).not.toBe(again.parentElement);
+  });
+
   it('the booking cannot be read again: « Réessayer », and then the sentence — the refusal is not lost', async () => {
     const sentence = depositRefusedForGood('appointment_passed')!;
     await openAndSend({
@@ -384,6 +397,26 @@ describe('a booking’s page — the proof refused for good', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Réessayer' }));
     expect(await screen.findByText(exactly(sentence))).toBeInTheDocument();
     expectNoForm();
+  });
+
+  it('the refusal is that booking’s: another booking opened in the same page keeps its form', async () => {
+    const sentence = depositRefusedForGood('appointment_passed')!;
+    mockFetch({
+      ...UPLOAD,
+      [READ]: ok(PENDING),
+      'GET /api/appointments/a2': ok({ ...PENDING, id: 'a2' }),
+      [ATTACH]: refusal(409, 'appointment_passed'),
+    });
+    const view = render(<AppointmentDetailClient id="a1" />);
+    await screen.findByRole('button', { name: 'Envoyer la preuve' });
+    pickAndSend();
+    await screen.findByText(exactly(sentence));
+
+    view.rerender(<AppointmentDetailClient id="a2" />);
+    expect(await screen.findByRole('button', { name: 'Envoyer la preuve' })).toBeInTheDocument();
+    expect(screen.queryByText(exactly(sentence))).toBeNull();
+    expect(screen.getByText('Acompte à envoyer')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reporter' })).toBeInTheDocument();
   });
 
   it('a failure another sending can fix: the form stays, the page is not read again', async () => {

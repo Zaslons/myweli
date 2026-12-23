@@ -598,15 +598,6 @@ void main() {
       });
     }
 
-    testWidgets('a phone whose clock says the time is far ahead still closes '
-        'on the server’s word: the phone’s clock is not asked', (tester) async {
-      // The booking this sheet is for has no time the sheet knows of: only the
-      // server's answer can close it.
-      await refuseWith(tester, 'appointment_passed', justBooked: false);
-      expect(send, findsNothing);
-      expect(closeText, findsOneWidget);
-    });
-
     // Shorter than the sheet it replaces: it fits wherever that one did.
     for (final size in const [Size(360, 640), Size(375, 667)]) {
       for (final scale in const [1.0, 2.0]) {

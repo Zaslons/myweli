@@ -1,5 +1,5 @@
 {
-  "about": "What a client reads when the server refuses a deposit proof for good, read by the THREE test suites: backend/test/deposit_late_or_not_due_test.dart (every code here is one POST /appointments/{id}/deposit answers, with this status), mobile/test/unit/deposit_refusals_test.dart and web/tests/deposit-refusals.test.ts (each screen says exactly this text). One file, so the three cannot drift. docs/design/deposit-proof-late-or-not-due.md §3.3. One character is written as an escape, never typed: \\u00a0, the no-break space before a colon.",
+  "about": "What a client reads when the server refuses a deposit proof for good, read by the THREE test suites: backend/test/deposit_late_or_not_due_test.dart (every code here is one POST /appointments/{id}/deposit answers, with this status), mobile/test/unit/deposit_refusals_test.dart and web/tests/deposit-refusals.test.tsx (each screen says exactly this text). One file, so the three cannot drift. docs/design/deposit-proof-late-or-not-due.md §3.3. One character is written as an escape, never typed: \\u00a0, the no-break space before a colon.",
   "fields": {
     "code": "the machine code in the server's { error } body",
     "status": "the HTTP status the route answers with",

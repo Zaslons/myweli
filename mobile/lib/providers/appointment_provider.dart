@@ -76,15 +76,33 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
 
   /// The bookings whose time the SERVER said has come, by refusing a deposit
   /// proof with `appointment_passed`
-  /// (docs/design/deposit-proof-late-or-not-due.md §3.3). Kept until the app
-  /// is closed or the account changes, and read by the booking's page
-  /// ([timePassedByServer]): a phone whose clock runs late would otherwise
-  /// offer « Envoyer l’acompte » again after each refusal.
-  final Set<String> _timePassedByServer = {};
+  /// (docs/design/deposit-proof-late-or-not-due.md §3.3), each with the time
+  /// it was refused for. Kept until the app is closed or the account changes,
+  /// and read by the booking's page ([timePassedByServer]): a phone whose
+  /// clock runs late would otherwise offer « Envoyer l’acompte » again after
+  /// each refusal.
+  final Map<String, DateTime> _timePassedByServer = {};
 
-  /// Whether the server said booking [id]'s time has come. The device's clock
-  /// may still say otherwise; the server's word wins (`instantForBooking`).
-  bool timePassedByServer(String id) => _timePassedByServer.contains(id);
+  /// Whether the server said the time of booking [id] has come — the time it
+  /// was refused for, or an earlier one. The device's clock may still say
+  /// otherwise; the server's word wins (`instantForBooking`).
+  ///
+  /// **A booking moved to a later time is another time**, of which the server
+  /// said nothing: a salon can move a booking still waiting for its answer to
+  /// the next day, and that booking is ahead, with its deposit still to send.
+  bool timePassedByServer(String id, DateTime bookingTime) {
+    final refused = _timePassedByServer[id];
+    return refused != null && !bookingTime.isAfter(refused);
+  }
+
+  /// The booking held here under [id]: the open one first, the list's else.
+  Appointment? _held(String id) {
+    if (_selectedAppointment?.id == id) return _selectedAppointment;
+    for (final a in _appointments) {
+      if (a.id == id) return a;
+    }
+    return null;
+  }
 
   List<Appointment> get appointments => _appointments;
   Appointment? get selectedAppointment => _selectedAppointment;
@@ -268,12 +286,24 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
         : DepositSending.notSent(code: response?.code);
     if (account != _account) return result;
     if (sent) {
+      // Only what a proof changes is taken from the answer. The server answers
+      // the stored row, **without the salon's facts** a read adds (its name,
+      // address, numbers, status, time zone): laid whole over the booking held
+      // here, its page would name « Salon », lose « Appeler » and « Itinéraire
+      // », and take a stopped salon for a live one.
+      final proof = response.data!.depositScreenshotUrl;
       final i = _appointments.indexWhere((a) => a.id == appointmentId);
-      if (i != -1) _appointments[i] = response.data!;
+      if (i != -1) {
+        _appointments[i] = _appointments[i].copyWith(
+          depositScreenshotUrl: proof,
+        );
+      }
       // Its page reads the selection, not the list: left as it was, the row
       // kept « Acompte à envoyer » and its button over a proof just sent.
       if (_selectedAppointment?.id == appointmentId) {
-        _selectedAppointment = response.data;
+        _selectedAppointment = _selectedAppointment?.copyWith(
+          depositScreenshotUrl: proof,
+        );
       }
       _error = null;
     } else {
@@ -282,7 +312,13 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
           : response.error ?? 'Erreur lors de l’envoi de l’acompte';
       _errorCode = response?.code;
       if (response?.code == kDepositTimePassedCode) {
-        _timePassedByServer.add(appointmentId);
+        // With the time it was refused for — the one held here, which the
+        // sending was offered on. Should the server hold a later one, the
+        // read below brings it and the next refusal records it.
+        final held = _held(appointmentId);
+        if (held != null) {
+          _timePassedByServer[appointmentId] = held.appointmentDate;
+        }
       }
       // Refused, or answered by nobody — and then perhaps recorded all the
       // same: the booking is read again behind the message, so that its page

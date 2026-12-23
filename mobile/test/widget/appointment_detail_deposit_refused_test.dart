@@ -67,7 +67,25 @@ class _Server extends MockAppointmentService {
       );
     }
     held = held.copyWith(depositScreenshotUrl: screenshotKey);
-    return ApiResponse.success(held);
+    // As `POST /appointments/{id}/deposit` answers: the stored row, WITHOUT
+    // the salon's facts, which the server adds on its read routes only. A
+    // double that answered the whole booking hid a page that lost them.
+    return ApiResponse.success(
+      Appointment(
+        id: held.id,
+        userId: held.userId,
+        providerId: held.providerId,
+        serviceIds: held.serviceIds,
+        appointmentDate: held.appointmentDate,
+        status: held.status,
+        totalPrice: held.totalPrice,
+        depositAmount: held.depositAmount,
+        balanceDue: held.balanceDue,
+        depositScreenshotUrl: screenshotKey,
+        currency: held.currency,
+        createdAt: held.createdAt,
+      ),
+    );
   }
 }
 
@@ -109,6 +127,11 @@ void main() {
     depositMobileMoneyNumber: '+2250700000001',
     providerCountryCode: 'CI',
     currency: 'XOF',
+    // The salon's facts, as a read of the booking carries them.
+    providerName: 'Beauté Divine',
+    providerStatus: 'active',
+    providerPhone: '+2250700000002',
+    providerAddress: 'Rue des Jardins, Cocody',
     createdAt: AppClock.now(),
   );
 
@@ -134,6 +157,13 @@ void main() {
   );
   final cancel = find.widgetWithText(AppButton, 'Annuler le rendez-vous');
   final move = find.widgetWithText(AppButton, 'Reporter');
+  // The same button whatever it shows: busy, its words give way to a loader.
+  final offerButton = find.byWidgetPredicate(
+    (w) => w is AppButton && w.text == 'Envoyer l’acompte' && w.icon != null,
+  );
+
+  AppointmentProvider providerOf(WidgetTester tester) =>
+      tester.element(find.byType(AppointmentDetailScreen)).read();
 
   Future<void> open(WidgetTester tester) async {
     pinSurface(tester, size: const Size(400, 2400));
@@ -282,6 +312,146 @@ void main() {
     });
   }
 
+  testWidgets('the server’s word is on the TIME it refused: the salon moves '
+      'the booking to a later day, and the page offers the sending and the '
+      'move again', (tester) async {
+    await open(tester);
+    server.refuse = 'appointment_passed';
+    await sendCapture(tester);
+    await settleMocks(tester, rounds: 3);
+    await tester.tap(find.widgetWithText(AppButton, 'Fermer'));
+    await settleMocks(tester, rounds: 2);
+    expect(offer, findsNothing, reason: 'the scenario: past, by the server');
+    expect(move, findsNothing);
+
+    // The control: read again unchanged, it stays past.
+    await providerOf(tester).loadAppointmentById('a1');
+    await settleMocks(tester, rounds: 2);
+    expect(offer, findsNothing);
+
+    // Still waiting for the salon's answer, and now three days later.
+    server
+      ..refuse = null
+      ..held = server.held.copyWith(
+        appointmentDate: server.held.appointmentDate.add(
+          const Duration(days: 3),
+        ),
+      );
+    await providerOf(tester).loadAppointmentById('a1');
+    await settleMocks(tester, rounds: 2);
+
+    expect(find.text('Acompte à envoyer'), findsOneWidget);
+    expect(offer, findsOneWidget);
+    expect(move, findsOneWidget);
+    expect(find.text('Aucun justificatif envoyé'), findsNothing);
+  });
+
+  testWidgets('her capture still leaving after she closed the sheet: the '
+      'page’s button is busy, and opens no second sheet over what the first '
+      'one comes to', (tester) async {
+    await open(tester);
+    server
+      ..refuse = 'appointment_passed'
+      ..gate = Completer();
+    await sendCapture(tester);
+    await tester.tap(find.byTooltip('Fermer'));
+    await settleMocks(tester, rounds: 2);
+    expect(sheet, findsNothing, reason: 'the scenario: closed by hand');
+
+    expect(tester.widget<AppButton>(offerButton).isLoading, isTrue);
+    await tester.tap(offerButton, warnIfMissed: false);
+    await settleMocks(tester, rounds: 2);
+    expect(sheet, findsNothing);
+    expect(server.sent, hasLength(1));
+
+    server.gate!.complete();
+    await settleMocks(tester, rounds: 3);
+    expect(sheet, findsNothing);
+    expect(
+      find.widgetWithText(
+        SnackBar,
+        kDepositRefusedForGood['appointment_passed']!,
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('she left the page with her capture still leaving, and it is '
+      'refused for good: she is told all the same, where she is', (
+    tester,
+  ) async {
+    await open(tester);
+    server
+      ..refuse = 'invalid_state'
+      ..gate = Completer();
+    await sendCapture(tester);
+    await tester.tap(find.byTooltip('Fermer'));
+    await settleMocks(tester, rounds: 2);
+
+    // Another page takes this one's place.
+    unawaited(
+      tester
+          .state<NavigatorState>(find.byType(Navigator))
+          .pushReplacement(
+            MaterialPageRoute<void>(
+              builder: (_) => const Scaffold(body: Text('Ailleurs')),
+            ),
+          ),
+    );
+    await settleMocks(tester, rounds: 2);
+    expect(find.byType(AppointmentDetailScreen), findsNothing);
+
+    server.gate!.complete();
+    await settleMocks(tester, rounds: 3);
+    final bar = find.widgetWithText(
+      SnackBar,
+      kDepositRefusedForGood['invalid_state']!,
+    );
+    expect(bar, findsOneWidget);
+    expect(tester.widget<SnackBar>(bar).backgroundColor, SnackKind.error.color);
+  });
+
+  testWidgets('« Annuler » after the server’s word on the time: the question '
+      'does not promise the deposit back « car vous annulez … avant », on a '
+      'phone that still says « ahead »', (tester) async {
+    await open(tester);
+    // A first proof was recorded meanwhile (another phone, a lost answer): the
+    // salon's rule then depends on the time.
+    server
+      ..refuse = 'appointment_passed'
+      ..heldAfterRefusal = server.held.copyWith(
+        depositScreenshotUrl: 'deposit/awa/first.jpg',
+      );
+    await sendCapture(tester);
+    await settleMocks(tester, rounds: 3);
+    await tester.tap(find.widgetWithText(AppButton, 'Fermer'));
+    await settleMocks(tester, rounds: 2);
+    expect(
+      server.held.appointmentDate.isAfter(AppClock.now()),
+      isTrue,
+      reason: 'the scenario: by the phone’s clock the booking is ahead',
+    );
+
+    await tester.tap(cancel);
+    await settleMocks(tester, rounds: 2);
+    final dialog = find.byType(AlertDialog);
+    expect(dialog, findsOneWidget);
+    expect(
+      find.descendant(
+        of: dialog,
+        matching: find.textContaining('l’heure du rendez-vous est passée.'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: dialog,
+        matching: find.textContaining('vous revient'),
+      ),
+      findsNothing,
+    );
+  });
+
   testWidgets('refused by a failure another try can fix: the sheet stays as '
       'it is; closed, the page still offers the sending and says nothing', (
     tester,
@@ -323,5 +493,32 @@ void main() {
     expect(offer, findsNothing);
     expect(find.text('Acompte — en attente de confirmation'), findsOneWidget);
     expect(find.widgetWithText(AppButton, 'Voir ma capture'), findsOneWidget);
+  });
+
+  testWidgets('sent: the page keeps the salon — its name, its address and « '
+      'Appeler » — though the server’s answer to a proof carries none of '
+      'them', (tester) async {
+    await open(tester);
+    final call = find.widgetWithText(AppButton, 'Appeler');
+    final route = find.widgetWithText(AppButton, 'Itinéraire');
+    final salon = find.widgetWithText(AppButton, 'Voir le salon');
+    expect(find.text('Beauté Divine'), findsWidgets, reason: 'the scenario');
+    expect(find.textContaining('Rue des Jardins'), findsWidgets);
+    expect(call, findsOneWidget);
+    final hadRoute = route.evaluate().length;
+    final hadSalon = salon.evaluate().length;
+
+    await sendCapture(tester);
+    await settleMocks(tester, rounds: 3);
+    expect(sheet, findsNothing);
+    expect(find.text('Acompte — en attente de confirmation'), findsOneWidget);
+
+    expect(find.text('Beauté Divine'), findsWidgets);
+    expect(find.text('Salon'), findsNothing);
+    expect(find.textContaining('Rue des Jardins'), findsWidgets);
+    expect(call, findsOneWidget);
+    expect(route.evaluate().length, hadRoute);
+    expect(salon.evaluate().length, hadSalon);
+    expect(move, findsOneWidget, reason: 'a live salon, as before');
   });
 }

@@ -27,7 +27,7 @@ class _Service extends Mock implements AppointmentServiceInterface {}
 /// code's road from the service to the window, the server's word on a
 /// booking's time, and the sample service refusing as the server does.
 ///
-/// The website reads the same table (`web/tests/deposit-refusals.test.ts`) and
+/// The website reads the same table (`web/tests/deposit-refusals.test.tsx`) and
 /// so does the server (`backend/test/deposit_late_or_not_due_test.dart`): a
 /// sentence changed on one surface turns that surface red; changed in the
 /// file, it turns them all red.
@@ -232,20 +232,36 @@ void main() {
 
     setUp(() => reset(service));
 
-    Appointment pending({String? proof, AppointmentStatus? status}) =>
-        Appointment(
-          id: 'a1',
-          userId: 'u1',
-          providerId: const SalonId('p1'),
-          serviceIds: const ['s1'],
-          appointmentDate: DateTime.utc(2030, 6, 24, 10),
-          status: status ?? AppointmentStatus.pending,
-          totalPrice: 20000,
-          depositAmount: 6000,
-          balanceDue: 14000,
-          depositScreenshotUrl: proof,
-          createdAt: DateTime.utc(2024),
-        );
+    final at = DateTime.utc(2030, 6, 24, 10);
+
+    Appointment pending({
+      String? proof,
+      AppointmentStatus? status,
+      DateTime? time,
+    }) => Appointment(
+      id: 'a1',
+      userId: 'u1',
+      providerId: const SalonId('p1'),
+      serviceIds: const ['s1'],
+      appointmentDate: time ?? at,
+      status: status ?? AppointmentStatus.pending,
+      totalPrice: 20000,
+      depositAmount: 6000,
+      balanceDue: 14000,
+      depositScreenshotUrl: proof,
+      createdAt: DateTime.utc(2024),
+    );
+
+    /// A booking as a READ answers it: with the salon's facts, which the
+    /// server adds on its two read routes only.
+    Appointment read({String? proof}) => pending(proof: proof).copyWith(
+      providerName: 'Beauté Divine',
+      providerStatus: 'suspended',
+      providerPhone: '+2250700000002',
+      providerAddress: 'Rue des Jardins, Cocody',
+      providerTimezone: 'Africa/Abidjan',
+      serviceNames: const ['Tresses'],
+    );
 
     void sendingAnswers(FutureOr<ApiResponse<Appointment>> Function() answer) {
       when(
@@ -279,6 +295,40 @@ void main() {
       expect(p.selectedAppointment!.depositScreenshotUrl, 'deposit/x');
       expect(p.error, isNull);
       expect(p.errorCode, isNull);
+    });
+
+    test('the server answers a proof with the stored row, WITHOUT the salon’s '
+        'facts: the booking held here keeps them, on its page and in the '
+        'list — only the proof is taken', () async {
+      when(
+        () => service.getAppointmentById('a1'),
+      ).thenAnswer((_) async => ApiResponse.success(read()));
+      when(
+        () => service.getUserAppointments(status: any(named: 'status')),
+      ).thenAnswer((_) async => ApiResponse.success([read()]));
+      // As `POST /appointments/{id}/deposit` answers: no name, no status, no
+      // number — and, to tell a copy from a replacement, another total.
+      final bare = pending(proof: 'deposit/x').copyWith(totalPrice: 1);
+      expect(bare.providerName, isNull, reason: 'the scenario: a bare row');
+      sendingAnswers(() => ApiResponse.success(bare));
+
+      final p = AppointmentProvider();
+      await p.loadAppointments();
+      await p.loadAppointmentById('a1');
+      final ended = await send(p);
+      expect(ended.sent, isTrue);
+
+      for (final held in [p.selectedAppointment!, p.appointments.single]) {
+        expect(held.depositScreenshotUrl, 'deposit/x');
+        expect(held, read(proof: 'deposit/x'));
+        expect(held.providerName, 'Beauté Divine');
+        expect(held.providerPhone, '+2250700000002');
+        expect(held.providerAddress, 'Rue des Jardins, Cocody');
+        expect(held.serviceNames, ['Tresses']);
+        // A stopped salon is not taken for a live one.
+        expect(held.providerStatus, 'suspended');
+        expect(held.salonIsLive, isFalse);
+      }
     });
 
     test('sent for another booking than the page’s: that page is left '
@@ -374,29 +424,103 @@ void main() {
         () => service.getAppointmentById(any()),
       ).thenAnswer((_) async => ApiResponse.success(pending()));
       final p = AppointmentProvider();
-      expect(p.timePassedByServer('a1'), isFalse);
+      await p.loadAppointmentById('a1');
+      expect(p.timePassedByServer('a1', at), isFalse);
 
       for (final code in ['invalid_state', 'no_deposit_due', null]) {
         sendingAnswers(() => ApiResponse.error('Non.', code: code));
         await send(p);
-        expect(p.timePassedByServer('a1'), isFalse, reason: '$code');
+        expect(p.timePassedByServer('a1', at), isFalse, reason: '$code');
       }
 
       sendingAnswers(
         () => ApiResponse.error('Trop tard.', code: 'appointment_passed'),
       );
       await send(p);
-      expect(p.timePassedByServer('a1'), isTrue);
-      expect(p.timePassedByServer('a2'), isFalse, reason: 'that booking only');
+      expect(p.timePassedByServer('a1', at), isTrue);
+      expect(
+        p.timePassedByServer('a2', at),
+        isFalse,
+        reason: 'that booking only',
+      );
 
       // A later failure of another kind does not take the word back.
       sendingAnswers(() => ApiResponse.error('Non.', code: 'invalid_state'));
       await send(p);
-      expect(p.timePassedByServer('a1'), isTrue);
+      expect(p.timePassedByServer('a1', at), isTrue);
       await settled();
 
       p.resetForAccountChange();
-      expect(p.timePassedByServer('a1'), isFalse);
+      expect(p.timePassedByServer('a1', at), isFalse);
+    });
+
+    test('the server’s word is on the TIME it refused: a booking the salon '
+        'moves to a later time is ahead again; the same time, or an earlier '
+        'one, stays past', () async {
+      when(
+        () => service.getAppointmentById(any()),
+      ).thenAnswer((_) async => ApiResponse.success(pending()));
+      sendingAnswers(
+        () => ApiResponse.error('Trop tard.', code: 'appointment_passed'),
+      );
+      final p = AppointmentProvider();
+      await p.loadAppointmentById('a1');
+      await send(p);
+      await settled();
+
+      expect(p.timePassedByServer('a1', at), isTrue);
+      expect(
+        p.timePassedByServer('a1', at.subtract(const Duration(hours: 2))),
+        isTrue,
+        reason: 'moved earlier: all the more past',
+      );
+      expect(
+        p.timePassedByServer('a1', at.add(const Duration(minutes: 1))),
+        isFalse,
+        reason: 'moved later: the server said nothing of that time',
+      );
+      expect(
+        p.timePassedByServer('a1', at.add(const Duration(days: 1))),
+        isFalse,
+      );
+    });
+
+    test('the time refused is the one held here — in the list when no page '
+        'is open on the booking, and none when it is held nowhere', () async {
+      when(
+        () => service.getAppointmentById(any()),
+      ).thenAnswer((_) async => ApiResponse.success(pending()));
+      when(
+        () => service.getUserAppointments(status: any(named: 'status')),
+      ).thenAnswer((_) async => ApiResponse.success([pending()]));
+      sendingAnswers(
+        () => ApiResponse.error('Trop tard.', code: 'appointment_passed'),
+      );
+
+      // Held nowhere: there is no time to hold the word for.
+      final nowhere = AppointmentProvider();
+      await send(nowhere);
+      await settled();
+      expect(nowhere.timePassedByServer('a1', at), isFalse);
+
+      // In the list only.
+      final listed = AppointmentProvider();
+      await listed.loadAppointments();
+      await send(listed);
+      await settled();
+      expect(listed.timePassedByServer('a1', at), isTrue);
+
+      // On its page, at a time the list does not have: the page's counts.
+      final later = at.add(const Duration(days: 3));
+      when(
+        () => service.getAppointmentById(any()),
+      ).thenAnswer((_) async => ApiResponse.success(pending(time: later)));
+      final open = AppointmentProvider();
+      await open.loadAppointments();
+      await open.loadAppointmentById('a1');
+      await send(open);
+      await settled();
+      expect(open.timePassedByServer('a1', later), isTrue);
     });
 
     test('after a refusal the booking is read again behind the message: its '
@@ -432,8 +556,8 @@ void main() {
       expect(p.error, 'Non.');
     });
 
-    test('a proof that was sent is not read again: the answer IS the '
-        'booking', () async {
+    test('a proof that was sent is not read again: its proof is taken from '
+        'the answer', () async {
       var reads = 0;
       when(() => service.getAppointmentById('a1')).thenAnswer((_) async {
         reads++;
@@ -445,6 +569,93 @@ void main() {
       await settled();
       expect(reads, 0);
     });
+
+    test('a sending that works is not undone by the first press’s late '
+        'read: the row would say « Acompte à envoyer » again over a proof '
+        'just sent', () async {
+      var reads = 0;
+      final late = Completer<ApiResponse<Appointment>>();
+      when(() => service.getAppointmentById('a1')).thenAnswer((_) {
+        reads++;
+        return reads == 1
+            ? Future.value(ApiResponse.success(pending()))
+            : late.future;
+      });
+      final p = AppointmentProvider();
+      await p.loadAppointmentById('a1');
+
+      // The first press is answered by nobody: the booking is read again
+      // behind the message, and that read is slow.
+      when(
+        () => service.submitDeposit(
+          appointmentId: any(named: 'appointmentId'),
+          screenshotKey: any(named: 'screenshotKey'),
+        ),
+      ).thenThrow(const SocketException('no network'));
+      await send(p);
+      expect(reads, 2, reason: 'the scenario: the quiet read is out');
+
+      // The second press works.
+      sendingAnswers(() => ApiResponse.success(pending(proof: 'deposit/x')));
+      expect((await send(p)).sent, isTrue);
+      expect(p.selectedAppointment!.depositScreenshotUrl, 'deposit/x');
+
+      // The first press's read comes back at last, with the OLD booking.
+      late.complete(ApiResponse.success(pending()));
+      await settled();
+      expect(p.selectedAppointment!.depositScreenshotUrl, 'deposit/x');
+    });
+
+    test('a sending of the last account, refused for its time once the next '
+        'person is here: that person’s booking of the same id holds no word '
+        'on the time', () async {
+      when(
+        () => service.getAppointmentById(any()),
+      ).thenAnswer((_) async => ApiResponse.success(pending()));
+      final written = Completer<ApiResponse<Appointment>>();
+      when(
+        () => service.submitDeposit(
+          appointmentId: any(named: 'appointmentId'),
+          screenshotKey: any(named: 'screenshotKey'),
+        ),
+      ).thenAnswer((_) => written.future);
+      final p = AppointmentProvider();
+      await p.loadAppointmentById('a1');
+
+      final sending = send(p);
+      p.resetForAccountChange();
+      // A notification of the last account, opened under the next one, opens
+      // that id (consumer-account-scope.md §9).
+      await p.loadAppointmentById('a1');
+      written.complete(
+        ApiResponse.error('Trop tard.', code: 'appointment_passed'),
+      );
+      expect((await sending).code, 'appointment_passed');
+      await settled();
+
+      expect(p.selectedAppointment, isNotNull, reason: 'the scenario');
+      expect(p.timePassedByServer('a1', at), isFalse);
+    });
+
+    test(
+      'the phone’s clock is not asked before a sending: one that says the '
+      'time passed a month ago still sends, and the server decides',
+      () async {
+        final restore = AppClock.freeze(at.add(const Duration(days: 30)));
+        addTearDown(restore);
+        when(
+          () => service.getAppointmentById('a1'),
+        ).thenAnswer((_) async => ApiResponse.success(pending()));
+        sendingAnswers(() => ApiResponse.success(pending(proof: 'deposit/x')));
+
+        final p = AppointmentProvider();
+        await p.loadAppointmentById('a1');
+        expect((await send(p)).sent, isTrue);
+        verify(
+          () => service.submitDeposit(appointmentId: 'a1', screenshotKey: 'k'),
+        ).called(1);
+      },
+    );
 
     test('a second read that fails changes nothing and says nothing', () async {
       var reads = 0;

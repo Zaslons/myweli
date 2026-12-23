@@ -22,9 +22,19 @@ import { Button } from '../Button';
 ///
 /// §7's replaced-form pattern, as the « sent » panel below: it takes the focus
 /// as it mounts, so it is read out and the keyboard stands on the outcome.
-export function DepositRefused({ sentence }: { sentence: string }) {
+///
+/// `takeFocus` is for a page that mounts it more than once: a booking's page
+/// is rebuilt by each of its own reloads, and the sentence must not take the
+/// focus back from what her next action came to.
+export function DepositRefused({
+  sentence,
+  takeFocus = focusOnMount,
+}: {
+  sentence: string;
+  takeFocus?: (el: HTMLElement | null) => void;
+}) {
   return (
-    <div ref={focusOnMount} tabIndex={-1} className="rounded-lg bg-surface p-m">
+    <div ref={takeFocus} tabIndex={-1} className="rounded-lg bg-surface p-m">
       <p className="text-bodyLarge text-error">{sentence}</p>
     </div>
   );
