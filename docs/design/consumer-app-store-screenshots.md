@@ -1,0 +1,705 @@
+# MyWeli (client) — App Store screenshots
+
+| | |
+|---|---|
+| **Status** | **Approved by the owner on 2026-12-23**: « Approve as recommended », on the five questions of §0 (decisions 417–421). The answer was given in the session that started this one, and relayed here. It is not a word to merge this PR, to build or to shoot. Spec only: no screenshot was taken, nothing was uploaded, no console was opened, nobody signed in; nothing is built yet |
+| **Owner** | the project owner: the answers of §0, each production write of the shoot, the review account's code, the sign-off on the overview, every upload |
+| **Last updated** | 2026-12-23 |
+| **App** | « MyWeli », `com.myweli.app`, iPhone only (decision 162), French only |
+| **PRD ref / phase** | Store release of the V1 client app · V1 |
+| **BACKLOG item** | B0.10 · [consumer-app-release-audit.md](consumer-app-release-audit.md) §7 row B4 · decisions 417–421 (answered 2026-12-23) · waits on decision 164 (open) |
+| **ROADMAP entry** | [2026-12-23-consumer-app-store-screenshots-spec.md](../roadmap/entries/2026-12-23-consumer-app-store-screenshots-spec.md) |
+| **Skills checked** | myweli-dev-guardrails · myweli-verification-guardrails |
+| **Model** | [pro-app-store-screenshots.md](pro-app-store-screenshots.md) (Pro's set) · [pro-screenshot-shoot-fixes.md](pro-screenshot-shoot-fixes.md) (what that shoot found) |
+| **Related** | [app-store-forms-client.md](app-store-forms-client.md) §0 item 3, §2, §6, §8 · [consumer-store-packet.md](consumer-store-packet.md) · [client-review-account.md](client-review-account.md) · [client-book-then-deposit.md](client-book-then-deposit.md) (decision 416) · [SYSTEM.md](SYSTEM.md) §1, §3, §17 |
+| **Read at** | `main` `c10966f6`, which is also the tag `store/ios/consumer/978` [O: `git ls-remote --tags origin`]. By `tool/release_build.sh`'s rule a tag of that name records an upload the store accepted [I]; that build 978 is on TestFlight was not seen from here [U] |
+| **Will govern** | `tool/app_store_screenshots/compose.py` (one parameter, §9) · a new `tool/app_store_screenshots/screens-client.json` · the guards of §11 |
+
+**How to read the marks.** Every statement of fact carries one:
+
+- **[O]** observed on 2026-12-23, and the sentence or its section says how: read in the code at
+  `c10966f6`, read on Apple's page, read in production's public list, or measured with the tool's fonts;
+- **[I]** inferred from what was observed;
+- **[U]** unverified: it cannot be known from this repository, or not before the shoot. §12 says who can
+  check it, and how.
+
+`m/` = `mobile/lib/`, `be/` = `backend/lib/src/`.
+
+---
+
+## 0. Questions for the owner — answered on 2026-12-23
+
+**All five are answered: « Approve as recommended »** (the owner, 2026-12-23, after reading the five
+questions and their recommendations; said in the session that started this one, and relayed here). Each
+recommendation below is now the decision.
+
+What that answer is not: a word to merge this PR, a word to build, or a word to shoot. The shoot waits
+for the salons of decision 164, which is still open, and each of its production steps waits for its own
+yes (§10).
+
+The questions as they were asked, each with its one recommendation:
+
+1. **What do the screenshots photograph?** (decision 417; §4.) Production's public list holds one salon
+   today, and it has no review and asks for no deposit. This spec did not decide: it laid out the routes.
+   *Recommended: real public salons, in production, each with its written agreement, shot once the salons
+   of decision 164 are live.* The submission waits for those salons anyway. If your answer to decision
+   164 leaves the frames thin, or no salon agrees, the fallback is a server on this Mac with salons
+   invented for the shoot and photos we hold the rights to. Never the app's sample salons as they are:
+   their photos have no recorded origin.
+
+   ✅ **Answered: as recommended.** Route R1, with that fallback and that refusal.
+2. **A frame for the deposit?** (decision 418; §8.) *Recommended: none in the first set.* The
+   description's paragraph carries it. Come back to it when a public salon that asks for a deposit agrees
+   to appear, and then show the « Acompte » lines of the page « Confirmer », not the window with the
+   salon's Mobile Money number and « Payer avec Wave ».
+
+   ✅ **Answered: as recommended.** No deposit frame in the first set.
+3. **The set, its order and the French captions** (decision 419; §5, §6). *Recommended: approve the six
+   frames 01 to 06 as written.* Frames 07 to 09 join the set only when production holds what they show.
+
+   ✅ **Answered: as recommended.** Frames 01 to 06 and their captions, as written.
+4. **People and numbers in frame** (decision 420; §7). *Recommended: no phone number in any frame; a team
+   member's first name only on the page of a salon that agreed in writing; no review written by a real
+   client.*
+
+   ✅ **Answered: as recommended.** It follows that no frame shows « Avis » while every review is a real
+   client's (§5.3, frame 07).
+5. **Two sentences the server writes in « Actu »** (decision 421; §16 F1 and F2), found while reading for
+   frame 09: « Acompte reçu : 0 FCFA » at a salon that asks for none, and « Votre acompte sera
+   remboursé » after a refusal. *Recommended: fix both in their own small PR, with its own short spec.*
+   Not part of this lot; frame 09 waits for it.
+
+   ✅ **Answered: as recommended.** Its short spec is written apart from this one, on its own branch.
+   Nothing of that fix is in this PR.
+
+---
+
+## 1. Goal & scope
+
+**What:** the French screenshots of the client app for its App Store listing: which screens, in which
+order, in which state, under which caption, on which data, and how the shoot is run and checked.
+
+**Why:** screenshots are the third of the four things missing before the client app can be submitted
+([app-store-forms-client.md](app-store-forms-client.md) §0). The listing texts and the privacy policy are
+written and approved; the screenshots had no plan.
+
+**In scope:**
+
+- what Apple requires today, and the sizes we upload (§2);
+- what can be photographed, and the routes to it (§3, §4);
+- the frames, their captions, and the sentence of the description each one supports (§5, §6);
+- what must never be in frame (§7), and the deposit question (§8);
+- what the Pro tool gives as it is and what must change for a second app (§9);
+- the shoot, its checks, the guards worth building, and what stays unverified (§10 to §12).
+
+**Out of scope:**
+
+- taking, composing or uploading anything: that is the shoot, after sign-off, each step on the owner's
+  yes;
+- an App Preview film; an iPad set (decision 162); any other language;
+- **Google Play's half of lot B4** (phone screenshots at 1080 × 1920, the 512 icon and the 1024 × 500
+  banner, [play-store-forms.md](play-store-forms.md) §8.1). The same captures can feed it, but
+  `play_screenshots.py` and `feature_graphic.py` are written for Pro only [O]. It is §16 F5;
+- fixing the defects this reading found (§16).
+
+**Fit.** No app code, no API, no data model. One parameter in a Python tool, one JSON file, one Dart
+test that reads documents. Template sections 3 (API), 4 (data model) and 7 (performance) do not apply:
+nothing runs in the product.
+
+---
+
+## 2. What Apple requires (read 2026-12-23)
+
+Read in a browser on 2026-12-23, between 16:17 and 16:23 UTC, on four pages of developer.apple.com: the
+screenshot specifications, the App Review Guidelines (section 2.3), « App Store asset best practices
+and resources », and « Marketing Resources and Identity Guidelines ». A fifth, « Manage your App Store
+assets », was read for the upload. All of this section is [O] unless marked.
+
+**Sizes**
+
+- The page still names one required iPhone size: at least one screenshot for « iPhone with Dynamic
+  Island (medium display) ». That slot takes **1206 × 2622** or 1179 × 2556, portrait. This is what the
+  Pro spec found on 2026-10-12; it has not changed.
+- The large-display slot takes 1260 × 2736, 1290 × 2796 or **1320 × 2868**.
+- 1 to 10 screenshots per size, in `.jpeg`, `.jpg` or `.png`, with no alpha channel and no transparency.
+- The page also says that screenshots at the highest required resolution are enough, and that App Store
+  Connect scales them down for smaller sizes. Whether a large set alone would fill the required medium
+  slot is [U]; we do not rely on it.
+- **New since the Pro shoot: « iPhone Duo ».** Two more sizes (1398 × 2034 for the outer display,
+  2007 × 2853 for the inner one). The page says they become required in April 2027 for any app built
+  with the iOS 27.1 SDK or later. This Mac has Xcode 27.0 and the iOS 27.0 SDK (`xcodebuild -version`,
+  `-showsdks`) [O], so nothing asks for them today. It concerns both apps; it is §16 F4.
+
+**We upload two sizes: 1206 × 2622 in the required slot and 1320 × 2868 in the large one**, as Pro did.
+Both come from one capture run at 1206 × 2622: the frame scales the capture down into a card 960 px wide
+at 1320 and 877 px wide at 1206, so neither size enlarges a pixel [O: `compose.py`, `L["card_w"]`]. No
+iPad set, no iPhone Duo set.
+
+**Content** (section 2.3, paraphrased)
+
+- 2.3: the listing, screenshots included, must reflect the app's core experience accurately.
+- 2.3.1(a): promoting content or services the app does not actually offer is grounds for removal.
+- 2.3.3: screenshots show the app in use, not merely title art, a sign-in page or a splash screen. Text
+  and image overlays are allowed, so a captioned frame is.
+- 2.3.7: screenshots carry no price or terms that do not belong there. [I] This aims at the app's own
+  price; a service's price inside a captured screen is the app in use. No caption carries a price.
+- **2.3.9:** we must hold the rights to everything shown, and « you should display fictional account
+  information instead of data from a real person ». The marketing guidelines repeat both.
+- 2.3.10: no name, icon or image of another mobile platform.
+- The asset page adds: no specific pricing, discount or web address; no claim that cannot be verified;
+  short text that adds to the image. Up to three portrait screenshots can appear in search results, so
+  the first three frames carry the listing.
+- Status bar (marketing guidelines): full network, full Wi-Fi, full battery. 9:41 is a convention.
+
+**Upload.** Screenshots now live in an « Asset Library »; they are placed on the version page (« Product
+Page Information ») or in « Media Manager », and submitted while the version is in « Prepare for
+Submission », « Rejected », « Metadata Rejected », « Developer Rejected » or « Invalid Binary ». [I] So a
+released set changes with a later version, not on the spot. The steps are read on the page the day of the
+upload: the console has changed since Pro's.
+
+---
+
+## 3. What there is to photograph today
+
+**Production's public list** — `GET https://api.myweli.com/providers`, read 2026-12-23 at 16:17 UTC, no
+account [O]:
+
+- `total: 1`. The salon is « Malia Hair », commune Bingerville, city Abidjan, `status: active`,
+  `verified: false`.
+- It has three services (from 1 000 to 10 000 FCFA), one team member (a first name, « Coiffeuse », no
+  photo), three gallery photos and a logo, opening hours from Monday to Saturday.
+- `reviewCount: 0`, so the app draws « Nouveau » in place of a rating (`m/widgets/common/app_rating.dart:140`).
+- `depositRequired: false`.
+- Its page prints a phone number and offers WhatsApp. The number is not written here.
+- Whether it has before/after pairs was not read: that list answers 401 without a session [U]. Whether
+  it is a business that has agreed to anything is the owner's knowledge [U].
+
+**What one salon makes of each screen** (read in the code [O]; never seen on a device with this data [U]):
+
+| Screen | With one public salon |
+|---|---|
+| « Accueil » | « À la une » is the first three salons of the list, and « Près de vous » is the same list read again, filtered by commune (`m/services/api/api_provider_service.dart:137-151`). The same salon appears twice. Nothing sorts by distance |
+| « Salons & Barbiers » | the count reads « 1 salon »; four of the five categories show « Aucun salon dans cette catégorie » |
+| « Carte » | one pin on a map of all Abidjan |
+| The salon's page | « Nouveau », three services, one team member without a photo, « Pas encore d’avis. » |
+| « Réserver » | complete: services, « Spécialiste », real time slots |
+| « Mes rendez-vous », « Rendez-vous » | complete, once a booking exists |
+| The deposit window | cannot open: no public salon asks for a deposit |
+
+**Other sources of salons, all read in the code [O]:**
+
+- **The app's sample salons.** Without `USE_API_BACKEND` the app runs on in-app samples
+  (`m/core/config/app_config.dart:33`): « Salon Excellence », « Beauté Divine », « Spa Relax » and
+  « Barber Shop Pro », rated 4,5 to 4,8 with 89 to 203 reviews (`m/services/mock/mock_data.dart:343-520`).
+  A release build on samples needs `ALLOW_MOCK_RELEASE`, whose comment names « a store screenshot pass »
+  as a use (`app_config.dart:35-42`).
+- **The server's development seed.** A server started with no `ENV` seeds four other invented salons
+  (`be/providers_repository.dart:721`), and only there: its own guard calls them « fictional salons with
+  invented ratings » (`be/db/migrations.dart:1717-1718`).
+- **« Maison Nala »,** the demo salon Pro's set was shot on. A client can never see it: the list leaves
+  drafts out (`be/db/postgres_providers_repository.dart:107`), its page answers 404
+  (`backend/routes/providers/[id]/index.dart:34-36`), a booking there is refused
+  (`be/appointments/booking_service.dart:178-182`), and the demo account cannot publish it
+  (`be/salon_provisioning_service.dart:253-259`).
+- **Staging** does not exist: `infra/gcp/staging.state` reads `absent`.
+
+---
+
+## 4. The first question: what to photograph (decision 417 — answered: R1)
+
+**This spec did not decide. The owner did, on 2026-12-23: R1,** as §4.2 recommended, with its fallback.
+The routes as they were laid out: four exist; a fifth is closed.
+
+| Route | What it shows | What it costs | What it waits on |
+|---|---|---|---|
+| **R1 — real public salons,** in production, on the build to be submitted | the app exactly as a person will find it: real names, photos, prices, hours and map pins | one written agreement for each salon in frame; two test bookings and two cancellations at one salon, each of which tells that salon; frames that age when a salon leaves or changes its photos [I] | decision 164 and its salons being live, with photos; the salon of decision 302 agreeing to one more thing |
+| **R2 — the app's sample salons,** as they are | the real screens with invented salons, ratings and reviews; bookings in every state; a Wave deposit | nothing to wait for. But the photos have no recorded origin, and one is a phone screenshot of another app (§4.1) | nothing |
+| **R3 — a server on this Mac, with salons invented for the shoot** | the real screens, running the same code as the store build (the app talks to a server, not to samples), with invented salons | new salons to write, with names checked against Abidjan's real businesses, photos we hold the rights to, and phone numbers that can belong to nobody; a local server and MyWeli Pro beside it to accept a booking | the content being made; nothing outside |
+| **R4 — a salon of ours made public in production** | a real page in the real app | it is an invented salon shown to real clients. Refused for the review salon on 2026-12-01 (decision 302, option (c)) | — |
+| ~~R5 — « Maison Nala »~~ | — | closed: the server refuses it at four places (§3) | — |
+
+### 4.1 Each route against Guideline 2.3 and against the listing's own sentences
+
+**R1.**
+
+- 2.3 and 2.3.1: nothing is claimed that the app does not offer; the reviewer opens the app and finds the
+  salons of the screenshots [I].
+- 2.3.9, rights: the terms give MyWeli no right to reuse a salon's page in its own advertising. A salon
+  only warrants that it may publish its information (`web/app/cgu/page.tsx:94`) [O]. So each salon in
+  frame says yes in writing, and says the photos are its own (§10.2).
+- 2.3.9, real persons: the account in frame is the review account, « Test MyWeli », which is fictional by
+  construction, and none of it prints on the six frames (§7) [O]. A team member's first name and a
+  client's review are data of real persons: decision 420 keeps a first name to the salons that agreed in
+  writing, and a real client's review out of every frame.
+- The listing's sentences: every caption is true of what is in frame. What production does not hold is
+  not shown: no review frame while no salon has a review, no deposit frame while none asks for one. The
+  description says « chaque salon se présente », and its own table already notes that each part shows
+  only when the salon filled it in.
+- Its weakness is thin content. With fewer than four salons that have a cover photo, « Accueil » shows
+  the same salon twice and « Carte » shows a near-empty map (§3). §5.2 gives the floor for each frame.
+
+**R2.**
+
+- The screens are the app's own, and 2.3.9 asks for fictional account data. No Apple text read today
+  refuses sample content as such [O].
+- But here the invented content is the catalogue itself. A screenshot reading « 4,8 (89 avis) » shows a
+  volume of salons and reviews that MyWeli does not have. [I] That can be read against 2.3.1(a), and it is
+  what this project already called false: the home « stories » were switched off because « Beauté
+  Divine » is a salon « that does not exist » and showing it is « a false offer (App Store 2.3.1) »
+  (`m/core/config/feature_flags.dart:14-29`) [O]. R2 puts that same name in the store.
+- Rights: the four photos came with the first commit (2026-06-20), with no source or licence recorded
+  anywhere in the repository [O: `git log`, and a search of `docs/`]. `beaute_divine_photo.png` shows a
+  back arrow, « ••• » and a visual-search button: a screenshot of another app [O: the image was opened].
+  [web-swiss-cards.md](web-swiss-cards.md) §9 (« Before the merge », step 1) already set that one aside
+  as « a phone screenshot », and marked its own pictures made with the three others « photos de
+  démonstration, jamais publiées » [O]. They are 680 to 864 px wide; a cover would be enlarged.
+- The sample screens are not all what the store build shows. The samples' « Actu » holds « Rappel de
+  rendez-vous » and « Donnez votre avis » (`m/services/mock/mock_notification_service.dart:42,51`); the
+  server writes « Rappel », and sends no review invitation (`be/messaging/booking_notifier.dart:121-131`)
+  [O].
+- Whether a sample name, or the sample Wave number, belongs to a real business or person in Abidjan was
+  not searched [U].
+
+**R3.** The same question as R2 on 2.3.1, without R2's defects: the photos are ours, the names are
+checked, the numbers cannot ring, and the texts are the server's. The captions would claim features only,
+never a catalogue. It still shows salons nobody can book.
+
+**R4.** Against 2.3.1 in the app itself, not only in the listing.
+
+### 4.2 Recommendation — approved on 2026-12-23
+
+**R1.** Three reasons:
+
+1. It is the only route in which every frame is true without an argument.
+2. It adds no wait of its own. The submission already waits for public salons (decisions 51 and 164) and
+   for one salon to agree to the review (decision 302). R1 asks that same salon for one more yes.
+3. The reviewer, and then every person who installs the app, finds what the images showed.
+
+**What would change it:**
+
+- **Decision 164 answered with very few salons**, or salons without a cover photo. Frames 01 and 06 then
+  leave the set, and it opens on the salon's page, the booking and the bookings (§5.2). If even those
+  look thin, R3.
+- **No salon agrees** to appear. R3.
+- **Store images needed before any salon is public**, for example if Play's closed test starts first
+  (decision 161, open). [I] Play asks for screenshots before a listing can go to testers; not re-read
+  today. R3, replaced by R1 at a later version.
+- **Never R2 as it is,** whatever the answer: the photos' rights are unknown.
+
+If it comes to R3, it gets its own short section here before anything is made, and the owner's yes on
+it: the salons, the source and licence of each photo, the name check.
+
+---
+
+## 5. The set, in upload order
+
+Written for R1. Under R3 the frames, states and captions are the same; only the data differs.
+
+### 5.1 The six frames
+
+Paths start at a cold launch: the opening animation (`m/screens/splash/`) ends on « Accueil », signed
+in or not (`splash_screen.dart:73-74`) [O]. Frames 01, 02, 03 and 06 are shot
+**signed out**: browsing and choosing a time need no account (`m/screens/booking/booking_hub_screen.dart:459-467`)
+[O], so no account detail can be in them, and they write nothing in production.
+
+| # | Screen (file) | Path from launch | State to capture |
+|---|---|---|---|
+| **01** | « Accueil » (`m/screens/home/home_screen.dart`) | none: the launch ends there | signed out. Top of the screen: the search pill « Rechercher un salon… », the commune pill, the chips « Tous », « Coiffure », « Barbier », « Onglerie », « Spa », « Massage », the row « À la une » and the start of « Près de vous ». Every card in frame has its photo loaded. No « Une nouvelle version est disponible » line |
+| **02** | the salon's page (`m/screens/providers/provider_detail_screen.dart`) | « Accueil » → the card of the salon that agreed → « N services • Voir les tarifs » | signed out. Top of the page: cover photo, name, rating or « Nouveau », then « Services » **opened** (it is closed by default, `:66`) with each service's name, duration and price in FCFA; the bar « Appeler » · « Réserver » at the bottom. « Contact » and its phone number stay below the frame. Signed out, the card « Vos rendez-vous ici » is absent (`:467-469`) |
+| **03** | « Réserver » (`m/screens/booking/booking_hub_screen.dart`) | the salon's page → « Réserver » → tick one or two services → « Spécialiste » → « Pas de préférence » → « Date et heure » → the date row, a later weekday → one time | signed out. « Services » and « Spécialiste » closed on their values, « Date et heure » open with the times of the day and one chosen; « Total », « Durée » and « Confirmer » at the bottom. The line « Spécialiste optionnel (…) » is gone once a choice is made (`:988-993`). **« Confirmer » is never tapped for this frame:** signed out, it opens the sign-in |
+| **04** | « Mes rendez-vous » (`m/screens/appointments/my_bookings_screen.dart`) | tab « Rendez-vous » | signed in as the review account, after the two bookings of §10.4. Tab « À venir »: one booking « Confirmé », one « En attente », each with the salon's photo, the date, the time and the total |
+| **05** | « Rendez-vous » (`m/screens/appointments/appointment_detail_screen.dart`) | « Mes rendez-vous » → the « Confirmé » booking | scrolled so that « Reporter » and « Annuler le rendez-vous » are in frame, with « Le salon » (« Itinéraire », « Appeler », « Voir le salon ») above them. No dialog open; neither button tapped |
+| **06** | « Carte » (`m/screens/map/map_screen.dart`) | tab « Carte », opened a second time → a pin | signed out. The map of Abidjan with its pins and the sheet of one salon: photo, name, rating, « Voir le salon », « Y aller ». Real map tiles, never « API KEY REQUIRED ». No location line: on an iPhone it is shown once only (`:245-249`), so the second opening has none, and « Continuer » is never tapped |
+
+The order follows a first visit: find, compare, book, follow. The first three are what search results
+show.
+
+### 5.2 The floor for each frame
+
+A frame is shot only when production holds what makes it worth showing [I]:
+
+| Frame | Floor | Below it |
+|---|---|---|
+| 01 | four public salons with a cover photo | it leaves the first three, or the set: the same salon would show twice |
+| 02 | the salon agreed (§10.2); a cover photo; three services or more | another salon, or R3 |
+| 03 | the same salon; times free on a later weekday | another day |
+| 04, 05 | the same salon accepts one test booking in MyWeli Pro | 04 with « En attente » alone; 05 on that booking, whose page still has « Annuler le rendez-vous » (`appointment_detail_screen.dart:392-394`) |
+| 06 | five pins in view | it leaves the set |
+
+With fewer than four salons the set is 02, 03, 04, 05: still a true story, opening on the salon's page.
+
+### 5.3 Frames that wait
+
+| # | Screen | Waits on |
+|---|---|---|
+| 07 | the salon's page, at « Équipe » and « Avis » | **not shot as written:** decision 420 keeps a real client's review out of every frame, and every review is a real client's. A frame of « Équipe » alone would wait for a salon with a team and its written yes, and for a caption of its own |
+| 08 | « Salons & Barbiers », a category chosen | a category and commune with three salons or more: « 1 salon » is not a frame |
+| 09 | « Actu » (its title reads « Notifications ») | the fix of the two sentences of §16 F1 and F2 (decision 421), specified and built apart from this spec, then live |
+| 10 | the deposit | decision 418: not in the first set (§8) |
+
+### 5.4 Not shown, and why
+
+- **The sign-in, the splash, « Profil », « Modifier le profil »:** §7.
+- **Before/after pairs:** no public salon is known to have any [U]; the description carries them.
+- **Reviews:** production holds none today [O].
+- **Reminders:** they exist only in « Actu » and as notifications; frame 09 waits.
+
+---
+
+## 6. Captions
+
+French, in the brand's voice ([SYSTEM.md](SYSTEM.md) §17): vouvoiement, plain, a typographic apostrophe.
+Two hand-set lines each, a plain space before « : » and « ? », as on Pro's set. No price, no figure, no
+other company's name, no promise about speed of confirmation, and no « près de vous »: the app does not
+sort by distance (§3).
+
+| # | Headline | Subline | The sentence of the description it supports |
+|---|---|---|---|
+| 01 | Trouvez votre salon / de beauté à Abidjan. | Coiffure, barbier, onglerie, / spa et massage. | « Trouvez un salon de beauté à Abidjan — coiffure, barbier, onglerie, spa, massage — […] » |
+| 02 | Comparez avant / de choisir. | Photos, prestations et tarifs en FCFA : / chaque salon se présente. | « Photos, […] tarifs en FCFA et position sur la carte : chaque salon se présente. » |
+| 03 | Réservez sans appel, / quand vous voulez. | Choisissez vos prestations et votre horaire : / le salon confirme votre demande. | « Les créneaux affichés sont ceux du salon, en temps réel. Choisissez vos prestations, […] et votre horaire. Le salon confirme votre demande […] » |
+| 04 | Vos rendez-vous, / au même endroit. | À venir, passés ou annulés : / l’état de chaque demande. | « Vos réservations, leurs rappels et l’historique de vos visites, au même endroit. » |
+| 05 | Un empêchement ? / Reportez ou annulez. | Depuis votre rendez-vous, / selon les règles du salon. | « Reportez ou annulez selon les règles du salon. » |
+| 06 | Les salons d’Abidjan, / sur la carte. | Ouvrez la page d’un salon / ou lancez l’itinéraire. | « […] position sur la carte […] » |
+
+For the frames that wait:
+
+| # | Headline | Subline | Supports |
+|---|---|---|---|
+| 07 | L’équipe et les avis, / avant de réserver. | Seuls les clients venus au salon / peuvent laisser un avis. | « avis de clients venus au salon, équipe » |
+| 08 | Cherchez par salon, / prestation ou commune. | Triez les résultats ou gardez / les salons disponibles aujourd’hui. | the first sentence |
+| 09 | Le salon répond, / vous êtes prévenu. | Sa confirmation, puis un rappel / la veille et deux heures avant. | « Le salon confirme votre demande, et vous en êtes prévenu. » · « leurs rappels » |
+| 10 | L’acompte se règle / directement au salon. | MyWeli ne détient jamais / votre argent. | « MyWeli ne détient jamais votre argent. » |
+
+Frame 07's caption is for a frame that shows « Avis ». Since decision 420 it is not used as it stands
+(§5.3): a frame of « Équipe » alone gets its own caption, measured like these.
+
+**What makes each caption true, in the frame itself** (read in the code [O]):
+
+| # | In frame |
+|---|---|
+| 01 | the five chips are the five trades (`chipLabel`, `m/core/constants/salon_categories.dart:52-84`); each card prints its city (`m/widgets/provider/provider_card.dart:301`), and every commune of the picker is Abidjan's |
+| 02 | the cover photo; each service's price through `Formatters` (« 15 000 FCFA », or a range) |
+| 03 | « Services », « Date et heure » and its times; a booking is born `pending` and the salon accepts it (`be/appointments/booking_service.dart:308`). « Sans appel »: no call is made on the way; « Appeler » is on the salon's page, not here |
+| 04 | the tabs « À venir », « Passés », « Annulés » (`my_bookings_screen.dart:99-101`); each card's chip |
+| 05 | the buttons « Reporter » and « Annuler le rendez-vous » (`appointment_detail_screen.dart:383,394`). « Selon les règles du salon »: the cancel dialog states the salon's rule |
+| 06 | « Voir le salon » and « Y aller » on the sheet (`map_screen.dart:588,606`) |
+
+**Measured** with the tool's own functions and fonts (`fit_headline`, `wrap_subline`) [O]: all ten fit at
+the full 88 px in both sizes. The widest headline line is 1 097 px of 1 128 (frame 08), the widest
+subline line 909 px of 1 000 (frame 03).
+
+---
+
+## 7. What must never be in frame
+
+| Never | Where the app would show it | How the shoot keeps it out |
+|---|---|---|
+| **A real client's name or phone number** | a review's author on the salon's page; nowhere on frames 01 to 06 [O: no account field is read in the six screens' files] | no review frame (decision 420). The bookings of frames 04 and 05 belong to the review account |
+| **The review account's e-mail address** | « Modifier le profil » (`m/screens/profile/edit_profile_screen.dart:327-379`) and the code step of the sign-in (`m/screens/auth/login_screen.dart:476`), nowhere else [O] | neither screen is a frame; no capture is taken between « Se connecter » and « Accueil » |
+| **The review account's name and number** (« Test MyWeli », a US number reserved for fiction, `be/auth/demo_client_seam.dart:49-54`) | « Profil »; the page « Confirmer », under « Le salon pourra vous joindre au » | neither is a frame |
+| **A permission prompt** | location, only after « Continuer » or « Me localiser » on the map; notifications, only after « Activer » on MyWeli's own sheet, which is offered after a booking; calendar, after « Ajouter au calendrier » | « Continuer », « Me localiser » and « Ajouter au calendrier » are never tapped; the notifications sheet is answered « Plus tard », and no capture is taken while it is open |
+| **The sign-in screen, the splash** (2.3.3) | « Connexion » / « Bienvenue »; the opening animation | no capture before « Accueil » has settled |
+| **A salon's phone number or Mobile Money number** | « Contact » on the salon's page prints it in full (`provider_detail_screen.dart:766`); the deposit window prints the Mobile Money number | frame 02 stops above « Contact »; no deposit window (§8). If one ever shows, it is covered by the tool's `masks` bar, measured on the capture, as on Pro's client card |
+| **A team member's name without the salon's yes** | « Équipe » on the salon's page; « Spécialiste » on a booking | frame 03 uses « Pas de préférence »; the agreement of §10.2 covers the names on that salon's page |
+| **Another company's mark** (2.3.9, 2.3.10) | « Payer avec Wave »; « WhatsApp » buttons | no deposit window; frame 05 is framed without « WhatsApp » when the layout allows, and the word is read on the overview before sign-off |
+| **A sample or seeded salon** (under R1) | a build made without `USE_API_BACKEND` shows the samples and looks perfectly healthy | §10.3 step 3, and the frame reader of §11 |
+| **Anything unfinished** | « API KEY REQUIRED » on map tiles; « Code (dev) : … » on the sign-in; « BUILD MISCONFIGURED »; a spinner, a skeleton, a snackbar, « Réessayer » on a photo; « Heures affichées : heure du salon (…) », which shows when the phone's clock is not Abidjan's (`m/widgets/common/salon_time_hint.dart`) | each capture is taken twice, two seconds apart, and kept only if the two are identical; then looked at |
+
+---
+
+## 8. The deposit window (decision 418 — answered: no frame in the first set)
+
+**The facts [O].**
+
+- Since decision 416 the booking is made first and the deposit asked after: « Confirmer la réservation »
+  books, then the window opens with « Créneau réservé. Il reste l’acompte à régler au salon. » and
+  « Plus tard » (`m/widgets/booking/deposit_payment_sheet.dart:31,431`).
+- The window prints the salon's Mobile Money number in full, with « Copier », and « Payer avec Wave » when
+  the salon's operator is Wave (`:354-386`).
+- No public salon asks for a deposit today (§3). So in production the window cannot open at all.
+- To open it, the review account would have to book for real at a real salon that asks for one. That
+  leaves that salon a booking whose deposit is due: what the review notes take care to avoid
+  ([app-store-forms-client.md](app-store-forms-client.md) §6, « Avant de coller les notes », point 1).
+- The page before it, « Confirmer », shows the deposit without any booking: « Acompte (30%) », « Solde à
+  régler au salon », « L’acompte se règle juste après, directement au salon. »
+  (`m/screens/booking/booking_confirmation_screen.dart:44,580,592`). It also shows the client's own
+  number.
+
+**The choices.**
+
+| | What | For | Against |
+|---|---|---|---|
+| **(a)** | no deposit frame in the first set | nothing to stage; nothing a reviewer cannot reach at the review salon, which asks for none; the description's paragraph « PAYEZ COMME D’HABITUDE » says it | the set does not show what sets MyWeli apart for salons that ask for a deposit |
+| (b) | frame 10 on the page « Confirmer », with its « Acompte » lines | no booking is made; no Mobile Money number; no other company's mark | needs a public salon that asks for a deposit and agrees; the client's number must be covered |
+| (c) | the window itself, the number covered | the screen people will meet | a real booking with a deposit due; « Payer avec Wave » is another company's mark (2.3.9) [I]; a payment button in a store image invites a question about 3.1.1, even though 3.1.3(e) answers it [I] |
+
+**Recommended, and approved on 2026-12-23: (a).** What would change it: a public salon that asks for a deposit agrees to appear, and
+you want the deposit shown. Then (b), as frame 10, with the caption of §6. Never (c) with the number
+visible.
+
+---
+
+## 9. The frame and the tool
+
+**The frame is Pro's, unchanged**, so the two listings look like one company's ([pro-app-store-screenshots.md](pro-app-store-screenshots.md) §5):
+`surface` background, the black mark, a Poppins Medium headline in `textPrimary`, an Inter subline in
+`textSecondary`, the capture in a rounded card with a `border` outline and a soft shadow. Colours are
+read by name from `m/core/theme/colors.dart`. Text is ink (`textPrimary` `#1A1A1A`), never the brand
+black, which the mark keeps ([SYSTEM.md](SYSTEM.md) §1). The apps use system fonts ([SYSTEM.md](SYSTEM.md)
+§22); Poppins and Inter are the brand book's, for marketing, and both are committed with their OFL
+licences.
+
+**Reused as it is [O]:** `frame()`, `tokens()`, `fit_headline()`, `wrap_subline()`, `raw_card()` (it
+refuses a capture that is not 1206 × 2622 or has transparent pixels, and paints `masks`), `save_checked()`
+(it re-opens each file and refuses anything but the exact size in RGB with no transparency),
+`overview()`, the layout table, the two output sizes, `fonts/`, and the mark it reads from
+`mobile/assets/brand/myweli_mark_black.svg` (`compose.py:38`), which is the
+brand's mark and not Pro's.
+
+**Must change:**
+
+1. **The file names.** `compose.py:266` writes `pro-<id>-<name>.png` whatever the app. The prefix becomes
+   a key of the screens file (`"prefix"`), `pro` when absent, so Pro's names do not move.
+2. **A second screens file,** `screens-client.json`, passed with the existing `--screens`. It carries two
+   more keys per frame, which `compose.py` ignores and the guard of §11 reads: `supports` (the sentence of
+   the description) and `labels` (the app's labels that must be in frame, each with its file).
+3. **The docstring and the usage line** say « MyWeli Pro ».
+
+**Must not change:** `frame()`, `tokens()` and the layout table. The App Preview tool loads this file
+(`tool/app_store_preview/brand.py:27`), one of its tests compares its frames with these pixel for pixel
+(`tests/test_frames.py:109`), and its mutation list patches a line of `tokens()` by its exact text
+(`tests/mutations.py:490`). The change stays inside `main()`, and that tool's tests are run after it.
+They are not in CI: no workflow names either tool [O].
+
+**Not touched here:** `play_screenshots.py` and `feature_graphic.py` read `screens.json`, write `pro-`
+names, use Pro's icon and the title « MyWeli Pro » [O]. They are Play's half (§16 F5).
+
+---
+
+## 10. The shoot
+
+The spec is signed off (2026-12-23); that is not a word to shoot. Every step that reads a secret, signs in or writes in
+production waits for the owner's yes, given that day for that step.
+
+### 10.1 Before the day
+
+1. Decision 417 is answered: done (R1, 2026-12-23). Still to hold: decision 164 is answered, which it is
+   not today, and its salons are live.
+2. The tool change and the guards of §11 are merged.
+3. The build to be submitted exists, with its tag `store/ios/consumer/<n>`. The shoot runs that commit:
+   `git diff store/ios/consumer/<n> HEAD -- mobile/` prints nothing, or the tag is checked out.
+4. **A dry look**, signed out, reads only: frames 01, 02, 03 and 06 on the simulator, to find what is
+   wrong on real data while a build can still fix it. Pro's shoot found seven display defects on the day,
+   and two frames had to be shot again on a later build
+   ([pro-screenshot-shoot-fixes.md](pro-screenshot-shoot-fixes.md)). Things already seen in the code, to
+   look at then: every card says « Abidjan », never the commune; the time zone line of §7; a long salon
+   name in the header.
+
+### 10.2 The salon's yes
+
+One message from the owner to each salon in frame, kept with the salon's files. A draft, for the owner to
+put in their own words:
+
+> Bonjour. MyWeli sera bientôt sur l’App Store. Nous aimerions montrer la page de votre salon dans les
+> images de la fiche de l’app : son nom, ses photos, ses prestations et leurs prix, et les prénoms de
+> l’équipe tels qu’ils s’affichent dans l’app. Aucun numéro de téléphone n’y figurera. Pour ces images,
+> nous ferons deux réservations d’essai chez vous, au nom de « Test MyWeli », annulées le jour même ;
+> l’une sera à accepter dans MyWeli Pro. Êtes-vous d’accord ? Pouvez-vous aussi nous confirmer que les
+> photos de votre page sont bien les vôtres ? Vous pourrez nous demander de retirer ces images : elles
+> seront remplacées à la mise à jour suivante de l’app.
+
+The last sentence rests on §2's reading of when a set can change [I].
+
+### 10.3 Device, build, status bar
+
+- **The simulator, not a phone.** « iPhone 17 Pro » gives 1206 × 2622 exactly; one exists on this Mac
+  (`xcrun simctl list`, 2026-12-23) [O]. A real iPhone gives its own size and its own status bar; it
+  stays the place where the build was tried.
+
+1. Simulator « iPhone 17 Pro », language French, region Côte d'Ivoire.
+2. A debug build of the client app from the tagged commit, against production, with three of the store
+   build's five settings (`tool/release_build.sh:349-353`) **written out one by one on the command
+   line**: `USE_API_BACKEND=true`, `API_BASE_URL=https://api.myweli.com`, and `CARTO_BASEMAPS_KEY`, read
+   from Secret Manager into the command and never printed. Sentry's two are left out: the shoot sends no
+   report. An unquoted shell variable holding several settings is one argument in zsh: the build
+   succeeds, runs on samples, and looks fine.
+3. **Prove it is production.** The names on « Accueil » are the names `GET /providers` returns in the
+   same minute; none of the eight sample or seed names is on screen. The control: the same command
+   without the settings shows « Salon Excellence ».
+4. `xcrun simctl status_bar <sim> override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3
+   --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100` (Pro's line:
+   « charged » draws a bolt).
+
+### 10.4 The captures
+
+5. **Signed out:** frames 01, 02, 03, then « Carte » once (the location line shows; it is left alone),
+   back to « Accueil », « Carte » again, frame 06. Reads only.
+6. **The owner signs in** as the review account and types the code. The assistant never reads or types
+   it. No capture until « Accueil » is back.
+7. **Two bookings at the salon that agreed,** each on the owner's yes, the salon warned that day: both
+   for a later day, at 9:00 or after. MyWeli's notifications sheet is answered « Plus tard ». The salon
+   accepts the first one in MyWeli Pro.
+8. Frames 04 and 05.
+9. **Cleaning up.** Both bookings are cancelled in the app (« Annuler le rendez-vous »), which tells the
+   salon, and « Annulés » is read to see them there. What stays: two cancelled bookings under « Test
+   MyWeli » in that salon's history; nothing removes them [I]. The net under this step: the server
+   cancels any booking of the review account three hours after it was made, between 7:00 and 21:00
+   ([client-review-account.md](client-review-account.md) §5.6). So frames 04 and 05 are shot within three
+   hours of step 7.
+10. Each capture: wait for photos and spinners, `xcrun simctl io <sim> screenshot
+    build/app-store/client/raw/client-0N-<name>.png`, again two seconds later, compare the two files, keep
+    one, look at it.
+
+### 10.5 Composing, checking, uploading
+
+11. `python3 tool/app_store_screenshots/compose.py --screens tool/app_store_screenshots/screens-client.json
+    --raw build/app-store/client/raw --out build/app-store/client` writes `1206x2622/`, `1320x2868/` and
+    `overview.png`, and stops on any file that is not the exact size, in RGB, without transparency.
+12. The frame reader of §11 runs on the composed files.
+13. The SHA-256 and the MD5 of every file are written in this spec's record of the shoot.
+14. The owner looks at `overview.png` and at each frame at full size, and signs off.
+15. The upload, on the owner's yes: both sizes, in file-name order. Then a read of App Store Connect:
+    each image processed, in order, with the dimensions, the size in bytes and the checksum of the
+    approved file. Pro's upload was read back that way, on MD5
+    ([app-store-forms.md](app-store-forms.md) §13.1) [O]; that the console still reports MD5 is [I].
+16. [app-store-forms-client.md](app-store-forms-client.md) §0 item 3 is closed, and this spec's status
+    says what was uploaded.
+
+---
+
+## 11. Tests and guards
+
+Each is built to fail on the defect it names, and is watched failing before it is trusted; the commit
+says which were seen red.
+
+| Guard | Where it runs | It goes red when |
+|---|---|---|
+| **G1 — the captions hold.** A Dart test, `mobile/test/infra/app_store_screenshots_client_test.dart`, reads `screens-client.json` | CI, with the mobile suite | a frame's `supports` sentence is no longer in the description of `app-store-forms-client.md`, word for word; a label of its `labels` is no longer in the Dart file named, comments removed; a caption holds a digit, « gratuit », « n°1 », « meilleur », « près de vous », « Android », « Google Play », « Wave », « Orange », « SMS », « WhatsApp » or « remboursé »; a line ends on « à », « de », « du », « le », « la », « et », « ou »; an apostrophe is straight; the ids are not `01`, `02`, … in order |
+| **G2 — the tool's own run-time refusals** (they exist): size, RGB, no transparency, a headline or subline that does not fit. One more: two captures that are the same file | every composition, by construction | a capture has another size or an alpha channel; a caption is too wide; a frame was shot twice under two names |
+| **G3 — unit tests for the tool,** in a new folder `tool/app_store_screenshots/tests/` (the tool has none today [O]), on synthetic captures: the prefix comes from the screens file; Pro's file still gives `pro-01-agenda.png` | by hand, before a shoot, their run written in the record. Not in CI: no workflow runs the Python tools today [O] | the client change moves Pro's names, or the prefix is ignored |
+| **G4 — the frame reader.** A small Swift script reads the text of each composed frame with the system's text recognition, and a Python check compares it with a list | by hand, at step 12 | it reads « @ », `myweli.test`, « Test MyWeli », a « + » followed by eight digits or more, « API KEY REQUIRED », « Code (dev) », « BUILD MISCONFIGURED », « Bienvenue », « Autoriser », « Heures affichées », « Réessayer », or one of the eight sample and seed salon names; or it does not read « 9:41 »; or it does not read the frame's own `labels` |
+| **G5 — the build is production's** | by hand, §10.3 step 3, with its control | the names on screen are not the names the server returns |
+| **G6 — the checksums** | by hand, steps 13 and 15 | a file in App Store Connect is not the approved one |
+
+What each of these cannot see, and what covers it:
+
+- **G1** reads words, not pixels: a label that exists in the code may not be in the capture. G4 reads the
+  capture; the owner's look is the last word.
+- **G4** is text recognition: it can miss small text and text over a photo. It is tried first on images
+  with each forbidden string planted, and a miss there is written down. It never replaces looking at the
+  picture.
+- **G3, G4, G5 and G6 run only when someone runs them.** They are steps of §10, numbered, so a shoot
+  cannot be called done without them; the record of the shoot holds their output.
+- **Nothing** can check from the repository that a salon agreed. The record holds the date of each yes.
+
+---
+
+## 12. What stays unverified until the shoot
+
+| What | How it is checked, and by whom |
+|---|---|
+| How real salons render: a long name, a tall or dark cover, a service list longer than the frame | the dry look (§10.1) |
+| That `simctl status_bar` and `simctl io screenshot` behave on Xcode 27 as they did for Pro's shoot | the first capture |
+| That the second opening of « Carte » has no location line on the simulator | step 5; read in the code only |
+| That the simulator's clock zone does not bring the line « Heures affichées » (it follows the Mac's) | the dry look; if it shows, the Mac is set to Abidjan's time for the shoot, by the owner |
+| What fits in frame 05 with both buttons in view | the dry look; §6 holds only if they are in frame |
+| That a debug build draws what the store build draws | one frame compared by eye with the TestFlight build on the owner's iPhone, by the owner |
+| That App Store Connect asks only for the medium size for this app, and how its new « Asset Library » upload goes | the version page, on the day, by the owner |
+| That the console still reports an MD5 for each file | step 15 |
+| That the text recognition reads our frames reliably | G4's own trial on planted strings |
+| Whether the one public salon is a business that would agree, and whether it has before/after pairs | the owner |
+| Whether any sample or seed name is a real business in Abidjan | a search, only if R3 reuses a name |
+| The iPhone Duo sizes: whether a later Xcode makes them due for our builds in April 2027 | Apple's page, re-read before the first build made with an iOS 27.1 SDK |
+
+---
+
+## 13. Security & privacy
+
+- **Secrets.** The CARTO key is read from Secret Manager into the build command and never printed; the
+  review account's code is read and typed by the owner alone, never in a chat or in a panel the assistant
+  can read ([app-store-forms-client.md](app-store-forms-client.md) §6). Neither goes into a file.
+- **Production.** The shoot's reads are a signed-out client's. Its writes are one sign-in (which resets
+  the review account's name, phone and photo, by design), two bookings and two cancellations, each on a
+  yes. The account's limits apply (10 bookings an hour).
+- **Persons.** No real client's data in any frame; a salon's page, a team member's first name and the
+  salon's photos only with the written yes of §10.2. Raw captures stay in `build/`, which is not
+  committed.
+- No authorization, no new surface, no threat-model row: nothing is added to the product.
+
+---
+
+## 14. Rollout
+
+1. **This PR:** the spec, with the owner's answers of 2026-12-23 recorded. It is merged only on the
+   owner's own word, which those answers are not.
+2. **Then, on the owner's word, one code PR:** the prefix in `compose.py`, `screens-client.json`, G1,
+   G3 and G4. It does not wait for the salons, and nothing in it touches production.
+3. **Later, on the owner's word:** the dry look, then the shoot, when §10.1 holds.
+4. **V1 only.** No screen behind a flag is shown; the home « stories » stay off.
+
+---
+
+## 15. Definition of done
+
+For this spec:
+
+- [x] Apple's pages re-read, dated (§2); production's public list re-read, dated (§3).
+- [x] Every frame names a real screen, its path and its state; every caption measured (§5, §6).
+- [x] Indexed in [README.md](README.md); cross-linked from [app-store-forms-client.md](app-store-forms-client.md)
+      §0 item 3 and from the audit's row B4; a roadmap entry; decisions 417–421 in the BACKLOG.
+- [x] The owner's answers to §0: « Approve as recommended », 2026-12-23.
+
+For the shoot, later:
+
+- [ ] The code PR merged, each guard seen red.
+- [ ] Each salon's yes, dated. The dry look done, its findings fixed or accepted.
+- [ ] Each frame captured twice and compared; both sizes composed; G4, G5 and G6 passed and recorded.
+- [ ] The owner's sign-off on the overview; the upload; the read-back.
+- [ ] The bookings of the shoot cancelled, and read as cancelled.
+- [ ] [app-store-forms-client.md](app-store-forms-client.md) §0 updated.
+
+---
+
+## 16. Found while reading, not fixed here
+
+Each was read in the code at `c10966f6`; none was seen on a device.
+
+- **F1. « Acompte reçu : 0 FCFA » at a salon that asks for no deposit.** A booking stores
+  `depositAmount: 0.0` when the salon asks for none (`be/appointments/booking_service.dart:292-294,310`),
+  the notifier adds the figure whenever it is not null (`be/messaging/booking_notifier.dart:162,173`), and
+  the confirmation's text prints it (`be/messaging/messaging_models.dart:57-60`). The salon's acceptance
+  sends it (`backend/routes/appointments/[id]/accept.dart:28-30`). « Actu » cuts a text at two lines, so
+  part of it may not show [I].
+- **F2. « Votre acompte sera remboursé. »** after a salon refuses a booking
+  (`messaging_models.dart:73-75`, sent by `backend/routes/appointments/[id]/reject.dart:30`). MyWeli
+  refunds nothing; the app's own cancel sentence was corrected for that reason (B12.11). A search of
+  `docs/` finds no record of this one.
+
+  F1 and F2 are decision 421, answered on 2026-12-23: to be fixed in their own small PR, with its own
+  short spec, written apart from this one. Neither was fixed when this spec was approved. **Since then:**
+  both are fixed by [booking-notices-true-sentences.md](booking-notices-true-sentences.md), PR #1008,
+  merged on 2026-12-23 at 19:24 UTC (`0ff91275`) [O: read on GitHub]. Whether production serves the new
+  sentences was not read from here [U].
+- **F3. Amounts in these texts have no thousands space** (« 7500 FCFA », `booking_notifier.dart:184-187`),
+  where the app writes « 7 500 FCFA ».
+- **F4. iPhone Duo screenshots** become required in April 2027 for a build made with the iOS 27.1 SDK or
+  later (§2). Both apps; a frame of another shape.
+- **F5. Play's half of lot B4** for the client app: phone screenshots, the icon, the banner, and the two
+  scripts that are Pro's only (§9).
+- **F6. The comment on `ALLOW_MOCK_RELEASE`** names « a store screenshot pass » as a use
+  (`app_config.dart:35-42`). With decision 417 answered R1, the comment says something this project
+  decided against, and should lose those words.
+- **F7. [client-review-account.md](client-review-account.md) §12** says production's one public salon is
+  « test », in Adjamé (read 2026-12-03). On 2026-12-23 it is « Malia Hair », in Bingerville. A dated
+  statement, not a defect.
+- **F8. « À la une » and « Près de vous » read the same list** (§3). Known in the code as a later slice;
+  it is why frame 01 has a floor.
+
+---
+
+## 17. Open questions
+
+None in this spec: the five of §0 were answered on 2026-12-23. Decision 164 (how many salons, and where,
+before the app is submitted) is still open and is not this spec's. §12 lists what only the shoot can
+settle.
