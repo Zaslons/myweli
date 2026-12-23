@@ -12,7 +12,7 @@ less: their controls, and the strings at body size. At the smallest size
 they missed one string in one size on 2026-12-23, which is why the captures
 are read at all. The capture's own misses that day — a dropped space, since
 forgiven, and one wrong letter near a corner, not forgiven — are in the
-spec's §16 with the rest.
+spec's §18.3 with the rest.
 
 macOS only: the reader is the Vision framework. Elsewhere these tests are
 skipped, and say so. ~25 s.
@@ -133,7 +133,7 @@ class Trial(unittest.TestCase):
         d.text((72, y + 460), "API KEY REQUIRED", font=inter(28), fill=(150, 150, 150))  # a map tile's own text
         d.text((40, 2560), "Bienvenue", font=inter(36), fill=TERTIARY)            # under the card's bottom-left corner
         # Towards its bottom-right one. At x=900 the reader gave « Barber Kino »
-        # on 2026-12-23: one letter wrong, so not found. Written down (spec §16).
+        # on 2026-12-23: one letter wrong, so not found. Written down (spec §18.3).
         d.text((700, 2540), "Barber King", font=inter(36), fill=TERTIARY)
         assert y + 620 < 2500, "the cases overlap"
         said = " | ".join(read_all(im)["capture"])

@@ -86,7 +86,7 @@
         "why": "a phone number in international form"
       },
       {
-        "regex": "(?<!\\d)0\\d(?:[\\s.]\\d{2}){4}(?!\\d)",
+        "regex": "(?<!\\d)0\\d(?:[\\s.]?\\d{2}){4}(?!\\d)",
         "why": "a phone number in local form"
       }
     ]

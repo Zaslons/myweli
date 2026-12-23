@@ -322,6 +322,7 @@ void main() {
         '+2250700000101',
         '+1 202 555 0123',
         '07 00 00 01 01',
+        '0700000101',
         'Appeler le 07.00.00.01.01',
       ]) {
         expect(found(number), isTrue, reason: number);
@@ -335,6 +336,8 @@ void main() {
         '1 h 30',
         '09:00 10:30 11:00',
         '4,8 (89 avis)',
+        '100 000 000 FCFA',
+        'Réf. 2026122300417',
       ]) {
         expect(found(harmless), isFalse, reason: harmless);
       }

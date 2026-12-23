@@ -92,7 +92,8 @@ class Never(unittest.TestCase):
                 self.assertEqual(len(self.findings(read)), 1)
 
     def test_a_phone_number_is_found_in_both_forms(self):
-        for number in ("+225 07 00 00 01 01", "+2250700000101", "Appeler le 07 00 00 01 01", "+1 202 555 0123"):
+        for number in ("+225 07 00 00 01 01", "+2250700000101", "Appeler le 07 00 00 01 01", "+1 202 555 0123",
+                       "Tél. 0700000101"):
             with self.subTest(number=number):
                 found = self.findings(number)
                 self.assertEqual(len(found), 1, found)
@@ -339,6 +340,14 @@ class Reading(unittest.TestCase):
             with self.subTest(shown=shown):
                 self.assertTrue(check_frames.has(read, shown))
 
+    def test_an_accent_does_not_count_whichever_side_has_it(self):
+        # The list has the accent and the reader dropped it; or the reader
+        # put one where the list has none. Seen red only on the second: the
+        # first is also forgiven as a dropped space (« e le gance »).
+        self.assertTrue(check_frames.has("Elegance Coiffure", "Élégance Coiffure"))
+        self.assertTrue(check_frames.has("Élégance Coiffure", "Elegance Coiffure"))
+        self.assertTrue(check_frames.has("BIÉNVENUE", "Bienvenue"))
+
     def test_a_word_is_a_whole_word(self):
         self.assertFalse(check_frames.has("Totalement", "Total"))
         self.assertFalse(check_frames.has("09:41", "9:41"))
@@ -353,7 +362,7 @@ class Reading(unittest.TestCase):
 
     def test_a_letter_the_reader_got_wrong_is_not_forgiven(self):
         # Read at a capture's bottom-right corner on 2026-12-23. Written down
-        # in the spec (§16): this check does not guess at near-misses.
+        # in the spec (§18.3): this check does not guess at near-misses.
         self.assertFalse(check_frames.has("Barber Kino", "Barber King"))
 
     def test_what_has_no_word_in_it_is_looked_for_as_it_is(self):
