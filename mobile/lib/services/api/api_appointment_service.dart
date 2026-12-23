@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../../core/config/app_config.dart';
 import '../../core/utils/booking_error_cta.dart';
+import '../../core/utils/deposit_refusal.dart';
 import '../../core/utils/salon_id.dart';
 import '../../models/api_response.dart';
 import '../../models/appointment.dart';
@@ -346,6 +347,11 @@ class ApiAppointmentService implements AppointmentServiceInterface {
         return 'Action non autorisée.';
       case 'invalid_state':
         return 'Cette action n’est plus possible.';
+      // A deposit proof sent once the booking's time has come
+      // (docs/design/deposit-proof-late-or-not-due.md). The window closes on
+      // it; these are its words wherever else the refusal is read.
+      case kDepositTimePassedCode:
+        return kDepositRefusedForGood[kDepositTimePassedCode];
       case 'unauthorized':
         return 'Veuillez vous reconnecter.';
       case 'invalid_input':

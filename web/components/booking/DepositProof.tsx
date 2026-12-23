@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { focusOnMount } from '../../lib/focusOnMount';
 import { NO_CONNECTION_MESSAGE, writeFailureMessage } from '../../lib/api/network';
 import { attachDepositProof, uploadDepositProof } from '../../lib/booking/deposit';
+import { depositRefusedForGood } from '../../lib/booking/deposit-refusal';
 import { formatFcfa } from '../../lib/format';
 import {
   deepLinkKindIsWave,
@@ -13,6 +14,21 @@ import {
 } from '../../lib/mobile-money';
 import { useLocalities } from '../../lib/use-localities';
 import { Button } from '../Button';
+
+/// The block once the server has refused the proof **for good**
+/// (docs/design/deposit-proof-late-or-not-due.md §3.3): the sentence, in place
+/// of the whole block. Nothing to pay with, no file, no button, and no retry —
+/// sending again can never succeed.
+///
+/// §7's replaced-form pattern, as the « sent » panel below: it takes the focus
+/// as it mounts, so it is read out and the keyboard stands on the outcome.
+export function DepositRefused({ sentence }: { sentence: string }) {
+  return (
+    <div ref={focusOnMount} tabIndex={-1} className="rounded-lg bg-surface p-m">
+      <p className="text-bodyLarge text-error">{sentence}</p>
+    </div>
+  );
+}
 
 /// The pay-later deposit sheet, web edition (K2): amount + the salon's Mobile
 /// Money coordinates + screenshot upload. Used on the booking done step AND
@@ -24,6 +40,7 @@ export function DepositProof({
   number,
   currency,
   onAttached,
+  onRefusedForGood,
 }: {
   appointmentId: string;
   amount: number;
@@ -32,6 +49,9 @@ export function DepositProof({
   /// The salon's currency (multi-pays) — omitted → XOF.
   currency?: string | null;
   onAttached?: () => void;
+  /// The server refused the proof for good, with this code. A page that reads
+  /// the booking again takes this block off itself: it keeps the sentence.
+  onRefusedForGood?: (code: string) => void;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   // Multi-pays MP3: the operator's display label + the Wave deep link come
@@ -41,6 +61,8 @@ export function DepositProof({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+  // Refused for good: the sentence that replaces the block.
+  const [closedFor, setClosedFor] = useState<string | null>(null);
 
   async function send() {
     const file = fileRef.current?.files?.[0];
@@ -52,6 +74,14 @@ export function DepositProof({
       ? await attachDepositProof(appointmentId, upload.key)
       : null;
     setBusy(false);
+    // The server answered, and no second sending can succeed: its code decides,
+    // never the status — a 409 is also a booking that asks for no deposit.
+    const forGood = attached && !attached.ok ? depositRefusedForGood(attached.error) : null;
+    if (forGood && attached?.error) {
+      setClosedFor(forGood);
+      onRefusedForGood?.(attached.error);
+      return;
+    }
     if (!attached?.ok) {
       // No answer is the network, not the image (§3.2): « Vérifiez l'image »
       // is for a file the sign or storage refused.
@@ -68,6 +98,8 @@ export function DepositProof({
     setSent(true);
     onAttached?.();
   }
+
+  if (closedFor) return <DepositRefused sentence={closedFor} />;
 
   if (sent) {
     return (

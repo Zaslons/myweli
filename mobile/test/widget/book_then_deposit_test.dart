@@ -10,6 +10,7 @@ import 'package:myweli/core/push/push_registration.dart';
 import 'package:myweli/core/theme/app_theme.dart';
 import 'package:myweli/core/utils/app_clock.dart';
 import 'package:myweli/core/utils/deposit.dart';
+import 'package:myweli/core/utils/deposit_refusal.dart';
 import 'package:myweli/core/utils/formatters.dart';
 import 'package:myweli/core/utils/salon_id.dart';
 import 'package:myweli/models/api_response.dart';
@@ -33,6 +34,7 @@ import 'package:myweli/services/mock/mock_provider_service.dart';
 import 'package:myweli/services/mock/mock_push_notification_service.dart';
 import 'package:myweli/widgets/booking/deposit_payment_sheet.dart';
 import 'package:myweli/widgets/common/app_button.dart';
+import 'package:myweli/widgets/common/app_snack_bar.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -67,6 +69,12 @@ class _Server extends MockAppointmentService {
 
   /// Held until completed: the booking is out, not answered.
   Completer<void>? gate;
+
+  /// The code her capture is refused with, when it is.
+  String? refuseProof;
+
+  /// Held until completed: her capture is out, not answered.
+  Completer<void>? proofGate;
 
   static const refusal =
       'Ce créneau n’est plus disponible. Choisissez un autre horaire.';
@@ -116,6 +124,13 @@ class _Server extends MockAppointmentService {
     required String screenshotKey,
   }) async {
     proofs.add((appointmentId, screenshotKey));
+    await proofGate?.future;
+    if (refuseProof case final code?) {
+      return ApiResponse.error(
+        kDepositRefusedForGood[code] ?? 'Le stockage ne répond pas.',
+        code: code,
+      );
+    }
     return ApiResponse.success(
       MockData.appointments.first.copyWith(
         id: appointmentId,
@@ -177,7 +192,9 @@ void main() {
       ..proofs.clear()
       ..refuse = null
       ..deposit = null
-      ..gate = null;
+      ..gate = null
+      ..refuseProof = null
+      ..proofGate = null;
     messages.sentTo.clear();
   });
 
@@ -495,6 +512,100 @@ void main() {
 
         expect(server.proofs, [('made-1', 'deposit/awa/capture.jpg')]);
         expectBookedOnce(sentPaid);
+      });
+
+      // ---- her capture refused for good -----------------------------------
+      // docs/design/deposit-proof-late-or-not-due.md §3.3.
+
+      /// Her capture attached, and « Envoyer l’acompte » pressed.
+      Future<void> sendCapture(WidgetTester tester) async {
+        await tester.tap(find.text('Joindre une capture du paiement'));
+        await settleMocks(tester);
+        await tester.tap(
+          find
+              .descendant(
+                of: find.ancestor(
+                  of: find.text('Choisir une image'),
+                  matching: find.byType(BottomSheet),
+                ),
+                matching: find.byType(GestureDetector),
+              )
+              .first,
+        );
+        await settleMocks(tester, rounds: 2);
+        await tester.tap(send);
+        await tester.pump();
+      }
+
+      for (final code in kDepositRefusedForGood.keys) {
+        final sentence = kDepositRefusedForGood[code]!;
+
+        testWidgets('her capture refused for good ($code): the sheet says '
+            'why and stays; closed, she is on « Mes rendez-vous » under no '
+            'message — least of all « Envoyez l’acompte »', (tester) async {
+          await opened(tester);
+          server.refuseProof = code;
+          await sendCapture(tester);
+          await settleMocks(tester, rounds: 3);
+
+          // Still on the page she booked from, the reason in front of her.
+          expect(sheet, findsOneWidget);
+          expect(find.text(sentence), findsOneWidget);
+          expect(send, findsNothing);
+          expect(at(), '/confirm');
+
+          await tester.tap(find.widgetWithText(AppButton, 'Fermer'));
+          await settleMocks(tester, rounds: 3);
+
+          expect(sheet, findsNothing);
+          expect(at(), '/bookings');
+          expect(find.byType(SnackBar), findsNothing);
+          expect(find.text(kBookedDepositOwed), findsNothing);
+          expect(server.bookings, hasLength(1));
+          expect(server.proofs, hasLength(1));
+        });
+
+        testWidgets('she closed the sheet with her capture still leaving, and '
+            'it is refused for good ($code): the bar under « Mes rendez-vous » '
+            'says why, as an error', (tester) async {
+          await opened(tester);
+          server
+            ..refuseProof = code
+            ..proofGate = Completer();
+          await sendCapture(tester);
+          await tester.tap(find.byTooltip('Fermer'));
+          await settleMocks(tester, rounds: 3);
+          expect(sheet, findsNothing);
+          expect(at(), '/confirm', reason: 'her capture is still out');
+          expect(find.byType(SnackBar), findsNothing);
+
+          server.proofGate!.complete();
+          await settleMocks(tester, rounds: 3);
+
+          expect(at(), '/bookings');
+          final bar = find.widgetWithText(SnackBar, sentence);
+          expect(bar, findsOneWidget);
+          expect(
+            tester.widget<SnackBar>(bar).backgroundColor,
+            SnackKind.error.color,
+          );
+          expect(find.text(kBookedDepositOwed), findsNothing);
+          expect(server.bookings, hasLength(1));
+        });
+      }
+
+      testWidgets('refused by a failure another try can fix, then « Plus '
+          'tard »: the deposit is still to send (the control)', (tester) async {
+        await opened(tester);
+        server.refuseProof = 'storage_unavailable';
+        await sendCapture(tester);
+        await settleMocks(tester, rounds: 3);
+        expect(sheet, findsOneWidget);
+        expect(send, findsOneWidget, reason: 'she can send again');
+
+        await tester.tap(find.widgetWithText(AppButton, 'Plus tard'));
+        await settleMocks(tester, rounds: 3);
+        expectBookedOnce(kBookedDepositOwed);
       });
     },
   );

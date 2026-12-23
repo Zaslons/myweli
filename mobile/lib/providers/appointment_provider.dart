@@ -7,6 +7,7 @@ import '../core/constants/failure_messages.dart';
 import '../core/di/dependency_injection.dart';
 import '../core/utils/app_clock.dart';
 import '../core/utils/client_booking_rule.dart';
+import '../core/utils/deposit_refusal.dart';
 import '../core/utils/salon_id.dart';
 import '../core/utils/submission_key.dart';
 import '../models/api_response.dart';
@@ -42,6 +43,7 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     _error = null;
     _errorCode = null;
     _listError = null;
+    _timePassedByServer.clear();
     // The same form under the next account is another submission.
     _bookingKey.settle();
     notifyListeners();
@@ -71,6 +73,18 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
   /// (B9.8). It had no error state at all: a failed load said « Aucun
   /// rendez-vous ».
   String? _listError;
+
+  /// The bookings whose time the SERVER said has come, by refusing a deposit
+  /// proof with `appointment_passed`
+  /// (docs/design/deposit-proof-late-or-not-due.md §3.3). Kept until the app
+  /// is closed or the account changes, and read by the booking's page
+  /// ([timePassedByServer]): a phone whose clock runs late would otherwise
+  /// offer « Envoyer l’acompte » again after each refusal.
+  final Set<String> _timePassedByServer = {};
+
+  /// Whether the server said booking [id]'s time has come. The device's clock
+  /// may still say otherwise; the server's word wins (`instantForBooking`).
+  bool timePassedByServer(String id) => _timePassedByServer.contains(id);
 
   List<Appointment> get appointments => _appointments;
   Appointment? get selectedAppointment => _selectedAppointment;
@@ -221,14 +235,23 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
   }
 
   /// Pay-later: attach a deposit screenshot (already uploaded → [screenshotKey])
-  /// to an existing pending booking, then refresh it in the list.
-  Future<bool> submitDeposit({
+  /// to an existing pending booking, then refresh it in the list and on its
+  /// page.
+  ///
+  /// Answers HOW it ended, not only whether: a refusal carries the server's
+  /// code, because two of them are for good and the window closes on them
+  /// (docs/design/deposit-proof-late-or-not-due.md §3.3). The value is the
+  /// caller's; [error] and [errorCode] say the same, until the next operation.
+  Future<DepositSending> submitDeposit({
     required String appointmentId,
     required String screenshotKey,
   }) async {
     final account = _account;
+    _bookingTurn++;
     _isLoading = true;
     _error = null;
+    // The code of an earlier action — a refused booking's — is not this one's.
+    _errorCode = null;
     notifyListeners();
     ApiResponse<Appointment>? response;
     try {
@@ -240,19 +263,35 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
       response = null;
     }
     final sent = response != null && response.success && response.data != null;
-    if (account != _account) return sent;
+    final result = sent
+        ? const DepositSending.sent()
+        : DepositSending.notSent(code: response?.code);
+    if (account != _account) return result;
     if (sent) {
       final i = _appointments.indexWhere((a) => a.id == appointmentId);
       if (i != -1) _appointments[i] = response.data!;
+      // Its page reads the selection, not the list: left as it was, the row
+      // kept « Acompte à envoyer » and its button over a proof just sent.
+      if (_selectedAppointment?.id == appointmentId) {
+        _selectedAppointment = response.data;
+      }
       _error = null;
     } else {
       _error = response == null
           ? kGenericErrorMessage
           : response.error ?? 'Erreur lors de l’envoi de l’acompte';
+      _errorCode = response?.code;
+      if (response?.code == kDepositTimePassedCode) {
+        _timePassedByServer.add(appointmentId);
+      }
+      // Refused, or answered by nobody — and then perhaps recorded all the
+      // same: the booking is read again behind the message, so that its page
+      // shows what is true (a salon that answered, a proof that did arrive).
+      unawaited(_readAgainQuietly(appointmentId));
     }
     _isLoading = false;
     notifyListeners();
-    return sent;
+    return result;
   }
 
   Future<void> loadAppointmentById(String id) async {

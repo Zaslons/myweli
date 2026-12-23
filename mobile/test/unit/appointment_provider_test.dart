@@ -288,12 +288,12 @@ void main() {
 
       final provider = AppointmentProvider();
       await provider.loadAppointments();
-      final ok = await provider.submitDeposit(
+      final ended = await provider.submitDeposit(
         appointmentId: 'a1',
         screenshotKey: 'deposit/u1/x.jpg',
       );
 
-      expect(ok, isTrue);
+      expect(ended.sent, isTrue);
       expect(
         provider.appointments.single.depositScreenshotUrl,
         'deposit/u1/x.jpg',

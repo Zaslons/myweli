@@ -43,7 +43,7 @@ Complete the **no-custody deposit flow** on the real backend, **securely**. Per 
 
 ## 3. API & contract
 - **`POST /uploads/sign`** gains **`purpose=deposit`** — **consumer** (`user`) token → presigns into the **private** bucket, prefix `deposit/{userId}` (server-built from the token), returns the `key` only (images: jpeg/png/webp). (gallery/kyc remain provider-only; the route gates role by purpose.)
-- **`POST /appointments/{id}/deposit`** — **consumer owner** (`appointment.userId == sub`); body `{ "screenshotKey": "deposit/{userId}/…" }` (validated under the caller's prefix); the booking must be `pending`; sets `depositScreenshotUrl = key`. → 200 the updated `Appointment`. (Booking can still include the key inline at create — **and since
+- **`POST /appointments/{id}/deposit`** — **consumer owner** (`appointment.userId == sub`); body `{ "screenshotKey": "deposit/{userId}/…" }` (validated under the caller's prefix); the booking must be `pending` — *and, since 2026-12-23 ([deposit-proof-late-or-not-due.md](deposit-proof-late-or-not-due.md), BACKLOG B12.15), must ask for a deposit (`409 no_deposit_due`) and have its time still ahead (`409 appointment_passed`; exactly at the time counts as past; the same key sent again after a lost answer is still answered `200`)*; sets `depositScreenshotUrl = key`. → 200 the updated `Appointment`. (Booking can still include the key inline at create — **and since
 [backend-upload-claim-hardening.md](backend-upload-claim-hardening.md) §6.1 the create path
 applies the SAME prefix check, size verification and promotion; before that it stored the
 string verbatim, which made the read endpoint presign keys the booking did not own and let

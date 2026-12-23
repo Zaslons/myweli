@@ -283,7 +283,10 @@ void main() {
                 screenshotKey: any(named: 'screenshotKey'),
               ),
             ).thenAnswer((_) => answer),
-            (p) => p.submitDeposit(appointmentId: 'a1', screenshotKey: 'k'),
+            (p) async => (await p.submitDeposit(
+              appointmentId: 'a1',
+              screenshotKey: 'k',
+            )).sent,
           ),
         ]) {
       test(

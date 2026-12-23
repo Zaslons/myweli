@@ -2,16 +2,16 @@
 
 | | |
 |---|---|
-| **Status** | **Awaiting sign-off.** Written on 2026-12-23. Nothing is built: §0 holds five questions, each with a recommendation. |
+| **Status** | **Approved on 2026-12-23 (« Approve as recommended », §0) and built in the same PR, [PR #1011](https://github.com/Zaslons/myweli/pull/1011). Not merged; the server is not deployed.** §13 says where the build differs from §3, §14 how it was checked. |
 | **Owner** | the project owner: the answers of §0, the merge, the production deploy |
 | **Last updated** | 2026-12-23 |
 | **PRD ref / phase** | FR-PAY-001 to FR-PAY-005 (the deposit, no custody) · V1 |
 | **BACKLOG item** | B12.15, found on 2026-12-23 by the review of [PR #1008](https://github.com/Zaslons/myweli/pull/1008) |
-| **ROADMAP entry** | [2026-12-23-deposit-proof-late-or-not-due-spec.md](../roadmap/entries/2026-12-23-deposit-proof-late-or-not-due-spec.md) |
+| **ROADMAP entry** | [2026-12-23-deposit-proof-late-or-not-due.md](../roadmap/entries/2026-12-23-deposit-proof-late-or-not-due.md) |
 | **Skills checked** | myweli-backend-guardrails · myweli-dev-guardrails · myweli-web-guardrails · myweli-verification-guardrails |
 | **Related** | [consumer-deposit.md](consumer-deposit.md) (the deposit, no custody) · [appointment-detail-complete.md](appointment-detail-complete.md) §2.7 and §6 (decision 197: the two screens stop offering the proof at the booking's time, and the server holds no such rule) · [client-book-then-deposit.md](client-book-then-deposit.md) (decision 416: the window that takes the proof) · [booking-notices-true-sentences.md](booking-notices-true-sentences.md) §14 (where this was left open) |
 | **Read at** | `main` `539c3558` |
-| **Governs, once built** | Server: `backend/lib/src/deposit_service.dart` (`submit`) · `backend/routes/appointments/[id]/deposit.dart` · `docs/api/openapi.yaml` (`POST /appointments/{id}/deposit`). App: `mobile/lib/widgets/booking/deposit_payment_sheet.dart` · `mobile/lib/providers/appointment_provider.dart` (`submitDeposit`) · `mobile/lib/services/api/api_appointment_service.dart` · `mobile/lib/services/mock/mock_appointment_service.dart` · `mobile/lib/screens/booking/booking_confirmation_screen.dart` · `mobile/lib/screens/appointments/appointment_detail_screen.dart`. Website: `web/components/booking/DepositProof.tsx` · `web/lib/booking/deposit.ts` · `web/components/account/AppointmentDetailClient.tsx`. Shared: `docs/design/fixtures/deposit-refusals.json` (new) |
+| **Governs** | The words, for all three: `docs/design/fixtures/deposit-refusals.json`. Server: `backend/lib/src/deposit_service.dart` (`submit`) · `backend/routes/appointments/[id]/deposit.dart` · `docs/api/openapi.yaml` (`POST /appointments/{id}/deposit`). App: `mobile/lib/core/utils/deposit_refusal.dart` · `mobile/lib/widgets/booking/deposit_payment_sheet.dart` · `mobile/lib/providers/appointment_provider.dart` (`submitDeposit`) · `mobile/lib/services/api/api_appointment_service.dart` · `mobile/lib/services/mock/mock_appointment_service.dart` · `mobile/lib/screens/booking/booking_confirmation_screen.dart` · `mobile/lib/screens/appointments/appointment_detail_screen.dart`. Website: `web/lib/booking/deposit-refusal.ts` · `web/components/booking/DepositProof.tsx` · `web/lib/booking/deposit.ts` · `web/components/account/AppointmentDetailClient.tsx`. Shared: `docs/design/fixtures/deposit-refusals.json` (new) |
 
 **The marks.** **[O]** observed on 2026-12-23 in the code at `539c3558`, at the place named. **[I]** inferred
 from what was observed. **[U]** unverified: §10 says who can check it. Nothing here was seen on a phone
@@ -23,6 +23,10 @@ sentence (§3.3), so the whole is a medium piece of work.
 ---
 
 ## 0. Questions for the owner
+
+**All five answered on 2026-12-23: « Approve as recommended ».** Each answer is the recommendation written
+under its question. Their decision numbers are given by the next records PR, after those of the five
+answers of [PR #1008](https://github.com/Zaslons/myweli/pull/1008), which wait for the same PR.
 
 1. **The rule.** The server refuses a deposit proof once the booking's time has come, and on a booking
    that asks for no deposit. *Recommended: yes.* It is the rule the app and the website already follow
@@ -355,17 +359,17 @@ will be made for it.
 - **[U]** The storage rule that empties the waiting area: it lives in the storage console. The code
   only says it exists (`deposit_service.dart:105-108`).
 - **[I]** That no screen can reach `no_deposit_due`: read from the places of §2, not tried.
-- **Found, to check first in the build [I]:** after a proof is sent from a booking's page, the app's
-  row may keep « Acompte à envoyer ». A sending updates the list of bookings
-  (`appointment_provider.dart:245-246`) and not the booking that page reads
-  (`appointment_detail_screen.dart:322-326`). Read, not run: a test must show it before anything is
-  changed. Reading the booking again after the window (§3.3) would cover it.
+- **Found, shown by a test, then fixed in the build (§13, point 3):** after a proof was sent from a
+  booking's page, the app's row kept « Acompte à envoyer ». A sending updated the list of bookings
+  and not the booking that page reads. A test written before any change failed on it
+  (`selectedAppointment.depositScreenshotUrl`: expected the proof, got nothing). The client app's
+  TestFlight build 978 has the defect; the next build has the fix.
 - **Found, and left:** the proof inside a booking request (question 4); the server's lack of any time
   rule for a salon's acceptance or refusal and for a client's cancellation (§1).
 
 ## 11. Open questions
 
-The five of §0.
+None. The five of §0 were answered on 2026-12-23.
 
 ## 12. How this was checked
 
@@ -374,3 +378,37 @@ then found no blocker and ten points, each confirmed in the code and taken up ab
 no longer say that a proof was not sent; the code's road to the window, the third ending, the page
 that keeps the sentence and the device's clock are written in §3.3; two changed answers and the
 unreadable date in §3.1; two more specs in §3.4; one more test and two citations.
+
+## 13. Where the build differs from §3
+
+1. **The whole page takes the server's word on the time, not the deposit row alone.** §3.3 named the
+   row. A booking's page asks one instant for everything it judges by the time, in the app and on the
+   website. After `appointment_passed` that instant is never before the booking's time
+   (`instantForBooking`), so the status chip, its sentence, « Reporter » and the calendar links follow
+   the row. « Annuler le rendez-vous » stays: both pages offer it on any open booking, whatever the
+   time, and that rule is not changed here.
+2. **The app's window waits for the sending itself.** `showDepositSheet` no longer takes `onAsked`.
+   It keeps the sending it started and answers only once that sending has ended, with one of four
+   endings (`DepositEnd`): sent · not sent · closed for good, the window said why · refused for good
+   after the window was closed, the page says why. Before, only the page shown after a booking waited.
+   The booking's page gets the wait too: a window closed by hand whose proof then arrives is now
+   followed by « Acompte envoyé. En attente de confirmation du salon. », where nothing was said.
+3. **A sending updates the booking its page reads.** The defect of §10, shown by a test first: the
+   provider updated its list and not the selected booking.
+4. **The provider reads the booking again after every refused sending**, not only a refusal for good,
+   and says nothing while it does: the road a failed cancellation or a failed move already takes. A
+   read that fails changes nothing. So the page does not have to ask.
+5. **What the page says after a refusal the client did not read in the window** is the sentence of
+   question 2 or 3 alone, in the error style. After a booking it takes the place of « Réservation
+   envoyée. Envoyez l'acompte depuis votre rendez-vous. ». On a booking's page nothing was said
+   before.
+6. **On the website's booking page no form comes back after a refusal for good**, whatever the
+   booking read again says. The page keeps the refusal with the booking's id until it is left. The
+   app differs in one case that cannot be reached: after `invalid_state`, a booking read again as
+   still waiting and still ahead would get its button back. The server answers `invalid_state` only
+   for a booking that is no longer waiting, so the booking read again shows its new status.
+7. **`no_deposit_due` reads differently on the two screens**, as §3.3 allowed: the app's general
+   sentence, and the website's « L'envoi a échoué. Vérifiez l'image et réessayez. », which names the
+   image. Left as is: no screen reaches that code.
+8. **Four pictures of the closed window, not two**: each of the two sentences at normal size and at
+   200 % text, on a phone 360 wide and 780 tall.

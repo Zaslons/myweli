@@ -318,8 +318,9 @@ purpose.
 ## 14. Left open
 
 - **A proof attached after the booking's time, or where no deposit is due** (BACKLOG B12.15, found by
-  the review). **Its own spec is written, awaiting sign-off:**
-  [deposit-proof-late-or-not-due.md](deposit-proof-late-or-not-due.md). The server accepts a proof on any `pending` booking
+  the review). **Closed on 2026-12-23: approved and built in [PR #1011](https://github.com/Zaslons/myweli/pull/1011),**
+  per [deposit-proof-late-or-not-due.md](deposit-proof-late-or-not-due.md): the service refuses both. It holds in production
+  from the server deploy that follows the merge. What stood when this was written: the server accepted a proof on any `pending` booking
   (`backend/lib/src/deposit_service.dart:63-65`): it looks neither at the time nor at the deposit
   due. The app offers the button only before the booking's time and only when a deposit is due
   (`deposit_state.dart:47-66`), so this needs a sheet left open or a direct call. The notice would

@@ -4,8 +4,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../core/constants/failure_messages.dart';
 import '../../core/utils/app_clock.dart';
 import '../../core/utils/breaks.dart';
+import '../../core/utils/deposit_refusal.dart';
 import '../../core/utils/salon_id.dart';
 import '../../core/utils/salon_time.dart';
 import '../../core/utils/staff_hours.dart';
@@ -275,12 +277,33 @@ class MockAppointmentService implements AppointmentServiceInterface {
     await Future.delayed(AppConstants.mockDelay);
     final index = _appointments.indexWhere((a) => a.id == appointmentId);
     if (index == -1) {
-      return ApiResponse.error('Rendez-vous non trouvé');
+      return ApiResponse.error('Rendez-vous non trouvé', code: 'not_found');
     }
-    if (_appointments[index].status != AppointmentStatus.pending) {
-      return ApiResponse.error('Cette action n’est plus possible.');
+    // The server's own refusals, in its order and with its codes
+    // (docs/design/deposit-proof-late-or-not-due.md §3.1): a sample that took
+    // every proof would build screens that only work where nothing is refused.
+    final booking = _appointments[index];
+    if (booking.status != AppointmentStatus.pending) {
+      return ApiResponse.error(
+        'Cette action n’est plus possible.',
+        code: 'invalid_state',
+      );
     }
-    _appointments[index] = _appointments[index].copyWith(
+    if (booking.depositAmount <= 0) {
+      return ApiResponse.error(kGenericErrorMessage, code: 'no_deposit_due');
+    }
+    // A lost answer, sent again: that capture is with the salon already.
+    if (booking.depositScreenshotUrl == screenshotKey) {
+      return ApiResponse.success(booking);
+    }
+    // Exactly at the time counts as past, as on the server.
+    if (!booking.appointmentDate.isAfter(AppClock.now())) {
+      return ApiResponse.error(
+        kDepositRefusedForGood[kDepositTimePassedCode]!,
+        code: kDepositTimePassedCode,
+      );
+    }
+    _appointments[index] = booking.copyWith(
       depositScreenshotUrl: screenshotKey,
     );
     await _saveAppointments();

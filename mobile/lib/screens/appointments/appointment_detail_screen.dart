@@ -15,6 +15,7 @@ import '../../core/utils/booking_error_cta.dart';
 import '../../core/utils/calendar_event.dart';
 import '../../core/utils/cancellation_policy.dart';
 import '../../core/utils/client_booking_rule.dart';
+import '../../core/utils/deposit_refusal.dart';
 import '../../core/utils/deposit_state.dart';
 import '../../core/utils/external_link.dart';
 import '../../core/utils/formatters.dart';
@@ -202,8 +203,16 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
   /// a deposit at a salon that had stopped being listed opened the sheet with
   /// **nowhere to send the money**, on the one screen whose entire job is
   /// collecting it.
+  ///
+  /// How it ended is read from the sheet's answer
+  /// (docs/design/deposit-proof-late-or-not-due.md §3.3): a refusal for good
+  /// that the sheet showed needs no word here — the booking was read again
+  /// behind it, and this page already shows what is true; one that came after
+  /// she closed the sheet is said here, since no sheet is left to say it.
   Future<void> _handleSendDeposit(Appointment appointment) async {
-    final sent = await showDepositSheet(
+    final auth = context.read<AuthProvider>();
+    final asked = auth.person;
+    final end = await showDepositSheet(
       context,
       appointmentId: appointment.id,
       depositAmount: appointment.depositAmount,
@@ -215,12 +224,16 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
       depositNumber: appointment.depositMobileMoneyNumber,
       currency: appointment.currency ?? appointment.providerCurrency,
     );
-    if (sent != true || !mounted) return;
-    AppSnackBar.show(
-      context,
-      'Acompte envoyé. En attente de confirmation du salon.',
-      kind: SnackKind.success,
-    );
+    if (!mounted || auth.someoneElseSince(asked)) return;
+    if (end.sent) {
+      AppSnackBar.show(
+        context,
+        'Acompte envoyé. En attente de confirmation du salon.',
+        kind: SnackKind.success,
+      );
+    } else if (end.refusal case final refusal?) {
+      AppSnackBar.show(context, refusal, kind: SnackKind.error);
+    }
   }
 
   /// View the screenshot the consumer already submitted (signed URL): theirs
@@ -342,8 +355,15 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
     Appointment appointment,
   ) {
     // One instant per build: the chip, the sentence, the deposit row and every
-    // action ask the client rule with the same clock.
-    final now = AppClock.now();
+    // action ask the client rule with the same clock. The device's — unless
+    // the server said this booking's time has come, by refusing a deposit
+    // proof for it: then never before that time, whatever the phone says
+    // (docs/design/deposit-proof-late-or-not-due.md §3.3).
+    final now = instantForBooking(
+      appointment.appointmentDate,
+      AppClock.now(),
+      serverSaidPassed: provider.timePassedByServer(appointment.id),
+    );
     final deposit = depositState(appointment, now);
     final currency =
         appointment.currency ?? appointment.providerCurrency ?? 'XOF';

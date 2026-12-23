@@ -1,9 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:myweli/core/constants/failure_messages.dart';
 import 'package:myweli/core/di/dependency_injection.dart';
 import 'package:myweli/core/theme/app_theme.dart';
+import 'package:myweli/core/utils/deposit_refusal.dart';
 import 'package:myweli/models/api_response.dart';
 import 'package:myweli/models/appointment.dart';
 import 'package:myweli/providers/appointment_provider.dart';
@@ -13,6 +17,8 @@ import 'package:myweli/services/mock/mock_data.dart';
 import 'package:myweli/services/mock/mock_locality_service.dart';
 import 'package:myweli/widgets/booking/deposit_payment_sheet.dart';
 import 'package:myweli/widgets/common/app_button.dart';
+import 'package:myweli/widgets/common/app_snack_bar.dart';
+import 'package:myweli/widgets/common/inline_feedback.dart';
 import 'package:provider/provider.dart';
 
 import '../support/fonts.dart';
@@ -29,7 +35,21 @@ class _Server extends MockAppointmentService {
   /// (booking, capture) of each sending.
   final sent = <(String, String)>[];
   bool refuse = false;
+
+  /// The code of a refusal. One that sending again can fix, unless a test
+  /// says otherwise: two codes are for good, and close the sheet.
+  String? refuseCode = 'storage_unavailable';
+  String refusedWords = 'Refusé par le serveur';
   Completer<void>? gate;
+
+  /// The booking read again behind a refused sending: counted, never found.
+  var readAgain = 0;
+
+  @override
+  Future<ApiResponse<Appointment>> getAppointmentById(String id) async {
+    readAgain++;
+    return ApiResponse.error('Rendez-vous non trouvé');
+  }
 
   /// The upload of the capture: held, and refused, when asked to.
   bool refuseUpload = false;
@@ -53,7 +73,7 @@ class _Server extends MockAppointmentService {
     sent.add((appointmentId, screenshotKey));
     await gate?.future;
     return refuse
-        ? ApiResponse.error('Refusé par le serveur', code: 'invalid_state')
+        ? ApiResponse.error(refusedWords, code: refuseCode)
         : ApiResponse.success(
             MockData.appointments.first.copyWith(
               depositScreenshotUrl: screenshotKey,
@@ -84,18 +104,17 @@ void main() {
     server
       ..sent.clear()
       ..refuse = false
+      ..refuseCode = 'storage_unavailable'
+      ..refusedWords = 'Refusé par le serveur'
+      ..readAgain = 0
       ..gate = null
       ..refuseUpload = false
       ..uploadGate = null;
   });
 
-  /// What the sheet answered when it closed, and each sending it handed over.
-  final answers = <bool?>[];
-  final handed = <Future<bool>>[];
-  setUp(() {
-    answers.clear();
-    handed.clear();
-  });
+  /// How the sheet said it ended, each time it was opened.
+  final answers = <DepositEnd>[];
+  setUp(answers.clear);
 
   // Multi-pays MP2: the sheet resolves the operator's label + deep link from
   // the salon COUNTRY's catalog (LocalityProvider), never a client enum.
@@ -123,7 +142,6 @@ void main() {
               depositCountryCode: 'CI',
               depositNumber: number,
               justBooked: justBooked,
-              onAsked: handed.add,
             ),
           ),
           child: const Text('open'),
@@ -255,7 +273,7 @@ void main() {
       await settleMocks(tester);
 
       expect(sheet, findsNothing);
-      expect(answers, [null]);
+      expect(answers, [const DepositEnd.notSent()]);
       expect(server.sent, isEmpty);
     });
 
@@ -290,7 +308,7 @@ void main() {
       await settleMocks(tester);
 
       expect(sheet, findsNothing);
-      expect(answers, [null]);
+      expect(answers, [const DepositEnd.notSent()]);
       expect(server.sent, isEmpty);
     });
   });
@@ -305,27 +323,23 @@ void main() {
 
       expect(find.text(_missingProof), findsOneWidget);
       expect(server.sent, isEmpty);
-      expect(handed, isEmpty);
       expect(sheet, findsOneWidget);
     });
 
-    testWidgets('with one: it goes to THIS booking, is handed to the page '
-        'that opened the sheet, and the sheet answers true', (tester) async {
+    testWidgets('with one: it goes to THIS booking, the sheet closes, and '
+        'answers « sent »', (tester) async {
       await open(tester, justBooked: true);
       await attachCapture(tester);
       await tester.tap(send);
       await settleMocks(tester, rounds: 2);
 
       expect(server.sent, [('rdv-1', 'deposit/awa/capture.jpg')]);
-      expect(handed, hasLength(1));
-      expect(await handed.single, isTrue);
       expect(sheet, findsNothing);
-      expect(answers, [true]);
+      expect(answers, [const DepositEnd.sent()]);
     });
 
-    testWidgets('refused: said in the sheet, which stays for another try', (
-      tester,
-    ) async {
+    testWidgets('refused by a failure another try can fix: said in the sheet, '
+        'which stays as it is', (tester) async {
       await open(tester);
       await attachCapture(tester);
       server.refuse = true;
@@ -335,8 +349,293 @@ void main() {
       expect(find.text('Refusé par le serveur'), findsOneWidget);
       expect(sheet, findsOneWidget);
       expect(tester.widget<AppButton>(send).isLoading, isFalse);
+      expect(find.widgetWithText(AppButton, 'Payer avec Wave'), findsOneWidget);
+      expect(find.text('Capture jointe'), findsOneWidget);
       expect(answers, isEmpty);
+
+      // And the other try goes out: the same capture, to the same booking.
+      server.refuse = false;
+      await tester.tap(send);
+      await settleMocks(tester, rounds: 2);
+      expect(server.sent, hasLength(2));
+      expect(server.sent.last, server.sent.first);
+      expect(answers, [const DepositEnd.sent()]);
     });
+  });
+
+  // ---- refused for good ------------------------------------------------------
+  //
+  // docs/design/deposit-proof-late-or-not-due.md §3.3. The server answers that
+  // the booking's time has come, or that it is no longer waiting: no second
+  // sending can succeed, so the sheet stops offering the payment and the
+  // sending, and says why and where to turn.
+  group('refused for good', () {
+    final rows =
+        ((jsonDecode(
+                      File(
+                        '../docs/design/fixtures/deposit-refusals.json',
+                      ).readAsStringSync(),
+                    )
+                    as Map<String, dynamic>)['rows']
+                as List)
+            .cast<Map<String, dynamic>>();
+    final closing = [
+      for (final r in rows)
+        if (r['closes'] == true) r,
+    ];
+    final closeText = find.widgetWithText(AppButton, 'Fermer');
+
+    /// Opens the sheet, attaches a capture, and has the server refuse it.
+    ///
+    /// [size]: the phone's, taken once the capture is attached — the sample
+    /// picker is not this sheet's to fit, so it opens on a taller screen.
+    Future<void> refuseWith(
+      WidgetTester tester,
+      String? code, {
+      String words = 'Refusé par le serveur',
+      bool justBooked = true,
+      Size? size,
+      double scale = 1,
+    }) async {
+      await open(tester, justBooked: justBooked, scale: scale);
+      await attachCapture(tester);
+      if (size != null) {
+        tester.view.physicalSize = size;
+        await tester.pump();
+        expect(tester.takeException(), isNull, reason: 'the open sheet fits');
+      }
+      server
+        ..refuse = true
+        ..refuseCode = code
+        ..refusedWords = words;
+      await tester.ensureVisible(send);
+      await tester.pump();
+      await tester.tap(send);
+      await settleMocks(tester, rounds: 2);
+    }
+
+    test('the table names the codes that close the sheet', () {
+      expect(closing.map((r) => r['code']), [
+        'appointment_passed',
+        'invalid_state',
+      ]);
+    });
+
+    for (final row in closing) {
+      final code = row['code'] as String;
+      final sentence = row['text'] as String;
+
+      testWidgets('$code: the sheet holds its title, the sentence and '
+          '« Fermer » — and nothing that pays or sends', (tester) async {
+        await refuseWith(tester, code);
+
+        expect(sheet, findsOneWidget);
+        expect(find.text('Envoyer l’acompte'), findsOneWidget, reason: 'title');
+        expect(close, findsOneWidget);
+        expect(find.text(sentence), findsOneWidget);
+        expect(closeText, findsOneWidget);
+        expect(
+          tester.widget<AppButton>(closeText).type,
+          AppButtonType.text,
+          reason: 'a way out, not a second primary action',
+        );
+
+        // Nothing that pays, nothing that sends, no way to put it off.
+        expect(find.widgetWithText(AppButton, 'Payer avec Wave'), findsNothing);
+        expect(find.text('Copier'), findsNothing);
+        expect(find.text(_number), findsNothing);
+        expect(attach, findsNothing);
+        expect(find.text('Capture jointe'), findsNothing);
+        expect(find.text('Retirer'), findsNothing);
+        expect(send, findsNothing);
+        expect(later, findsNothing);
+        expect(find.text('Réessayer'), findsNothing);
+        // None of the open sheet's other lines: the first would be false on
+        // a booking that was cancelled meanwhile.
+        expect(find.text(kDepositJustBooked), findsNothing);
+        expect(
+          find.text('Versé directement au salon. MyWeli ne prélève rien.'),
+          findsNothing,
+        );
+        expect(
+          find.text('Le salon confirmera après réception de l’acompte.'),
+          findsNothing,
+        );
+        expect(find.textContaining('FCFA'), findsNothing, reason: 'no amount');
+        expect(find.text('Refusé par le serveur'), findsNothing);
+
+        // Sent once: the sheet did not try again by itself.
+        expect(server.sent, hasLength(1));
+      });
+
+      testWidgets('$code: the sentence is read out as it appears, in the '
+          'error style', (tester) async {
+        final handle = tester.ensureSemantics();
+        await refuseWith(tester, code);
+
+        final feedback = find.ancestor(
+          of: find.text(sentence),
+          matching: find.byType(InlineFeedback),
+        );
+        expect(feedback, findsOneWidget);
+        expect(tester.widget<InlineFeedback>(feedback).kind, SnackKind.error);
+        expect(
+          tester
+              .getSemantics(feedback)
+              .getSemanticsData()
+              .flagsCollection
+              .isLiveRegion,
+          isTrue,
+        );
+        handle.dispose();
+      });
+
+      testWidgets('$code: the booking is read again behind it', (tester) async {
+        await refuseWith(tester, code);
+        expect(server.readAgain, 1);
+      });
+
+      for (final (name, shut)
+          in <(String, Future<void> Function(WidgetTester))>[
+            ('the « Fermer » under the sentence', (t) => t.tap(closeText)),
+            ('the « Fermer » at the top', (t) => t.tap(close)),
+            // The scrim: above the sheet, which sits at the bottom.
+            ('a tap outside', (t) => t.tapAt(const Offset(20, 20))),
+          ]) {
+        testWidgets('$code, closed by $name: the page is told the sheet said '
+            'why', (tester) async {
+          await refuseWith(tester, code);
+          await shut(tester);
+          await settleMocks(tester);
+
+          expect(sheet, findsNothing);
+          expect(answers, [const DepositEnd.closed()]);
+          expect(server.sent, hasLength(1));
+        });
+      }
+
+      testWidgets('$code, after she closed the sheet with her capture still '
+          'leaving: the page is handed the sentence to say', (tester) async {
+        await open(tester, justBooked: true);
+        await attachCapture(tester);
+        server
+          ..refuse = true
+          ..refuseCode = code
+          ..gate = Completer();
+        await tester.tap(send);
+        await tester.pump();
+        await tester.tap(close);
+        await settleMocks(tester);
+        expect(sheet, findsNothing);
+        expect(answers, isEmpty, reason: 'the capture is still out');
+
+        server.gate!.complete();
+        await settleMocks(tester, rounds: 2);
+        expect(answers, [DepositEnd.refused(sentence)]);
+      });
+    }
+
+    testWidgets('closed by hand with her capture still leaving, then sent: '
+        'the page is told it was sent', (tester) async {
+      await open(tester, justBooked: true);
+      await attachCapture(tester);
+      server.gate = Completer();
+      await tester.tap(send);
+      await tester.pump();
+      await tester.tap(close);
+      await settleMocks(tester);
+      expect(answers, isEmpty);
+
+      server.gate!.complete();
+      await settleMocks(tester, rounds: 2);
+      expect(answers, [const DepositEnd.sent()]);
+    });
+
+    testWidgets('closed by hand with her capture still leaving, then a '
+        'failure another try can fix: the deposit is still to send', (
+      tester,
+    ) async {
+      await open(tester, justBooked: true);
+      await attachCapture(tester);
+      server
+        ..refuse = true
+        ..gate = Completer();
+      await tester.tap(send);
+      await tester.pump();
+      await tester.tap(close);
+      await settleMocks(tester);
+
+      server.gate!.complete();
+      await settleMocks(tester, rounds: 2);
+      expect(answers, [const DepositEnd.notSent()]);
+    });
+
+    // Every other refusal keeps the sheet as it is. `no_deposit_due` among
+    // them: no screen reaches it, so it has no words of its own.
+    for (final (code, words) in const <(String?, String)>[
+      ('no_deposit_due', kGenericErrorMessage),
+      ('storage_unavailable', 'Le stockage ne répond pas.'),
+      ('upload_too_large', 'Image trop lourde.'),
+      ('forbidden', 'Action non autorisée.'),
+      (null, kGenericErrorMessage),
+    ]) {
+      testWidgets('${code ?? 'no code'}: not for good — the sheet stays, with '
+          'what the service said', (tester) async {
+        await refuseWith(tester, code, words: words);
+
+        expect(find.text(words), findsOneWidget);
+        expect(send, findsOneWidget);
+        expect(later, findsOneWidget);
+        expect(
+          find.widgetWithText(AppButton, 'Payer avec Wave'),
+          findsOneWidget,
+        );
+        expect(find.text('Capture jointe'), findsOneWidget);
+        expect(closeText, findsNothing);
+        for (final r in closing) {
+          expect(find.text(r['text'] as String), findsNothing);
+        }
+      });
+    }
+
+    testWidgets('a phone whose clock says the time is far ahead still closes '
+        'on the server’s word: the phone’s clock is not asked', (tester) async {
+      // The booking this sheet is for has no time the sheet knows of: only the
+      // server's answer can close it.
+      await refuseWith(tester, 'appointment_passed', justBooked: false);
+      expect(send, findsNothing);
+      expect(closeText, findsOneWidget);
+    });
+
+    // Shorter than the sheet it replaces: it fits wherever that one did.
+    for (final size in const [Size(360, 640), Size(375, 667)]) {
+      for (final scale in const [1.0, 2.0]) {
+        testWidgets('${size.width.round()} × ${size.height.round()} at '
+            '${(scale * 100).round()} %: the closed sheet overflows nowhere, '
+            'and both « Fermer » can be reached', (tester) async {
+          await refuseWith(
+            tester,
+            'appointment_passed',
+            size: size,
+            scale: scale,
+          );
+          expect(tester.takeException(), isNull);
+
+          final sentence = closing.first['text'] as String;
+          expect(find.text(sentence).hitTestable(), findsOneWidget);
+          for (final control in [close, closeText]) {
+            await tester.ensureVisible(control);
+            await tester.pump();
+            final rect = tester.getRect(control);
+            expect(rect.height, greaterThanOrEqualTo(48), reason: '§13.2');
+            expect(rect.top, greaterThanOrEqualTo(-0.5));
+            expect(rect.bottom, lessThanOrEqualTo(size.height + 0.5));
+            expect(control.hitTestable(), findsOneWidget);
+          }
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
   });
 
   // The server refuses a required deposit without an account, so a NEW booking
