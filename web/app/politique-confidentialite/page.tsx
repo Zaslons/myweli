@@ -160,6 +160,14 @@ export default function Page() {
         dans le fichier que vous envoyez.
       </P>
       <P>
+        <strong>Votre compte, vu par notre équipe</strong> — pour répondre à une
+        demande que vous nous adressez, traiter une réclamation ou appliquer nos
+        conditions d’utilisation, notre équipe peut consulter votre nom, votre
+        adresse e-mail, votre numéro, la façon dont vous vous connectez, la date
+        de création et l’état de votre compte, ainsi que vos rendez-vous&nbsp;:
+        leur date, leur salon, leur état et leur montant.
+      </P>
+      <P>
         <strong>Vos avis</strong> — votre nom d’affichage, votre note, votre texte
         et vos photos, publiés avec leur date, la prestation, la personne qui
         s’est occupée de vous et la mention «&nbsp;Réservation vérifiée&nbsp;».
@@ -351,14 +359,17 @@ export default function Page() {
         pour vérifier, depuis l’adresse e-mail de votre compte, qu’il s’agit
         bien de votre compte&nbsp;; cette vérification faite, nous confirmerons
         sa suppression, aux mêmes conditions que si vous la faisiez vous-même.
+        Une différence&nbsp;: si une réclamation est en cours à propos de l’un
+        de vos rendez-vous, nous attendons qu’elle soit close avant de supprimer
+        votre compte.
       </P>
       <P>
         La page <A href="/suppression-compte">Supprimer votre compte</A> décrit
         en détail ce qui est supprimé, ce qui est anonymisé et ce qui est
         conservé — parce qu’une suppression décrite en une phrase serait
-        inexacte. Une seule condition&nbsp;: annulez vos rendez-vous à venir
-        avant, pour ne pas laisser un salon avec un créneau qu’il ne peut plus
-        vous attribuer.
+        inexacte. Pour le faire vous-même, une seule condition&nbsp;: annulez
+        vos rendez-vous à venir avant, pour ne pas laisser un salon avec un
+        créneau qu’il ne peut plus vous attribuer.
       </P>
 
       <H2>Conservation</H2>
