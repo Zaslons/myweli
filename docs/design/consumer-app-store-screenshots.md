@@ -491,11 +491,12 @@ The last sentence rests on §2's reading of when a set can change [I].
   stays the place where the build was tried.
 
 1. Simulator « iPhone 17 Pro », language French, region Côte d'Ivoire.
-2. A debug build of the client app from the tagged commit, against production, with the store build's
-   four settings **written out one by one on the command line**: `USE_API_BACKEND=true`,
-   `API_BASE_URL=https://api.myweli.com`, `CARTO_BASEMAPS_KEY` read from Secret Manager into the command
-   and never printed, and no Sentry address. An unquoted shell variable holding several settings is one
-   argument in zsh: the build succeeds, runs on samples, and looks fine.
+2. A debug build of the client app from the tagged commit, against production, with three of the store
+   build's five settings (`tool/release_build.sh:349-353`) **written out one by one on the command
+   line**: `USE_API_BACKEND=true`, `API_BASE_URL=https://api.myweli.com`, and `CARTO_BASEMAPS_KEY`, read
+   from Secret Manager into the command and never printed. Sentry's two are left out: the shoot sends no
+   report. An unquoted shell variable holding several settings is one argument in zsh: the build
+   succeeds, runs on samples, and looks fine.
 3. **Prove it is production.** The names on « Accueil » are the names `GET /providers` returns in the
    same minute; none of the eight sample or seed names is on screen. The control: the same command
    without the settings shows « Salon Excellence ».
