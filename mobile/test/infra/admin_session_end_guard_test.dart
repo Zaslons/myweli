@@ -14,7 +14,9 @@ import '../support/dart_source.dart';
 /// stays in memory behind the sign-in until something empties it
 /// (docs/design/admin-salons-list-owner.md §6, §12). Round 1 emptied the
 /// Salons list and a salon's page; decision 356 added « Salons à valider »
-/// and a request's page. The others are a named limit, and a sentence in a
+/// and a request's page; the Clients list and a client's page followed
+/// (docs/design/admin-clients-page-erase.md §6.9). The others are a named
+/// limit, and a sentence in a
 /// spec is not a mechanism: this is.
 ///
 /// ## What it holds
@@ -59,6 +61,8 @@ void main() {
         'admin_salon_validation_detail_provider.dart',
     'AdminProvidersProvider': 'admin_providers_provider.dart',
     'AdminProviderDetailProvider': 'admin_provider_detail_provider.dart',
+    'AdminUsersProvider': 'admin_users_provider.dart',
+    'AdminUserDetailProvider': 'admin_user_detail_provider.dart',
   };
 
   /// NOT emptied yet: what each holds stays in memory after sign-out, until
@@ -68,8 +72,6 @@ void main() {
     'AdminClientVersionProvider',
     'AdminKycProvider',
     'AdminModerationProvider',
-    'AdminUsersProvider',
-    'AdminUserDetailProvider',
     'AdminDisputesProvider',
     'AdminDisputeDetailProvider',
     'AdminAuditProvider',

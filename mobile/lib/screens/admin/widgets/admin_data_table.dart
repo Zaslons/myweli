@@ -16,9 +16,31 @@ class AdminColumn {
 }
 
 class AdminRow {
-  const AdminRow({required this.cells, this.onTap});
+  const AdminRow({
+    required this.cells,
+    this.onTap,
+    this.semanticsLabel,
+    this.focusNode,
+    this.key,
+  });
   final List<Widget> cells;
   final VoidCallback? onTap;
+
+  /// The row's one name to a screen reader, on a node that is a button when
+  /// the row takes a tap. A cell this sentence already says leaves its own
+  /// semantics out (`ExcludeSemantics`), or it is read twice; a cell that is
+  /// its own node (a contact, a button) stays apart. Null: the row is named
+  /// by its cells' texts.
+  final String? semanticsLabel;
+
+  /// The row's focus, for a screen that sends it there. Null: the row keeps
+  /// its own.
+  final FocusNode? focusNode;
+
+  /// What the row is about, for a table that is read again under the focus:
+  /// a row the new answer draws lower is moved, not drawn afresh, and keeps
+  /// the focus inside it. Null: a row is its place.
+  final LocalKey? key;
 }
 
 /// What the line above the rows says first, when a re-read failed under rows
@@ -47,6 +69,7 @@ class AdminDataTable extends StatelessWidget {
     this.emptyDescription,
     this.emptyActionText,
     this.onEmptyAction,
+    this.emptyIsLive = false,
     this.isLoading = false,
     this.error,
     this.refreshError,
@@ -63,6 +86,10 @@ class AdminDataTable extends StatelessWidget {
   /// « Effacer la recherche » under « Aucun résultat ». Both or neither.
   final String? emptyActionText;
   final VoidCallback? onEmptyAction;
+
+  /// The empty state is announced when it appears: a search's answer, away
+  /// from the field that asked it (SYSTEM.md §13.4).
+  final bool emptyIsLive;
 
   final bool isLoading;
 
@@ -144,15 +171,18 @@ class AdminDataTable extends StatelessWidget {
       );
     }
     if (rows.isEmpty) {
+      final empty = EmptyState(
+        icon: emptyIcon,
+        title: emptyTitle,
+        description: emptyDescription,
+        actionText: emptyActionText,
+        onAction: onEmptyAction,
+      );
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: AppTheme.spacingXL),
-        child: EmptyState(
-          icon: emptyIcon,
-          title: emptyTitle,
-          description: emptyDescription,
-          actionText: emptyActionText,
-          onAction: onEmptyAction,
-        ),
+        child: emptyIsLive
+            ? Semantics(container: true, liveRegion: true, child: empty)
+            : empty,
       );
     }
     return Column(
@@ -190,29 +220,40 @@ class AdminDataTable extends StatelessWidget {
   }
 
   Widget _dataRow(AdminRow row) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: row.onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 52),
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppTheme.spacingM,
-            vertical: AppTheme.spacingS,
-          ),
-          child: Row(
-            children: [
-              for (var c = 0; c < columns.length; c++)
-                Expanded(
-                  flex: columns[c].flex,
-                  child: c < row.cells.length
-                      ? row.cells[c]
-                      : const SizedBox.shrink(),
-                ),
-            ],
-          ),
+    final well = InkWell(
+      focusNode: row.focusNode,
+      onTap: row.onTap,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 52),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppTheme.spacingM,
+          vertical: AppTheme.spacingS,
+        ),
+        child: Row(
+          children: [
+            for (var c = 0; c < columns.length; c++)
+              Expanded(
+                flex: columns[c].flex,
+                child: c < row.cells.length
+                    ? row.cells[c]
+                    : const SizedBox.shrink(),
+              ),
+          ],
         ),
       ),
+    );
+    final name = row.semanticsLabel;
+    return Material(
+      key: row.key,
+      color: Colors.transparent,
+      child: name == null
+          ? well
+          : Semantics(
+              container: true,
+              button: row.onTap != null,
+              label: name,
+              child: well,
+            ),
     );
   }
 

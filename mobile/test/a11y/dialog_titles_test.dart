@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myweli/core/theme/app_theme.dart';
+import 'package:myweli/core/utils/client_labels.dart';
 import 'package:myweli/core/utils/text_fit.dart';
 import 'package:myweli/screens/admin/widgets/payment_dialog.dart';
 import 'package:myweli/widgets/common/confirm_dialog.dart';
@@ -47,7 +48,18 @@ final RegExp _hyphenated = RegExp(r'\p{L}-\p{L}', unicode: true);
 /// (« Abandonne/r », « modifi/cations »): « modifications » alone needs
 /// 272 dp. Measured WITH the icon, the widest a title can be asked to fit.
 void main() {
-  final titles = _dialogTitles();
+  // By hand: the titles held by a class of labels, which the scan does not
+  // read, with and without the name of the client.
+  final titles = {
+    ..._dialogTitles(),
+    ClientLabels.lookupTitle,
+    ClientLabels.openDispute,
+    for (final name in ['Awa Koné', null]) ...[
+      ClientLabels.banTitle(name),
+      ClientLabels.unbanTitle(name),
+      ClientLabels.eraseTitle(name),
+    ],
+  };
 
   // Roboto, the font the phone draws: with none loaded every glyph is a
   // square of the font size, and every title reads as broken.

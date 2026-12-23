@@ -21,6 +21,7 @@ import 'package:myweli/widgets/common/brand_loader.dart';
 import 'package:myweli/widgets/common/form_dialog.dart';
 import 'package:myweli/widgets/common/inline_feedback.dart';
 
+import '../support/admin_clients_fixtures.dart';
 import '../support/admin_console.dart';
 import '../support/admin_salon_validation_fixtures.dart';
 import '../support/fonts.dart';
@@ -62,6 +63,7 @@ void main() {
       server.providerDetail['provider_9'] = jsonResponse({
         ...suspendedSalonRow(),
         'status': status,
+        'bookings': salonBookingsJson(),
         'recentAppointments': <Object>[],
       });
 
@@ -206,6 +208,7 @@ void main() {
       server.providerDetail['provider_9'] = jsonResponse({
         ...suspendedSalonRow(),
         'name': '',
+        'bookings': salonBookingsJson(),
         'recentAppointments': <Object>[],
       });
       await open(t);
@@ -888,6 +891,7 @@ void main() {
     server.providerDetail['provider_1'] = jsonResponse({
       ...suspendedSalonRow(id: 'provider_1'),
       'name': 'Autre salon',
+      'bookings': salonBookingsJson(),
       'recentAppointments': <Object>[],
     });
     p = await pumpConsole(t, server, location: page);
@@ -940,6 +944,7 @@ void main() {
         'another salon opened: the same', (t) async {
       server.providerDetail['provider_1'] = jsonResponse({
         ...suspendedSalonRow(id: 'provider_1'),
+        'bookings': salonBookingsJson(),
         'recentAppointments': <Object>[],
       });
       server.unreachable.add(paidPath);

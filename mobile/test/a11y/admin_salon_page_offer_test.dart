@@ -11,6 +11,7 @@ import 'package:myweli/core/utils/salon_id.dart';
 import 'package:myweli/core/utils/text_fit.dart';
 import 'package:myweli/models/admin_salon_offer.dart';
 import 'package:myweli/models/salon_validation.dart';
+import 'package:myweli/screens/admin/widgets/admin_bookings_card.dart';
 import 'package:myweli/screens/admin/widgets/admin_detail_widgets.dart';
 import 'package:myweli/screens/admin/widgets/admin_offer_card.dart';
 import 'package:myweli/screens/admin/widgets/admin_read_card.dart';
@@ -20,6 +21,7 @@ import 'package:myweli/screens/admin/widgets/status_chip.dart';
 import 'package:myweli/widgets/common/app_button.dart';
 import 'package:myweli/widgets/common/form_dialog.dart';
 
+import '../support/admin_clients_fixtures.dart';
 import '../support/admin_console.dart';
 import '../support/admin_salon_validation_fixtures.dart';
 import '../support/fonts.dart';
@@ -59,6 +61,7 @@ void main() {
       ...suspendedSalonRow(),
       'status': status,
       'slug': slug,
+      'bookings': salonBookingsJson(),
       'recentAppointments': <Object>[],
     });
 

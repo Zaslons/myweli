@@ -8,11 +8,13 @@ import 'package:myweli/core/theme/app_theme.dart';
 import 'package:myweli/core/utils/formatters.dart';
 import 'package:myweli/core/utils/text_fit.dart';
 import 'package:myweli/providers/admin/admin_provider_detail_provider.dart';
+import 'package:myweli/screens/admin/widgets/admin_bookings_card.dart';
 import 'package:myweli/screens/admin/widgets/admin_detail_widgets.dart';
 import 'package:myweli/screens/admin/widgets/admin_owner_card.dart';
 import 'package:myweli/screens/admin/widgets/admin_owner_contact.dart';
 import 'package:myweli/widgets/common/app_skeleton.dart';
 
+import '../support/admin_clients_fixtures.dart';
 import '../support/admin_console.dart';
 import '../support/admin_salons_fixtures.dart';
 import '../support/drawn_email.dart';
@@ -64,6 +66,7 @@ void main() {
     server.providerDetail['provider_9'] = jsonResponse({
       ...suspendedSalonRow(),
       'phoneNumber': salonPhone,
+      'bookings': salonBookingsJson(),
       'recentAppointments': <Object>[],
     });
     return server;
@@ -174,8 +177,18 @@ void main() {
       expect(inCard(find.byType(AdminOwnerMark)), findsNothing);
       expect(find.text(kOwnerRelayMeaning), findsNothing);
       expect(find.text(kOwnerReviewMeaning), findsNothing);
-      // The validation view's other fields are not this card's.
-      expect(find.text('Awa Koné'), findsNothing);
+      // The validation view's other fields are nowhere on the page: the one
+      // such name is a client's, in the bookings.
+      expect(
+        find.text('Awa Koné').evaluate().length,
+        find
+            .descendant(
+              of: find.byType(AdminBookingsCard),
+              matching: find.text('Awa Koné'),
+            )
+            .evaluate()
+            .length,
+      );
     });
 
     testWidgets('the title is a heading', (t) async {

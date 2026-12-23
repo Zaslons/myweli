@@ -495,4 +495,59 @@ void main() {
       expect(t.takeException(), isNull);
     });
   });
+
+  group('the focus when a dialog with no field opens (§2.17)', () {
+    Future<void> openPlain(WidgetTester t, {bool? autofocusCancel}) async {
+      pinSurface(t, size: const Size(1280, 900));
+      await t.pumpWidget(
+        wrapApp(
+          theme: AppTheme.consoleTheme(fontFamily: kRealFont),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => autofocusCancel == null
+                    ? showFormDialog(
+                        context: context,
+                        title: 'Titre',
+                        submitLabel: 'Envoyer',
+                        onSubmit: () async => true,
+                        child: const Text('Rien à saisir.'),
+                      )
+                    : showFormDialog(
+                        context: context,
+                        title: 'Titre',
+                        submitLabel: 'Envoyer',
+                        autofocusCancel: autofocusCancel,
+                        onSubmit: () async => true,
+                        child: const Text('Rien à saisir.'),
+                      ),
+                child: const Text('Ouvrir'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.tap(find.text('Ouvrir'));
+      await t.pumpAndSettle();
+    }
+
+    bool cancelFocused(WidgetTester t) =>
+        Focus.of(t.element(find.text('Annuler'))).hasPrimaryFocus;
+
+    testWidgets('`autofocusCancel`: « Annuler » has it, and Entrée cancels', (
+      t,
+    ) async {
+      await openPlain(t, autofocusCancel: true);
+      expect(cancelFocused(t), isTrue);
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pumpAndSettle();
+      expect(find.byType(FormDialog), findsNothing);
+    });
+
+    testWidgets('a caller that does not pass it: nothing takes it', (t) async {
+      await openPlain(t);
+      expect(cancelFocused(t), isFalse);
+      expect(FocusManager.instance.primaryFocus, isA<FocusScopeNode>());
+    });
+  });
 }

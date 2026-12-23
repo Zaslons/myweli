@@ -43,6 +43,13 @@ void main() {
         false,
       ),
       (
+        'its search of a client by e-mail too',
+        request('POST', '/admin/users/lookup', bytes: 60),
+        15,
+        15,
+        false,
+      ),
+      (
         'a save under a key',
         request('POST', '/appointments', key: 'k1', bytes: 300),
         15,

@@ -4,7 +4,7 @@
 |---|---|
 | **Module** | Admin console (Flutter Web, `mobile/lib/main_admin.dart`) and its API (`backend/routes/admin/`) |
 | **Surfaces** | « Clients » (`/admin/users`) and « Trouver par e-mail » · a client's page (`/admin/users/:id`) with « Bannir », « Réactiver » and « Effacer le compte » · the bookings card and the dispute dialog of the salon's page (`/admin/providers/:id`) · « Journal » (the link of a client's line, the words of an erase) · `POST /admin/users/lookup` (new), `DELETE /admin/users/{id}/erase` and the other `/admin/users` routes, `POST /admin/disputes` · the written procedure « Effacer un compte client sur demande au support » |
-| **Status** | **Approved 2026-12-22.** The owner signed off the UX, every sentence of §2.16, the procedure of §10 with its replies, and the 20 questions of §11 with « Approve as recommended » (decisions 396–415), after the eight scope choices (decisions 388–395). It was read against the code by three reviewers before the sign-off: 32 findings, no blocker, folded in. **The backend half is live since 2026-12-23** (PR #1004, revision `myweli-api-00076-qx4`); §14 says where it differs from the text below. **The text of the published pages (question 411) is in its pull request**, its three sentences approved by the owner on 2026-12-23 (§15). The console half is not built. Next, in §9's order: the owner's counts-only reads of the backend (step 4), the console PR, its deploy on the owner's yes. |
+| **Status** | **Approved 2026-12-22.** The owner signed off the UX, every sentence of §2.16, the procedure of §10 with its replies, and the 20 questions of §11 with « Approve as recommended » (decisions 396–415), after the eight scope choices (decisions 388–395). It was read against the code by three reviewers before the sign-off: 32 findings, no blocker, folded in. **The backend half is live since 2026-12-23** (PR #1004, revision `myweli-api-00076-qx4`); §14 says where it differs from the text below. **The text of the published pages (question 411) is live on myweli.com since 2026-12-23** (PR #1005), its three sentences approved by the owner that day (§15). **The console half is built, in its pull request** (branch `feat/admin-clients-console`); §16 says where it differs from the text below. It is not merged before the owner's counts-only reads of the backend (§9 step 4); then its deploy on the owner's yes. |
 | **Owner** | the project owner: the sign-off, each merge, the backend deploy, the console deploy, and every erase |
 | **Last updated** | 2026-12-23 |
 | **PRD ref / phase** | §11.4 (FR-WEB-AD-*) · V1 |
@@ -2924,3 +2924,74 @@ What they do and do not say:
   `/pro/suppression-compte` says « litige » to salons. Neither is changed here.
 - **The pages' common date** (`LEGAL_UPDATED_AT`, and the manifest's copy) is the merge day.
 
+## 16. As built: where the console half differs from the text above (2026-12-23)
+
+The text above is what the owner approved, and it stays as written. The console was built from it on 2026-12-23, by
+six builders in order, then read by three reviewers (18 findings, all confirmed and fixed, each with a test seen
+red). Each difference below was forced by the code as it is, by §14, or found by a reviewer; none changes a
+decision, and no French sentence was invented.
+
+**Two states §2.16 has no sentence for, said with existing ones — the owner's to confirm**
+
+- **An erase refused for bookings to come, with a total of 0** (§14: their last hour passed during the request).
+  The console draws S75's « several » form with the number sent, « Effacement refusé : 0 rendez-vous à venir. … »,
+  and no list. It is true to what the server answered and reads oddly. A second press is judged anew.
+- **A section whose total is above 0 and whose rows cannot be read** says S84's « Une erreur est survenue.
+  Réessayez. », since « Aucun rendez-vous à venir. » would be false. Today's server never sends that.
+
+**What an admin sees**
+
+- **A ban or a dispute refused as invalid** (400 `invalid_input`, §14) reads « Données invalides. », inside its
+  dialog.
+- **« Effacer le compte » is also refused by the store itself** when the page it holds has no `bookings`
+  (§3.12 disables only the button): a page read again under an open dialog can show an older server. It says S62
+  inside the dialog, and sends nothing.
+- **After the server's « Ce n’est pas l’adresse de ce compte. »** the typed address is no longer compared with
+  the page's own: the page's is the old one, and the right one could otherwise never be sent.
+- **When the reason changes, the case number typed is dropped**, and « Effacement refusé pour ce motif. » leaves
+  with the reason it was about.
+- **S77 with a list the console cannot read** says « un litige »: the server refused for at least one.
+- **An older server:** no line about a ban, a banned client included, and no mark at all, since it sends neither
+  `lastSuspension` nor `signInMethods`. S33 would present its silence as a lost record.
+- **A client of a kind this build does not know** is drawn « — », with no link. « Compte effacé » would be
+  invented.
+- **A dispute whose status is unknown** keeps a pill « — » that opens it; a second one is the server's to refuse.
+- **S41 is not said for one row out of several**: « Les 1 premiers » is not French. It needs unreadable rows.
+- **« Journal » reads itself again on the way back from a client's page** (§2.13 does not say so): a ban or an
+  erase done there has its line. « Cible » wraps on every line, not on a client's alone.
+- **The salon's hours take the salon's own time zone from its first read**, and from the second one only when the
+  first has none: the bookings do not wait for the validation's read, which may fail.
+- **On « Retour » to a page drawn again from nothing**, the focus goes to the link that opened the other page
+  when it is still shown, else to the client's card, or to the salon page's first control (§2.15 names the link
+  only).
+- **The console's menu is a Tab group of its own, on every page**: Tab goes through the whole menu, then the
+  page. Before, it went by height on the screen and wove the two.
+- **« Told at the next sign-in » (S83) is kept in memory only.** A tab reloaded before the next sign-in loses it.
+
+**What only the code sees**
+
+- **The password field is replaced, not only emptied**, after every answer that keeps the dialog: a text field
+  keeps what it held for undo, and Ctrl+Z brought the password back. Seen in widget tests, not in a browser.
+- **`EraseRefused` carries its `code`**, which decides where the focus goes; the case number has no server code
+  of its own (`invalid_input`), so only the dialog checks its shape.
+- **The four writes do not go through the service's shared readers**: those turn a save given up on
+  (`no_answer`) into `network`, which here means that nothing left.
+- **A second press for an action still out sends nothing** and answers « unanswered »; an erase answered by a 2xx
+  other than 204 is « no answer »; an erase of a client the page already let go of answers « gone » without a
+  request.
+- **`AdminService` gains `sessionSerial` and `sessionIsOver()`**: the disputes store has no session of its own,
+  and a write answered by something other than a 401 while another tab signed out is not heard otherwise.
+- **Rows have keys and their own focus nodes** (`AdminRow`, `AdminStackedRow`), so that a record pushed down by a
+  newer one keeps the focus §2.15 gives it; `AdminStackedTable` gains an optional spoken name per row (S108).
+- **`AdminProfileCard` has a second constructor** for rows that hold widgets; the three callers that pass strings
+  build the same tree. `AppTextField` gains `errorMaxLines` (S69 and S71 were cut after three lines in 360 dp at
+  200 % text), beside the two options §2.17 names.
+- **The fake server's refusal statuses are a hand copy** of the backend's `adminClientResponse`; no test compares
+  the two.
+- **No golden for the status, dispute and lookup dialogs**: seven new pictures, the list (table and blocks), the
+  client's page (wide, narrow, banned) and the erase dialog (empty, blocked).
+
+**Found and not changed here:** « Journal »'s top bar overflows at 840 dp and 200 % text (SYSTEM.md §21) and its
+« Acteur » is still cut when long; a salon's page in two columns is heard bookings first; two bookings at one
+salon give two links with the same name (§2.15 asks for the salon's name and for no two equal names); a failed
+re-read of « Journal » on the way back says nothing.

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/admin_clients_fixtures.dart';
 import '../support/admin_console.dart';
 import '../support/admin_salon_validation_fixtures.dart';
 import '../support/admin_salons_fixtures.dart';
@@ -68,6 +69,7 @@ void main() {
       ..providerDetail['provider_9'] = jsonResponse({
         ...suspendedSalonRow(),
         'phoneNumber': salonPhone,
+        'bookings': salonBookingsJson(),
         'recentAppointments': <Object>[],
       })
       ..detail['provider_9'] = jsonResponse(
