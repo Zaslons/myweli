@@ -197,9 +197,21 @@ export function legalRoute(slug: string): LegalRoute {
 /// declare too, and what Google says its sign-in does with an IP address
 /// (developers.google.com/identity/sign-in/ios/app-privacy). **This date is
 /// the merge day,** under the same rule as above.
+///
+/// **Bumped 2026-12-23** (BACKLOG B20.3, decisions 394 and 411,
+/// docs/design/admin-clients-page-erase.md §11 question 16 and §9 step 6): the
+/// policy says that a deletion made by our support waits while a « réclamation »
+/// is open on one of the person's bookings, so « une seule condition » is now
+/// said of a deletion the person makes themself; it names what our team can see
+/// of a client's account; `/suppression-compte` says that the written record of
+/// a « réclamation » stays. True since the server that applies the wait and
+/// sends that page went live (2026-12-23), and online before the console that
+/// uses them is deployed. **This date is the merge day**: if the PR merges
+/// later, `iso`, `label` and the manifest's `legalUpdatedAtWhenPending` are set
+/// again, together, in its last commit.
 export const LEGAL_UPDATED_AT = {
-  iso: '2026-12-04',
-  label: '4 décembre 2026',
+  iso: '2026-12-23',
+  label: '23 décembre 2026',
 } as const;
 
 export const COMPANY = {
