@@ -428,7 +428,8 @@ licences.
 **Reused as it is [O]:** `frame()`, `tokens()`, `fit_headline()`, `wrap_subline()`, `raw_card()` (it
 refuses a capture that is not 1206 × 2622 or has transparent pixels, and paints `masks`), `save_checked()`
 (it re-opens each file and refuses anything but the exact size in RGB with no transparency),
-`overview()`, the layout table, the two output sizes, `fonts/`, and `myweli_mark_black.svg`, which is the
+`overview()`, the layout table, the two output sizes, `fonts/`, and the mark it reads from
+`mobile/assets/brand/myweli_mark_black.svg` (`compose.py:38`), which is the
 brand's mark and not Pro's.
 
 **Must change:**
@@ -550,7 +551,7 @@ says which were seen red.
 |---|---|---|
 | **G1 — the captions hold.** A Dart test, `mobile/test/infra/app_store_screenshots_client_test.dart`, reads `screens-client.json` | CI, with the mobile suite | a frame's `supports` sentence is no longer in the description of `app-store-forms-client.md`, word for word; a label of its `labels` is no longer in the Dart file named, comments removed; a caption holds a digit, « gratuit », « n°1 », « meilleur », « près de vous », « Android », « Google Play », « Wave », « Orange », « SMS », « WhatsApp » or « remboursé »; a line ends on « à », « de », « du », « le », « la », « et », « ou »; an apostrophe is straight; the ids are not `01`, `02`, … in order |
 | **G2 — the tool's own run-time refusals** (they exist): size, RGB, no transparency, a headline or subline that does not fit. One more: two captures that are the same file | every composition, by construction | a capture has another size or an alpha channel; a caption is too wide; a frame was shot twice under two names |
-| **G3 — the tool's unit tests,** `tool/app_store_screenshots/tests/`, on synthetic captures: the prefix comes from the screens file; Pro's file still gives `pro-01-agenda.png` | by hand, before a shoot, their run written in the record. Not in CI: no workflow runs the Python tools today [O] | the client change moves Pro's names, or the prefix is ignored |
+| **G3 — unit tests for the tool,** in a new folder `tool/app_store_screenshots/tests/` (the tool has none today [O]), on synthetic captures: the prefix comes from the screens file; Pro's file still gives `pro-01-agenda.png` | by hand, before a shoot, their run written in the record. Not in CI: no workflow runs the Python tools today [O] | the client change moves Pro's names, or the prefix is ignored |
 | **G4 — the frame reader.** A small Swift script reads the text of each composed frame with the system's text recognition, and a Python check compares it with a list | by hand, at step 12 | it reads « @ », `myweli.test`, « Test MyWeli », a « + » followed by eight digits or more, « API KEY REQUIRED », « Code (dev) », « BUILD MISCONFIGURED », « Bienvenue », « Autoriser », « Heures affichées », « Réessayer », or one of the eight sample and seed salon names; or it does not read « 9:41 »; or it does not read the frame's own `labels` |
 | **G5 — the build is production's** | by hand, §10.3 step 3, with its control | the names on screen are not the names the server returns |
 | **G6 — the checksums** | by hand, steps 13 and 15 | a file in App Store Connect is not the approved one |
