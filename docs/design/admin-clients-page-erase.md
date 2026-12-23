@@ -8,7 +8,7 @@
 | **Owner** | the project owner: the sign-off, each merge, the backend deploy, the console deploy, and every erase |
 | **Last updated** | 2026-12-23 |
 | **PRD ref / phase** | §11.4 (FR-WEB-AD-*) · V1 |
-| **BACKLOG item** | Batch 20, B20.3 · decisions 388–395 (the scope, answered 2026-12-22) and 396–415 (§11, answered 2026-12-22) · decision 417 (one sentence added after the build, S111, answered 2026-12-23) |
+| **BACKLOG item** | Batch 20, B20.3 · decisions 388–395 (the scope, answered 2026-12-22) and 396–415 (§11, answered 2026-12-22) · decision 422 (one sentence added after the build, S111, answered 2026-12-23) |
 | **ROADMAP entry** | [2026-12-22-admin-clients-page-erase-spec.md](../roadmap/entries/2026-12-22-admin-clients-page-erase-spec.md) |
 | **Earlier specs** | round 1, the Salons list: [admin-salons-list-owner.md](admin-salons-list-owner.md) · round 2, the salon's page: [admin-salon-page-offer-payment.md](admin-salon-page-offer-payment.md) · the Pro account's erase and its procedure: [admin-pro-account-erase.md](admin-pro-account-erase.md) |
 | **Rules it follows** | [BACKEND.md](../BACKEND.md) §3.6, §3.7, §4, §5, §7 (T16, T17, T59, T90) · [SYSTEM.md](SYSTEM.md) · [admin-console.md](admin-console.md) · [admin-console-ui.md](admin-console-ui.md) · [DEPLOYMENT.md](../DEPLOYMENT.md) §10.1, §10.2 · [account-deletion-erasure.md](account-deletion-erasure.md) · [client-review-account.md](client-review-account.md). myweli-dev-guardrails and myweli-backend-guardrails are invoked before each PR is built. |
@@ -784,7 +784,7 @@ website and of MyWeli Pro quoted in this document, and the sentences of today's 
 | S108 | list, a row, heard | « {nom}. Inscrit le {date}. {statut}. » | new |
 | S109 | lookup, the result, heard | « {adresse}. {marques}. {état de l’adresse}. {statut}. Compte créé le {date}. » An account with no mark says none | new |
 | S110 | bookings card, the button that opens a dispute, heard | « Ouvrir un litige pour le rendez-vous du {date} à {heure} » | new |
-| S111 | erase refused for bookings to come, and none is left when the server lists them (§14: the last one’s hour passed during the request); the same for a banned client | « Effacement refusé : un rendez-vous était encore à venir à l’instant. Confirmez de nouveau. » | new, added after the sign-off: decision 417 (2026-12-23) |
+| S111 | erase refused for bookings to come, and none is left when the server lists them (§14: the last one’s hour passed during the request); the same for a banned client | « Effacement refusé : un rendez-vous était encore à venir à l’instant. Confirmez de nouveau. » | new, added after the sign-off: decision 422 (2026-12-23) |
 
 **The kind of each bar.** It sets the colour, the icon and the time on screen, 3 seconds or 6
 (`mobile/lib/widgets/common/app_snack_bar.dart:17-20`), on round 2's model:
@@ -2937,7 +2937,7 @@ decision, and no French sentence was invented.
 - **An erase refused for bookings to come, with a total of 0** (§14: their last hour passed during the request).
   As first built, the console drew S75's « several » form with the number sent, « Effacement refusé : 0
   rendez-vous à venir. … »: true to the server's answer, and confusing. The owner chose a sentence of its own on
-  2026-12-23 (**decision 417**): **S111**, added to §2.16's table. It is said alone, with no number and no list,
+  2026-12-23 (**decision 422**): **S111**, added to §2.16's table. It is said alone, with no number and no list,
   and for a banned client too, since nothing is left to cancel. The password is emptied as after every refusal,
   and a second press is judged anew.
 - **A section whose total is above 0 and whose rows cannot be read** says S84's « Une erreur est survenue.

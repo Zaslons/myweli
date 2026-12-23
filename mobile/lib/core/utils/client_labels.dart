@@ -134,7 +134,7 @@ abstract final class ClientLabels {
 
   /// Refused by bookings to come, and none is left by the time the server
   /// lists them: the last one's hour passed during the request. Nothing is
-  /// left to cancel, so a second try is all there is to say (decision 417).
+  /// left to cancel, so a second try is all there is to say (decision 422).
   static const eraseBlockedBookingJustPassed =
       'Effacement refusé : un rendez-vous était encore à venir à l’instant. '
       'Confirmez de nouveau.';

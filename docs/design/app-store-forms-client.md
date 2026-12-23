@@ -19,7 +19,9 @@ le §10 dit qui peut le vérifier.
 
 1. **Des salons publics** (décision 164), et l'accord de l'un d'eux pour la revue (décision 302).
 2. **Le build client signé**, lu avec le §9, puis essayé sur un iPhone.
-3. **Les captures d'écran** (lot B4) : iPhone seulement, aucune d'iPad.
+3. **Les captures d'écran** (lot B4) : iPhone seulement, aucune d'iPad. Leur plan est écrit et approuvé (2026-12-23,
+   décisions 417 à 421) : [consumer-app-store-screenshots.md](consumer-app-store-screenshots.md). Elles montreront de
+   vrais salons publics, chacun avec son accord écrit : elles attendent donc le point 1. Aucune capture n'est prise.
 4. **La politique de confidentialité en ligne** avec la phrase sur la commune trouvée par « Près de moi »
    (décision 300), **avant** de saisir l'étiquette du §5.
 

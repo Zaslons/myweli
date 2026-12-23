@@ -138,17 +138,25 @@ void main() {
         'currency': 'XAF',
       },
     );
-    await notifier().notify({
+    final booking = {
       'id': 'lbv1',
       'providerId': 'p9',
       'clientPhone': '+2410700000001',
       'appointmentDate': '2026-06-28T09:00:00.000Z', // = 10:00 Libreville
       'depositAmount': 5000,
-    }, MessageTemplate.bookingConfirmed);
-    final row = (await outbox.list()).items.single;
-    final body = row['body'] as String;
-    expect(body, contains('10:00')); // salon wall-clock, not 09:00Z
-    expect(body, contains('5000 FCFA')); // XAF reads FCFA, never « XOF »
+    };
+    // Two texts: since decision 421 the confirmation carries the time and no
+    // amount, and the proof's notice the amount and no time
+    // (docs/design/booking-notices-true-sentences.md §3).
+    await notifier().notify(booking, MessageTemplate.bookingConfirmed);
+    final confirmed = (await outbox.list()).items.single['body'] as String;
+    expect(confirmed, contains('10:00')); // salon wall-clock, not 09:00Z
+    await notifier().notify(booking, MessageTemplate.depositReceived);
+    final proof = (await outbox.list()).items
+        .map((r) => r['body'] as String)
+        .singleWhere((b) => b != confirmed);
+    // XAF reads FCFA, never « XOF ».
+    expect(proof, contains('5\u202f000 FCFA'));
   });
 
   // docs/design/appointment-currency-stamp.md §8.4. A reminder or a refund
@@ -168,9 +176,9 @@ void main() {
       'appointmentDate': '2026-06-28T09:00:00.000Z',
       'currency': 'EUR',
       'depositAmount': 5000,
-    }, MessageTemplate.bookingConfirmed);
+    }, MessageTemplate.depositReceived);
     final body = (await outbox.list()).items.single['body'] as String;
-    expect(body, contains('5000 EUR'));
+    expect(body, contains('5\u202f000 EUR'));
     expect(body, isNot(contains('FCFA')));
   });
 

@@ -1,0 +1,177 @@
+{
+  "about": "What the server tells a client about a booking, read by BOTH test suites: backend/test/booking_notices_test.dart renders each row with the server's renderTemplate, mobile/test/unit/messaging_test.dart with the app's copy. One file, so the two cannot drift. docs/design/booking-notices-true-sentences.md §3 (decision 421). Two characters are written as escapes, never typed: \\u00a0, the no-break space before a colon, and \\u202f, the narrow one the app and the site put between thousands.",
+  "fields": {
+    "template": "MessageTemplate's name",
+    "sent": "true when a route or the reminder job sends it today; a text that is sent must not speak of money received or refunded",
+    "case": "what the row stands for",
+    "params": "what the caller passes; depositProof=yes means the refused booking had a deposit and a stored proof",
+    "text": "the whole text, exactly",
+    "appText": "only where the app's copy differs from the server's: the app's whole text. One row has it, the rebook reminder, which no route sends: the app counts its weeks with the plural rule and a no-break space",
+    "titles": "the title of each text that is sent, by template: the push's title and the title of the line in « Actu ». Titles exist on the server only; the app's sample feed reads the proof's from here"
+  },
+  "titles": {
+    "bookingConfirmed": "Réservation confirmée",
+    "depositReceived": "Justificatif envoyé",
+    "reminder24h": "Rappel",
+    "reminder2h": "Rappel",
+    "bookingDeclined": "Réservation refusée",
+    "rescheduled": "Rendez-vous reporté",
+    "cancelled": "Rendez-vous annulé"
+  },
+  "rows": [
+    {
+      "template": "bookingConfirmed",
+      "sent": true,
+      "case": "a deposit is due (the amount is passed and must not be printed)",
+      "params": {
+        "provider": "Salon Excellence",
+        "date": "12/01/2027",
+        "time": "09:00",
+        "deposit": "7\u202f500 FCFA"
+      },
+      "text": "Votre réservation chez Salon Excellence le 12/01/2027 à 09:00 est confirmée. À bientôt !"
+    },
+    {
+      "template": "bookingConfirmed",
+      "sent": true,
+      "case": "the salon asks for no deposit",
+      "params": {
+        "provider": "Salon Excellence",
+        "date": "12/01/2027",
+        "time": "09:00",
+        "deposit": "0 FCFA"
+      },
+      "text": "Votre réservation chez Salon Excellence le 12/01/2027 à 09:00 est confirmée. À bientôt !"
+    },
+    {
+      "template": "depositReceived",
+      "sent": true,
+      "case": "the client attached a proof",
+      "params": {
+        "provider": "Salon Excellence",
+        "date": "12/01/2027",
+        "time": "09:00",
+        "deposit": "7\u202f500 FCFA"
+      },
+      "text": "Votre justificatif d’acompte de 7\u202f500 FCFA est transmis à Salon Excellence. Le salon confirmera après vérification."
+    },
+    {
+      "template": "reminder24h",
+      "sent": true,
+      "case": "the day before",
+      "params": {
+        "provider": "Salon Excellence",
+        "date": "12/01/2027",
+        "time": "09:00"
+      },
+      "text": "Rappel : rendez-vous chez Salon Excellence demain à 09:00."
+    },
+    {
+      "template": "reminder2h",
+      "sent": true,
+      "case": "two hours before",
+      "params": {
+        "provider": "Salon Excellence",
+        "date": "12/01/2027",
+        "time": "09:00"
+      },
+      "text": "Rappel : votre rendez-vous chez Salon Excellence est dans 2 h (09:00)."
+    },
+    {
+      "template": "bookingAccepted",
+      "sent": false,
+      "case": "no route sends it",
+      "params": {
+        "provider": "Salon Excellence",
+        "date": "12/01/2027",
+        "time": "09:00"
+      },
+      "text": "Salon Excellence a accepté votre rendez-vous du 12/01/2027 à 09:00."
+    },
+    {
+      "template": "bookingDeclined",
+      "sent": true,
+      "case": "no deposit, or no proof sent",
+      "params": {
+        "provider": "Salon Excellence",
+        "date": "12/01/2027",
+        "time": "09:00",
+        "deposit": "7\u202f500 FCFA"
+      },
+      "text": "Salon Excellence ne peut pas honorer le créneau du 12/01/2027."
+    },
+    {
+      "template": "bookingDeclined",
+      "sent": true,
+      "case": "a deposit and a proof",
+      "params": {
+        "provider": "Salon Excellence",
+        "date": "12/01/2027",
+        "time": "09:00",
+        "deposit": "7\u202f500 FCFA",
+        "depositProof": "yes"
+      },
+      "text": "Salon Excellence ne peut pas honorer le créneau du 12/01/2027. Pour votre acompte, voyez directement avec le salon\u00a0: MyWeli ne détient aucun acompte."
+    },
+    {
+      "template": "bookingDeclined",
+      "sent": true,
+      "case": "only « yes » counts: any other value of depositProof is no",
+      "params": {
+        "provider": "Salon Excellence",
+        "date": "12/01/2027",
+        "time": "09:00",
+        "deposit": "7\u202f500 FCFA",
+        "depositProof": "no"
+      },
+      "text": "Salon Excellence ne peut pas honorer le créneau du 12/01/2027."
+    },
+    {
+      "template": "rescheduled",
+      "sent": true,
+      "case": "the client moved the booking",
+      "params": {
+        "provider": "Salon Excellence",
+        "date": "12/01/2027",
+        "time": "09:00"
+      },
+      "text": "Votre rendez-vous chez Salon Excellence est reporté au 12/01/2027 à 09:00."
+    },
+    {
+      "template": "cancelled",
+      "sent": true,
+      "case": "the client cancelled",
+      "params": {
+        "provider": "Salon Excellence",
+        "date": "12/01/2027",
+        "time": "09:00"
+      },
+      "text": "Votre rendez-vous chez Salon Excellence du 12/01/2027 a été annulé."
+    },
+    {
+      "template": "refund",
+      "sent": false,
+      "case": "no route sends it; MyWeli refunds nothing",
+      "params": {
+        "provider": "Salon Excellence",
+        "date": "12/01/2027",
+        "time": "09:00",
+        "amount": "7\u202f500 FCFA"
+      },
+      "text": "Remboursement de 7\u202f500 FCFA effectué pour votre rendez-vous chez Salon Excellence."
+    },
+    {
+      "template": "rebookReminder",
+      "sent": false,
+      "case": "no route sends it; the app's copy differs by one no-break space",
+      "params": {
+        "provider": "Salon Excellence",
+        "date": "12/01/2027",
+        "time": "09:00",
+        "weeks": "6"
+      },
+      "text": "Cela fait 6 semaines depuis votre visite chez Salon Excellence. Réserver à nouveau ?",
+      "appText": "Cela fait 6\u00a0semaines depuis votre visite chez Salon Excellence. Réserver à nouveau ?"
+    }
+  ]
+}
