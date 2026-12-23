@@ -193,7 +193,12 @@ case 2 of §1 as it was: money sent, no booking, nobody told.
 6. **`depositScreenshotUrl` stays a parameter** of `bookAppointment` in the
    provider and the service. The page no longer passes it (§3); a test holds
    that the booking leaves with none.
-7. **Left as it was, for the owner to decide:** the sheet has two filled
+7. **What the sheet says is brought into view.** A sheet that scrolls can say
+   something above or below what is on screen: « Numéro copié » is written
+   above « Copier », and a capture that could not be uploaded under its row.
+   Both are scrolled to (`RevealWhenShown`). Found by a mutation that survived
+   on the first run.
+8. **Left as it was, for the owner to decide:** the sheet has two filled
    buttons, « Payer avec Wave » and « Envoyer l'acompte ». SYSTEM.md asks for
    one primary action, and the website draws Wave outlined. Not changed here:
    it was not in the approved plan.
