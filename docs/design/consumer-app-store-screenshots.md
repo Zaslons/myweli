@@ -677,7 +677,10 @@ Each was read in the code at `c10966f6`; none was seen on a device.
   `docs/` finds no record of this one.
 
   F1 and F2 are decision 421, answered on 2026-12-23: to be fixed in their own small PR, with its own
-  short spec, written apart from this one. Neither is fixed today.
+  short spec, written apart from this one. Neither was fixed when this spec was approved. **Since then:**
+  both are fixed by [booking-notices-true-sentences.md](booking-notices-true-sentences.md), PR #1008,
+  merged on 2026-12-23 at 19:24 UTC (`0ff91275`) [O: read on GitHub]. Whether production serves the new
+  sentences was not read from here [U].
 - **F3. Amounts in these texts have no thousands space** (« 7500 FCFA », `booking_notifier.dart:184-187`),
   where the app writes « 7 500 FCFA ».
 - **F4. iPhone Duo screenshots** become required in April 2027 for a build made with the iOS 27.1 SDK or
