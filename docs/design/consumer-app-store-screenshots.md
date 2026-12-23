@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Approved by the owner on 2026-12-23**: « Approve as recommended », on the five questions of §0 (decisions 417–421). The answer was given in the session that started this one, and relayed here. It was not a word to merge, to build or to shoot. **The tool's code and its guards were built on 2026-12-23**, on the owner's « Build the code PR » (§14 step 2; §18 says where the build differs from this spec). Still true: no screenshot of the app was taken, nothing was uploaded, no console was opened, nobody signed in |
+| **Status** | **Approved by the owner on 2026-12-23**: « Approve as recommended », on the five questions of §0 (decisions 417–421). The answer was given in the session that started this one, and relayed here. It was not a word to merge, to build or to shoot. **The tool's code and its guards were built on 2026-12-23**, on the owner's « Build the code PR » (§14 step 2; §18 says where the build differs from this spec). The spec's own PR (#1007) was merged on 2026-12-23 at 19:58 UTC, on the owner's « Merge both » (`539c3558`). Still true: no screenshot of the app was taken, nothing was uploaded, no console was opened, nobody signed in |
 | **Owner** | the project owner: the answers of §0, each production write of the shoot, the review account's code, the sign-off on the overview, every upload |
 | **Last updated** | 2026-12-23 |
 | **App** | « MyWeli », `com.myweli.app`, iPhone only (decision 162), French only |
@@ -635,12 +635,14 @@ What each of these cannot see, and what covers it:
 
 ## 14. Rollout
 
-1. **This PR:** the spec, with the owner's answers of 2026-12-23 recorded. It is merged only on the
-   owner's own word, which those answers are not.
+1. **The spec's PR (#1007):** the spec, with the owner's answers of 2026-12-23 recorded. It was to be
+   merged only on the owner's own word, which those answers were not. **Merged on 2026-12-23 at 19:58
+   UTC** on the owner's « Merge both » (`539c3558`).
 2. **Then, on the owner's word, one code PR:** the prefix in `compose.py`, `screens-client.json`, G1,
    G3 and G4. It does not wait for the salons, and nothing in it touches production. **Built on
-   2026-12-23** on the owner's « Build the code PR » (§18). It is stacked on this spec's PR, which is
-   merged first; each is merged only on the owner's own word.
+   2026-12-23** on the owner's « Build the code PR » (§18), as PR #1010. It was stacked on the spec's PR
+   and rebased onto `main` after that merge; the same « Merge both » covers it, once its checks are
+   green again.
 3. **Later, on the owner's word:** the dry look, then the shoot, when §10.1 holds.
 4. **V1 only.** No screen behind a flag is shown; the home « stories » stay off.
 
@@ -806,6 +808,12 @@ and seed lists.
   space, so the rule that removes accents was never exercised. It matters the other way round, when the
   reader puts an accent the list does not have; a test now holds both directions.
 - **Second run, on `611202eb`: 80 of 80 watched red** [O].
+- **Third run, on `12d7685e`,** the head that first held this section: 80 of 80 [O].
+
+These are the ids the three commits of PR #1010 had before the branch was rebased onto `main`, after
+the merges of PR #1008 (the server's sentences; none of the files read here) and of PR #1007. None of
+them is in `main`'s history. The run made on the rebased head is in the PR's text, since a commit
+cannot name itself.
 
 **Not watched, said plainly:** `check_frames.py`'s « cannot compile the text reader » (no file was found
 that makes a correct source fail to compile); anything a picture holds that is not text. On a machine
