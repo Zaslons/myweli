@@ -91,6 +91,9 @@ Future<RefusalDialogResult> showRefusalDialog(
 /// The dialog's title.
 const kRefusalDialogTitle = 'Refuser la mise en ligne';
 
+/// Above a closed list of reasons, one of which must be chosen.
+const kReasonHeading = 'Motif (obligatoire)';
+
 /// Under the codes, when none was chosen.
 const kRefusalCodeRequired = 'Choisissez un motif.';
 
@@ -214,7 +217,7 @@ class _RefusalFieldsState extends State<_RefusalFields> {
         Semantics(
           header: true,
           headingLevel: 2,
-          child: Text('Motif (obligatoire)', style: AppTextStyles.titleSmall),
+          child: Text(kReasonHeading, style: AppTextStyles.titleSmall),
         ),
         RadioGroup<String>(
           groupValue: _code,

@@ -198,6 +198,7 @@ void main() {
       'lib/models/pro_membership.dart': 'fromJson: the membership salon',
       'lib/models/team_member.dart': 'fromJson: a roster row salon',
       'lib/models/team_invitation.dart': 'fromJson: an invitation salon',
+      'lib/models/admin_client.dart': "fromJson: a client booking's salon",
       'lib/models/salon_market.dart': "fromJson: the acting salon's market",
       'lib/models/salon_facts.dart': "fromJson: the acting salon's card",
       'lib/models/admin_salon_validation.dart':

@@ -1,22 +1,41 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
-import '../../core/theme/colors.dart';
 import '../../core/theme/text_styles.dart';
+import '../../core/utils/client_labels.dart';
+import '../../core/utils/status_labels.dart';
+import '../../models/admin_client.dart';
 import '../../providers/admin/admin_users_provider.dart';
 import '../../widgets/common/app_button.dart';
 import '../../widgets/common/app_snack_bar.dart';
-import 'widgets/admin_data_table.dart';
+import 'widgets/account_lookup_dialog.dart';
+import 'widgets/admin_client_contact.dart';
+import 'widgets/admin_list_shared.dart';
+import 'widgets/admin_owner_contact.dart';
+import 'widgets/admin_pager.dart';
 import 'widgets/admin_scaffold.dart';
 import 'widgets/admin_search_field.dart';
 import 'widgets/admin_segmented_control.dart';
-import 'widgets/reason_dialog.dart';
+import 'widgets/admin_stacked_table.dart';
+import 'widgets/client_lookup_dialog.dart';
 import 'widgets/status_chip.dart';
 
-/// Consumer (user) management: filter + search + ban / réactiver.
-/// Design: docs/design/admin-console-ui.md §3.
+/// The Clients list (docs/design/admin-clients-page-erase.md §2.2), built on
+/// the Salons list (`AdminProvidersScreen`, which says why each piece is as
+/// it is): the tabs and « Trouver par e-mail » on one line that wraps, a
+/// table that becomes blocks when its columns cannot hold their content, the
+/// count and the page under it.
+///
+/// **A row has no action**: it opens the client's page, where the reason, the
+/// bookings to come and the disputes are in view. Its copy button takes its
+/// own press.
+///
+/// The states are the store's ([AdminUsersProvider]): a row on screen always
+/// belongs to the tab, the search and the page on screen.
 class AdminUsersScreen extends StatefulWidget {
   const AdminUsersScreen({super.key});
 
@@ -25,65 +44,188 @@ class AdminUsersScreen extends StatefulWidget {
 }
 
 class _AdminUsersScreenState extends State<AdminUsersScreen> {
+  /// The search field's focus: « Effacer la recherche » in the empty state
+  /// disappears when pressed, and the focus goes to the field it emptied.
+  final _searchFocus = FocusNode(debugLabel: 'recherche des clients');
+
+  /// « Rafraîchir »'s focus: after a « Réessayer », which disappears when
+  /// pressed, and on arriving from an erase, whose row is gone.
+  final _refreshFocus = FocusNode(debugLabel: 'Rafraîchir');
+
+  /// Around « Trouver par e-mail », to give it the focus back when its dialog
+  /// closes. Never focused itself: the button under it is.
+  final _lookupButton = FocusNode(
+    debugLabel: 'Trouver par e-mail',
+    canRequestFocus: false,
+    skipTraversal: true,
+  );
+
+  /// Each row's focus, by its client: a quiet re-read that moves a row moves
+  /// the focus with it.
+  final _rowFocus = <ClientId, FocusNode>{};
+
+  /// The field holds an address the list refused to send
+  /// ([kSearchHoldsAddress]). Taken down when the « @ » is edited away, and
+  /// whenever the field goes back to the applied query.
+  bool _addressRefused = false;
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => context.read<AdminUsersProvider>().load(),
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<AdminUsersProvider>().load();
+    });
   }
 
-  Future<void> _ban(String id) async {
-    final reason = await showReasonDialog(
-      context,
-      title: 'Bannir ce client ?',
-      confirmLabel: 'Bannir',
-      isDestructive: true,
-      hint: 'Motif (interne)',
-      reasonRequired: false,
-    );
-    if (reason == null || !mounted) return;
-    await _run(
-      () => context.read<AdminUsersProvider>().ban(id, reason),
-      'Client banni',
-    );
+  /// The list is in front: on arriving, and each time what stood over it
+  /// goes. From an erase, whose client has no row left to hold the focus, the
+  /// focus goes to « Rafraîchir ».
+  ///
+  /// Not at the end of [_open]: a page taken away by `go`, not by a pop,
+  /// never completes the push that opened it.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!(ModalRoute.isCurrentOf(context) ?? true)) return;
+    // The frame after: a page that goes gives the focus back to the row that
+    // opened it first.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && context.read<AdminUsersProvider>().takeForgotten()) {
+        _refreshFocus.requestFocus();
+      }
+    });
   }
 
-  Future<void> _unban(String id) => _run(
-    () => context.read<AdminUsersProvider>().unban(id),
-    'Client réactivé',
-  );
+  @override
+  void dispose() {
+    _searchFocus.dispose();
+    _refreshFocus.dispose();
+    _lookupButton.dispose();
+    for (final node in _rowFocus.values) {
+      node.dispose();
+    }
+    super.dispose();
+  }
 
-  Future<void> _run(Future<bool> Function() action, String okMsg) async {
+  FocusNode _focusOf(ClientId id) =>
+      _rowFocus[id] ??= FocusNode(debugLabel: 'client');
+
+  /// Enter in the search field, and the field's clear button (which submits
+  /// `''`). An address is refused by the store and the list is left as it is;
+  /// the field keeps what was typed and the focus, which Enter takes out.
+  void _search(String typed) {
+    final applied = context.read<AdminUsersProvider>().search(typed);
+    _setAddressRefused(!applied);
+    if (!applied) _searchFocus.requestFocus();
+  }
+
+  /// Each edit: the sentence leaves with its cause, and never appears while
+  /// typing.
+  void _typed(String text) {
+    if (!AdminUsersProvider.holdsAddress(text)) _setAddressRefused(false);
+  }
+
+  void _setAddressRefused(bool refused) {
+    if (_addressRefused != refused) setState(() => _addressRefused = refused);
+  }
+
+  void _clearSearchFromEmptyState() {
+    _setAddressRefused(false);
+    context.read<AdminUsersProvider>().search('');
+    _searchFocus.requestFocus();
+  }
+
+  /// Another tab puts the applied query back in the field: what was typed and
+  /// not sent is dropped, and what was said about it with it.
+  void _selectTab(int index) {
     final p = context.read<AdminUsersProvider>();
+    final tab = AdminUsersProvider.tabs[index];
+    if (tab == p.tab) return;
+    _setAddressRefused(false);
+    p.setTab(tab);
+  }
+
+  /// « Rafraîchir ». Said only when the list WAS read again.
+  Future<void> _refresh() async {
     final messenger = ScaffoldMessenger.of(context);
-    final ok = await action();
+    final refreshed = await context.read<AdminUsersProvider>().refresh();
+    if (!refreshed || !mounted) return;
+    AppSnackBar.showOn(messenger, kListRefreshed, kind: SnackKind.success);
+  }
+
+  /// « Réessayer »: its button leaves as the read starts, so the focus goes
+  /// to « Rafraîchir », which does the same read and stays. Above rows it is
+  /// that button's own read, its bar included; with no row, or while
+  /// « Rafraîchir » still waits for an older read, a plain load.
+  void _retry() {
+    final p = context.read<AdminUsersProvider>();
+    _refreshFocus.requestFocus();
+    if (p.refreshError != null && !p.isRefreshing) {
+      _refresh();
+    } else {
+      p.load();
+    }
+  }
+
+  /// A client's page, and on the way back a quiet re-read — not when the
+  /// store holds no answer: it is loading already, or the session ended and
+  /// emptied it.
+  Future<void> _open(ClientId id) async {
+    await context.push('/admin/users/${Uri.encodeComponent(id)}');
     if (!mounted) return;
-    AppSnackBar.outcomeOn(
-      messenger,
-      ok: ok,
-      success: okMsg,
-      error: p.actionError ?? 'Échec',
+    final p = context.read<AdminUsersProvider>();
+    if (p.hasAnswer) unawaited(p.load());
+  }
+
+  /// A row pressed. It takes the focus first — a press of the mouse gives it
+  /// none — so that « Retour » finds it there.
+  void _openRow(ClientId id) {
+    _focusOf(id).requestFocus();
+    unawaited(_open(id));
+  }
+
+  /// « Trouver par e-mail ». Once closed, the focus goes back to the button,
+  /// asked before the next frame: when a client was opened its page is pushed
+  /// in that frame, and the button has the focus again on the way back.
+  Future<void> _findByEmail() async {
+    await showClientLookupDialog(
+      context,
+      onOpenClient: _open,
+      find: context.read<AdminUsersProvider>().findClient,
     );
+    if (!mounted) return;
+    for (final node in _lookupButton.descendants) {
+      if (node.canRequestFocus) return node.requestFocus();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final p = context.watch<AdminUsersProvider>();
+    final searched = p.query.isNotEmpty;
+    // One contact per row, measured and drawn from the same values.
+    final contacts = [for (final c in p.items) AdminClientContact(c)];
     return AdminScaffold(
       title: 'Clients',
       actions: [
-        // The shared field (B20.1 — docs/design/admin-salons-list-owner.md
-        // §2.6): it shows the search the list applies, so the box is no
-        // longer empty over a filtered list on coming back; its clear button
-        // empties it, reloads at once and keeps the focus. An « @ » is sent
-        // here as any text: this search has no other place to look an
-        // address up.
         AdminSearchField(
           hint: 'Nom ou téléphone…',
           semanticsLabel: 'Rechercher un client',
           value: p.query,
-          onSubmitted: (q) => context.read<AdminUsersProvider>().search(q),
+          resetKey: p.tab,
+          focusNode: _searchFocus,
+          message: _addressRefused ? kSearchHoldsAddress : null,
+          onChanged: _typed,
+          onSubmitted: _search,
+        ),
+        const SizedBox(width: AppTheme.spacingS),
+        DisabledKeepsFocus(
+          child: IconButton(
+            focusNode: _refreshFocus,
+            tooltip: 'Rafraîchir',
+            icon: const Icon(Icons.refresh, size: AppTheme.iconS),
+            onPressed: p.isRefreshing ? null : _refresh,
+          ),
         ),
       ],
       child: SingleChildScrollView(
@@ -91,72 +233,179 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            AdminSegmentedControl(
-              labels: const ['Tous', 'Actifs', 'Bannis'],
-              selected: AdminUsersProvider.tabs.indexOf(p.tab),
-              onSelect: (i) => context.read<AdminUsersProvider>().setTab(
-                AdminUsersProvider.tabs[i],
+            // The whole width, so the free space goes between the two.
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppTheme.spacingM,
+                runSpacing: AppTheme.spacingS,
+                children: [
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: AdminSegmentedControl(
+                      labels: const ['Tous', 'Actifs', 'Bannis'],
+                      selected: AdminUsersProvider.tabs.indexOf(p.tab),
+                      onSelect: _selectTab,
+                    ),
+                  ),
+                  Focus(
+                    focusNode: _lookupButton,
+                    includeSemantics: false,
+                    child: AppButton(
+                      text: kFindByEmail,
+                      type: AppButtonType.secondary,
+                      isFullWidth: false,
+                      onPressed: _findByEmail,
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: AppTheme.spacingM),
-            AdminDataTable(
-              isLoading: p.isLoading,
+            AdminStackedTable(
+              // Nothing asked yet is the loading shape too: a list nobody has
+              // read is not an empty list (SYSTEM.md §12.1).
+              isLoading: p.isLoading || !p.hasAnswer,
               error: p.error,
-              onRetry: () => context.read<AdminUsersProvider>().load(),
-              emptyIcon: Icons.people_outline,
-              emptyTitle: 'Aucun client',
-              emptyDescription: 'Aucun client ne correspond à ce filtre.',
-              columns: const [
-                AdminColumn('Nom', flex: 3),
-                AdminColumn('Téléphone', flex: 2),
-                AdminColumn('Statut', flex: 2),
-                AdminColumn('Action', flex: 2),
-              ],
+              refreshError: p.refreshError,
+              onRetry: _retry,
+              emptyIcon: searched ? Icons.search_off : Icons.people_outline,
+              emptyTitle: searched
+                  ? kNoResultTitle
+                  : switch (p.tab) {
+                      AdminUsersTab.all => ClientLabels.emptyAllTitle,
+                      AdminUsersTab.active => ClientLabels.emptyActive,
+                      AdminUsersTab.banned => ClientLabels.emptyBanned,
+                    },
+              emptyDescription: searched
+                  ? ClientLabels.emptySearch(p.query)
+                  : p.tab == AdminUsersTab.all
+                  ? ClientLabels.emptyAllText
+                  : null,
+              emptyIsLive: searched,
+              emptyActionText: searched ? kClearSearch : null,
+              onEmptyAction: searched ? _clearSearchFromEmptyState : null,
+              stackedLabel: _clientLabel,
+              columns: _columns(p.items, contacts),
               rows: [
-                for (final r in p.items)
-                  AdminRow(
-                    onTap: () => context.push('/admin/users/${r['id']}'),
-                    cells: [
-                      Text(
-                        '${r['name'] ?? 'Client'}',
-                        style: AppTextStyles.bodyMedium,
-                      ),
-                      Text(
-                        '${r['phoneNumber'] ?? '—'}',
-                        style: AppTextStyles.bodyMedium.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: StatusChip.forStatus(
-                          '${r['status'] ?? 'active'}',
-                        ),
-                      ),
-                      _action(r, p.acting),
-                    ],
-                  ),
+                for (final (i, c) in p.items.indexed) _row(c, contacts[i]),
               ],
             ),
+            // From the first answer on, and while a page loads: unmounting it
+            // takes the focus from the « Suivant » just pressed. Hidden only
+            // where there is nothing to count and no page to leave.
+            if (p.page > 1 || p.total > 0)
+              DisabledKeepsFocus(
+                child: AdminPager(
+                  total: p.total,
+                  one: 'client',
+                  other: 'clients',
+                  page: p.page,
+                  hasPrev: p.hasPrev && !p.isLoading,
+                  hasNext: p.hasNext && !p.isLoading,
+                  onPrev: () => context.read<AdminUsersProvider>().prevPage(),
+                  onNext: () => context.read<AdminUsersProvider>().nextPage(),
+                ),
+              ),
           ],
         ),
       ),
     );
   }
 
-  Widget _action(Map<String, dynamic> r, bool acting) {
-    final id = '${r['id']}';
-    final banned = r['status'] == 'banned';
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: SizedBox(
-        width: 116,
-        child: AppButton(
-          text: banned ? 'Réactiver' : 'Bannir',
-          type: banned ? AppButtonType.primary : AppButtonType.secondary,
-          onPressed: acting ? null : () => banned ? _unban(id) : _ban(id),
+  static const _clientLabel = 'Client';
+  static const _contactLabel = 'E-mail et téléphone';
+  static const _signedUpLabel = 'Inscrit le';
+
+  /// What a status pill takes around its label ([StatusChip]'s padding).
+  static const double _pillPadding = 2 * AppTheme.spacingSM;
+
+  /// The columns, and every string each draws on this page with what its
+  /// controls and padding take: the table stays a table only while all hold.
+  static List<AdminStackedColumn> _columns(
+    List<AdminClient> clients,
+    List<AdminClientContact> contacts,
+  ) => [
+    AdminStackedColumn(
+      _clientLabel,
+      flex: 3,
+      texts: [
+        for (final c in clients)
+          AdminCellText.words(ClientLabels.nameOr(c.name), _nameStyle(c)),
+      ],
+    ),
+    AdminStackedColumn(
+      _contactLabel,
+      flex: 4,
+      texts: [for (final contact in contacts) ...contact.cellTexts],
+    ),
+    AdminStackedColumn(
+      _signedUpLabel,
+      flex: 2,
+      texts: [
+        for (final c in clients)
+          AdminCellText.oneLine(_signedUp(c), AdminOwnerContact.phoneStyle),
+      ],
+    ),
+    AdminStackedColumn(
+      'Statut',
+      flex: 2,
+      fixedWidth: _pillPadding,
+      texts: [
+        for (final c in clients)
+          AdminCellText.words(
+            StatusLabels.ofRaw(c.status) ?? '—',
+            AppTextStyles.bodySmall,
+          ),
+      ],
+    ),
+  ];
+
+  /// One client, in both of the table's shapes. The row is named by one
+  /// sentence ([ClientLabels.rowSentence]), so what it draws of it is not read
+  /// again; the contact is a node of its own.
+  AdminStackedRow _row(AdminClient c, AdminClientContact contact) {
+    Widget unread(Widget child) => ExcludeSemantics(child: child);
+    final name = Text(ClientLabels.nameOr(c.name), style: _nameStyle(c));
+    final status = StatusChip.forStatus(c.status);
+    return AdminStackedRow(
+      onTap: () => _openRow(c.id),
+      semanticsLabel: ClientLabels.rowSentence(c),
+      focusNode: _focusOf(c.id),
+      key: ValueKey(c.id),
+      cells: [
+        unread(name),
+        contact,
+        unread(Text(_signedUp(c), style: AdminOwnerContact.phoneStyle)),
+        unread(Align(alignment: Alignment.centerLeft, child: status)),
+      ],
+      block: [
+        unread(
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppTheme.spacingS,
+            runSpacing: AppTheme.spacingXS,
+            children: [name, status],
+          ),
         ),
-      ),
+        AdminStackedFact.below(
+          label: _contactLabel,
+          excludeLabelSemantics: true,
+          child: contact,
+        ),
+        unread(AdminStackedFact(label: _signedUpLabel, value: _signedUp(c))),
+      ],
     );
   }
+
+  static TextStyle _nameStyle(AdminClient c) => (c.name?.trim() ?? '').isEmpty
+      ? AdminOwnerContact.mutedStyle
+      : AppTextStyles.bodyMedium;
+
+  static String _signedUp(AdminClient c) => switch (c.createdAt) {
+    final at? => ClientLabels.day(at),
+    null => '—',
+  };
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myweli/core/theme/app_theme.dart';
+import 'package:myweli/core/theme/colors.dart';
 import 'package:myweli/widgets/common/app_button.dart';
 import 'package:myweli/widgets/common/empty_state.dart';
 
@@ -263,6 +264,65 @@ void main() {
           '« Réessayer » is one short word and its button should be short. '
           'A full-width button here means Flexible is behaving like Expanded.',
     );
+  });
+
+  group('isDestructive', () {
+    Future<void> pump(WidgetTester tester, AppButton button) =>
+        tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.consoleTheme(fontFamily: kRealFont),
+            home: Scaffold(body: Center(child: button)),
+          ),
+        );
+    Color? colorOf(WidgetTester tester) =>
+        paragraphOf(tester, 'Effacer le compte').text.style?.color;
+
+    testWidgets('the label in the error colour, and the theme’s disabled one', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        AppButton(
+          text: 'Effacer le compte',
+          type: AppButtonType.text,
+          isDestructive: true,
+          onPressed: () {},
+        ),
+      );
+      expect(colorOf(tester), AppColors.error);
+
+      await pump(
+        tester,
+        const AppButton(
+          text: 'Effacer le compte',
+          type: AppButtonType.text,
+          isDestructive: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(colorOf(tester), AppColors.textDisabled);
+    });
+
+    testWidgets('without it a text button has no style of its own', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        AppButton(
+          text: 'Effacer le compte',
+          type: AppButtonType.text,
+          onPressed: () {},
+        ),
+      );
+      expect(tester.widget<TextButton>(find.byType(TextButton)).style, isNull);
+    });
+
+    test('the other forms refuse it', () {
+      expect(
+        () => AppButton(text: 'Effacer le compte', isDestructive: true),
+        throwsAssertionError,
+      );
+    });
   });
 }
 

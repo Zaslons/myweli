@@ -6,13 +6,16 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:myweli/core/constants/failure_messages.dart';
 import 'package:myweli/core/utils/salon_id.dart';
+import 'package:myweli/models/admin_client.dart';
 import 'package:myweli/models/salon_subscription.dart' show SalonOfferStatus;
 import 'package:myweli/models/salon_validation.dart';
+import 'package:myweli/providers/admin/admin_client_outcome.dart';
 import 'package:myweli/providers/admin/admin_provider_detail_provider.dart';
 import 'package:myweli/providers/admin/admin_user_detail_provider.dart';
 import 'package:myweli/services/admin/admin_service.dart';
 import 'package:myweli/services/interfaces/session_store.dart';
 
+import '../support/admin_clients_fixtures.dart';
 import '../support/admin_salon_validation_fixtures.dart';
 import '../support/admin_salons_fixtures.dart';
 
@@ -40,9 +43,8 @@ void main() {
                   'name': 'Beauté Divine',
                   'status': 'active',
                   'featured': true,
-                  'recentAppointments': [
-                    {'id': 'a1', 'status': 'completed', 'totalPrice': 15000},
-                  ],
+                  'bookings': salonBookingsJson(upcoming: []),
+                  'recentAppointments': <Object>[],
                 }),
                 200,
               );
@@ -58,7 +60,9 @@ void main() {
       await p.load(SalonId('p1'));
       expect(p.provider?['name'], 'Beauté Divine');
       expect(p.provider!.containsKey('recentAppointments'), isFalse);
-      expect(p.appointments, hasLength(1));
+      expect(p.provider!.containsKey('bookings'), isFalse);
+      expect(p.bookings!.past.items.single.client!.name, 'Mme Test');
+      expect(p.bookings!.upcoming.items, isEmpty);
 
       expect(await p.suspend(SalonId('p1'), 'abus'), isTrue);
       expect(p.provider?['status'], 'suspended');
@@ -90,11 +94,15 @@ void main() {
       ),
     );
 
-    await p.load('u1');
-    expect(p.user?['name'], 'Awa');
-    expect(p.appointments, isEmpty);
-    expect(await p.ban('u1', 'spam'), isTrue);
-    expect(p.user?['status'], 'banned');
+    final id = ClientId('u1');
+    await p.load(id);
+    expect(p.detail!.client.name, 'Awa');
+    expect(p.detail!.bookings, isNull, reason: 'this server sends none');
+    expect(
+      await p.ban(id, reason: 'spam', isHere: () => true),
+      isA<StatusChanged>(),
+    );
+    expect(p.detail!.client.isBanned, isTrue);
   });
 
   test('detail load surfaces an error', () async {
@@ -174,6 +182,7 @@ void main() {
       asked = [];
       salon = () async => json({
         ...salonRow(owner: kNoOwnerKey),
+        'bookings': salonBookingsJson(),
         'recentAppointments': <Object>[],
       });
       owner = () async => json(detailJson());
@@ -488,6 +497,7 @@ void main() {
       await p.load(p1);
       await pumpEventQueue();
       expect(p.provider, isNotNull);
+      expect(p.bookings, isNotNull, reason: 'the scenario');
 
       salon = () async => json({'error': 'not_found'}, 404);
       await p.load(p1);
@@ -495,8 +505,19 @@ void main() {
       expect(p.errorCode, 'not_found');
       expect(p.error, isNotNull);
       expect(p.provider, isNull);
-      expect(p.appointments, isEmpty);
+      expect(p.bookings, isNull);
       expect((p.offer, p.owner, p.validation), (null, null, null));
+    });
+
+    test('another salon’s id lets go of the bookings at once', () async {
+      await p.load(p1);
+      expect(p.bookings, isNotNull, reason: 'the scenario');
+      final answer = Completer<http.Response>();
+      salon = () => answer.future;
+      final other = p.load(SalonId('provider_9'));
+      expect(p.bookings, isNull);
+      answer.complete(json(salonRow(id: 'provider_9')));
+      await other;
     });
 
     test('an action’s answer for another salon writes nothing, and does not '

@@ -3,8 +3,6 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/text_styles.dart';
-import '../../../core/utils/formatters.dart';
-import '../../../core/utils/text_fit.dart';
 import '../../../models/salon_validation.dart'
     show kRefusalNoteMaxCodePoints, refusalNoteLength;
 import 'admin_remote_image.dart';
@@ -66,13 +64,27 @@ class AdminProfileCard extends StatelessWidget {
     super.key,
     required this.title,
     required this.status,
-    required this.rows,
+    required List<(String, String)> this.rows,
     this.footer,
-  });
+  }) : widgetRows = null;
+
+  /// A card whose rows' values are widgets: an address with its copy button
+  /// and its state. A plain value is a `Text` in [valueStyle].
+  const AdminProfileCard.widgets({
+    super.key,
+    required this.title,
+    required this.status,
+    required List<(String, Widget)> rows,
+    this.footer,
+  }) : rows = null,
+       widgetRows = rows;
 
   final String title;
   final String status;
-  final List<(String, String)> rows;
+
+  /// The rows, a label over its value: these, or [widgetRows].
+  final List<(String, String)>? rows;
+  final List<(String, Widget)>? widgetRows;
 
   /// Under the last row: what a string cannot be — the salon page's « Page
   /// publique », whose value is a link.
@@ -84,6 +96,13 @@ class AdminProfileCard extends StatelessWidget {
     color: AppColors.textTertiary,
   );
   static const TextStyle valueStyle = AppTextStyles.bodyMedium;
+
+  List<(String, Widget)> get _values =>
+      widgetRows ??
+      [
+        for (final (label, value) in rows ?? const <(String, String)>[])
+          (label, Text(value, style: valueStyle)),
+      ];
 
   @override
   Widget build(BuildContext context) {
@@ -109,168 +128,16 @@ class AdminProfileCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppTheme.spacingM),
-          for (final (label, value) in rows)
+          for (final (label, value) in _values)
             Padding(
               padding: const EdgeInsets.only(bottom: AppTheme.spacingSM),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label, style: labelStyle),
-                  Text(value, style: valueStyle),
-                ],
-              ),
+              child: AdminCardRow(label: label, child: value),
             ),
           ?footer,
         ],
       ),
     );
   }
-}
-
-/// "Derniers rendez-vous" — a compact table of an entity's recent appointments
-/// (date · statut · montant · client). Empty state included.
-class AdminBookingsCard extends StatelessWidget {
-  const AdminBookingsCard({super.key, required this.items, this.onOpenDispute});
-
-  final List<Map<String, dynamic>> items;
-
-  /// When set, each row shows an "Ouvrir un litige" action carrying the
-  /// appointment id (the support-view → dispute-creation entry point).
-  final void Function(String appointmentId)? onOpenDispute;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Derniers rendez-vous', style: AppTextStyles.titleSmall),
-        const SizedBox(height: AppTheme.spacingS),
-        if (items.isEmpty)
-          Text(
-            'Aucun rendez-vous.',
-            style: AppTextStyles.bodySmall.copyWith(
-              color: AppColors.textTertiary,
-            ),
-          )
-        else
-          Container(
-            decoration: BoxDecoration(
-              color: AppColors.secondary,
-              borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: Column(
-              children: [
-                for (var i = 0; i < items.length; i++)
-                  _row(items[i], last: i == items.length - 1),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _row(Map<String, dynamic> a, {required bool last}) {
-    final date = DateTime.tryParse('${a['appointmentDate'] ?? ''}');
-    final price = a['totalPrice'] as num?;
-    final dateText = date == null ? '—' : Formatters.formatDateShort(date);
-    // Platform console — platform currency by design (multi-pays).
-    final priceText = price == null
-        ? '—'
-        : Formatters.formatCurrency(price.toDouble());
-    final muted = AppTextStyles.bodyMedium.copyWith(
-      color: AppColors.textSecondary,
-    );
-    final dateCell = Text(dateText, style: AppTextStyles.bodyMedium);
-    final statusCell = Align(
-      alignment: Alignment.centerLeft,
-      child: StatusChip.forStatus('${a['status'] ?? ''}'),
-    );
-    final priceCell = Text(priceText, style: muted);
-    final clientCell = Text(
-      '${a['clientName'] ?? '—'}',
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: muted,
-    );
-    final dispute = onOpenDispute == null
-        ? null
-        : SizedBox(
-            width: _disputeWidth,
-            child: IconButton(
-              tooltip: 'Ouvrir un litige',
-              icon: const Icon(Icons.gavel_outlined, size: AppTheme.iconS),
-              onPressed: () => onOpenDispute!('${a['id']}'),
-            ),
-          );
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppTheme.spacingM,
-        vertical: AppTheme.spacingSM,
-      ),
-      decoration: BoxDecoration(
-        border: last
-            ? null
-            : const Border(bottom: BorderSide(color: AppColors.divider)),
-      ),
-      // One line, in fixed shares (date 3 · status 2 · price 2 · client 3),
-      // while the date and the price fit theirs; else two lines — date and
-      // status, then price and client — each line in halves (B7.10, SYSTEM
-      // §21 row 96). A seven-digit price broke inside its 2-in-10 share at
-      // 600 dp and 200 % text. Measured with [TextFit], never a constant.
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final fit = TextFit.of(context);
-          final share =
-              (box.maxWidth - (dispute == null ? 0 : _disputeWidth)) / 10;
-          final oneLine =
-              fit.holds(share * 3, [
-                (text: dateText, style: AppTextStyles.bodyMedium),
-              ]) &&
-              fit.holds(share * 2, [(text: priceText, style: muted)]);
-          if (oneLine) {
-            return Row(
-              children: [
-                Expanded(flex: 3, child: dateCell),
-                Expanded(flex: 2, child: statusCell),
-                Expanded(flex: 2, child: priceCell),
-                Expanded(flex: 3, child: clientCell),
-                ?dispute,
-              ],
-            );
-          }
-          return Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(child: dateCell),
-                        Expanded(child: statusCell),
-                      ],
-                    ),
-                    const SizedBox(height: AppTheme.spacingXS),
-                    Row(
-                      children: [
-                        Expanded(child: priceCell),
-                        Expanded(child: clientCell),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              ?dispute,
-            ],
-          );
-        },
-      ),
-    );
-  }
-
-  /// The « Ouvrir un litige » action's slot.
-  static const double _disputeWidth = 40;
 }
 
 class AdminEvidenceImage extends StatelessWidget {

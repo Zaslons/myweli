@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:myweli/core/theme/app_theme.dart';
 import 'package:myweli/core/theme/colors.dart';
 import 'package:myweli/core/theme/text_styles.dart';
@@ -22,6 +23,10 @@ import '../support/fonts.dart';
 /// and no golden drew this screen. Everything here is true of both, so the
 /// move may not change it. What the move does change — how a long count
 /// wraps beside the buttons — is not asked here.
+///
+/// Then what a line says of a payment, and of a client
+/// (docs/design/admin-clients-page-erase.md §2.13, §8.5 item 10): why one was
+/// erased, and the way to the page of one who was not.
 void main() {
   setUpAll(loadRealFonts);
 
@@ -298,6 +303,341 @@ void main() {
       await pumpConsole(t, server, location: path);
       expect(find.text('Salon suspendu'), findsOneWidget);
     });
+  });
+
+  Future<ConsoleProviders> open(
+    WidgetTester t,
+    FakeAdminServer server,
+    List<Map<String, dynamic>> items, {
+    Size size = const Size(1400, 900),
+    double scale = 1,
+  }) {
+    server.audit = jsonResponse(auditPage(items: items));
+    return pumpConsole(t, server, location: path, size: size, scale: scale);
+  }
+
+  /// The texts of the table's one line: when, what, whom, why, by whom.
+  List<String?> line(WidgetTester t) => [
+    for (final w in t.widgetList<Text>(
+      find.descendant(
+        of: find.byType(AdminDataTable),
+        matching: find.byType(Text),
+      ),
+    ))
+      w.data,
+  ].skip(5).toList();
+
+  group('a client’s erase says why (admin-clients-page-erase.md §2.13)', () {
+    const erased = 'Compte client effacé';
+    for (final (what, reason, metadata, label, motif) in [
+      (
+        'at their request',
+        'support_request',
+        {'caseRef': 'MWC-4T7K2Q'},
+        '$erased · Demande vérifiée, dossier MWC-4T7K2Q',
+        '—',
+      ),
+      (
+        'a test account',
+        'test_account',
+        <String, dynamic>{},
+        '$erased · Compte de test',
+        '—',
+      ),
+      (
+        'a request whose case is not said',
+        'support_request',
+        <String, dynamic>{},
+        erased,
+        '—',
+      ),
+      (
+        'an older line, its reason typed',
+        'Demande par e-mail',
+        <String, dynamic>{},
+        erased,
+        'Demande par e-mail',
+      ),
+      (
+        'an older line without a reason',
+        null,
+        <String, dynamic>{},
+        erased,
+        '—',
+      ),
+    ]) {
+      testWidgets('$what: « $label », « $motif »', (t) async {
+        await open(t, FakeAdminServer(), [
+          auditEntry(
+            action: 'user.erase',
+            targetType: 'user',
+            targetId: 'user_1',
+            reason: reason,
+            metadata: metadata,
+          ),
+        ]);
+        expect(line(t).sublist(1, 4), [label, 'user · user_1', motif]);
+      });
+    }
+
+    testWidgets('only an erase: a ban’s reason stays as it was typed', (
+      t,
+    ) async {
+      await open(t, FakeAdminServer(), [
+        auditEntry(
+          action: 'user.ban',
+          targetType: 'user',
+          targetId: 'user_1',
+          reason: 'test_account',
+          metadata: {'caseRef': 'MWC-4T7K2Q'},
+        ),
+      ]);
+      expect(line(t).sublist(1, 4), [
+        'Client banni',
+        'user · user_1',
+        'test_account',
+      ]);
+    });
+  });
+
+  group('the way from a line to its client', () {
+    const shown = 'Ouvrir la fiche du client';
+    const page = '/admin/users/user_1';
+
+    // Without a zone: a date is drawn in the admin's own, this machine's.
+    Map<String, dynamic> ban({
+      String id = 'audit_1',
+      String at = '2026-11-12T09:05:00.000',
+      String user = 'user_1',
+    }) => auditEntry(
+      id: id,
+      action: 'user.ban',
+      targetType: 'user',
+      targetId: user,
+      createdAt: at,
+    );
+
+    Finder link() => find.byTooltip(shown);
+
+    for (final (what, entry, has) in [
+      ('a ban', ban(), true),
+      (
+        'a reactivation',
+        auditEntry(
+          action: 'user.unban',
+          targetType: 'user',
+          targetId: 'user_1',
+        ),
+        true,
+      ),
+      (
+        'an erase, whose client has no page',
+        auditEntry(
+          action: 'user.erase',
+          targetType: 'user',
+          targetId: 'user_1',
+          reason: 'test_account',
+        ),
+        false,
+      ),
+      ('a salon', auditEntry(), false),
+      (
+        'a booking',
+        auditEntry(
+          action: 'dispute.open',
+          targetType: 'appointment',
+          targetId: 'a1',
+        ),
+        false,
+      ),
+      (
+        'a Pro account',
+        auditEntry(
+          action: 'provider_account.erase',
+          targetType: 'provider_account',
+          targetId: 'pro_1',
+        ),
+        false,
+      ),
+      ('a client nobody can point at', ban(user: ''), false),
+    ]) {
+      testWidgets('$what: ${has ? 'a link' : 'none'}', (t) async {
+        await open(t, FakeAdminServer(), [entry]);
+        expect(find.byType(AdminDataTable), findsOneWidget);
+        expect(link(), has ? findsOneWidget : findsNothing);
+      });
+    }
+
+    testWidgets('each is heard with the day and the hour of its line, once; '
+        'one whose date cannot be read, by what it does', (t) async {
+      final handle = t.ensureSemantics();
+      await open(t, FakeAdminServer(), [
+        ban(),
+        ban(id: 'audit_2', at: '2026-11-13T18:40:00.000'),
+        ban(id: 'audit_3', at: 'hier'),
+      ]);
+      final heard = [
+        for (var i = 0; i < 3; i++)
+          t
+              .getSemantics(
+                find.descendant(
+                  of: link().at(i),
+                  matching: find.byType(IconButton),
+                ),
+              )
+              .getSemanticsData(),
+      ];
+      expect(
+        [for (final node in heard) node.label],
+        [
+          '$shown, ligne du 12/11/2026 à 09:05',
+          '$shown, ligne du 13/11/2026 à 18:40',
+          shown,
+        ],
+      );
+      expect(
+        find.semantics.byPredicate(
+          (node) => node.getSemanticsData().tooltip == shown,
+          describeMatch: (_) => 'a link with a tooltip',
+        ),
+        findsNothing,
+        reason: 'the tooltip’s words are in the name already',
+      );
+      expect(heard.every((node) => node.flagsCollection.isButton), isTrue);
+      handle.dispose();
+    });
+
+    testWidgets('it opens the page over the log; « Retour » reads the log '
+        'again, and the focus is on the link, where its line has moved to', (
+      t,
+    ) async {
+      final server = FakeAdminServer();
+      await open(t, server, [ban()]);
+      await t.tap(link());
+      await t.pumpAndSettle();
+      expect(openPages(t), [path, page]);
+      expect(find.text('Awa Koné'), findsOneWidget);
+
+      server.audit = jsonResponse(
+        auditPage(
+          items: [
+            auditEntry(
+              id: 'audit_2',
+              action: 'user.unban',
+              targetType: 'user',
+              targetId: 'user_1',
+              createdAt: '2026-11-13T18:40:00.000',
+            ),
+            ban(),
+          ],
+        ),
+      );
+      server.requests.clear();
+      await t.tap(find.byTooltip('Retour'));
+      await t.pumpAndSettle();
+      expect(openPages(t), [path]);
+      expect(server.to(path), hasLength(1));
+      expect(find.text('Client réactivé'), findsOneWidget);
+      final focus = FocusManager.instance.primaryFocus!;
+      expect(focus.debugLabel, shown);
+      expect(
+        t.getRect(link().last).contains(focus.rect.center),
+        isTrue,
+        reason: 'the line it was opened from is the second now',
+      );
+    });
+
+    testWidgets('right over that client’s page, it goes back to it', (t) async {
+      final server = FakeAdminServer()
+        ..audit = jsonResponse(auditPage(items: [ban()]));
+      await pumpConsole(t, server, location: page);
+      unawaited(
+        GoRouter.of(t.element(find.byType(Navigator).first)).push(path),
+      );
+      await t.pumpAndSettle();
+      await t.tap(link());
+      await t.pumpAndSettle();
+      expect(openPages(t), [page]);
+    });
+
+    testWidgets('a client erased since: « Client introuvable »', (t) async {
+      await open(t, FakeAdminServer(), [ban(user: 'user_9')]);
+      await t.tap(link());
+      await t.pumpAndSettle();
+      expect(find.text('Client introuvable'), findsOneWidget);
+    });
+
+    for (final (width, scale) in [
+      (840.0, 1.0),
+      (840.0, 2.0),
+      (1280.0, 1.0),
+      (1280.0, 2.0),
+    ]) {
+      testWidgets('the raw target is whole beside the link, in $width dp at '
+          '$scale', (t) async {
+        const id = 'user_5f0c1e2a-7b7d-4a51-9c53-0d5d7f1a2b3c';
+        final handler = FlutterError.onError;
+        // The top bar overflows at 840 dp and 200 % (SYSTEM.md §21, row 103).
+        FlutterError.onError = (_) {};
+        await open(
+          t,
+          FakeAdminServer(),
+          [ban(user: id)],
+          size: Size(width, 1200),
+          scale: scale,
+        );
+        FlutterError.onError = handler;
+        expect(link(), findsOneWidget);
+        final target = find.text('user · $id');
+        final drawn = t.renderObject<RenderParagraph>(
+          find.descendant(of: target, matching: find.byType(RichText)),
+        );
+        expect(drawn.didExceedMaxLines, isFalse);
+        expect(drawn.overflow, isNot(TextOverflow.ellipsis));
+      });
+    }
+
+    for (final (width, scale) in [(840.0, 1.0), (1280.0, 2.0)]) {
+      testWidgets('a 48 dp target, and no word of the line’s action cut, in '
+          '$width dp at $scale', (t) async {
+        final handle = t.ensureSemantics();
+        const label = 'Compte client effacé · Demande vérifiée, dossier';
+        await open(
+          t,
+          FakeAdminServer(),
+          [
+            ban(),
+            auditEntry(
+              id: 'audit_2',
+              action: 'user.erase',
+              targetType: 'user',
+              targetId: 'user_2',
+              reason: 'support_request',
+              metadata: {'caseRef': 'MWC-4T7K2Q'},
+            ),
+          ],
+          size: Size(width, 1200),
+          scale: scale,
+        );
+        expect(t.takeException(), isNull);
+        final size = t.getSize(
+          find.descendant(of: link(), matching: find.byType(IconButton)),
+        );
+        expect(size.width, greaterThanOrEqualTo(48));
+        expect(size.height, greaterThanOrEqualTo(48));
+        final drawn = find.textContaining(label);
+        expect(
+          t
+              .renderObject<RenderParagraph>(
+                find.descendant(of: drawn, matching: find.byType(RichText)),
+              )
+              .didExceedMaxLines,
+          isFalse,
+        );
+        await expectLater(t, meetsGuideline(labeledTapTargetGuideline));
+        handle.dispose();
+      });
+    }
   });
 
   for (final action in ['subscription.paid', 'provider.suspend']) {

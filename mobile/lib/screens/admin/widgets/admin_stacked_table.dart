@@ -95,7 +95,14 @@ class AdminStackedColumn {
 
 /// One row of an [AdminStackedTable], in both of its shapes.
 class AdminStackedRow {
-  const AdminStackedRow({required this.cells, required this.block, this.onTap});
+  const AdminStackedRow({
+    required this.cells,
+    required this.block,
+    this.onTap,
+    this.semanticsLabel,
+    this.focusNode,
+    this.key,
+  });
 
   /// The table's cells, one per column.
   final List<Widget> cells;
@@ -107,6 +114,16 @@ class AdminStackedRow {
   final List<Widget> block;
 
   final VoidCallback? onTap;
+
+  /// [AdminRow.semanticsLabel], the same in both shapes: the widgets of
+  /// [cells] and of [block] that it says leave their own semantics out.
+  final String? semanticsLabel;
+
+  /// [AdminRow.focusNode].
+  final FocusNode? focusNode;
+
+  /// [AdminRow.key].
+  final LocalKey? key;
 }
 
 /// A console table that becomes **one column of blocks** when its columns
@@ -147,6 +164,7 @@ class AdminStackedTable extends StatelessWidget {
     this.emptyDescription,
     this.emptyActionText,
     this.onEmptyAction,
+    this.emptyIsLive = false,
     this.isLoading = false,
     this.error,
     this.refreshError,
@@ -166,6 +184,9 @@ class AdminStackedTable extends StatelessWidget {
   /// [AdminDataTable.emptyActionText] and its callback.
   final String? emptyActionText;
   final VoidCallback? onEmptyAction;
+
+  /// [AdminDataTable.emptyIsLive].
+  final bool emptyIsLive;
 
   final bool isLoading;
   final String? error;
@@ -240,6 +261,7 @@ class AdminStackedTable extends StatelessWidget {
           emptyDescription: emptyDescription,
           emptyActionText: emptyActionText,
           onEmptyAction: onEmptyAction,
+          emptyIsLive: emptyIsLive,
           columns: stacked
               ? [AdminColumn(stackedLabel)]
               : [for (final c in columns) AdminColumn(c.label, flex: c.flex)],
@@ -247,6 +269,9 @@ class AdminStackedTable extends StatelessWidget {
             for (final row in rows)
               AdminRow(
                 onTap: row.onTap,
+                semanticsLabel: row.semanticsLabel,
+                focusNode: row.focusNode,
+                key: row.key,
                 cells: stacked
                     ? [
                         Column(

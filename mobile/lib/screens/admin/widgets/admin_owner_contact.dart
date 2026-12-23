@@ -294,7 +294,7 @@ class AdminOwnerContact extends StatelessWidget {
     // One node, one sentence: the lines are what it says, drawn. `container`
     // keeps it apart from a row that takes a tap, which would otherwise read
     // it as part of its own name.
-    return _CopyRow(
+    return AdminCopyRow(
       button: _button,
       child: Semantics(
         container: true,
@@ -326,7 +326,7 @@ class AdminOwnerEmailRow extends StatelessWidget {
     final address = _nonBlank(email);
     return address == null
         ? Text(kOwnerNoEmail, style: AdminOwnerContact.mutedStyle)
-        : _CopyRow(
+        : AdminCopyRow(
             button: AdminCopyButton.email(address),
             child: AdminEmailText(address),
           );
@@ -343,7 +343,7 @@ class AdminOwnerPhoneRow extends StatelessWidget {
   final String phone;
 
   @override
-  Widget build(BuildContext context) => _CopyRow(
+  Widget build(BuildContext context) => AdminCopyRow(
     button: AdminCopyButton.phone(phone),
     child: Text(adminPhoneShown(phone), style: AdminOwnerContact.phoneStyle),
   );
@@ -351,9 +351,10 @@ class AdminOwnerPhoneRow extends StatelessWidget {
 
 /// A value and, beside it, the button that copies it: the value takes what
 /// the button leaves ([AdminOwnerContact.buttonExtent]), so it wraps under
-/// itself and never under the button.
-class _CopyRow extends StatelessWidget {
-  const _CopyRow({required this.child, required this.button});
+/// itself and never under the button. No [button], nothing to copy: the value
+/// alone, at the whole width.
+class AdminCopyRow extends StatelessWidget {
+  const AdminCopyRow({super.key, required this.child, required this.button});
 
   final Widget child;
   final AdminCopyButton? button;

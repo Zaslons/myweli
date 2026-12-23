@@ -15,6 +15,7 @@ import 'package:myweli/widgets/common/app_button.dart';
 import 'package:myweli/widgets/common/app_skeleton.dart';
 import 'package:myweli/widgets/common/brand_loader.dart';
 
+import '../support/admin_clients_fixtures.dart';
 import '../support/admin_console.dart';
 import '../support/admin_salon_validation_fixtures.dart';
 import '../support/fonts.dart';
@@ -586,6 +587,7 @@ void main() {
       )..restore = jsonResponse({'status': 'draft', 'reason': 'not_validated'});
       server.providerDetail['provider_1'] = jsonResponse({
         ...suspendedSalonRow(id: 'provider_1'),
+        'bookings': salonBookingsJson(),
         'recentAppointments': <Object>[],
       });
       await pumpConsole(t, server, location: path);

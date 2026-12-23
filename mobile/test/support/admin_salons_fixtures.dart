@@ -1,5 +1,5 @@
-/// The bodies of the routes the Salons list, « Trouver par e-mail », « Clients »
-/// and « Journal » read, as the backend builds them (B20.1 —
+/// The bodies of the routes the Salons list, « Trouver par e-mail » and
+/// « Journal » read, as the backend builds them (B20.1 —
 /// docs/design/admin-salons-list-owner.md §3.1, §2.8;
 /// `AdminProviderService.list`, `AdminProviderAccountService.lookup`).
 ///
@@ -221,29 +221,6 @@ Map<String, dynamic> lookupMembership({
   'role': role,
   'status': status,
 };
-
-/// One row of `GET /admin/users`.
-Map<String, dynamic> userRow({
-  String id = 'user_1',
-  String name = 'Mariam Bamba',
-  String phoneNumber = '+2250500000101',
-  String status = 'active',
-}) => {'id': id, 'name': name, 'phoneNumber': phoneNumber, 'status': status};
-
-/// A page of `GET /admin/users`.
-Map<String, dynamic> usersPage({
-  List<Map<String, dynamic>>? items,
-  int? total,
-  int page = 1,
-}) {
-  final rows = items ?? [userRow()];
-  return {
-    'items': rows,
-    'page': page,
-    'pageSize': 50,
-    'total': total ?? rows.length,
-  };
-}
 
 /// One entry of `GET /admin/audit`.
 Map<String, dynamic> auditEntry({

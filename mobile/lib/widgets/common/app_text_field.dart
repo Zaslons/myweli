@@ -50,6 +50,10 @@ class AppTextField extends StatelessWidget {
   /// the [hint] is an example, not a name (SYSTEM.md §13.4).
   final String? semanticsLabel;
 
+  /// How many lines [errorText] may take; null is the theme's three, which a
+  /// sentence of two clauses overruns in a dialog at 200 % text (§13.3).
+  final int? errorMaxLines;
+
   /// [maxLength] still caps the text, but no « 12/100 » is drawn under it.
   final bool showCounter;
 
@@ -79,6 +83,7 @@ class AppTextField extends StatelessWidget {
     this.autofocus = false,
     this.helperText,
     this.semanticsLabel,
+    this.errorMaxLines,
     this.showCounter = true,
     this.autofillHints,
   });
@@ -104,6 +109,7 @@ class AppTextField extends StatelessWidget {
         labelText: label,
         hintText: hint,
         errorText: errorText,
+        errorMaxLines: errorMaxLines,
         helperText: helperText,
         // A helper is a sentence, and wraps: the default single line would
         // clip it at 200 % (§13.3). Only the fields that pass a helper see

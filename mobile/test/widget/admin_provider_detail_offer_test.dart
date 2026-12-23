@@ -15,7 +15,9 @@ import 'package:myweli/screens/admin/widgets/restore_outcome.dart';
 import 'package:myweli/widgets/common/app_button.dart';
 import 'package:myweli/widgets/common/app_skeleton.dart';
 import 'package:myweli/widgets/common/brand_loader.dart';
+import 'package:myweli/widgets/common/form_dialog.dart';
 
+import '../support/admin_clients_fixtures.dart';
 import '../support/admin_console.dart';
 import '../support/admin_salon_validation_fixtures.dart';
 import '../support/fonts.dart';
@@ -55,6 +57,7 @@ void main() {
         ...suspendedSalonRow(),
         'status': status,
         ...more,
+        'bookings': salonBookingsJson(),
         'recentAppointments': <Object>[],
       });
 
@@ -697,33 +700,47 @@ void main() {
       expect(find.text('Échec'), findsNothing);
     });
 
-    testWidgets('« Ouvrir un litige » refused: the bar says why', (t) async {
-      server.providerDetail['provider_9'] = jsonResponse({
-        ...suspendedSalonRow(),
-        'status': 'active',
-        'recentAppointments': [
-          {
-            'id': 'apt_1',
-            'appointmentDate': '2026-12-20T10:00:00.000Z',
-            'status': 'completed',
-            'totalPrice': 5000,
-            'clientName': 'Cliente',
-          },
-        ],
-      });
-      server.respond = (r) => r.url.path == '/admin/disputes'
-          ? jsonResponse({'error': 'forbidden'}, 403)
-          : null;
-      await open(t);
-      await t.tap(find.byTooltip('Ouvrir un litige'));
-      await t.pumpAndSettle();
-      await t.enterText(find.byType(TextField), 'Absence contestée');
-      await t.pump();
-      await t.tap(find.widgetWithText(TextButton, 'Ouvrir'));
-      await t.pumpAndSettle();
-      expect(server.to('/admin/disputes'), hasLength(1));
-      expect(find.text('Action non autorisée.'), findsOneWidget);
-    });
+    testWidgets(
+      '« Ouvrir un litige » refused: the dialog says why, and stays',
+      (t) async {
+        server.providerDetail['provider_9'] = jsonResponse({
+          ...suspendedSalonRow(),
+          'status': 'active',
+          'bookings': salonBookingsJson(
+            upcoming: [],
+            past: [
+              bookingJson(
+                id: 'apt_1',
+                at: '2026-12-20T10:00:00.000Z',
+                status: 'completed',
+                client: bookingClientJson(),
+              ),
+            ],
+          ),
+        });
+        server.respond = (r) => r.url.path == '/admin/disputes'
+            ? jsonResponse({'error': 'forbidden'}, 403)
+            : null;
+        await open(t);
+        final button = iconButtonNamed(
+          'Ouvrir un litige pour le rendez-vous du 20 déc. 2026 à 10:00',
+        );
+        await t.ensureVisible(button);
+        await t.tap(button);
+        await t.pumpAndSettle();
+        await t.enterText(find.byType(TextField), 'Absence contestée');
+        await t.pump();
+        await t.tap(find.widgetWithText(AppButton, 'Ouvrir'));
+        await t.pumpAndSettle();
+        expect(server.to('/admin/disputes'), hasLength(1));
+        expect(
+          within(find.byType(FormDialog), find.text('Action non autorisée.')),
+          findsOneWidget,
+        );
+        expect(find.text('Absence contestée'), findsOneWidget);
+        expect(find.byType(SnackBar), findsNothing);
+      },
+    );
 
     testWidgets('a lift that failed with no sentence of its own says the '
         'generic one', (t) async {

@@ -8,6 +8,7 @@ import '../../core/constants/failure_messages.dart';
 import '../../core/net/app_http_transport.dart';
 import '../../core/utils/salon_id.dart';
 import '../../core/utils/validation_labels.dart';
+import '../../models/admin_client.dart';
 import '../../models/admin_provider_account_lookup.dart';
 import '../../models/admin_salon_offer.dart';
 import '../../models/admin_salon_validation.dart';
@@ -45,6 +46,50 @@ const _paymentRefusals = {
 /// success that cannot be read are all in doubt.
 bool paymentInDoubt(String? code) => !_paymentRefusals.contains(code);
 
+/// Five failed tries at the admin's password, at the sign-in or in an erase:
+/// one count for both.
+const kLockedOutMessage = 'Trop de tentatives. Réessayez plus tard.';
+
+/// The count of those tries cannot be read, so no try is taken.
+const kThrottleUnavailableMessage =
+    'Service momentanément indisponible. Réessayez dans un instant.';
+
+// The refusals each write on a client is known to answer
+// (docs/design/admin-clients-page-erase.md §3.5–§3.9, §5.2). Any other failure
+// is « no answer ». `session_unavailable` is the console's own, after a 401
+// and with nothing sent since: no route handled the request.
+const _gateRefusals = {'forbidden', 'unauthorized', 'session_unavailable'};
+const _banRefusals = {
+  ..._gateRefusals,
+  'not_found',
+  'demo_account_locked',
+  'note_too_long',
+  'invalid_body',
+  'invalid_input',
+};
+const _unbanRefusals = {..._gateRefusals, 'not_found'};
+const _eraseRefusals = {
+  ..._gateRefusals,
+  'invalid_body',
+  'invalid_input',
+  'not_found',
+  'demo_account_locked',
+  'confirmation_mismatch',
+  'email_unverified',
+  'future_bookings',
+  'open_dispute',
+  'wrong_password',
+  'locked_out',
+  'throttle_unavailable',
+};
+const _disputeRefusals = {
+  ..._gateRefusals,
+  'invalid_body',
+  'invalid_input',
+  'not_found',
+  'dispute_already_open',
+};
+
 /// The admin/ops console's single backend client (design:
 /// docs/design/admin-console-ui.md). Auth + data in one place since the console
 /// is small. The admin session lives under its **own** secure key, never mixed
@@ -77,6 +122,25 @@ class AdminService {
   /// on it (docs/design/backend-session-end.md §3.7, §17).
   Stream<void> get sessionEnded => _sessionEnded.stream;
   final _sessionEnded = StreamController<void>.broadcast();
+
+  /// How many sessions have ended in this browser: read before a request and
+  /// compared after it, it tells an answer that belongs to a session left
+  /// since, « Déconnexion » included.
+  int get sessionSerial => _authed.serial;
+
+  /// Whether no session is left, asked by a store whose write came back with
+  /// no use of its own for the answer. Said to [sessionEnded] when so: another
+  /// tab may have signed out, which this one has not heard. A storage that
+  /// cannot be read says nothing.
+  Future<bool> sessionIsOver() async {
+    try {
+      if (await hasSession()) return false;
+    } catch (_) {
+      return false;
+    }
+    _sessionEnded.add(null);
+    return true;
+  }
 
   /// Every authed call goes through here, so that no answer leaves the console
   /// looking signed in over no session at all.
@@ -118,10 +182,7 @@ class AdminService {
       return ApiResponse.success(true);
     }
     if (res.statusCode == 429) {
-      return ApiResponse.error(
-        'Trop de tentatives. Réessayez plus tard.',
-        code: 'locked_out',
-      );
+      return ApiResponse.error(kLockedOutMessage, code: 'locked_out');
     }
     // **Without this arm the fall-through below tells an admin their password
     // is wrong during a database incident** — the most confusing possible
@@ -129,7 +190,7 @@ class AdminService {
     // with a distinct code rather than reusing 429.
     if (res.statusCode == 503) {
       return ApiResponse.error(
-        'Service momentanément indisponible. Réessayez dans un instant.',
+        kThrottleUnavailableMessage,
         code: 'throttle_unavailable',
       );
     }
@@ -309,25 +370,96 @@ class AdminService {
   );
 
   // --- consumer management ---------------------------------------------------
-  Future<ApiResponse<Map<String, dynamic>>> users({
+  //
+  // docs/design/admin-clients-page-erase.md §3, §5.2. The three writes and
+  // [openDispute] tell a refusal from « no answer » ([_clientWrite]).
+
+  /// One page of « Clients », 50 rows.
+  Future<AdminResponse<AdminClientsPage>> clients({
     String? status,
     String? q,
     int page = 1,
-  }) {
+  }) async {
     final params = <String, String>{'page': '$page', 'pageSize': '50'};
     if (status != null && status.isNotEmpty) params['status'] = status;
     if (q != null && q.trim().isNotEmpty) params['q'] = q.trim();
-    return _get('/admin/users?${_query(params)}');
+    return _typed(
+      await _rawGet('/admin/users?${_query(params)}'),
+      AdminClientsPage.fromJson,
+      routeMayBeMissing: false,
+      sentence: clientSentenceFor,
+    );
   }
 
-  Future<ApiResponse<Map<String, dynamic>>> userDetail(String id) =>
-      _get('/admin/users/$id');
+  Future<AdminResponse<AdminClientDetail>> clientDetail(ClientId id) async =>
+      _typed(
+        await _rawGet('/admin/users/${_segment(id)}'),
+        AdminClientDetail.fromJson,
+        routeMayBeMissing: false,
+        sentence: clientSentenceFor,
+      );
 
-  Future<ApiResponse<Map<String, dynamic>>> banUser(String id, String reason) =>
-      _post('/admin/users/$id/ban', body: {'reason': reason});
+  /// « Trouver par e-mail » for a client. The address travels in the body, as
+  /// in [findProviderAccount], and the caller words a failure by its code
+  /// ([AdminClientLookupFailure.ofCode]).
+  Future<AdminResponse<AdminClientLookup>> findClient(String email) async =>
+      _typed(
+        await _rawPost('/admin/users/lookup', body: {'email': email.trim()}),
+        AdminClientLookup.fromJson,
+        routeMayBeMissing: false,
+        sentence: clientSentenceFor,
+      );
 
-  Future<ApiResponse<Map<String, dynamic>>> unbanUser(String id) =>
-      _post('/admin/users/$id/unban');
+  /// « Bannir ». A blank [reason] is not sent.
+  Future<AdminResponse<AdminClientStatusChange>> banClient(
+    ClientId id, {
+    String? reason,
+  }) {
+    final typed = reason?.trim() ?? '';
+    return _clientWrite(
+      'POST',
+      '/admin/users/${_segment(id)}/ban',
+      body: {if (typed.isNotEmpty) 'reason': typed},
+      parse: (json) => AdminClientStatusChange.fromJson(json ?? const {}),
+      refusals: _banRefusals,
+    );
+  }
+
+  /// « Réactiver ».
+  Future<AdminResponse<AdminClientStatusChange>> unbanClient(ClientId id) =>
+      _clientWrite(
+        'POST',
+        '/admin/users/${_segment(id)}/unban',
+        parse: (json) => AdminClientStatusChange.fromJson(json ?? const {}),
+        refusals: _unbanRefusals,
+      );
+
+  /// « Effacer le compte ». [caseRef] goes with a support request only: the
+  /// server refuses one sent for a test account.
+  ///
+  /// [password] is the admin's own. It is read here once, for the request's
+  /// body, and kept nowhere.
+  Future<AdminResponse<void>> eraseClient(
+    ClientId id, {
+    required String confirmEmail,
+    required EraseReason reason,
+    String? caseRef,
+    required String password,
+  }) => _clientWrite<void>(
+    'DELETE',
+    '/admin/users/${_segment(id)}/erase',
+    body: {
+      'confirmEmail': confirmEmail.trim(),
+      'reason': reason.code,
+      if (reason == EraseReason.supportRequest) 'caseRef': ?caseRef,
+      'password': password,
+    },
+    parse: (json) {
+      // Only a 204 says « erased »: any other success is not this route's.
+      if (json != null) throw const FormatException('an erase answers 204');
+    },
+    refusals: _eraseRefusals,
+  );
 
   // --- disputes --------------------------------------------------------------
   Future<ApiResponse<Map<String, dynamic>>> disputes({
@@ -342,12 +474,16 @@ class AdminService {
   Future<ApiResponse<Map<String, dynamic>>> disputeDetail(String id) =>
       _get('/admin/disputes/$id');
 
-  Future<ApiResponse<Map<String, dynamic>>> openDispute(
+  /// « Ouvrir un litige » on a booking. Answers the dispute's id.
+  Future<AdminResponse<String>> openDispute(
     String appointmentId,
     String reason,
-  ) => _post(
+  ) => _clientWrite(
+    'POST',
     '/admin/disputes',
-    body: {'appointmentId': appointmentId, 'reason': reason},
+    body: {'appointmentId': appointmentId, 'reason': reason.trim()},
+    parse: (json) => json!['id'] as String,
+    refusals: _disputeRefusals,
   );
 
   Future<ApiResponse<Map<String, dynamic>>> resolveDispute(
@@ -459,8 +595,90 @@ class AdminService {
 
   // ---- helpers --------------------------------------------------------------
 
-  /// A salon id as one path segment.
-  static String _segment(SalonId id) => Uri.encodeComponent(id);
+  /// An id as one path segment. The public methods carry its type.
+  static String _segment(String id) => Uri.encodeComponent(id);
+
+  /// One write on a client or a dispute, its end told apart
+  /// (docs/design/admin-clients-page-erase.md §2.14, §5.2):
+  ///
+  /// - **a refusal**: a code of [refusals], with its sentence and its body;
+  /// - **no route handled it**: nothing answered the session's renewal, or it
+  ///   was answered without a session (`session_unavailable`). Nothing was
+  ///   done, so it is said as an ordinary failure;
+  /// - **no answer** ([AdminResponse.unanswered]): everything else. Doubt is
+  ///   told by exclusion, as for a payment.
+  ///
+  /// Not through [_typed]: it reads a save given up on (`no_answer`) as
+  /// `network`, which here means that nothing left.
+  Future<AdminResponse<T>> _clientWrite<T>(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+    required T Function(Map<String, dynamic>? json) parse,
+    required Set<String> refusals,
+  }) async {
+    // A request is out and got nothing back. Read at the END: a first attempt
+    // answered 401 did leave, and was answered.
+    var out = false;
+    http.Response? res;
+    try {
+      res = await _send((t) async {
+        out = true;
+        final answer = await _sendJson(method, path, token: t, body: body);
+        out = false;
+        return answer;
+      });
+    } catch (_) {
+      // The stored session cannot be read.
+      if (!out) return _refusal('session_unavailable');
+    }
+    // Before the answer: a session that ended under a request that left comes
+    // back as a 401 nobody sent.
+    if (out) return AdminResponse.unanswered();
+    if (res == null) return _refusal('network');
+
+    final json = _jsonObject(res);
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      final empty = res.statusCode == 204;
+      if (!empty && json == null) return AdminResponse.unanswered();
+      try {
+        return AdminResponse.ok(parse(empty ? null : json));
+      } catch (_) {
+        return AdminResponse.unanswered();
+      }
+    }
+    final code = json?['error'];
+    // A 401 is the gate's, never a wrong password.
+    final known =
+        code is String &&
+        refusals.contains(code) &&
+        (code != 'wrong_password' || res.statusCode == 403);
+    return known ? _refusal(code, json!) : AdminResponse.unanswered();
+  }
+
+  static AdminResponse<T> _refusal<T>(
+    String code, [
+    Map<String, dynamic> details = const {},
+  ]) => AdminResponse.failure(
+    clientSentenceFor(code),
+    code: code,
+    details: details,
+  );
+
+  /// One request with a JSON body, whatever its verb: an erase is a `DELETE`
+  /// that carries one.
+  Future<http.Response> _sendJson(
+    String method,
+    String path, {
+    required String token,
+    Map<String, dynamic>? body,
+  }) async {
+    final request = http.Request(method, Uri.parse('$_baseUrl$path'))
+      ..headers['Authorization'] = 'Bearer $token'
+      ..headers['content-type'] = 'application/json';
+    if (body != null) request.body = jsonEncode(body);
+    return http.Response.fromStream(await _client.send(request));
+  }
 
   String _query(Map<String, String> params) => params.entries
       .map((e) => '${e.key}=${Uri.encodeQueryComponent(e.value)}')
@@ -560,14 +778,15 @@ class AdminService {
   /// not the server's JSON `not_found` — or any 404, for a route that never
   /// answers one ([anyNotFoundIsRouteMissing]) — which is
   /// [kRouteMissingCode]: a server from before B0.18 (dart_frog's plain-text
-  /// `Route not found`). Every caller but one is a salon route (B0.18), so a
-  /// code is worded by [salonSentenceFor]; the other, [findProviderAccount],
-  /// reads the code and words it itself.
+  /// `Route not found`). A code is worded by [sentence]: the salon routes'
+  /// unless said otherwise. [findProviderAccount] and [findClient] are worded
+  /// by their dialogs, from the code.
   AdminResponse<T> _typed<T>(
     http.Response? res,
     T Function(Map<String, dynamic> json) parse, {
     bool routeMayBeMissing = true,
     bool anyNotFoundIsRouteMissing = false,
+    String Function(String? code) sentence = salonSentenceFor,
   }) {
     if (res == null) {
       return AdminResponse.failure(kNoConnectionMessage, code: 'network');
@@ -579,7 +798,10 @@ class AdminService {
       } catch (_) {
         // A 2xx this build cannot read: not the operator's error to fix,
         // and never a half-parsed model on screen.
-        return AdminResponse.failure(sentenceFor(null), code: 'bad_response');
+        return AdminResponse.failure(
+          sentence('bad_response'),
+          code: 'bad_response',
+        );
       }
     }
     final error = body?['error'];
@@ -608,7 +830,7 @@ class AdminService {
         missing: missing,
       );
     }
-    return AdminResponse.failure(salonSentenceFor(code), code: code);
+    return AdminResponse.failure(sentence(code), code: code);
   }
 
   static Map<String, dynamic>? _jsonObject(http.Response res) {
@@ -700,6 +922,32 @@ class AdminService {
       'L’état du salon a changé entre-temps. Rechargez la page, puis '
           'réessayez.',
     _ => sentenceFor(code),
+  };
+
+  /// [sentenceFor] on the client routes and the opening of a dispute
+  /// (docs/design/admin-clients-page-erase.md §2.16): a ban has a « motif »,
+  /// where the shared map says « note », and a failure with no words of its
+  /// own asks to try again.
+  static String clientSentenceFor(String? code) => switch (code) {
+    'note_too_long' => 'Le motif dépasse 500 caractères.',
+    'demo_account_locked' =>
+      'Compte de revue des stores : il ne peut être ni banni ni effacé ici.',
+    'confirmation_mismatch' => 'Ce n’est pas l’adresse de ce compte.',
+    'wrong_password' =>
+      'Mot de passe incorrect. Après 5 erreurs, la connexion à la console '
+          'est bloquée 15 minutes.',
+    'locked_out' => kLockedOutMessage,
+    'throttle_unavailable' => kThrottleUnavailableMessage,
+    'email_unverified' =>
+      'L’adresse de ce compte n’est pas vérifiée : elle ne prouve pas qui '
+          'demande. Effacement refusé pour ce motif.',
+    'dispute_already_open' => 'Un litige est déjà ouvert pour ce rendez-vous.',
+    'network' => kNoConnectionMessage,
+    'forbidden' ||
+    'invalid_body' ||
+    'invalid_input' ||
+    'not_found' => sentenceFor(code),
+    _ => kGenericErrorMessage,
   };
 }
 

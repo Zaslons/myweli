@@ -9,6 +9,7 @@ import '../../../core/utils/formatters.dart';
 import '../../../providers/admin/admin_auth_provider.dart';
 import '../../../providers/admin/admin_salon_validation_count_provider.dart';
 import '../../../widgets/common/brand_loader.dart';
+import 'admin_late_erase_notice.dart';
 
 class _NavItem {
   const _NavItem(
@@ -90,13 +91,18 @@ class AdminScaffold extends StatelessWidget {
       body: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Sidebar(currentPath: GoRouterState.of(context).uri.path),
+          // A group of its own: Tab goes through the whole menu, then the
+          // page. Without it, it goes by height on the screen and weaves the
+          // two.
+          FocusTraversalGroup(
+            child: _Sidebar(currentPath: GoRouterState.of(context).uri.path),
+          ),
           const VerticalDivider(width: 1, color: AppColors.divider),
           Expanded(
             child: Column(
               children: [
                 _TopBar(title: title, actions: actions, showBack: showBack),
-                Expanded(child: child),
+                Expanded(child: AdminLateEraseNotice(child: child)),
               ],
             ),
           ),

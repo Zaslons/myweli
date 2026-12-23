@@ -119,14 +119,23 @@ class MyweliAdminApp extends StatelessWidget {
               auth: ctx.read<AdminAuthProvider>(),
             ),
           ),
-          ChangeNotifierProvider(create: (_) => AdminUsersProvider()),
+          // `auth`: the Clients list and a client's page hold clients'
+          // addresses and phones, and are emptied the same way
+          // (admin-clients-page-erase.md §5.2, §6.9).
+          ChangeNotifierProvider(
+            create: (ctx) =>
+                AdminUsersProvider(auth: ctx.read<AdminAuthProvider>()),
+          ),
           ChangeNotifierProvider(
             create: (ctx) => AdminProviderDetailProvider(
               validationCount: ctx.read<AdminSalonValidationCountProvider>(),
               auth: ctx.read<AdminAuthProvider>(),
             ),
           ),
-          ChangeNotifierProvider(create: (_) => AdminUserDetailProvider()),
+          ChangeNotifierProvider(
+            create: (ctx) =>
+                AdminUserDetailProvider(auth: ctx.read<AdminAuthProvider>()),
+          ),
           ChangeNotifierProvider(create: (_) => AdminDisputesProvider()),
           ChangeNotifierProvider(create: (_) => AdminDisputeDetailProvider()),
           ChangeNotifierProvider(create: (_) => AdminAuditProvider()),

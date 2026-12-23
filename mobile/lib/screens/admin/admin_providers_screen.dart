@@ -16,6 +16,7 @@ import '../../providers/admin/admin_providers_provider.dart';
 import '../../widgets/common/app_button.dart';
 import '../../widgets/common/app_snack_bar.dart';
 import 'widgets/account_lookup_dialog.dart';
+import 'widgets/admin_list_shared.dart';
 import 'widgets/admin_owner_contact.dart';
 import 'widgets/admin_pager.dart';
 import 'widgets/admin_scaffold.dart';
@@ -25,15 +26,6 @@ import 'widgets/admin_stacked_table.dart';
 import 'widgets/reason_dialog.dart';
 import 'widgets/restore_outcome.dart';
 import 'widgets/status_chip.dart';
-
-/// Under the search field when it holds an « @ » (§2.6): the list's search
-/// rides in the web address, so an address is never sent there.
-const kSearchHoldsAddress =
-    'Pour chercher une adresse e-mail, utilisez « $kFindByEmail ».';
-
-/// What « Rafraîchir » says once the list was read again — `BrandRefresh`'s
-/// words.
-const kListRefreshed = 'Liste mise à jour';
 
 /// The Salons list (B20.1 — docs/design/admin-salons-list-owner.md §2.1–§2.6;
 /// the console's frame is docs/design/admin-console-ui.md §3).
@@ -160,7 +152,7 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
   /// and the button pressed with it: the focus fell to the page, and a read
   /// that then worked said nothing. So the focus goes to « Rafraîchir »
   /// first — mounted whatever the list shows, and under
-  /// [_DisabledKeepsFocus] it keeps the focus while it waits — and the read
+  /// [DisabledKeepsFocus] it keeps the focus while it waits — and the read
   /// is its own: a success says « Liste mise à jour », another failure draws
   /// the line again.
   ///
@@ -275,7 +267,7 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
           onSubmitted: _search,
         ),
         const SizedBox(width: AppTheme.spacingS),
-        _DisabledKeepsFocus(
+        DisabledKeepsFocus(
           child: IconButton(
             focusNode: _refreshFocus,
             tooltip: 'Rafraîchir',
@@ -359,7 +351,7 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
             // page 1 with a total of 0, which is also what the store holds
             // before a tab's or a search's first answer (§2.2).
             if (p.page > 1 || p.total > 0)
-              _DisabledKeepsFocus(
+              DisabledKeepsFocus(
                 child: AdminPager(
                   total: p.total,
                   one: 'salon',
@@ -587,7 +579,7 @@ class _Empty {
     if (query.isNotEmpty) {
       return _Empty(
         Icons.search_off,
-        'Aucun résultat',
+        kNoResultTitle,
         'Aucun salon ne correspond à « $query ».',
         clearsSearch: true,
       );
@@ -616,40 +608,4 @@ class _Empty {
       ),
     };
   }
-}
-
-/// A control that is disabled as a result of its own press keeps the focus
-/// it had (SYSTEM.md §13.5).
-///
-/// A Material button that becomes disabled stops being focusable, and the
-/// focus it held is dropped: « Suivant », pressed from the keyboard, is
-/// disabled while its page loads — and the admin's next Tab started again
-/// from the sidebar; the same for « Rafraîchir » while it waits for its
-/// answer, and for « Suivant » on reaching the last page.
-///
-/// `NavigationMode.directional` is the framework's own switch for « a
-/// disabled control can still hold the focus ». Set for [child] only: the
-/// buttons that this screen disables under the admin's hands. What it does
-/// to them, in full:
-///
-/// - a disabled button that has the focus shows its focus ring, and Enter
-///   or Space on it asks nothing — but still draws the press's ripple, as
-///   if the press had been taken (the framework starts the splash without
-///   looking at `enabled`);
-/// - EVERY disabled button under it is a Tab stop, not only the one just
-///   pressed: « Précédent » on page 1, « Suivant » on the last page, both
-///   while a page loads, « Rafraîchir » while it waits. Each is still
-///   announced as unavailable.
-class _DisabledKeepsFocus extends StatelessWidget {
-  const _DisabledKeepsFocus({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => MediaQuery(
-    data: MediaQuery.of(
-      context,
-    ).copyWith(navigationMode: NavigationMode.directional),
-    child: child,
-  );
 }

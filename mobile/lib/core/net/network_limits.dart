@@ -74,8 +74,10 @@ class NetworkLimits {
         request.method == 'HEAD' ||
         // Asks for the right to send a photo, and changes nothing.
         path.endsWith('/uploads/sign') ||
-        // A search whose address must not be in a web address.
-        path.endsWith('/provider-accounts/lookup');
+        // The console's two searches, whose address must not be in a web
+        // address.
+        path.endsWith('/provider-accounts/lookup') ||
+        path.endsWith('/admin/users/lookup');
     if (reads) {
       return const NetworkLimits(
         start: kReadLimit,

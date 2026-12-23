@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:myweli/providers/admin/admin_client_outcome.dart';
 import 'package:myweli/providers/admin/admin_dispute_detail_provider.dart';
 import 'package:myweli/providers/admin/admin_disputes_provider.dart';
 import 'package:myweli/services/admin/admin_service.dart';
@@ -62,7 +63,13 @@ void main() {
         }),
       ),
     );
-    expect(await p.open('a1', 'litige'), isTrue);
+    final outcome = await p.open(
+      'a1',
+      'litige',
+      isHere: () => true,
+      look: () async => const DisputeLookUnknown(),
+    );
+    expect(outcome, isA<DisputeOpened>().having((o) => o.id, 'id', 'd1'));
     expect(posted, isTrue);
   });
 

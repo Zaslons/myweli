@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../models/admin_client.dart';
 import '../../providers/admin/admin_auth_provider.dart';
 import '../../screens/admin/admin_audit_screen.dart';
 import '../../screens/admin/admin_client_version_screen.dart';
@@ -80,7 +81,7 @@ GoRouter createAdminRouter(AdminAuthProvider auth) {
       GoRoute(
         path: '/admin/users/:id',
         builder: (_, state) =>
-            AdminUserDetailScreen(id: state.pathParameters['id']!),
+            AdminUserDetailScreen(id: ClientId(state.pathParameters['id']!)),
       ),
       GoRoute(
         path: '/admin/disputes',

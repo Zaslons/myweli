@@ -17,6 +17,7 @@ import 'package:myweli/screens/admin/admin_login_screen.dart';
 import 'package:myweli/screens/admin/admin_provider_detail_screen.dart';
 import 'package:myweli/screens/admin/admin_providers_screen.dart';
 import 'package:myweli/screens/admin/admin_salon_validation_detail_screen.dart';
+import 'package:myweli/screens/admin/admin_users_screen.dart';
 import 'package:myweli/screens/admin/widgets/account_lookup_dialog.dart';
 import 'package:myweli/screens/admin/widgets/admin_owner_card.dart';
 import 'package:myweli/screens/admin/widgets/admin_session_watch.dart';
@@ -26,6 +27,7 @@ import 'package:myweli/widgets/common/app_button.dart';
 import 'package:myweli/widgets/common/brand_loader.dart';
 import 'package:myweli/widgets/common/form_dialog.dart';
 
+import '../support/admin_clients_fixtures.dart';
 import '../support/admin_console.dart';
 import '../support/admin_salon_validation_fixtures.dart';
 import '../support/drawn_email.dart';
@@ -950,6 +952,44 @@ void main() {
       expect(t.takeException(), isNull);
       nothingRemains();
     });
+  });
+
+  // docs/design/admin-clients-page-erase.md §2.3, §2.14: the clients' lookup
+  // goes the same way, and the list of clients is asked again after signing in.
+  testWidgets('« Trouver un client par e-mail » closes when the session ends, '
+      'nothing of the account stays, and signing in leads back to the list', (
+    t,
+  ) async {
+    const created = 'Compte créé le 12 nov. 2026';
+    final p = await open(t, '/admin/users');
+    await t.tap(find.text(kFindByEmail));
+    await t.pumpAndSettle();
+    await t.enterText(
+      find.descendant(
+        of: find.byType(FormDialog),
+        matching: find.byType(TextField),
+      ),
+      kClientEmail,
+    );
+    await t.tap(find.text('Rechercher'));
+    await t.pumpAndSettle();
+    expect(find.text(created), findsOneWidget, reason: 'the scenario');
+
+    server.refusing = true;
+    await p.dashboard.load(); // any action of any page
+    await t.pumpAndSettle();
+    expect(find.byType(AdminLoginScreen), findsOneWidget);
+    expect(find.text(kSessionEndedMessage), findsOneWidget);
+    expect(find.byType(FormDialog), findsNothing);
+    expect(find.text(created), findsNothing);
+    expect(p.users.items, isEmpty);
+
+    server.refusing = false;
+    expect(await p.auth.login('admin@myweli.com', 'secret'), isTrue);
+    await t.pumpAndSettle();
+    expect(find.byType(AdminUsersScreen), findsOneWidget);
+    expect(find.byType(FormDialog), findsNothing);
+    expect(drawnEmail(kClientEmail), findsOneWidget);
   });
 
   // `MyweliAdminApp` runs on the real service, which no test can answer for.
