@@ -177,6 +177,12 @@ fails after a Wave payment (the slot was taken meanwhile), the money is already
 with the salon, and nothing on screen says what to do. No-custody makes that the
 salon's matter, but the screen should say so.
 
+> **Fixed 2026-12-23 (decision 416,
+> [client-book-then-deposit.md](client-book-then-deposit.md)).** « Confirmer la
+> réservation » books first; the deposit is asked for on the booking made, and
+> can wait. A refusal now comes before any payment is offered. The sheet
+> scrolls, and has pictures and a layout test at 200 %.
+
 **Tests:**
 - widget: `deposit_payment_sheet_test`, `slot_picker_test`, `push_permission_sheet_test`;
 - unit: `deposit_test`, `deposit_handle_test`, `api_appointment_service_test`;

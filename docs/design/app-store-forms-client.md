@@ -240,8 +240,8 @@ Le Terminal peut afficher un `%` après le code : il n'en fait pas partie.
 
 **Avant de coller les notes :**
 
-1. le salon est public, il est d'accord, et **il ne demande pas d'acompte** : sinon le relecteur ne trouve que « Payer
-   l'acompte » ;
+1. le salon est public, il est d'accord, et **il ne demande pas d'acompte** : sinon, la réservation faite, l'app demande
+   au relecteur un acompte à verser à ce salon, et lui laisse une réservation dont l'acompte est dû (décision 416) ;
 2. remplacer `<SALON>` par son nom, tel qu'il s'affiche dans l'app, **dans App Store Connect, pas dans ce fichier** ;
 3. se connecter avec ce compte sur le build de TestFlight, et faire le chemin des notes jusqu'au bout.
 

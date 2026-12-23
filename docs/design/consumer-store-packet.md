@@ -854,7 +854,7 @@ or on the built app before it was fixed.
 | « Product Interaction: no » against the packet's own rule on the request logs | declared, not linked: the salons opened and the app's launches are in the same logs |
 | The notes: location is also asked from the map's banner, and from outside Abidjan the map opens on an empty place | said, with the way round it |
 | The notes: « cancelled after a few hours » is false for a booking made in California's morning | « by the next morning in Abidjan at the latest », tied to the server's hours |
-| A salon that asks for a deposit leaves a reviewer with « Payer l'acompte » and nothing else | the salon must ask for none: said to the owner and in the notes |
+| A salon that asks for a deposit leaves a reviewer with « Payer l'acompte » and nothing else | the salon must ask for none: said to the owner and in the notes. *Since decision 416 (2026-12-23) the booking is made first and the deposit asked after; the rule stays, for the booking it would leave that salon* |
 | §9's first block stopped halfway in the Mac's Terminal: zsh knows no comment, and an apostrophe in one opened a quote | no comment in a pasted block, held by a test; a missing file says so. Pro's §11.3 had the same line, and is corrected |
 | Two buttons could be renamed with every test green: the same word is also the title of a dialog | each label is looked for on its own button or field |
 | A header added in the shared HTTP layer was invisible to the « not linked » test | the test reads the request where it leaves the app |

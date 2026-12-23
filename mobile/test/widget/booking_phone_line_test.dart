@@ -401,32 +401,31 @@ void main() {
       expect(find.text(unsent), findsNothing);
     });
 
-    testWidgets('another page opens over this one during that read: no payment '
-        'over it, she is told, and the button is hers on return', (
-      tester,
-    ) async {
+    // At a salon with a deposit, which had a button and a sheet of its own
+    // until decision 416: one « Confirmer la réservation » now, and it books.
+    testWidgets('another page opens over this one during that read, at a salon '
+        'with a deposit: nothing is booked from under it, she is told, and the '
+        'button is hers on return', (tester) async {
       await open(tester, at: paid, phone: null);
       account
         ..onServer = ((u) => u.copyWith(phoneNumber: changed))
         ..readGate = Completer();
-      final pay = find.byWidgetPredicate(
-        (w) => w is AppButton && w.text.startsWith('Payer l’acompte'),
-      );
-      await tester.tap(pay);
+      await tester.tap(confirm);
       await tester.pump();
       unawaited(router.push('/profile/edit')); // a notification’s page
       await settleMocks(tester, rounds: 2);
       account.readGate!.complete();
       await settleMocks(tester, rounds: 2);
+      expect(bookings.notes, isEmpty);
       expect(find.byType(BottomSheet), findsNothing);
       expect(find.text(unsent), findsOneWidget);
       await tester.pump(const Duration(seconds: 8));
       router.pop();
       await settleMocks(tester, rounds: 2);
-      expect(tester.widget<AppButton>(pay).isLoading, isFalse);
-      await tester.tap(pay);
+      expect(tester.widget<AppButton>(confirm).isLoading, isFalse);
+      await tester.tap(confirm);
       await settleMocks(tester);
-      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(bookings.notes, hasLength(1), reason: 'her press books');
     });
 
     testWidgets(
@@ -470,22 +469,21 @@ void main() {
     },
   );
 
-  testWidgets('a salon with a deposit: no number, and the payment does not '
-      'open', (tester) async {
+  testWidgets('a salon with a deposit: no number, and nothing is booked — nor '
+      'any payment offered', (tester) async {
     await open(tester, at: paid, phone: null);
-    final pay = find.byWidgetPredicate(
-      (w) => w is AppButton && w.text.startsWith('Payer l’acompte'),
-    );
-    await tester.tap(pay);
+    expect(find.text(kDepositComesAfter), findsOneWidget);
+    await tester.tap(confirm);
     await settleMocks(tester);
+    expect(bookings.notes, isEmpty);
     expect(find.byType(BottomSheet), findsNothing);
     expect(find.byType(InlineFeedback), findsOneWidget);
-    // The control: with one, it opens.
+    // The control: with one, the press books.
     await tester.runAsync(() => auth.updateUser(phone: '+2250700000101'));
     await settleMocks(tester);
-    await tester.tap(pay);
+    await tester.tap(confirm);
     await settleMocks(tester);
-    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(bookings.notes, hasLength(1));
   });
 
   testWidgets('signed out: nothing about a number', (tester) async {
