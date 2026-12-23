@@ -2,12 +2,12 @@
 
 | | |
 |---|---|
-| **Status** | **Draft, awaiting the owner's sign-off** (written 2026-12-23). Spec only: no screenshot was taken, nothing was uploaded, no console was opened, nobody signed in. §0 holds the five questions |
+| **Status** | **Approved by the owner on 2026-12-23**: « Approve as recommended », on the five questions of §0 (decisions 417–421). The answer was given in the session that started this one, and relayed here. It is not a word to merge this PR, to build or to shoot. Spec only: no screenshot was taken, nothing was uploaded, no console was opened, nobody signed in; nothing is built yet |
 | **Owner** | the project owner: the answers of §0, each production write of the shoot, the review account's code, the sign-off on the overview, every upload |
 | **Last updated** | 2026-12-23 |
 | **App** | « MyWeli », `com.myweli.app`, iPhone only (decision 162), French only |
 | **PRD ref / phase** | Store release of the V1 client app · V1 |
-| **BACKLOG item** | B0.10 · [consumer-app-release-audit.md](consumer-app-release-audit.md) §7 row B4 · decisions 417–421 (open) · waits on decision 164 |
+| **BACKLOG item** | B0.10 · [consumer-app-release-audit.md](consumer-app-release-audit.md) §7 row B4 · decisions 417–421 (answered 2026-12-23) · waits on decision 164 (open) |
 | **ROADMAP entry** | [2026-12-23-consumer-app-store-screenshots-spec.md](../roadmap/entries/2026-12-23-consumer-app-store-screenshots-spec.md) |
 | **Skills checked** | myweli-dev-guardrails · myweli-verification-guardrails |
 | **Model** | [pro-app-store-screenshots.md](pro-app-store-screenshots.md) (Pro's set) · [pro-screenshot-shoot-fixes.md](pro-screenshot-shoot-fixes.md) (what that shoot found) |
@@ -27,30 +27,50 @@
 
 ---
 
-## 0. Questions for the owner
+## 0. Questions for the owner — answered on 2026-12-23
 
-Nothing below is built or shot before these are answered. Each has one recommendation.
+**All five are answered: « Approve as recommended »** (the owner, 2026-12-23, after reading the five
+questions and their recommendations; said in the session that started this one, and relayed here). Each
+recommendation below is now the decision.
+
+What that answer is not: a word to merge this PR, a word to build, or a word to shoot. The shoot waits
+for the salons of decision 164, which is still open, and each of its production steps waits for its own
+yes (§10).
+
+The questions as they were asked, each with its one recommendation:
 
 1. **What do the screenshots photograph?** (decision 417; §4.) Production's public list holds one salon
-   today, and it has no review and asks for no deposit. This spec does not decide.
+   today, and it has no review and asks for no deposit. This spec did not decide: it laid out the routes.
    *Recommended: real public salons, in production, each with its written agreement, shot once the salons
    of decision 164 are live.* The submission waits for those salons anyway. If your answer to decision
    164 leaves the frames thin, or no salon agrees, the fallback is a server on this Mac with salons
    invented for the shoot and photos we hold the rights to. Never the app's sample salons as they are:
    their photos have no recorded origin.
+
+   ✅ **Answered: as recommended.** Route R1, with that fallback and that refusal.
 2. **A frame for the deposit?** (decision 418; §8.) *Recommended: none in the first set.* The
    description's paragraph carries it. Come back to it when a public salon that asks for a deposit agrees
    to appear, and then show the « Acompte » lines of the page « Confirmer », not the window with the
    salon's Mobile Money number and « Payer avec Wave ».
+
+   ✅ **Answered: as recommended.** No deposit frame in the first set.
 3. **The set, its order and the French captions** (decision 419; §5, §6). *Recommended: approve the six
    frames 01 to 06 as written.* Frames 07 to 09 join the set only when production holds what they show.
+
+   ✅ **Answered: as recommended.** Frames 01 to 06 and their captions, as written.
 4. **People and numbers in frame** (decision 420; §7). *Recommended: no phone number in any frame; a team
    member's first name only on the page of a salon that agreed in writing; no review written by a real
    client.*
+
+   ✅ **Answered: as recommended.** It follows that no frame shows « Avis » while every review is a real
+   client's (§5.3, frame 07).
 5. **Two sentences the server writes in « Actu »** (decision 421; §16 F1 and F2), found while reading for
    frame 09: « Acompte reçu : 0 FCFA » at a salon that asks for none, and « Votre acompte sera
    remboursé » after a refusal. *Recommended: fix both in their own small PR, with its own short spec.*
    Not part of this lot; frame 09 waits for it.
+
+   ✅ **Answered: as recommended.** Its short spec is written apart from this one, on its own branch.
+   Nothing of that fix is in this PR.
 
 ---
 
@@ -185,9 +205,10 @@ account [O]:
 
 ---
 
-## 4. The first open question: what to photograph (decision 417)
+## 4. The first question: what to photograph (decision 417 — answered: R1)
 
-**Not decided here.** Four routes exist; a fifth is closed.
+**This spec did not decide. The owner did, on 2026-12-23: R1,** as §4.2 recommended, with its fallback.
+The routes as they were laid out: four exist; a fifth is closed.
 
 | Route | What it shows | What it costs | What it waits on |
 |---|---|---|---|
@@ -208,7 +229,8 @@ account [O]:
   frame says yes in writing, and says the photos are its own (§10.2).
 - 2.3.9, real persons: the account in frame is the review account, « Test MyWeli », which is fictional by
   construction, and none of it prints on the six frames (§7) [O]. A team member's first name and a
-  client's review are data of real persons: question 4.
+  client's review are data of real persons: decision 420 keeps a first name to the salons that agreed in
+  writing, and a real client's review out of every frame.
 - The listing's sentences: every caption is true of what is in frame. What production does not hold is
   not shown: no review frame while no salon has a review, no deposit frame while none asks for one. The
   description says « chaque salon se présente », and its own table already notes that each part shows
@@ -244,7 +266,7 @@ never a catalogue. It still shows salons nobody can book.
 
 **R4.** Against 2.3.1 in the app itself, not only in the listing.
 
-### 4.2 Recommendation
+### 4.2 Recommendation — approved on 2026-12-23
 
 **R1.** Three reasons:
 
@@ -264,8 +286,8 @@ never a catalogue. It still shows salons nobody can book.
   today. R3, replaced by R1 at a later version.
 - **Never R2 as it is,** whatever the answer: the photos' rights are unknown.
 
-If the answer is R3, it gets its own short section here before anything is made: the salons, the source
-and licence of each photo, the name check.
+If it comes to R3, it gets its own short section here before anything is made, and the owner's yes on
+it: the salons, the source and licence of each photo, the name check.
 
 ---
 
@@ -310,10 +332,10 @@ With fewer than four salons the set is 02, 03, 04, 05: still a true story, openi
 
 | # | Screen | Waits on |
 |---|---|---|
-| 07 | the salon's page, at « Équipe » and « Avis » | a salon with a team and reviews; question 4, since a review names a real client |
+| 07 | the salon's page, at « Équipe » and « Avis » | **not shot as written:** decision 420 keeps a real client's review out of every frame, and every review is a real client's. A frame of « Équipe » alone would wait for a salon with a team and its written yes, and for a caption of its own |
 | 08 | « Salons & Barbiers », a category chosen | a category and commune with three salons or more: « 1 salon » is not a frame |
-| 09 | « Actu » (its title reads « Notifications ») | question 5: the two sentences of §16 F1 and F2 |
-| 10 | the deposit | question 2 (§8) |
+| 09 | « Actu » (its title reads « Notifications ») | the fix of the two sentences of §16 F1 and F2 (decision 421), specified and built apart from this spec, then live |
+| 10 | the deposit | decision 418: not in the first set (§8) |
 
 ### 5.4 Not shown, and why
 
@@ -349,6 +371,9 @@ For the frames that wait:
 | 09 | Le salon répond, / vous êtes prévenu. | Sa confirmation, puis un rappel / la veille et deux heures avant. | « Le salon confirme votre demande, et vous en êtes prévenu. » · « leurs rappels » |
 | 10 | L’acompte se règle / directement au salon. | MyWeli ne détient jamais / votre argent. | « MyWeli ne détient jamais votre argent. » |
 
+Frame 07's caption is for a frame that shows « Avis ». Since decision 420 it is not used as it stands
+(§5.3): a frame of « Équipe » alone gets its own caption, measured like these.
+
 **What makes each caption true, in the frame itself** (read in the code [O]):
 
 | # | In frame |
@@ -370,7 +395,7 @@ subline line 909 px of 1 000 (frame 03).
 
 | Never | Where the app would show it | How the shoot keeps it out |
 |---|---|---|
-| **A real client's name or phone number** | a review's author on the salon's page; nowhere on frames 01 to 06 [O: no account field is read in the six screens' files] | no review frame (question 4). The bookings of frames 04 and 05 belong to the review account |
+| **A real client's name or phone number** | a review's author on the salon's page; nowhere on frames 01 to 06 [O: no account field is read in the six screens' files] | no review frame (decision 420). The bookings of frames 04 and 05 belong to the review account |
 | **The review account's e-mail address** | « Modifier le profil » (`m/screens/profile/edit_profile_screen.dart:327-379`) and the code step of the sign-in (`m/screens/auth/login_screen.dart:476`), nowhere else [O] | neither screen is a frame; no capture is taken between « Se connecter » and « Accueil » |
 | **The review account's name and number** (« Test MyWeli », a US number reserved for fiction, `be/auth/demo_client_seam.dart:49-54`) | « Profil »; the page « Confirmer », under « Le salon pourra vous joindre au » | neither is a frame |
 | **A permission prompt** | location, only after « Continuer » or « Me localiser » on the map; notifications, only after « Activer » on MyWeli's own sheet, which is offered after a booking; calendar, after « Ajouter au calendrier » | « Continuer », « Me localiser » and « Ajouter au calendrier » are never tapped; the notifications sheet is answered « Plus tard », and no capture is taken while it is open |
@@ -383,7 +408,7 @@ subline line 909 px of 1 000 (frame 03).
 
 ---
 
-## 8. The deposit window (decision 418)
+## 8. The deposit window (decision 418 — answered: no frame in the first set)
 
 **The facts [O].**
 
@@ -409,7 +434,7 @@ subline line 909 px of 1 000 (frame 03).
 | (b) | frame 10 on the page « Confirmer », with its « Acompte » lines | no booking is made; no Mobile Money number; no other company's mark | needs a public salon that asks for a deposit and agrees; the client's number must be covered |
 | (c) | the window itself, the number covered | the screen people will meet | a real booking with a deposit due; « Payer avec Wave » is another company's mark (2.3.9) [I]; a payment button in a store image invites a question about 3.1.1, even though 3.1.3(e) answers it [I] |
 
-**Recommended: (a).** What would change it: a public salon that asks for a deposit agrees to appear, and
+**Recommended, and approved on 2026-12-23: (a).** What would change it: a public salon that asks for a deposit agrees to appear, and
 you want the deposit shown. Then (b), as frame 10, with the caption of §6. Never (c) with the number
 visible.
 
@@ -454,12 +479,12 @@ names, use Pro's icon and the title « MyWeli Pro » [O]. They are Play's half (
 
 ## 10. The shoot
 
-Nothing here happens before the sign-off. Every step that reads a secret, signs in or writes in
+The spec is signed off (2026-12-23); that is not a word to shoot. Every step that reads a secret, signs in or writes in
 production waits for the owner's yes, given that day for that step.
 
 ### 10.1 Before the day
 
-1. Question 1 is answered, decision 164 is answered, its salons are live.
+1. Decision 417 is answered (R1, 2026-12-23). Decision 164 is answered too, and its salons are live.
 2. The tool change and the guards of §11 are merged.
 3. The build to be submitted exists, with its tag `store/ios/consumer/<n>`. The shoot runs that commit:
    `git diff store/ios/consumer/<n> HEAD -- mobile/` prints nothing, or the tag is checked out.
@@ -605,9 +630,10 @@ What each of these cannot see, and what covers it:
 
 ## 14. Rollout
 
-1. **This PR:** the spec. It waits for the answers of §0.
-2. **After sign-off, one code PR:** the prefix in `compose.py`, `screens-client.json`, G1, G3 and G4.
-   It does not depend on question 1, and nothing in it touches production.
+1. **This PR:** the spec, with the owner's answers of 2026-12-23 recorded. It is merged only on the
+   owner's own word, which those answers are not.
+2. **Then, on the owner's word, one code PR:** the prefix in `compose.py`, `screens-client.json`, G1,
+   G3 and G4. It does not wait for the salons, and nothing in it touches production.
 3. **Later, on the owner's word:** the dry look, then the shoot, when §10.1 holds.
 4. **V1 only.** No screen behind a flag is shown; the home « stories » stay off.
 
@@ -621,7 +647,7 @@ For this spec:
 - [x] Every frame names a real screen, its path and its state; every caption measured (§5, §6).
 - [x] Indexed in [README.md](README.md); cross-linked from [app-store-forms-client.md](app-store-forms-client.md)
       §0 item 3 and from the audit's row B4; a roadmap entry; decisions 417–421 in the BACKLOG.
-- [ ] The owner's answers to §0.
+- [x] The owner's answers to §0: « Approve as recommended », 2026-12-23.
 
 For the shoot, later:
 
@@ -648,6 +674,9 @@ Each was read in the code at `c10966f6`; none was seen on a device.
   (`messaging_models.dart:73-75`, sent by `backend/routes/appointments/[id]/reject.dart:30`). MyWeli
   refunds nothing; the app's own cancel sentence was corrected for that reason (B12.11). A search of
   `docs/` finds no record of this one.
+
+  F1 and F2 are decision 421, answered on 2026-12-23: to be fixed in their own small PR, with its own
+  short spec, written apart from this one. Neither is fixed today.
 - **F3. Amounts in these texts have no thousands space** (« 7500 FCFA », `booking_notifier.dart:184-187`),
   where the app writes « 7 500 FCFA ».
 - **F4. iPhone Duo screenshots** become required in April 2027 for a build made with the iOS 27.1 SDK or
@@ -655,7 +684,7 @@ Each was read in the code at `c10966f6`; none was seen on a device.
 - **F5. Play's half of lot B4** for the client app: phone screenshots, the icon, the banner, and the two
   scripts that are Pro's only (§9).
 - **F6. The comment on `ALLOW_MOCK_RELEASE`** names « a store screenshot pass » as a use
-  (`app_config.dart:35-42`). If question 1 is answered R1 or R3, the comment says something this project
+  (`app_config.dart:35-42`). With decision 417 answered R1, the comment says something this project
   decided against, and should lose those words.
 - **F7. [client-review-account.md](client-review-account.md) §12** says production's one public salon is
   « test », in Adjamé (read 2026-12-03). On 2026-12-23 it is « Malia Hair », in Bingerville. A dated
@@ -667,4 +696,6 @@ Each was read in the code at `c10966f6`; none was seen on a device.
 
 ## 17. Open questions
 
-The five of §0. Nothing else is open in this spec; §12 lists what only the shoot can settle.
+None in this spec: the five of §0 were answered on 2026-12-23. Decision 164 (how many salons, and where,
+before the app is submitted) is still open and is not this spec's. §12 lists what only the shoot can
+settle.
