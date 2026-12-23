@@ -125,7 +125,7 @@ class _Server extends MockAppointmentService {
   }
 }
 
-/// The « booking confirmation » of the mock, whose words are « Acompte reçu ».
+/// The « booking confirmation » the app sends in sample mode.
 class _Messages extends MockMessagingService {
   final sentTo = <String>[];
 
@@ -368,7 +368,7 @@ void main() {
       expect(server.bookings, hasLength(1));
     });
 
-    // The mock's words for it are « Acompte reçu »: not true yet.
+    // A confirmation is not sent while the deposit is still owed.
     testWidgets('no « booking confirmation » message leaves with a deposit '
         'owed; without one, it does', (tester) async {
       await open(tester, paid);
