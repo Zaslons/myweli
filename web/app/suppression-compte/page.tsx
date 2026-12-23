@@ -204,6 +204,14 @@ export default function Page() {
           dans notre journal interne. Aucune durée de conservation n’est fixée à
           ce jour.
         </Li>
+        <Li>
+          <strong>
+            Si une réclamation a été ouverte à propos de l’un de vos rendez-vous
+          </strong>
+          , sa trace écrite est conservée&nbsp;: son motif, sa résolution et ses
+          dates. La capture d’acompte qui l’accompagnait est supprimée avec votre
+          compte. Aucune durée de conservation n’est fixée à ce jour.
+        </Li>
       </Ul>
 
       <H2>Si vous êtes professionnel</H2>

@@ -1123,8 +1123,93 @@ describe('B2 — the policy and /suppression-compte tell a client the truth', ()
     expect(screen.getByRole('link', { name: 'Écrivez-nous' })).toHaveAttribute('href', '/support');
   });
 
+  // ---- Decisions 394 and 411 — docs/design/admin-clients-page-erase.md §11 question 16 ----
+  // Three sentences the owner approved word for word on 2026-12-23, online
+  // before the console that uses the server's new answers is deployed (§9 step 6).
+
+  it('« Vos droits »: a deletion made by support waits on an open « réclamation » (decision 394)', () => {
+    const { container } = render(<ConfidentialitePage />);
+    const text = norm(container.textContent);
+    expect(text).toContain(
+      'cette vérification faite, nous confirmerons sa suppression, aux mêmes conditions que si vous la faisiez vous-même. Une différence : si une réclamation est en cours à propos de l’un de vos rendez-vous, nous attendons qu’elle soit close avant de supprimer votre compte.',
+    );
+    // « Une seule condition » is true of the deletion a person makes themself,
+    // and no longer of the one support makes: the sentence says which.
+    expect(text).toContain(
+      'Pour le faire vous-même, une seule condition : annulez vos rendez-vous à venir avant, pour ne pas laisser un salon avec un créneau qu’il ne peut plus vous attribuer.',
+    );
+    expect(text).not.toMatch(/\. Une seule condition/);
+    // The sentence is true because the server refuses: the erase route answers
+    // `open_dispute`, and `DELETE /me` does not (BACKLOG B20.4), which is why
+    // the page says « une différence » and not « deux conditions ».
+    expect(dartCode('backend/lib/src/admin/admin_user_service.dart')).toContain(
+      "return _refused('open_dispute', {",
+    );
+    expect(dartCode('backend/lib/src/privacy/user_erasure_service.dart')).not.toContain('open_dispute');
+  });
+
+  it('/suppression-compte « Ce qui est conservé »: the written record of a « réclamation » stays (decision 411)', () => {
+    const items = deletionBlocks(/ce qui est conservé/i);
+    // The whole item: the bold lead ends a line and the comma starts the next.
+    expect(items.at(-1)).toBe(
+      'Si une réclamation a été ouverte à propos de l’un de vos rendez-vous, sa trace écrite est conservée : son motif, sa résolution et ses dates. La capture d’acompte qui l’accompagnait est supprimée avec votre compte. Aucune durée de conservation n’est fixée à ce jour.',
+    );
+  });
+
+  it('« Votre compte, vu par notre équipe »: the words are the fields the server sends (decision 411)', () => {
+    expect(policyItem('Votre compte, vu par notre équipe')).toBe(
+      'Votre compte, vu par notre équipe — pour répondre à une demande que vous nous adressez, traiter une réclamation ou appliquer nos conditions d’utilisation, notre équipe peut consulter votre nom, votre adresse e-mail, votre numéro, la façon dont vous vous connectez, la date de création et l’état de votre compte, ainsi que vos rendez-vous : leur date, leur salon, leur état et leur montant.',
+    );
+    // It sits with the other items of « Les données que nous traitons », after « Votre acompte ».
+    const { container } = render(<ConfidentialitePage />);
+    const leads = [...container.querySelectorAll('p > strong:first-child')].map((e) => norm(e.textContent));
+    expect(leads[leads.indexOf('Votre acompte') + 1]).toBe('Votre compte, vu par notre équipe');
+
+    // The sentence lists what the admin answers carry about a client. A field
+    // added to either map makes this red: read the sentence again, then the list.
+    //   name → « votre nom » · email, emailVerified → « votre adresse e-mail »
+    //   phoneNumber, phoneVerified → « votre numéro »
+    //   authProvider, signInMethods → « la façon dont vous vous connectez »
+    //   createdAt → « la date de création » · status, reviewAccount → « l’état »
+    // What this cannot see: a key added to the page's answer outside these two
+    // maps. `backend/test/contract/admin_client_contract_test.dart` pins the
+    // whole answer against the contract, on the server's side.
+    const row = dartCode('backend/lib/src/admin/admin_user_service.dart').match(
+      /static Map<String, dynamic> _row\(AuthUser u\) => \{([\s\S]*?)\n  \};/,
+    );
+    expect(row, 'AdminUserService._row').toBeTruthy();
+    expect([...row![1].matchAll(/^ {4}'(\w+)':/gm)].map((m) => m[1])).toEqual([
+      'id',
+      'name',
+      'email',
+      'emailVerified',
+      'phoneNumber',
+      'phoneVerified',
+      'authProvider',
+      'signInMethods',
+      'reviewAccount',
+      'status',
+      'createdAt',
+    ]);
+    //   appointmentDate → « leur date » · salon → « leur salon » · status → « leur état »
+    //   totalPrice → « leur montant » · dispute → the « réclamation » named above
+    const views = dartCode('backend/lib/src/admin/admin_booking_views.dart');
+    const booking = views.match(/Map<String, dynamic> _booking\([^)]*\) => \{([\s\S]*?)\n\};/);
+    expect(booking, '_booking').toBeTruthy();
+    expect([...booking![1].matchAll(/^ {2}'(\w+)':/gm)].map((m) => m[1])).toEqual([
+      'id',
+      'appointmentDate',
+      'status',
+      'totalPrice',
+      'dispute',
+    ]);
+    expect(views).toContain("}) => {..._booking(row, dispute), 'salon': salon};");
+  });
+
   it('the shared date moved with the text (a floor, so the merge day can only be later)', () => {
     expect(LEGAL_UPDATED_AT.iso >= '2026-12-03').toBe(true);
+    // Decision 411's three sentences (2026-12-23).
+    expect(LEGAL_UPDATED_AT.iso >= '2026-12-23').toBe(true);
   });
 
   it('the shared date’s label is its iso, in French (« 1er » on the first)', () => {

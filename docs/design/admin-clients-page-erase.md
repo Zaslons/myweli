@@ -4,9 +4,9 @@
 |---|---|
 | **Module** | Admin console (Flutter Web, `mobile/lib/main_admin.dart`) and its API (`backend/routes/admin/`) |
 | **Surfaces** | « Clients » (`/admin/users`) and « Trouver par e-mail » · a client's page (`/admin/users/:id`) with « Bannir », « Réactiver » and « Effacer le compte » · the bookings card and the dispute dialog of the salon's page (`/admin/providers/:id`) · « Journal » (the link of a client's line, the words of an erase) · `POST /admin/users/lookup` (new), `DELETE /admin/users/{id}/erase` and the other `/admin/users` routes, `POST /admin/disputes` · the written procedure « Effacer un compte client sur demande au support » |
-| **Status** | **Approved 2026-12-22.** The owner signed off the UX, every sentence of §2.16, the procedure of §10 with its replies, and the 20 questions of §11 with « Approve as recommended » (decisions 396–415), after the eight scope choices (decisions 388–395). It was read against the code by three reviewers before the sign-off: 32 findings, no blocker, folded in. **The backend half is built (2026-12-22), in its pull request, and not deployed**; §14 says where it differs from the text below. The console half is not built. Next, in §9's order: the backend's deploy on the owner's yes, the text PR on the published pages, the console PR, its deploy on the owner's yes. |
+| **Status** | **Approved 2026-12-22.** The owner signed off the UX, every sentence of §2.16, the procedure of §10 with its replies, and the 20 questions of §11 with « Approve as recommended » (decisions 396–415), after the eight scope choices (decisions 388–395). It was read against the code by three reviewers before the sign-off: 32 findings, no blocker, folded in. **The backend half is live since 2026-12-23** (PR #1004, revision `myweli-api-00076-qx4`); §14 says where it differs from the text below. **The text of the published pages (question 411) is in its pull request**, its three sentences approved by the owner on 2026-12-23 (§15). The console half is not built. Next, in §9's order: the owner's counts-only reads of the backend (step 4), the console PR, its deploy on the owner's yes. |
 | **Owner** | the project owner: the sign-off, each merge, the backend deploy, the console deploy, and every erase |
-| **Last updated** | 2026-12-22 |
+| **Last updated** | 2026-12-23 |
 | **PRD ref / phase** | §11.4 (FR-WEB-AD-*) · V1 |
 | **BACKLOG item** | Batch 20, B20.3 · decisions 388–395 (the scope, answered 2026-12-22) and 396–415 (§11, answered 2026-12-22) |
 | **ROADMAP entry** | [2026-12-22-admin-clients-page-erase-spec.md](../roadmap/entries/2026-12-22-admin-clients-page-erase-spec.md) |
@@ -2888,3 +2888,39 @@ changes a decision. The contract (`docs/api/openapi.yaml`) and the threat model 
 or an admin session renewed at the instant its account is deleted can still answer 500; an `ADMIN_PASSWORD` over
 72 bytes makes the server stop at start with an error that quotes it; U+0000 in a dispute's resolution answers
 500, nothing written.
+
+## 15. Question 411's sentences, as the owner approved them (2026-12-23)
+
+Shown to the owner on 2026-12-23, before anything was built, and approved with « Approve all three ». The
+public word is « réclamation », the one of the reply T1 (§10.3); the console's word stays « litige ».
+
+**1. The wait** — `/politique-confidentialite`, « Vos droits », the paragraph on a deletion asked from support,
+after « aux mêmes conditions que si vous la faisiez vous-même. »:
+
+> Une différence : si une réclamation est en cours à propos de l’un de vos rendez-vous, nous attendons qu’elle soit close avant de supprimer votre compte.
+
+The paragraph after it said « Une seule condition », which is now true only of a deletion the person makes
+themself. It reads: « Pour le faire vous-même, une seule condition : annulez vos rendez-vous à venir avant… ».
+
+**2. A dispute's record stays** — `/suppression-compte`, the last item of « Ce qui est conservé, et pourquoi »:
+
+> **Si une réclamation a été ouverte à propos de l’un de vos rendez-vous**, sa trace écrite est conservée : son motif, sa résolution et ses dates. La capture d’acompte qui l’accompagnait est supprimée avec votre compte. Aucune durée de conservation n’est fixée à ce jour.
+
+**3. What our team can see** — `/politique-confidentialite`, « Les données que nous traitons », after
+« Votre acompte »:
+
+> **Votre compte, vu par notre équipe** — pour répondre à une demande que vous nous adressez, traiter une réclamation ou appliquer nos conditions d’utilisation, notre équipe peut consulter votre nom, votre adresse e-mail, votre numéro, la façon dont vous vous connectez, la date de création et l’état de votre compte, ainsi que vos rendez-vous : leur date, leur salon, leur état et leur montant.
+
+What they do and do not say:
+
+- **Sentence 1 is about a deletion made by support only.** `DELETE /me` does not wait on a dispute (B20.4), and
+  the page does not say that it does. `web/tests/legal.test.tsx` goes red when the console's erase stops
+  refusing `open_dispute`, and when the person's own deletion starts to: either way the sentence is to be read again.
+- **Sentence 3 lists what the server sends**, and makes no promise about what the team cannot see. The same
+  test reads the keys of `AdminUserService._row` and of a booking in `admin_booking_views.dart`: a key added to
+  either turns it red. It cannot see a key added to the page's answer outside those two maps; the server's
+  contract test pins the whole answer.
+- **One word left as it was:** the policy says « en cas de litige » about the deposit proof, and
+  `/pro/suppression-compte` says « litige » to salons. Neither is changed here.
+- **The pages' common date** (`LEGAL_UPDATED_AT`, and the manifest's copy) is the merge day.
+
