@@ -1,12 +1,22 @@
 {
-  "about": "What the server tells a client about a booking, read by BOTH test suites: backend/test/booking_notices_test.dart renders each row with the server's renderTemplate, mobile/test/unit/messaging_test.dart with the app's copy. One file, so the two cannot drift. docs/design/booking-notices-true-sentences.md §3 (decision 421). No-break spaces are written as \\u00a0.",
+  "about": "What the server tells a client about a booking, read by BOTH test suites: backend/test/booking_notices_test.dart renders each row with the server's renderTemplate, mobile/test/unit/messaging_test.dart with the app's copy. One file, so the two cannot drift. docs/design/booking-notices-true-sentences.md §3 (decision 421). Two characters are written as escapes, never typed: \\u00a0, the no-break space before a colon, and \\u202f, the narrow one the app and the site put between thousands.",
   "fields": {
     "template": "MessageTemplate's name",
     "sent": "true when a route or the reminder job sends it today; a text that is sent must not speak of money received or refunded",
     "case": "what the row stands for",
     "params": "what the caller passes; depositProof=yes means the refused booking had a deposit and a stored proof",
     "text": "the whole text, exactly",
-    "appText": "only where the app's copy differs from the server's: the app's whole text. One row has it, the rebook reminder, which no route sends: the app counts its weeks with the plural rule and a no-break space"
+    "appText": "only where the app's copy differs from the server's: the app's whole text. One row has it, the rebook reminder, which no route sends: the app counts its weeks with the plural rule and a no-break space",
+    "titles": "the title of each text that is sent, by template: the push's title and the title of the line in « Actu ». Titles exist on the server only; the app's sample feed reads the proof's from here"
+  },
+  "titles": {
+    "bookingConfirmed": "Réservation confirmée",
+    "depositReceived": "Justificatif envoyé",
+    "reminder24h": "Rappel",
+    "reminder2h": "Rappel",
+    "bookingDeclined": "Réservation refusée",
+    "rescheduled": "Rendez-vous reporté",
+    "cancelled": "Rendez-vous annulé"
   },
   "rows": [
     {
@@ -17,7 +27,7 @@
         "provider": "Salon Excellence",
         "date": "12/01/2027",
         "time": "09:00",
-        "deposit": "7\u00a0500 FCFA"
+        "deposit": "7\u202f500 FCFA"
       },
       "text": "Votre réservation chez Salon Excellence le 12/01/2027 à 09:00 est confirmée. À bientôt !"
     },
@@ -41,9 +51,9 @@
         "provider": "Salon Excellence",
         "date": "12/01/2027",
         "time": "09:00",
-        "deposit": "7\u00a0500 FCFA"
+        "deposit": "7\u202f500 FCFA"
       },
-      "text": "Votre justificatif d’acompte de 7\u00a0500 FCFA est transmis à Salon Excellence. Le salon confirmera après vérification."
+      "text": "Votre justificatif d’acompte de 7\u202f500 FCFA est transmis à Salon Excellence. Le salon confirmera après vérification."
     },
     {
       "template": "reminder24h",
@@ -86,7 +96,7 @@
         "provider": "Salon Excellence",
         "date": "12/01/2027",
         "time": "09:00",
-        "deposit": "7\u00a0500 FCFA"
+        "deposit": "7\u202f500 FCFA"
       },
       "text": "Salon Excellence ne peut pas honorer le créneau du 12/01/2027."
     },
@@ -98,10 +108,23 @@
         "provider": "Salon Excellence",
         "date": "12/01/2027",
         "time": "09:00",
-        "deposit": "7\u00a0500 FCFA",
+        "deposit": "7\u202f500 FCFA",
         "depositProof": "yes"
       },
       "text": "Salon Excellence ne peut pas honorer le créneau du 12/01/2027. Pour votre acompte, voyez directement avec le salon\u00a0: MyWeli ne détient aucun acompte."
+    },
+    {
+      "template": "bookingDeclined",
+      "sent": true,
+      "case": "only « yes » counts: any other value of depositProof is no",
+      "params": {
+        "provider": "Salon Excellence",
+        "date": "12/01/2027",
+        "time": "09:00",
+        "deposit": "7\u202f500 FCFA",
+        "depositProof": "no"
+      },
+      "text": "Salon Excellence ne peut pas honorer le créneau du 12/01/2027."
     },
     {
       "template": "rescheduled",
@@ -133,9 +156,9 @@
         "provider": "Salon Excellence",
         "date": "12/01/2027",
         "time": "09:00",
-        "amount": "7\u00a0500 FCFA"
+        "amount": "7\u202f500 FCFA"
       },
-      "text": "Remboursement de 7\u00a0500 FCFA effectué pour votre rendez-vous chez Salon Excellence."
+      "text": "Remboursement de 7\u202f500 FCFA effectué pour votre rendez-vous chez Salon Excellence."
     },
     {
       "template": "rebookReminder",

@@ -207,8 +207,8 @@ void main() {
       'the proof notice as it is written now': (
         'depositReceived',
         'Justificatif envoyé',
-        'Votre justificatif d’acompte de 7 500 FCFA est transmis à Beauté '
-            'Divine. Le salon confirmera après vérification.',
+        'Votre justificatif d’acompte de 7\u202f500 FCFA est transmis à '
+            'Beauté Divine. Le salon confirmera après vérification.',
       ),
       // The words, in a notice of another kind: an admin's note to a salon.
       'a note that quotes the promise': (
@@ -235,6 +235,33 @@ void main() {
         'Information',
         'Votre réservation chez X le 12/01/2027 à 09:00 est confirmée. '
             'Acompte reçu : 0 FCFA. À bientôt !',
+      ),
+      // One row per condition of each statement: the whole old text under
+      // another kind, and the right kind around other words. The kind is the
+      // only thing between these statements and a note an admin typed
+      // (`SalonDecisionNotifier`, kind `salonValidation`).
+      'the whole old refusal, in a note of another kind': (
+        'salonValidation',
+        'Demande refusée',
+        'Beauté Divine ne peut pas honorer le créneau du 12/01/2027. '
+            'Votre acompte sera remboursé.',
+      ),
+      'the whole old proof notice, in a notice of another kind': (
+        'general',
+        'Acompte reçu',
+        'Acompte de 7500 FCFA bien reçu pour votre rendez-vous chez Beauté '
+            'Divine. Merci !',
+      ),
+      'a confirmation that holds « Acompte reçu : » in other words': (
+        'bookingConfirmed',
+        'Réservation confirmée',
+        'Beauté Divine a accepté votre rendez-vous. Acompte reçu : 5000 '
+            'FCFA. Merci.',
+      ),
+      'the old proof title over other words': (
+        'depositReceived',
+        'Acompte reçu',
+        'Votre acompte a bien été noté.',
       ),
     };
     final ids = <String, String>{};

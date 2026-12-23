@@ -5,9 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:myweli/core/di/dependency_injection.dart';
 import 'package:myweli/core/utils/message_templates.dart';
+import 'package:myweli/models/app_notification.dart';
 import 'package:myweli/models/messaging.dart';
 import 'package:myweli/providers/messaging_provider.dart';
 import 'package:myweli/services/mock/mock_messaging_service.dart';
+import 'package:myweli/services/mock/mock_notification_service.dart';
 
 void main() {
   group('renderTemplate', () {
@@ -66,10 +68,38 @@ void main() {
         });
       }
 
-      test('the app’s copy differs from the server’s in one row only', () {
+      // `everyElement`, not a list of one: the day the two rebook texts are
+      // made the same, the `appText` goes and this stays green.
+      test('the app’s copy differs from the server’s in the rebook reminder '
+          'only', () {
         expect(
           rows.where((r) => r['appText'] != null).map((r) => r['template']),
-          ['rebookReminder'],
+          everyElement('rebookReminder'),
+        );
+      });
+
+      // A title exists on the server only. The sample feed shows one, the
+      // proof's, and it is read from the same table as the server's.
+      test('the sample feed’s proof notice has the server’s title and the '
+          'app’s text', () async {
+        final titles =
+            ((jsonDecode(
+                          File(
+                            '../docs/design/fixtures/booking-notices.json',
+                          ).readAsStringSync(),
+                        )
+                        as Map<String, dynamic>)['titles']
+                    as Map<String, dynamic>)
+                .cast<String, String>();
+        final feed = (await MockNotificationService().getNotifications()).data!;
+        final proof = feed.singleWhere(
+          (n) => n.type == AppNotificationType.depositReceived,
+        );
+        expect(proof.title, titles['depositReceived']);
+        expect(
+          proof.body,
+          'Votre justificatif d’acompte de 6\u202f000 FCFA est transmis à '
+          'Salon Excellence. Le salon confirmera après vérification.',
         );
       });
     });

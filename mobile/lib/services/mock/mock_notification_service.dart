@@ -1,7 +1,10 @@
 import '../../core/constants/app_constants.dart';
 import '../../core/utils/app_clock.dart';
+import '../../core/utils/formatters.dart';
+import '../../core/utils/message_templates.dart';
 import '../../models/api_response.dart';
 import '../../models/app_notification.dart';
+import '../../models/messaging.dart';
 import '../../models/notification_preferences.dart';
 import '../interfaces/notification_service_interface.dart';
 
@@ -32,11 +35,13 @@ class MockNotificationService implements NotificationServiceInterface {
         id: 'notif2',
         type: AppNotificationType.depositReceived,
         // The server's words (decision 421): a proof attached is a proof
-        // sent, not a deposit received.
+        // sent, not a deposit received. The text is built the way the
+        // server builds it, so the sample cannot say something else.
         title: 'Justificatif envoyé',
-        body:
-            'Votre justificatif d’acompte de 6 000 FCFA est transmis à Salon '
-            'Excellence. Le salon confirmera après vérification.',
+        body: renderTemplate(MessageTemplate.depositReceived, {
+          'provider': 'Salon Excellence',
+          'deposit': Formatters.formatCurrency(6000),
+        }),
         createdAt: now.subtract(const Duration(hours: 2, minutes: 1)),
         route: '/bookings',
       ),

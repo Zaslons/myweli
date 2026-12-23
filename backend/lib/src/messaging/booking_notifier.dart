@@ -43,6 +43,10 @@ class BookingNotifier {
         ..._params(appointment, salon),
         // A refusal says where to turn for the deposit only when there is one
         // to speak of (docs/design/booking-notices-true-sentences.md §3).
+        //
+        // A flag, not a template variable: it chooses between two texts. The
+        // day the WhatsApp templates are registered, a refusal is two
+        // templates, and this key picks one instead of being sent as a value.
         if (template == MessageTemplate.bookingDeclined &&
             _proofSent(appointment))
           kDepositProofParam: kDepositProofSent,
@@ -208,13 +212,17 @@ class BookingNotifier {
   }
 
   /// « 7 500 »: whole units, thousands apart, as the app writes an amount.
-  /// The separator is a no-break space, so a figure never splits over two
-  /// lines of « Actu ».
+  ///
+  /// The separator is the narrow no-break space, U+202F: the one the app's
+  /// and the site's French number format puts there (`Formatters`,
+  /// `web/lib/format.ts`), so an amount in « Actu » reads like every other
+  /// amount on the screen, and a figure never splits over two lines. The
+  /// space before the unit is a plain one, as in the app.
   String _grouped(int n) {
     final digits = n.abs().toString();
     final out = StringBuffer(n < 0 ? '-' : '');
     for (var i = 0; i < digits.length; i++) {
-      if (i > 0 && (digits.length - i) % 3 == 0) out.write('\u00a0');
+      if (i > 0 && (digits.length - i) % 3 == 0) out.write('\u202f');
       out.write(digits[i]);
     }
     return out.toString();

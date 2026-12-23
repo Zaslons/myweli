@@ -156,7 +156,7 @@ void main() {
         .map((r) => r['body'] as String)
         .singleWhere((b) => b != confirmed);
     // XAF reads FCFA, never « XOF ».
-    expect(proof, contains('5\u00a0000 FCFA'));
+    expect(proof, contains('5\u202f000 FCFA'));
   });
 
   // docs/design/appointment-currency-stamp.md §8.4. A reminder or a refund
@@ -178,7 +178,7 @@ void main() {
       'depositAmount': 5000,
     }, MessageTemplate.depositReceived);
     final body = (await outbox.list()).items.single['body'] as String;
-    expect(body, contains('5\u00a0000 EUR'));
+    expect(body, contains('5\u202f000 EUR'));
     expect(body, isNot(contains('FCFA')));
   });
 
