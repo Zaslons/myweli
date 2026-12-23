@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compose the MyWeli Pro App Store screenshots.
+"""Compose the App Store screenshots of MyWeli Pro and of MyWeli (client).
 
 Raw simulator captures (iPhone 17 Pro, 1206 × 2622) become captioned brand
 frames in the two sizes App Store Connect takes for an iPhone-only app:
@@ -8,15 +8,30 @@ frames in the two sizes App Store Connect takes for an iPhone-only app:
                        medium display », Apple's spec page since Oct 2026)
   6.9  1320 × 2868  — the optional large-display slot
 
-Spec: docs/design/pro-app-store-screenshots.md. The layout below is that
-spec's table, given at 1320 wide and scaled for 1206.
+Specs: docs/design/pro-app-store-screenshots.md and, for the client app,
+docs/design/consumer-app-store-screenshots.md. The layout below is the Pro
+spec's table, given at 1320 wide and scaled for 1206; the client set uses
+the same frame.
 
+  # MyWeli Pro (screens.json is the default)
   python3 tool/app_store_screenshots/compose.py \
       --raw build/app-store/pro/raw --out build/app-store/pro [--only 03]
 
+  # MyWeli (client)
+  python3 tool/app_store_screenshots/compose.py \
+      --screens tool/app_store_screenshots/screens-client.json \
+      --raw build/app-store/client/raw --out build/app-store/client
+
+The screens file names its app with a top-level "prefix", which starts
+every output's file name; a file without one is Pro's. Keys this script does
+not read (the client file's "supports", "labels" and "never") are for the
+guards beside it: mobile/test/infra/app_store_screenshots_client_test.dart
+and check_frames.py.
+
 Every output is re-opened after saving and must be the exact size, mode RGB,
 with no alpha and no transparency key — Apple rejects alpha, and a capture
-from the simulator carries one.
+from the simulator carries one. Two frames made from the same capture are
+refused: one screen was shot twice under two names.
 """
 
 from __future__ import annotations
@@ -253,21 +268,45 @@ def main() -> None:
         if not f.exists():
             die(f"missing {f}")
     c = tokens()
-    screens = json.loads(a.screens.read_text(encoding="utf-8"))["screens"]
+    book = json.loads(a.screens.read_text(encoding="utf-8"))
+    # The app's name in every file name. Pro's file has no "prefix": its
+    # names are the ones uploaded on 2026-10-13 and must not move.
+    prefix = book.get("prefix", "pro")
+    if not isinstance(prefix, str) or not re.fullmatch(r"[a-z][a-z0-9]*", prefix):
+        die(f'"prefix" in {a.screens.name} must be lower-case letters and digits, '
+            f"got {prefix!r}")
+    screens = book["screens"]
+
+    # One screen shot twice under two names composes into two frames that
+    # look right one by one. Compared on pixels, before any mask, across the
+    # whole set — also under --only, for every capture that is there.
+    seen: dict[str, str] = {}
+    for sc in screens:
+        path = a.raw / sc["raw"]
+        if not path.exists():
+            continue
+        with Image.open(path) as im:
+            pixels = hashlib.sha256(im.convert("RGB").tobytes()).hexdigest()
+        if pixels in seen:
+            die(f"{sc['raw']} and {seen[pixels]} are the same capture — "
+                "one screen was shot twice under two names")
+        seen[pixels] = sc["raw"]
+
     if a.only:
         screens = [x for x in screens if x["id"] == a.only] or die(f"no screen {a.only}")
 
-    print(f"{'file':<34} {'size':<11} {'mode':<4} sha256")
+    names = {sc["id"]: f"{prefix}-{sc['id']}-{sc['name']}.png" for sc in screens}
+    col = max(34, len("1320x2868/") + max(map(len, names.values())))
+    print(f"{'file':<{col}} {'size':<11} {'mode':<4} sha256")
     made: dict[str, list[Image.Image]] = {k: [] for k in OUTPUTS}
     for sc in screens:
         raw = raw_card(a.raw / sc["raw"], sc.get("masks", []), c)
         for label, size in OUTPUTS.items():
             im = frame(sc, raw, size, c)
-            name = f"pro-{sc['id']}-{sc['name']}.png"
-            p = a.out / f"{size[0]}x{size[1]}" / name
+            p = a.out / f"{size[0]}x{size[1]}" / names[sc["id"]]
             digest = save_checked(im, p, size)
             made[label].append(im)
-            print(f"{p.relative_to(a.out)!s:<34} {size[0]}×{size[1]:<6} RGB  {digest}")
+            print(f"{p.relative_to(a.out)!s:<{col}} {size[0]}×{size[1]:<6} RGB  {digest}")
     if not a.only:
         overview(made["6.3"], a.out / "overview.png")
         print(f"overview: {a.out / 'overview.png'}")
