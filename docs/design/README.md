@@ -290,6 +290,7 @@ When is a spec required? Any new feature, slice, endpoint, screen, or integratio
 | Notification preferences (FR-NOTIF-004) | [notification-preferences.md](notification-preferences.md) | Complete — backend (prefs + send-path enforcement) · app preferences screen |
 | Add appointment to calendar (FR-APPT-006) | [appointment-calendar.md](appointment-calendar.md) | Built — native add (add_2_calendar) from appointment detail; iOS plist set, Android `<queries>` TODO when scaffolded |
 | In-app notification center (FR-NOTIF-002) | [notification-center.md](notification-center.md) | Complete — backend feed + write-on-events · app ApiNotificationService |
+| Ce que le serveur dit au client d’un acompte devient vrai : « Acompte reçu : 0 FCFA » à l’acceptation, « Acompte de … bien reçu » à l’envoi d’un justificatif et « Votre acompte sera remboursé. » au refus | [booking-notices-true-sentences.md](booking-notices-true-sentences.md) | **Brouillon, en attente de validation** (2026-12-23, décision 421) : cinq questions au §0 ; rien n’est construit |
 | Consumer deposit / Mobile Money flow | [consumer-deposit.md](consumer-deposit.md) | Built (B1 + B2) |
 | MyWeli (client) : réserver d’abord, régler l’acompte ensuite, comme le site | [client-book-then-deposit.md](client-book-then-deposit.md) | **Construit le 2026-12-23** — approuvé le même jour (« Yes, build it », décision 416) ; ce qui s’écarte du texte approuvé : §12 |
 | Booking duration-overlap exclusion (btree_gist) | [booking-overlap-exclusion.md](booking-overlap-exclusion.md) | Built |

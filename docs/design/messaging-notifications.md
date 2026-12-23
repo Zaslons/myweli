@@ -7,6 +7,7 @@
 | **Status** | **Built** — PR A (foundation + OTP + webhook) · PR B (booking lifecycle events + 24h/2h reminder scheduler). Real Twilio creds + WhatsApp template approval are the remaining ops step. |
 | **Decision** | Foundation + reminder scheduler · **Twilio** (WhatsApp + SMS) **+ Termii** (cheap CI SMS — [messaging-termii.md](messaging-termii.md)), runtime-selectable via `MESSAGING_PROVIDER` · OTP routed through the seam (SMS) |
 | **Mirrors** | App seam `MessagingServiceInterface` + `models/messaging.dart` + `core/utils/message_templates.dart` (field-for-field) |
+| **See also** | [booking-notices-true-sentences.md](booking-notices-true-sentences.md) (2026-12-23, draft): three of the texts below say something about a deposit that MyWeli does not know or does not do; that spec replaces them |
 
 ## 1. Goal & scope
 Give the backend a **provider-agnostic outbound-messaging seam** so the FR-NOTIF-001
