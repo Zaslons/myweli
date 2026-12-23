@@ -289,6 +289,21 @@ describe('a booking’s page — the proof refused for good', () => {
   const READ = 'GET /api/appointments/a1';
   const ok = (body: unknown): Answer => ({ status: 200, body });
 
+  /// The sentence once the page has read the booking AGAIN and been rebuilt:
+  /// a new node, not `before`, which that reload took away.
+  ///
+  /// (The first sentence a test finds is already the page's: the refusal, the
+  /// page's own state and the start of its reload are one render, so the
+  /// block's copy is never drawn inside a page.)
+  async function rebuilt(text: string, before: HTMLElement) {
+    let now = before;
+    await waitFor(() => {
+      now = screen.getByText(exactly(text));
+      expect(now).not.toBe(before);
+    });
+    return now;
+  }
+
   async function openAndSend(answers: Record<string, Answer | Answer[]>) {
     const calls = mockFetch({ ...UPLOAD, ...answers });
     render(<AppointmentDetailClient id="a1" />);
@@ -374,6 +389,7 @@ describe('a booking’s page — the proof refused for good', () => {
       [ATTACH]: refusal(409, 'invalid_state'),
       'POST /api/appointments/a1/cancel': ok({}),
     });
+    await waitFor(() => expect(calls.filter((c) => c === READ)).toHaveLength(2));
     const said = await screen.findByText(exactly(sentence));
     await waitFor(() => expect(document.activeElement).toBe(said.parentElement));
 
@@ -381,9 +397,9 @@ describe('a booking’s page — the proof refused for good', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer l’annulation' }));
     // The page was read a third time, and rebuilt: the booking is cancelled…
     await waitFor(() => expect(calls.filter((c) => c === READ)).toHaveLength(3));
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Annuler le rendez-vous' })).toBeNull());
+    const again = await rebuilt(sentence, said);
+    expect(screen.queryByRole('button', { name: 'Annuler le rendez-vous' })).toBeNull();
     // …the sentence is still there, and it did not take the focus again.
-    const again = await screen.findByText(exactly(sentence));
     expect(document.activeElement).not.toBe(again.parentElement);
   });
 
@@ -417,6 +433,29 @@ describe('a booking’s page — the proof refused for good', () => {
     expect(screen.queryByText(exactly(sentence))).toBeNull();
     expect(screen.getByText('Acompte à envoyer')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reporter' })).toBeInTheDocument();
+  });
+
+  it('…and when that other booking is refused in turn, its sentence takes the focus: once per refusal, not once per page', async () => {
+    const first = depositRefusedForGood('appointment_passed')!;
+    const second = depositRefusedForGood('invalid_state')!;
+    mockFetch({
+      ...UPLOAD,
+      [READ]: ok(PENDING),
+      'GET /api/appointments/a2': ok({ ...PENDING, id: 'a2' }),
+      [ATTACH]: refusal(409, 'appointment_passed'),
+      'POST /api/appointments/a2/deposit': refusal(409, 'invalid_state'),
+    });
+    const view = render(<AppointmentDetailClient id="a1" />);
+    await screen.findByRole('button', { name: 'Envoyer la preuve' });
+    pickAndSend();
+    const said = await screen.findByText(exactly(first));
+    await waitFor(() => expect(document.activeElement).toBe(said.parentElement));
+
+    view.rerender(<AppointmentDetailClient id="a2" />);
+    await screen.findByRole('button', { name: 'Envoyer la preuve' });
+    pickAndSend();
+    const saidAgain = await screen.findByText(exactly(second));
+    await waitFor(() => expect(document.activeElement).toBe(saidAgain.parentElement));
   });
 
   it('a failure another sending can fix: the form stays, the page is not read again', async () => {
