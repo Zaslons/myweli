@@ -1,0 +1,317 @@
+{
+  "_spec": "docs/design/consumer-app-store-screenshots.md — upload order is the id order; masks are [x, y, w, h] in raw-capture pixels. compose.py reads prefix, id, name, raw, headline, subline and masks. The rest is for the guards: « supports » (sentences of the listing's description, word for word) and « labels » (what the frame must show, with the code that draws it; « file » is relative to mobile/) are read by mobile/test/infra/app_store_screenshots_client_test.dart; « labels », « always » and « never » are read by check_frames.py, on the captures and on the composed images.",
+  "prefix": "client",
+  "always": [
+    "9:41"
+  ],
+  "never": {
+    "text": [
+      {
+        "text": "@",
+        "why": "an e-mail address"
+      },
+      {
+        "text": "myweli.test",
+        "why": "the review account's address"
+      },
+      {
+        "text": "Test MyWeli",
+        "why": "the review account's name",
+        "file": "../backend/lib/src/auth/demo_client_seam.dart",
+        "code": "const String kDemoClientName = 'Test MyWeli';"
+      },
+      {
+        "text": "Bienvenue",
+        "why": "the sign-in screen",
+        "file": "lib/screens/auth/login_screen.dart",
+        "code": "Text( 'Bienvenue',"
+      },
+      {
+        "text": "Code (dev)",
+        "why": "the sign-in code a development server echoes",
+        "file": "lib/screens/auth/login_screen.dart",
+        "code": "'Code (dev) : ${auth.emailDevCode}',"
+      },
+      {
+        "text": "BUILD MISCONFIGURED",
+        "why": "a release build made on samples",
+        "file": "lib/core/config/build_config_guard.dart",
+        "code": "Text( 'BUILD MISCONFIGURED',"
+      },
+      {
+        "text": "API KEY REQUIRED",
+        "why": "map tiles asked without their key"
+      },
+      {
+        "text": "Voir les salons autour de vous",
+        "why": "the map's question about the position",
+        "file": "lib/screens/map/map_screen.dart",
+        "code": "title: 'Voir les salons autour de vous ?',"
+      },
+      {
+        "text": "Autoriser",
+        "why": "a permission prompt of iOS"
+      },
+      {
+        "text": "Heures affichées",
+        "why": "the phone's clock is not the salon's",
+        "file": "lib/widgets/common/salon_time_hint.dart",
+        "code": "'Heures affichées : heure du salon ("
+      },
+      {
+        "text": "Réessayer",
+        "why": "a photo that did not load",
+        "file": "lib/widgets/common/timed_cached_image.dart",
+        "code": "label: const Text('Réessayer'),"
+      },
+      {
+        "text": "Une nouvelle version est disponible",
+        "why": "the update line",
+        "file": "lib/widgets/common/update_available_banner.dart",
+        "code": "child: Text( 'Une nouvelle version est disponible',"
+      }
+    ],
+    "salons": [
+      "Salon Excellence",
+      "Beauté Divine",
+      "Spa Relax",
+      "Barber Shop Pro",
+      "Élégance Coiffure",
+      "Barber King",
+      "Nails & Co"
+    ],
+    "patterns": [
+      {
+        "regex": "\\+\\s?(?:\\d[\\s.\\-]?){8,}",
+        "why": "a phone number in international form"
+      },
+      {
+        "regex": "(?<!\\d)0\\d(?:[\\s.]?\\d{2}){4}(?!\\d)",
+        "why": "a phone number in local form"
+      }
+    ]
+  },
+  "screens": [
+    {
+      "id": "01",
+      "name": "accueil",
+      "raw": "client-01-accueil.png",
+      "headline": [
+        "Trouvez votre salon",
+        "de beauté à Abidjan."
+      ],
+      "subline": [
+        "Coiffure, barbier, onglerie,",
+        "spa et massage."
+      ],
+      "supports": [
+        "Trouvez un salon de beauté à Abidjan — coiffure, barbier, onglerie, spa, massage —"
+      ],
+      "labels": [
+        {
+          "text": "Rechercher un salon…",
+          "file": "lib/widgets/home/search_bar.dart",
+          "code": "child: Text( 'Rechercher un salon…',"
+        },
+        {
+          "text": "À la une",
+          "file": "lib/screens/home/home_screen.dart",
+          "code": "child: Text( 'À la une',"
+        },
+        {
+          "text": "Coiffure",
+          "file": "lib/core/constants/salon_categories.dart",
+          "code": "chipLabel: 'Coiffure',"
+        },
+        {
+          "text": "Barbier",
+          "file": "lib/core/constants/salon_categories.dart",
+          "code": "chipLabel: 'Barbier',"
+        }
+      ]
+    },
+    {
+      "id": "02",
+      "name": "salon",
+      "raw": "client-02-salon.png",
+      "headline": [
+        "Comparez avant",
+        "de choisir."
+      ],
+      "subline": [
+        "Photos, prestations et tarifs en FCFA :",
+        "chaque salon se présente."
+      ],
+      "supports": [
+        "Photos, réalisations avant/après, avis de clients venus au salon, équipe, tarifs en FCFA et position sur la carte : chaque salon se présente."
+      ],
+      "labels": [
+        {
+          "text": "Services",
+          "file": "lib/screens/providers/provider_detail_screen.dart",
+          "code": "_SectionCard( title: 'Services',"
+        },
+        {
+          "text": "Appeler",
+          "file": "lib/screens/providers/provider_detail_screen.dart",
+          "code": "label: const Text('Appeler'),"
+        },
+        {
+          "text": "Réserver",
+          "file": "lib/screens/providers/provider_detail_screen.dart",
+          "code": "label: const Text('Réserver'),"
+        }
+      ]
+    },
+    {
+      "id": "03",
+      "name": "reserver",
+      "raw": "client-03-reserver.png",
+      "headline": [
+        "Réservez sans appel,",
+        "quand vous voulez."
+      ],
+      "subline": [
+        "Choisissez vos prestations et votre horaire :",
+        "le salon confirme votre demande."
+      ],
+      "supports": [
+        "et demandez votre rendez-vous en quelques secondes, sans appel.",
+        "Les créneaux affichés sont ceux du salon, en temps réel.",
+        "Choisissez vos prestations, la personne qui s’occupera de vous si vous le souhaitez, et votre horaire.",
+        "Le salon confirme votre demande, et vous en êtes prévenu."
+      ],
+      "labels": [
+        {
+          "text": "Réserver",
+          "file": "lib/screens/booking/booking_hub_screen.dart",
+          "code": "appBar: AppBar(title: const ScreenTitle('Réserver')),"
+        },
+        {
+          "text": "Spécialiste",
+          "file": "lib/screens/booking/booking_hub_screen.dart",
+          "code": "title: 'Spécialiste',"
+        },
+        {
+          "text": "Date et heure",
+          "file": "lib/screens/booking/booking_hub_screen.dart",
+          "code": "title: 'Date et heure',"
+        },
+        {
+          "text": "Total",
+          "file": "lib/screens/booking/booking_hub_screen.dart",
+          "code": "LabelValueRow( label: 'Total',"
+        },
+        {
+          "text": "Confirmer",
+          "file": "lib/screens/booking/booking_hub_screen.dart",
+          "code": "child: const Text('Confirmer'),"
+        }
+      ]
+    },
+    {
+      "id": "04",
+      "name": "mes-rendez-vous",
+      "raw": "client-04-mes-rendez-vous.png",
+      "headline": [
+        "Vos rendez-vous,",
+        "au même endroit."
+      ],
+      "subline": [
+        "À venir, passés ou annulés :",
+        "l’état de chaque demande."
+      ],
+      "supports": [
+        "Vos réservations, leurs rappels et l’historique de vos visites, au même endroit."
+      ],
+      "labels": [
+        {
+          "text": "Mes rendez-vous",
+          "file": "lib/screens/appointments/my_bookings_screen.dart",
+          "code": "title: const ScreenTitle('Mes rendez-vous'),"
+        },
+        {
+          "text": "À venir",
+          "file": "lib/screens/appointments/my_bookings_screen.dart",
+          "code": "Tab(text: 'À venir'),"
+        },
+        {
+          "text": "Passés",
+          "file": "lib/screens/appointments/my_bookings_screen.dart",
+          "code": "Tab(text: 'Passés'),"
+        },
+        {
+          "text": "Annulés",
+          "file": "lib/screens/appointments/my_bookings_screen.dart",
+          "code": "Tab(text: 'Annulés'),"
+        },
+        {
+          "text": "Confirmé",
+          "file": "lib/core/utils/status_labels.dart",
+          "code": "AppointmentStatus.confirmed => 'Confirmé',"
+        },
+        {
+          "text": "En attente",
+          "file": "lib/core/utils/status_labels.dart",
+          "code": "AppointmentStatus.pending => 'En attente',"
+        }
+      ]
+    },
+    {
+      "id": "05",
+      "name": "rendez-vous",
+      "raw": "client-05-rendez-vous.png",
+      "headline": [
+        "Un empêchement ?",
+        "Reportez ou annulez."
+      ],
+      "subline": [
+        "Depuis votre rendez-vous,",
+        "selon les règles du salon."
+      ],
+      "supports": [
+        "Reportez ou annulez selon les règles du salon."
+      ],
+      "labels": [
+        {
+          "text": "Reporter",
+          "file": "lib/screens/appointments/appointment_detail_screen.dart",
+          "code": "AppButton( text: 'Reporter',"
+        },
+        {
+          "text": "Annuler le rendez-vous",
+          "file": "lib/screens/appointments/appointment_detail_screen.dart",
+          "code": "AppButton( text: 'Annuler le rendez-vous',"
+        }
+      ]
+    },
+    {
+      "id": "06",
+      "name": "carte",
+      "raw": "client-06-carte.png",
+      "headline": [
+        "Les salons d’Abidjan,",
+        "sur la carte."
+      ],
+      "subline": [
+        "Ouvrez la page d’un salon",
+        "ou lancez l’itinéraire."
+      ],
+      "supports": [
+        "Photos, réalisations avant/après, avis de clients venus au salon, équipe, tarifs en FCFA et position sur la carte : chaque salon se présente."
+      ],
+      "labels": [
+        {
+          "text": "Voir le salon",
+          "file": "lib/screens/map/map_screen.dart",
+          "code": "label: const Text('Voir le salon'),"
+        },
+        {
+          "text": "Y aller",
+          "file": "lib/screens/map/map_screen.dart",
+          "code": "label: const Text('Y aller'),"
+        }
+      ]
+    }
+  ]
+}
