@@ -4,7 +4,7 @@
 |---|---|
 | **Module** | Admin console (Flutter Web, `mobile/lib/main_admin.dart`) and its API (`backend/routes/admin/`) |
 | **Surfaces** | « Clients » (`/admin/users`) and « Trouver par e-mail » · a client's page (`/admin/users/:id`) with « Bannir », « Réactiver » and « Effacer le compte » · the bookings card and the dispute dialog of the salon's page (`/admin/providers/:id`) · « Journal » (the link of a client's line, the words of an erase) · `POST /admin/users/lookup` (new), `DELETE /admin/users/{id}/erase` and the other `/admin/users` routes, `POST /admin/disputes` · the written procedure « Effacer un compte client sur demande au support » |
-| **Status** | **Approved 2026-12-22.** The owner signed off the UX, every sentence of §2.16, the procedure of §10 with its replies, and the 20 questions of §11 with « Approve as recommended » (decisions 396–415), after the eight scope choices (decisions 388–395). It was read against the code by three reviewers before the sign-off: 32 findings, no blocker, folded in. **Nothing is built yet.** Next, in §9's order: the backend PR, its deploy on the owner's yes, the text PR on the published pages, the console PR, its deploy on the owner's yes. |
+| **Status** | **Approved 2026-12-22.** The owner signed off the UX, every sentence of §2.16, the procedure of §10 with its replies, and the 20 questions of §11 with « Approve as recommended » (decisions 396–415), after the eight scope choices (decisions 388–395). It was read against the code by three reviewers before the sign-off: 32 findings, no blocker, folded in. **The backend half is built (2026-12-22), in its pull request, and not deployed**; §14 says where it differs from the text below. The console half is not built. Next, in §9's order: the backend's deploy on the owner's yes, the text PR on the published pages, the console PR, its deploy on the owner's yes. |
 | **Owner** | the project owner: the sign-off, each merge, the backend deploy, the console deploy, and every erase |
 | **Last updated** | 2026-12-22 |
 | **PRD ref / phase** | §11.4 (FR-WEB-AD-*) · V1 |
@@ -2821,3 +2821,70 @@ Nothing here is open. Decisions 388–395, the scope, were answered before (§1.
 >   by B20.3 for the console in production before it. A small backend PR, once the new console has been live and no
 >   rollback of it is in view: the key, its schema `AdminRecentAppointment`, its reads and its tests go
 >   ([admin-clients-page-erase.md](admin-clients-page-erase.md) §9 step 10). Then a production deploy, on your yes.
+
+## 14. As built: where the backend half differs from the text above (2026-12-22)
+
+The text above is what the owner approved, and it stays as written. The backend was built from it the same day.
+Each difference below was forced by the code as it is, or found by one of the three reviewers of the build; none
+changes a decision. The contract (`docs/api/openapi.yaml`) and the threat model (BACKEND.md §7) say what is built.
+
+**What an admin or the console can see**
+
+- **The ban can answer 400 `invalid_input`**, and so can the opening of a dispute: a reason holding the character
+  U+0000 is refused before anything is touched (§3.5 and §3.9 name no such code). Postgres refuses that character
+  in a text, so the audit line would have failed after the devices were removed. An address holding a control
+  character is `invalid_input` too, in the lookup and in the erase (§3.4, §3.7). The console PR needs a sentence
+  for `invalid_input` on the ban.
+- **The password's limit is 72 bytes of UTF-8, not 72 characters** (§3.7 check 3, §6.3). bcrypt takes bytes, and
+  past 72 its package throws an error that quotes the password. The same guard now covers the admin sign-in and
+  `POST /admin/auth/password`, which had that flaw before this round.
+- **`future_bookings` can, very rarely, carry an empty list and `total` 0** (§3.7 check 8). It needs a booking
+  made after check 8, seen by the erasure's own check, whose hour then passes before its list is read, twice in a
+  row: the erasure is asked once more first.
+- **A try at the password is counted before it is compared** (§5.1 counted a failure after). Requests sent
+  together were all compared before any was counted, and this route has no per-IP limit. Now five at most are
+  compared, whatever arrives at once (`LoginThrottle.takeTry`). Consequence: when the counter cannot count, the
+  right password is refused too (503 `throttle_unavailable`). The sign-in and the password change still count
+  after comparing, behind their per-IP limit: filed as B20.6.
+- **`AdminBooking` declares both `salon` and `client`, neither required** (§3.11 wants every key that is always
+  sent to be required). One schema serves two pages, and each sends exactly one of the two; the contract test pins
+  which. `AdminBookingSalon.timezone` is nullable.
+
+**What only the code sees**
+
+- **More transactions run again after a deadlock than §5.1 names:** the phone-code sign-in, the session renewal
+  and the opening of a dispute, beside `deleteUser`. The new order of locks (the account, then its codes) made
+  each a possible victim, seen with Postgres's `40P01`. A sign-in that read an account erased before its session
+  was written is run again too (`23503`), and finds no account.
+- **The e-mail code is deleted under the lower-cased address**, in both stores. Codes are kept lower-cased; an
+  address stored with capitals left its code behind.
+- **« A ban and a sign-in at once: no session left » (§8.2) is not what the code guarantees**, and §5.1 says to
+  leave that transaction as it is. A sign-in that read « active » and commits after the ban leaves its row. That
+  row is refused at the next renewal, and « Réactiver » deletes it. The tests assert that.
+- **Every audit line is dated by the moment it is written**, no longer by the start of its transaction: a ban that
+  began first and got the account second would have been dated before the lifting it follows.
+- **The two pages read two things at a time**, not all at once: an instance has four database connections. The
+  number of reads is unchanged: nine store calls for a client's page, six for a salon's bookings (§7 says
+  « queries »; one of those calls, the salons by id, is up to three statements, still a fixed number).
+- **The totals are one read of filtered counts**, not a grouped read (§5.1).
+- **The new database tests create and drop their own database** (§8.2 says the shared one): another test file
+  empties the shared tables.
+- **The erase's service tests are in `backend/test/admin/admin_user_erase_test.dart`** (§8.1 names
+  `admin_user_test.dart`).
+- **The review account: « four capabilities », five places in the code**; the address change is one capability
+  refused in two methods (§5.1).
+
+**In the documents**
+
+- **The copy of §10 in DEPLOYMENT.md** has the code references this build moved corrected, « § » written
+  « spec § », and the two paragraphs before §10.1 (« Two words », « When it can start ») reworded into its
+  header, so that the copy says by itself that the button is not live yet.
+- **T83 of BACKEND.md changed too** (§6.1 does not name it): it said that a stolen admin token could already
+  erase a client, which is no longer true.
+- **`client-review-account.md` gives the closing ban as a command**, built from DEPLOYMENT.md's `adm`. It was run
+  against no server.
+
+**Found and not changed here** (BACKLOG B20.6): the admin sign-in's and the password change's counting; a Pro
+or an admin session renewed at the instant its account is deleted can still answer 500; an `ADMIN_PASSWORD` over
+72 bytes makes the server stop at start with an error that quotes it; U+0000 in a dispute's resolution answers
+500, nothing written.
