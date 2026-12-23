@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Draft**, waiting for the owner's answer (§11) |
+| **Status** | **Approved 2026-12-23** (« Yes, build it », decision 416) |
 | **Owner** | Sadreddine |
 | **Last updated** | 2026-12-23 |
 | **PRD ref / phase** | FR-BOOK-007, FR-PAY-001…004 · V1 |
@@ -157,6 +157,7 @@ first iPhone test build.
 ## 11. Question
 
 **Q1.** Book first, then ask for the deposit, as the website does?
-*Recommended: yes.* The alternative keeps the order and only adds a sentence and
-« Appeler » when a booking is refused after payment. It is smaller, and leaves
-case 2 of §1 as it is: money sent, no booking, nobody told.
+*Recommended: yes.* — ✅ **Answered (2026-12-23): « Yes, build it »**
+(decision 416). The alternative kept the order and only adds a sentence and
+« Appeler » when a booking is refused after payment. It was smaller, and left
+case 2 of §1 as it was: money sent, no booking, nobody told.

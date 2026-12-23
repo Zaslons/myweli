@@ -707,6 +707,10 @@ The 20 questions of the spec's §11, answered together on 2026-12-22 with « App
 414. Every sentence marked « new » in the spec's §2.16, with two choices: S75 says that the salon can only refuse a booking it has not confirmed, and S66 stays short about the deposit captures? *Recommended: approve all, with the exact S75 and the short S66.* [B20.3] — ✅ **Answered (2026-12-22): « Approve as recommended »**.
 415. What comes next: the dashboard, then « Abonnements », as decision 378 set? *Recommended: keep it, and « Abonnements » first if the dashboard has not started by the end of January 2027.* [Batch 20] — ✅ **Answered (2026-12-22): « Approve as recommended »**.
 
+**MyWeli (client): the deposit comes after the booking (batch 0, Track C)** — asked on 2026-12-23 in [client-book-then-deposit.md](design/client-book-then-deposit.md) §11, while preparing the client app’s first iPhone test build.
+
+416. At a salon that asks for a deposit, the client app offered « Payer avec Wave » before the booking existed: a time taken meanwhile, or an app left after paying, meant money sent and no booking. Book first, then ask for the deposit, as the website does? *Recommended: yes. The alternative kept the order and only added a sentence and « Appeler » after a refusal.* [Track C step 1] — ✅ **Answered (2026-12-23): « Yes, build it »**. « Confirmer la réservation » books; the deposit window opens after, with « Plus tard »; the window scrolls.
+
 ---
 
 ## 3. The batches
