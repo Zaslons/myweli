@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Draft, awaiting the owner's sign-off** (written 2026-12-23). Spec only: no code changed, nothing deployed. §0 holds the five questions |
+| **Status** | **Approved by the owner on 2026-12-23**: « Approve as recommended », on the five questions of §0. Written the same day. It is not a word to merge or to deploy |
 | **Owner** | the project owner: the answers of §0, the merge, the production deploy |
 | **Last updated** | 2026-12-23 |
 | **PRD ref / phase** | FR-NOTIF-001, FR-NOTIF-002 · V1 |
@@ -20,8 +20,10 @@ from what was observed. **[U]** unverified: §11 says who can check it. Nothing 
 
 ## 0. Questions for the owner
 
-Nothing is built before these are answered. Each has one recommendation. The French sentences are the
-part to read closely: they are what a client will receive.
+**All five answered on 2026-12-23: « Approve as recommended ».** Each answer is the recommendation written
+under its question. Their decision numbers are given by the next records PR, once
+[PR #1007](https://github.com/Zaslons/myweli/pull/1007) has merged: that PR holds decisions 417 to 421
+on the lines where these would go.
 
 1. **What a client is told when the salon accepts.** *Recommended:* « Votre réservation chez {salon} le
    {date} à {heure} est confirmée. À bientôt ! », in every case. The words « Acompte reçu : … » go.
@@ -247,4 +249,4 @@ salon anyway, is where a person first reads one.
 
 ## 12. Open questions
 
-The five of §0.
+None: the five of §0 were answered on 2026-12-23.
