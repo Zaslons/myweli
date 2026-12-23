@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Approved by the owner on 2026-12-23**: « Approve as recommended », on the five questions of §0 (decisions 417–421). The answer was given in the session that started this one, and relayed here. It is not a word to merge this PR, to build or to shoot. Spec only: no screenshot was taken, nothing was uploaded, no console was opened, nobody signed in; nothing is built yet |
+| **Status** | **Approved by the owner on 2026-12-23**: « Approve as recommended », on the five questions of §0 (decisions 417–421). The answer was given in the session that started this one, and relayed here. It was not a word to merge, to build or to shoot. **The tool's code and its guards were built on 2026-12-23**, on the owner's « Build the code PR » (§14 step 2; §18 says where the build differs from this spec). The spec's own PR (#1007) was merged on 2026-12-23 at 19:58 UTC, on the owner's « Merge both » (`539c3558`). Still true: no screenshot of the app was taken, nothing was uploaded, no console was opened, nobody signed in |
 | **Owner** | the project owner: the answers of §0, each production write of the shoot, the review account's code, the sign-off on the overview, every upload |
 | **Last updated** | 2026-12-23 |
 | **App** | « MyWeli », `com.myweli.app`, iPhone only (decision 162), French only |
@@ -13,7 +13,7 @@
 | **Model** | [pro-app-store-screenshots.md](pro-app-store-screenshots.md) (Pro's set) · [pro-screenshot-shoot-fixes.md](pro-screenshot-shoot-fixes.md) (what that shoot found) |
 | **Related** | [app-store-forms-client.md](app-store-forms-client.md) §0 item 3, §2, §6, §8 · [consumer-store-packet.md](consumer-store-packet.md) · [client-review-account.md](client-review-account.md) · [client-book-then-deposit.md](client-book-then-deposit.md) (decision 416) · [SYSTEM.md](SYSTEM.md) §1, §3, §17 |
 | **Read at** | `main` `c10966f6`, which is also the tag `store/ios/consumer/978` [O: `git ls-remote --tags origin`]. By `tool/release_build.sh`'s rule a tag of that name records an upload the store accepted [I]; that build 978 is on TestFlight was not seen from here [U] |
-| **Will govern** | `tool/app_store_screenshots/compose.py` (one parameter, §9) · a new `tool/app_store_screenshots/screens-client.json` · the guards of §11 |
+| **Governs** | `tool/app_store_screenshots/compose.py` (one parameter, §9) · `tool/app_store_screenshots/screens-client.json` · `tool/app_store_screenshots/check_frames.py` and `swift/ReadText.swift` · `tool/app_store_screenshots/tests/` · `mobile/test/infra/app_store_screenshots_client_test.dart` (§11, §18) |
 
 **How to read the marks.** Every statement of fact carries one:
 
@@ -459,8 +459,8 @@ brand's mark and not Pro's.
 
 **Must change:**
 
-1. **The file names.** `compose.py:266` writes `pro-<id>-<name>.png` whatever the app. The prefix becomes
-   a key of the screens file (`"prefix"`), `pro` when absent, so Pro's names do not move.
+1. **The file names.** `compose.py:266` wrote `pro-<id>-<name>.png` whatever the app. The prefix becomes
+   a key of the screens file (`"prefix"`), `pro` when absent, so Pro's names do not move. *Built (§18).*
 2. **A second screens file,** `screens-client.json`, passed with the existing `--screens`. It carries two
    more keys per frame, which `compose.py` ignores and the guard of §11 reads: `supports` (the sentence of
    the description) and `labels` (the app's labels that must be in frame, each with its file).
@@ -525,7 +525,8 @@ The last sentence rests on §2's reading of when a set can change [I].
    report. An unquoted shell variable holding several settings is one argument in zsh: the build
    succeeds, runs on samples, and looks fine.
 3. **Prove it is production.** The names on « Accueil » are the names `GET /providers` returns in the
-   same minute; none of the eight sample or seed names is on screen. The control: the same command
+   same minute; none of the seven sample or seed names is on screen (four samples and four seeds, « Beauté
+   Divine » in both). The control: the same command
    without the settings shows « Salon Excellence ».
 4. `xcrun simctl status_bar <sim> override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3
    --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100` (Pro's line:
@@ -556,7 +557,10 @@ The last sentence rests on §2's reading of when a set can change [I].
 11. `python3 tool/app_store_screenshots/compose.py --screens tool/app_store_screenshots/screens-client.json
     --raw build/app-store/client/raw --out build/app-store/client` writes `1206x2622/`, `1320x2868/` and
     `overview.png`, and stops on any file that is not the exact size, in RGB, without transparency.
-12. The frame reader of §11 runs on the composed files.
+12. The frame reader of §11 runs on the captures and on the composed files:
+    `python3 tool/app_store_screenshots/check_frames.py --raw build/app-store/client/raw --frames
+    build/app-store/client --json build/app-store/client/read.json`. Every line must be green; the file it
+    writes goes in the record.
 13. The SHA-256 and the MD5 of every file are written in this spec's record of the shoot.
 14. The owner looks at `overview.png` and at each frame at full size, and signs off.
 15. The upload, on the owner's yes: both sizes, in file-name order. Then a read of App Store Connect:
@@ -575,10 +579,10 @@ says which were seen red.
 
 | Guard | Where it runs | It goes red when |
 |---|---|---|
-| **G1 — the captions hold.** A Dart test, `mobile/test/infra/app_store_screenshots_client_test.dart`, reads `screens-client.json` | CI, with the mobile suite | a frame's `supports` sentence is no longer in the description of `app-store-forms-client.md`, word for word; a label of its `labels` is no longer in the Dart file named, comments removed; a caption holds a digit, « gratuit », « n°1 », « meilleur », « près de vous », « Android », « Google Play », « Wave », « Orange », « SMS », « WhatsApp » or « remboursé »; a line ends on « à », « de », « du », « le », « la », « et », « ou »; an apostrophe is straight; the ids are not `01`, `02`, … in order |
-| **G2 — the tool's own run-time refusals** (they exist): size, RGB, no transparency, a headline or subline that does not fit. One more: two captures that are the same file | every composition, by construction | a capture has another size or an alpha channel; a caption is too wide; a frame was shot twice under two names |
+| **G1 — the captions hold.** A Dart test, `mobile/test/infra/app_store_screenshots_client_test.dart`, reads `screens-client.json` | CI, with the mobile suite | a frame's `supports` sentence is no longer in the description of `app-store-forms-client.md`, word for word; a label of its `labels` is no longer in the Dart file named, comments removed; a caption holds a digit, « gratuit », « n°1 », « meilleur », « près de vous », « Android », « Google Play », « Wave », « Orange », « SMS », « WhatsApp » or « remboursé »; a line ends on « à », « de », « du », « le », « la », « et », « ou »; an apostrophe is straight; the ids are not `01`, `02`, … in order. As built, also: a caption is not §6's, word for word; a capture is not named after its frame; the list of what is never in frame loses a line, names words the app no longer shows, or misses a sample or seeded salon (§18) |
+| **G2 — the tool's own run-time refusals** (they exist): size, RGB, no transparency, a headline or subline that does not fit. One more: two captures that are the same picture, compared on pixels | every composition, by construction | a capture has another size or an alpha channel; a caption is too wide; a frame was shot twice under two names |
 | **G3 — unit tests for the tool,** in a new folder `tool/app_store_screenshots/tests/` (the tool has none today [O]), on synthetic captures: the prefix comes from the screens file; Pro's file still gives `pro-01-agenda.png` | by hand, before a shoot, their run written in the record. Not in CI: no workflow runs the Python tools today [O] | the client change moves Pro's names, or the prefix is ignored |
-| **G4 — the frame reader.** A small Swift script reads the text of each composed frame with the system's text recognition, and a Python check compares it with a list | by hand, at step 12 | it reads « @ », `myweli.test`, « Test MyWeli », a « + » followed by eight digits or more, « API KEY REQUIRED », « Code (dev) », « BUILD MISCONFIGURED », « Bienvenue », « Autoriser », « Heures affichées », « Réessayer », or one of the eight sample and seed salon names; or it does not read « 9:41 »; or it does not read the frame's own `labels` |
+| **G4 — the frame reader.** A small Swift script (`swift/ReadText.swift`) reads the text of each capture and of each composed frame with the system's text recognition, and a Python check (`check_frames.py`) compares it with the lists of `screens-client.json` | by hand, at step 12 | it reads « @ », `myweli.test`, « Test MyWeli », a « + » followed by eight digits or more, a number in the local form (`07 00 00 01 01`), « API KEY REQUIRED », « Code (dev) », « BUILD MISCONFIGURED », « Bienvenue », « Autoriser », « Voir les salons autour de vous », « Heures affichées », « Réessayer », « Une nouvelle version est disponible », or one of the seven sample and seed salon names; or it does not read « 9:41 »; or it does not read the frame's own `labels` in the capture; or, on a composed frame, it does not read the frame's own caption (the control) |
 | **G5 — the build is production's** | by hand, §10.3 step 3, with its control | the names on screen are not the names the server returns |
 | **G6 — the checksums** | by hand, steps 13 and 15 | a file in App Store Connect is not the approved one |
 
@@ -587,8 +591,8 @@ What each of these cannot see, and what covers it:
 - **G1** reads words, not pixels: a label that exists in the code may not be in the capture. G4 reads the
   capture; the owner's look is the last word.
 - **G4** is text recognition: it can miss small text and text over a photo. It is tried first on images
-  with each forbidden string planted, and a miss there is written down. It never replaces looking at the
-  picture.
+  with each forbidden string planted, and a miss there is written down: §18.3 holds the trial of
+  2026-12-23 and its misses. It never replaces looking at the picture.
 - **G3, G4, G5 and G6 run only when someone runs them.** They are steps of §10, numbered, so a shoot
   cannot be called done without them; the record of the shoot holds their output.
 - **Nothing** can check from the repository that a salon agreed. The record holds the date of each yes.
@@ -631,10 +635,14 @@ What each of these cannot see, and what covers it:
 
 ## 14. Rollout
 
-1. **This PR:** the spec, with the owner's answers of 2026-12-23 recorded. It is merged only on the
-   owner's own word, which those answers are not.
+1. **The spec's PR (#1007):** the spec, with the owner's answers of 2026-12-23 recorded. It was to be
+   merged only on the owner's own word, which those answers were not. **Merged on 2026-12-23 at 19:58
+   UTC** on the owner's « Merge both » (`539c3558`).
 2. **Then, on the owner's word, one code PR:** the prefix in `compose.py`, `screens-client.json`, G1,
-   G3 and G4. It does not wait for the salons, and nothing in it touches production.
+   G3 and G4. It does not wait for the salons, and nothing in it touches production. **Built on
+   2026-12-23** on the owner's « Build the code PR » (§18), as PR #1010. It was stacked on the spec's PR
+   and rebased onto `main` after that merge; the same « Merge both » covers it, once its checks are
+   green again.
 3. **Later, on the owner's word:** the dry look, then the shoot, when §10.1 holds.
 4. **V1 only.** No screen behind a flag is shown; the home « stories » stay off.
 
@@ -652,7 +660,8 @@ For this spec:
 
 For the shoot, later:
 
-- [ ] The code PR merged, each guard seen red.
+- [ ] The code PR merged. Each guard was seen red on 2026-12-23 (§18.4); G3 and G4 are run again on
+      the day.
 - [ ] Each salon's yes, dated. The dry look done, its findings fixed or accepted.
 - [ ] Each frame captured twice and compared; both sizes composed; G4, G5 and G6 passed and recorded.
 - [ ] The owner's sign-off on the overview; the upload; the read-back.
@@ -703,3 +712,115 @@ Each was read in the code at `c10966f6`; none was seen on a device.
 None in this spec: the five of §0 were answered on 2026-12-23. Decision 164 (how many salons, and where,
 before the app is submitted) is still open and is not this spec's. §12 lists what only the shoot can
 settle.
+
+---
+
+## 18. As built (2026-12-23): where the code differs from this spec
+
+The code of §14 step 2 was built on 2026-12-23, after the approval. This section is the record of what
+was built that the sections above do not say, or say differently. Where the two disagree, this section
+is the later one. No screenshot of the app was taken to build it: every image below is synthetic.
+
+### 18.1 What was built
+
+| File | What it is |
+|---|---|
+| `tool/app_store_screenshots/compose.py` | the prefix read from the screens file; two frames made from the same capture refused. `frame()`, `tokens()` and the layout are untouched |
+| `tool/app_store_screenshots/screens-client.json` | frames 01 to 06: `client-01-accueil`, `client-02-salon`, `client-03-reserver`, `client-04-mes-rendez-vous`, `client-05-rendez-vous`, `client-06-carte` |
+| `tool/app_store_screenshots/check_frames.py`, `swift/ReadText.swift` | G4 |
+| `tool/app_store_screenshots/tests/` | G3, the tests of G4, and `mutations.py` |
+| `mobile/test/infra/app_store_screenshots_client_test.dart` | G1 |
+
+MyWeli Pro's set was composed twice from the same eight synthetic captures, with the composer as it was
+at `837b3480` and with the new one: 17 files, the same names, the same SHA-256 [O]. The App Preview
+tool's tests that load the composer pass (`tests.test_brand`, `tests.test_frames`, 43 tests) [O].
+
+### 18.2 Where it differs
+
+1. **G4 reads each capture as well as each composed frame.** §11 said « each composed frame ». A composed
+   frame shows its capture at about three quarters of its size, under rounded corners, and the reader
+   missed things there that it read on the capture (§18.3). Each capture is read as the composer will use
+   it, with its masks painted. Step 12 of §10.5 has the command.
+2. **G4 has a control.** On a composed frame the reader must read the frame's own caption. A reader that
+   cannot read the words we put there ourselves proves nothing by finding nothing else. On a capture,
+   the control is the clock and the labels.
+3. **G4's list is longer than §11's.** A phone number in the local form, with or without spaces
+   (`07 00 00 01 01`, `0700000101`): the app itself prints a number as `+225 07 00 00 01 01`
+   (`m/core/utils/formatters.dart:74`), but a salon may write one in its own text; « Une nouvelle version est disponible », the update line; « Voir
+   les salons autour de vous », the map's question about the position, because §5.1 wants frame 06
+   without it. And the sample and seed names are **seven**, not eight: four samples and four seeds, with
+   « Beauté Divine » in both.
+4. **The screens file has three more keys** than §9 named: `prefix`, `always` (the clock) and `never`
+   (what G4 looks for). The composer reads `prefix` only.
+5. **Twin captures are compared on pixels,** not as files (§11, G2). The simulator's file and a re-saved
+   copy of it have different bytes and the same picture.
+6. **G1 holds more than §11 listed.** The captions of the file are the table of §6, word for word: **§6
+   is now read by a test, so a caption is changed in both places or the test is red.** Each capture is
+   named after its frame. The list of what is never in frame is written a second time in the test, so a
+   line deleted from the file is seen; each of its lines that is the app's own wording is still in the
+   file named; every sample salon (`m/services/mock/mock_data.dart`) and every salon the development
+   server seeds (`be/providers_repository.dart`) is on it; the two phone patterns find six numbers and
+   leave prices, dates and slot times alone.
+7. **G3 covers each of the composer's sixteen refusals,** not only the prefix. Fourteen were there
+   before, and had no test.
+8. **Not built:** frames 07 to 10 (they wait, §5.3), and anything for Google Play (§16, F5).
+
+### 18.3 The trial of the frame reader, and what it missed
+
+Tried on 2026-12-23 on this Mac (macOS 26.6.2, Xcode 27.0), on synthetic captures with every string of
+the list planted. `tests/test_reader.py` is the part of the trial that is kept and run again.
+
+**What it found [O].** On the capture: every string of the list and both forms of phone number, set as
+the smallest of the app's text styles (11 px in `m/core/theme/text_styles.dart`, drawn 33 px on the
+capture, in `textTertiary` on `background`);
+and, in harder places, white text over a salon's photo, text of 24 px, faint text (`#D0D0D0`), white and
+grey text on black, and text towards the card's bottom corners. On the composed frames, in both sizes:
+every string at body size (14 px), and their own captions. A set with nothing wrong is green on all 18
+images; a set with one phone number planted in one capture, or with two captures swapped, is red.
+
+**What it missed [O]. Each is the reason for a choice above, or stays a limit:**
+
+| Missed | Where | What was done |
+|---|---|---|
+| « Réessayer » at the app's smallest size | composed frame, the 6.3-inch size only | the captures are read too (§18.2, 1) |
+| text of 18 px and of 24 px | composed frame, one size each | the same. Both are smaller than anything the app draws |
+| « Beauté Divine », white, over a photo | composed frame, the 6.9-inch size only | the same |
+| text under the card's rounded bottom corners | composed frame, one size or both | the same |
+| the final full stop of a caption, the space before « : » | composed frame, one size and not the other | strings are compared on their words, not on their punctuation |
+| the space in « API KEY REQUIRED », grey on black at 28 px (read « APIKEY REQUIRED ») | **the capture** | a space dropped inside a string is forgiven |
+| one letter of « Barber King » near the bottom-right corner (read « Barber Kino ») | **the capture** | **nothing: a string read with a wrong letter is not found.** The check does not guess at near-misses. For a sample salon, G5 (§10.3 step 3) is the guard that does not depend on reading |
+
+**Not tried [U]:** a real capture of the app, since none may be taken before the shoot; a salon's real
+photo; a face or a logo, which text recognition never reads. The reader's answers can change with the
+system's version: the trial is run again on the day, on the machine of the shoot.
+
+### 18.4 Each guard, seen red
+
+`python3 tool/app_store_screenshots/tests/mutations.py` breaks one thing at a time on a committed tree
+and requires the test named beside it to fail, by name. They cover the sixteen refusals of the composer,
+each rule of `check_frames.py`, the real reader from end to end, and each test of G1, including the
+other end of each comparison: the spec's §6, the listing's description, the app's own labels, the sample
+and seed lists.
+
+- **First run, on `7202891f`: 77 of 79 watched red** [O]. The two that stayed green were worth the run.
+  One mutation was not a defect: the caption chosen still fitted at full size. The other showed a test
+  passing for another reason than its name: an accent the reader drops is also forgiven as a dropped
+  space, so the rule that removes accents was never exercised. It matters the other way round, when the
+  reader puts an accent the list does not have; a test now holds both directions.
+- **Second run, on `611202eb`: 80 of 80 watched red** [O].
+- **Third run, on `12d7685e`,** the head that first held this section: 80 of 80 [O].
+
+These are the ids the three commits of PR #1010 had before the branch was rebased onto `main`, after
+the merges of PR #1008 (the server's sentences; none of the files read here) and of PR #1007. None of
+them is in `main`'s history. The run made on the rebased head is in the PR's text, since a commit
+cannot name itself.
+
+**Not watched, said plainly:** `check_frames.py`'s « cannot compile the text reader » (no file was found
+that makes a correct source fail to compile); anything a picture holds that is not text. On a machine
+that is not a Mac, the reader's tests are skipped and say so.
+
+### 18.5 Where each guard runs
+
+G1 runs in CI with the mobile suite (`flutter test`, `.github/workflows/ci.yml`) [O]. G3, G4 and the
+mutation run are by hand: no workflow runs the Python tools [O], and G4 needs macOS. They are steps of
+§10.5; until the shoot, nothing runs them on its own.
