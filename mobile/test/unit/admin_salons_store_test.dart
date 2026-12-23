@@ -8,7 +8,6 @@ import 'package:myweli/core/constants/failure_messages.dart';
 import 'package:myweli/core/utils/salon_id.dart';
 import 'package:myweli/models/admin_salon_owner.dart';
 import 'package:myweli/providers/admin/admin_providers_provider.dart';
-import 'package:myweli/providers/admin/admin_users_provider.dart';
 import 'package:myweli/services/admin/admin_service.dart';
 import 'package:myweli/services/interfaces/session_store.dart';
 
@@ -834,43 +833,6 @@ void main() {
       before.complete(_json(providersPage(items: salonRows(5))));
       await pumpEventQueue();
       expect(p.items, hasLength(2));
-    });
-  });
-
-  group('AdminUsersProvider — what the shared search field follows', () {
-    test('`query` is the search the list applies, trimmed as it is '
-        'sent', () async {
-      final asked = <Map<String, String>>[];
-      final store = InMemorySessionStore();
-      await store.save(jsonEncode({'token': 't', 'refreshToken': 'r'}));
-      final users = AdminUsersProvider(
-        service: AdminService(
-          client: MockClient((r) async {
-            asked.add(r.url.queryParameters);
-            return _json(usersPage());
-          }),
-          baseUrl: 'http://x',
-          store: store,
-        ),
-      );
-      expect(users.query, '');
-      users.search('  awa ');
-      expect(users.query, 'awa');
-      await pumpEventQueue();
-      expect(asked.single['q'], 'awa');
-
-      users.search('');
-      expect(users.query, '');
-      await pumpEventQueue();
-      expect(asked.last.containsKey('q'), isFalse);
-    });
-
-    test('its tabs are set by status too', () async {
-      expect(AdminUsersProvider.tabs.map((t) => t.status), [
-        null,
-        'active',
-        'banned',
-      ]);
     });
   });
 }

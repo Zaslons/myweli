@@ -9,13 +9,14 @@ import '../../core/constants/failure_messages.dart';
 import '../../core/constants/unnamed_salon.dart';
 import '../../core/router/admin_router.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/client_labels.dart';
 import '../../core/utils/external_link.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/offer_labels.dart';
 import '../../core/utils/salon_id.dart';
 import '../../core/utils/text_fit.dart';
+import '../../models/admin_client.dart';
 import '../../providers/admin/admin_auth_provider.dart';
-import '../../providers/admin/admin_disputes_provider.dart';
 import '../../providers/admin/admin_payment_outcome.dart';
 import '../../providers/admin/admin_provider_detail_provider.dart';
 import '../../providers/admin/admin_providers_provider.dart';
@@ -25,6 +26,7 @@ import '../../widgets/common/app_button.dart';
 import '../../widgets/common/app_skeleton.dart';
 import '../../widgets/common/app_snack_bar.dart';
 import '../../widgets/common/empty_state.dart';
+import 'widgets/admin_bookings_card.dart';
 import 'widgets/admin_detail_widgets.dart';
 import 'widgets/admin_offer_card.dart';
 import 'widgets/admin_owner_card.dart';
@@ -32,12 +34,13 @@ import 'widgets/admin_owner_contact.dart';
 import 'widgets/admin_read_card.dart';
 import 'widgets/admin_request_card.dart';
 import 'widgets/admin_scaffold.dart';
+import 'widgets/dispute_dialog.dart';
 import 'widgets/payment_dialog.dart';
 import 'widgets/reason_dialog.dart';
 import 'widgets/restore_outcome.dart';
 
 /// A salon's page: its card with the public page's link, its owner, its offer,
-/// its request to go live and its recent bookings, plus suspend / restore /
+/// its request to go live and its bookings, plus suspend / restore /
 /// feature / « Marquer payé ». Design: docs/design/admin-console-ui.md §3,
 /// docs/design/admin-salon-page-offer-payment.md §2.
 ///
@@ -63,6 +66,14 @@ class _AdminProviderDetailScreenState extends State<AdminProviderDetailScreen> {
   /// (an answer can stack the page, and so can the press itself).
   final _cardsKey = GlobalKey(debugLabel: 'cartes du salon');
 
+  final _bookingsKey = GlobalKey<AdminBookingsCardState>(
+    debugLabel: 'rendez-vous du salon',
+  );
+
+  /// Around everything under the title. It holds the focus while a page left
+  /// for another salon's is drawn again; never a Tab stop.
+  final _bodyFocus = FocusNode(debugLabel: 'salon', skipTraversal: true);
+
   /// Where the focus goes once the payment's dialog has closed.
   final _payFocus = FocusNode(debugLabel: 'Marquer payé');
   final _offerFocus = FocusNode(debugLabel: 'carte Offre');
@@ -70,6 +81,7 @@ class _AdminProviderDetailScreenState extends State<AdminProviderDetailScreen> {
 
   @override
   void dispose() {
+    _bodyFocus.dispose();
     _payFocus.dispose();
     _offerFocus.dispose();
     _salonsFocus.dispose();
@@ -305,23 +317,78 @@ class _AdminProviderDetailScreenState extends State<AdminProviderDetailScreen> {
     if (ok) unawaited(context.read<AdminProvidersProvider>().load());
   }
 
-  Future<void> _openDispute(String appointmentId) async {
-    final reason = await showReasonDialog(
+  /// Who a booking is for: an account and its page, a person the salon wrote
+  /// down itself, or an account since erased.
+  AdminBookingWho _who(AdminBooking b) {
+    final AdminBookingClient(:kind, :id, :name) =
+        b.client ??
+        const AdminBookingClient(kind: AdminBookingClientKind.unknown);
+    return switch (kind) {
+      AdminBookingClientKind.account => AdminBookingWho(
+        ClientLabels.nameOr(name),
+        muted: name == null,
+        onOpen: id == null ? null : () => _openClient(id, b.id),
+      ),
+      AdminBookingClientKind.manual => AdminBookingWho(
+        name ?? ClientLabels.walkIn,
+        muted: name == null,
+      ),
+      AdminBookingClientKind.gone => const AdminBookingWho(
+        ClientLabels.erased,
+        muted: true,
+      ),
+      AdminBookingClientKind.unknown => AdminBookingWho(name),
+    };
+  }
+
+  /// A client's page over this one, from the booking [appointmentId]. Once it
+  /// is left, this salon is read again.
+  ///
+  /// The store may hold another salon by then: the page is drawn again from
+  /// nothing, and every control with it. The focus waits on the body, then
+  /// goes to that booking's client, or to the page's first control when it is
+  /// not shown any more, unless the admin moved it meanwhile.
+  Future<void> _openClient(ClientId id, String appointmentId) async {
+    final left = await openPageOrGoBack(
       context,
-      title: 'Ouvrir un litige',
-      confirmLabel: 'Ouvrir',
-      hint: 'Motif du litige',
+      '/admin/users/${Uri.encodeComponent(id)}',
     );
-    if (reason == null || !mounted) return;
-    final disputes = context.read<AdminDisputesProvider>();
-    final messenger = ScaffoldMessenger.of(context);
-    final ok = await disputes.open(appointmentId, reason);
-    if (!mounted) return;
-    AppSnackBar.outcomeOn(
-      messenger,
-      ok: ok,
-      success: 'Litige ouvert',
-      error: disputes.actionError ?? kGenericErrorMessage,
+    if (!left || !mounted) return;
+    final store = context.read<AdminProviderDetailProvider>();
+    final emptied = store.id != widget.id;
+    if (emptied) _bodyFocus.requestFocus();
+    await store.load(widget.id);
+    if (!emptied) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !isPageInFront(context) || store.id != widget.id) return;
+      if (!_bodyFocus.hasPrimaryFocus) return;
+      if (_bookingsKey.currentState?.focusWho(appointmentId) ?? false) return;
+      _bodyFocus.traversalDescendants.firstOrNull?.requestFocus();
+    });
+  }
+
+  Future<void> _seeDispute(String id) async {
+    final left = await openPageOrGoBack(
+      context,
+      '/admin/disputes/${Uri.encodeComponent(id)}',
+    );
+    if (!left || !mounted) return;
+    await context.read<AdminProviderDetailProvider>().load(widget.id);
+  }
+
+  Future<void> _openDispute(AdminBooking booking) {
+    final id = widget.id;
+    final store = context.read<AdminProviderDetailProvider>();
+    return openBookingDispute(
+      context,
+      booking: booking,
+      when: ClientLabels.bookingWhen(booking.at, tz: store.timezone),
+      who: _who(booking).text,
+      card: _bookingsKey,
+      isShown: () => mounted && widget.id == id && store.id == id,
+      look: (isHere) => store.lookForDispute(booking.id, isHere: isHere),
+      readAgain: store.refresh,
+      onSee: _seeDispute,
     );
   }
 
@@ -329,7 +396,15 @@ class _AdminProviderDetailScreenState extends State<AdminProviderDetailScreen> {
   Widget build(BuildContext context) {
     final p = context.watch<AdminProviderDetailProvider>();
     _sayLatePayment(p);
-    return AdminScaffold(title: 'Salon', showBack: true, child: _body(p));
+    return AdminScaffold(
+      title: 'Salon',
+      showBack: true,
+      child: Focus(
+        focusNode: _bodyFocus,
+        includeSemantics: false,
+        child: _body(p),
+      ),
+    );
   }
 
   Widget _body(AdminProviderDetailProvider p) {
@@ -396,8 +471,12 @@ class _AdminProviderDetailScreenState extends State<AdminProviderDetailScreen> {
             ),
           ];
     final bookings = AdminBookingsCard(
-      items: p.appointments,
+      key: _bookingsKey,
+      bookings: p.bookings,
+      who: _who,
+      timezone: (_) => p.timezone,
       onOpenDispute: _openDispute,
+      onSeeDispute: _seeDispute,
     );
     return Column(
       // The bar as wide as the page: as wide as its buttons, it centred them,

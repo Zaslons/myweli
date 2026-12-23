@@ -89,6 +89,19 @@ class AdminOwnerCard extends StatelessWidget {
     color: AppColors.textSecondary,
   );
 
+  /// Under an address: each of [marks] as its pill, then what it means. The
+  /// client's page draws them the same way.
+  static List<Widget> explained(List<String> marks) => [
+    for (final mark in marks) ...[
+      const SizedBox(height: AppTheme.spacingXS),
+      AdminOwnerMark(mark),
+      if (kOwnerMarkMeanings[mark] case final meaning?) ...[
+        const SizedBox(height: AppTheme.spacingXS),
+        Text(meaning, style: meaningStyle),
+      ],
+    ],
+  ];
+
   /// Whether a card [cardWidth] wide draws [email] and [phone] whole
   /// (§2.9 « Narrow windows »): each seam piece of the address on a line —
   /// the pieces [Formatters.breakableEmail] marks — and the phone on ONE
@@ -152,14 +165,7 @@ class AdminOwnerCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             AdminOwnerEmailRow(email: email),
-            for (final mark in marks) ...[
-              const SizedBox(height: AppTheme.spacingXS),
-              AdminOwnerMark(mark),
-              if (kOwnerMarkMeanings[mark] case final meaning?) ...[
-                const SizedBox(height: AppTheme.spacingXS),
-                Text(meaning, style: meaningStyle),
-              ],
-            ],
+            ...explained(marks),
           ],
         ),
       ),

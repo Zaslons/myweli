@@ -8,6 +8,7 @@ import 'package:myweli/screens/admin/admin_salon_validation_detail_screen.dart';
 import 'package:myweli/screens/admin/admin_salon_validations_screen.dart';
 import 'package:myweli/widgets/common/app_skeleton.dart';
 
+import '../support/admin_clients_fixtures.dart';
 import '../support/admin_console.dart';
 import '../support/admin_salon_validation_fixtures.dart';
 import '../support/fonts.dart';
@@ -51,6 +52,7 @@ void main() {
         ...suspendedSalonRow(id: id),
         'name': name,
         'status': 'draft',
+        'bookings': salonBookingsJson(),
         'recentAppointments': <Object>[],
       });
     }

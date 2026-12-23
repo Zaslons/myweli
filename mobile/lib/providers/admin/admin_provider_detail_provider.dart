@@ -4,12 +4,14 @@ import 'package:flutter/foundation.dart';
 
 import '../../core/constants/failure_messages.dart';
 import '../../core/utils/salon_id.dart';
+import '../../models/admin_client.dart';
 import '../../models/admin_salon_offer.dart';
 import '../../models/admin_salon_validation.dart';
 import '../../models/api_response.dart';
 import '../../models/salon_validation.dart';
 import '../../services/admin/admin_service.dart';
 import 'admin_auth_provider.dart';
+import 'admin_client_outcome.dart';
 import 'admin_payment_outcome.dart';
 import 'admin_salon_validation_count_provider.dart';
 import 'admin_session_end.dart';
@@ -82,7 +84,7 @@ class AdminProviderDetailProvider extends ChangeNotifier {
   String? _error;
   String? _errorCode;
   Map<String, dynamic>? _provider;
-  List<Map<String, dynamic>> _appointments = [];
+  AdminBookings? _bookings;
 
   bool get isLoading => _isLoading;
   String? get error => _error;
@@ -91,7 +93,11 @@ class AdminProviderDetailProvider extends ChangeNotifier {
   /// of its own where « Réessayer » cannot succeed (§2.10).
   String? get errorCode => _errorCode;
   Map<String, dynamic>? get provider => _provider;
-  List<Map<String, dynamic>> get appointments => _appointments;
+
+  /// The salon's bookings, upcoming and past, each with its client; null
+  /// before the salon is read, and from a server that does not send them
+  /// (docs/design/admin-clients-page-erase.md §3.8, §3.12).
+  AdminBookings? get bookings => _bookings;
 
   /// Whose entity this is. The provider is app-wide and outlives the screen,
   /// so without it the way to B showed A — A's name, A's status, and an
@@ -138,8 +144,12 @@ class AdminProviderDetailProvider extends ChangeNotifier {
   ValidationOwner? get owner => _owner;
 
   /// The salon's own time zone (IANA), for every date shown about it; null
-  /// when it has none.
-  String? get timezone => _timezone;
+  /// when it has none. Both reads send it: the salon's comes with its
+  /// bookings, whose hours do not wait for the second one, nor need it.
+  String? get timezone => switch (_provider?['timezone']) {
+    final String zone => zone,
+    _ => _timezone,
+  };
 
   /// Bumped by every second read and when the salon changes: only the latest
   /// one writes.
@@ -249,7 +259,7 @@ class AdminProviderDetailProvider extends ChangeNotifier {
     if (id != _id) {
       _id = id;
       _provider = null;
-      _appointments = [];
+      _bookings = null;
       _dropView();
       _dropAction();
     }
@@ -261,22 +271,53 @@ class AdminProviderDetailProvider extends ChangeNotifier {
     return _readSalon(id);
   }
 
-  /// One read of the salon. A [quiet] one, after an action, keeps what is
-  /// shown when it fails, as a reload does, and its failure is not told —
-  /// except `not_found`: the salon held no longer exists.
-  Future<void> _readSalon(SalonId id, {bool quiet = false}) async {
+  /// The salon alone again, quietly: after a dispute was opened on one of its
+  /// bookings.
+  Future<void> refresh() async {
+    final id = _id;
+    if (id != null) await _readSalon(id, quiet: true);
+  }
+
+  /// Whether [appointmentId] has an open dispute, from one new read of the
+  /// salon (docs/design/admin-clients-page-erase.md §2.12).
+  ///
+  /// Here only the booking's own row tells, and a section holds 20: a booking
+  /// that is not among them says nothing, and that silence is never « none ».
+  Future<DisputeLook> lookForDispute(
+    String appointmentId, {
+    required bool Function() isHere,
+  }) async {
+    final id = _id;
+    if (id == null || !isHere()) return const DisputeLookUnknown();
+    if (!await _readSalon(id, quiet: true)) return const DisputeLookUnknown();
+    final booking = _bookings?.find(appointmentId);
+    if (booking == null) return const DisputeLookUnknown();
+    final dispute = booking.dispute;
+    if (dispute == null || dispute.isResolved) return const DisputeLookNone();
+    return dispute.isOpen
+        ? DisputeLookOpen(dispute.id)
+        : const DisputeLookUnknown();
+  }
+
+  /// One read of the salon; true when its answer was written. A [quiet] one,
+  /// after an action, keeps what is shown when it fails, as a reload does,
+  /// and its failure is not told — except `not_found`: the salon held no
+  /// longer exists.
+  Future<bool> _readSalon(SalonId id, {bool quiet = false}) async {
     final seq = ++_salonSeq;
     final epoch = _epoch;
     final res = await _service.providerDetail(id);
     // A later read, another entity, or the session's end: the answer is no
     // longer anybody's.
-    if (seq != _salonSeq || id != _id || epoch != _epoch) return;
+    if (seq != _salonSeq || id != _id || epoch != _epoch) return false;
     _isLoading = false;
-    if (res.success && res.data != null) {
+    final read = res.success && res.data != null;
+    if (read) {
       final d = res.data!;
-      _appointments = (d['recentAppointments'] as List? ?? const [])
-          .cast<Map<String, dynamic>>();
-      _provider = {...d}..remove('recentAppointments');
+      _bookings = AdminBookings.maybe(d['bookings']);
+      _provider = {...d}
+        ..remove('recentAppointments')
+        ..remove('bookings');
       _statusOutdated = false;
       _error = null;
       _errorCode = null;
@@ -287,6 +328,7 @@ class AdminProviderDetailProvider extends ChangeNotifier {
       _errorCode = res.code;
     }
     notifyListeners();
+    return read;
   }
 
   /// The salon does not exist: nothing of the one held stays (§2.10).
@@ -294,7 +336,7 @@ class AdminProviderDetailProvider extends ChangeNotifier {
     _salonSeq++;
     _isLoading = false;
     _provider = null;
-    _appointments = [];
+    _bookings = null;
     _dropView();
     _error = error ?? kGenericErrorMessage;
     _errorCode = 'not_found';
@@ -680,7 +722,7 @@ class AdminProviderDetailProvider extends ChangeNotifier {
     _error = null;
     _errorCode = null;
     _provider = null;
-    _appointments = [];
+    _bookings = null;
     _dropView();
     _dropAction();
     notifyListeners();

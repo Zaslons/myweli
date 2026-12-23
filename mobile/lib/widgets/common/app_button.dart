@@ -64,6 +64,11 @@ class AppButton extends StatelessWidget {
   /// button makes its own.
   final FocusNode? focusNode;
 
+  /// The label in the error colour, for a way into something that cannot be
+  /// undone (« Effacer le compte »). The [AppButtonType.text] form only; the
+  /// loader and the disabled colour stay the form's own.
+  final bool isDestructive;
+
   const AppButton({
     super.key,
     required this.text,
@@ -74,7 +79,11 @@ class AppButton extends StatelessWidget {
     this.icon,
     this.leading,
     this.focusNode,
-  });
+    this.isDestructive = false,
+  }) : assert(
+         !isDestructive || type == AppButtonType.text,
+         'only the text form has a destructive colour',
+       );
 
   @override
   Widget build(BuildContext context) {
@@ -84,6 +93,10 @@ class AppButton extends StatelessWidget {
       return TextButton(
         focusNode: focusNode,
         onPressed: isEnabled ? onPressed : null,
+        // No disabled colour here: the theme's stands.
+        style: isDestructive
+            ? TextButton.styleFrom(foregroundColor: AppColors.error)
+            : null,
         child: isLoading
             ? _busy(const BrandLoader(size: AppTheme.iconS, fast: true))
             : Row(

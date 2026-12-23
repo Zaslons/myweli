@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:myweli/core/constants/failure_messages.dart';
 import 'package:myweli/core/utils/salon_id.dart';
+import 'package:myweli/models/admin_client.dart';
 import 'package:myweli/models/admin_provider_account_lookup.dart';
 import 'package:myweli/models/admin_salon_offer.dart';
 import 'package:myweli/models/admin_salon_owner.dart';
@@ -13,6 +14,7 @@ import 'package:myweli/models/admin_salon_validation.dart';
 import 'package:myweli/models/salon_subscription.dart' show SalonOfferStatus;
 import 'package:myweli/services/admin/admin_response.dart';
 
+import 'admin_clients_fixtures.dart';
 import 'admin_console.dart';
 import 'admin_salons_fixtures.dart';
 import 'fonts.dart';
@@ -259,7 +261,7 @@ void main() {
             : null;
       final p = await on(server);
 
-      expect((await p.service.users()).success, isFalse);
+      expect((await p.service.clients()).success, isFalse);
       expect((await p.service.providers()).success, isTrue);
     });
   });
@@ -303,14 +305,86 @@ void main() {
     });
   });
 
+  group('the client routes', () {
+    final one = ClientId('user_1');
+
+    test('each answers, and keeps the body it was sent', () async {
+      final server = FakeAdminServer();
+      final s = (await on(server)).service;
+
+      expect((await s.clientDetail(one)).data!.client.email, kClientEmail);
+      expect((await s.findClient(kClientEmail)).data!.id, 'user_1');
+      expect(server.clientLookupBodies, [
+        {'email': kClientEmail},
+      ]);
+
+      final banned = (await s.banClient(one, reason: 'spam')).data!;
+      expect(banned.client.isBanned, isTrue);
+      expect(banned.lastSuspension!.liftedAt, isNull);
+      expect(server.banBodies, [
+        {'reason': 'spam'},
+      ]);
+      final back = (await s.unbanClient(ClientId('user_7'))).data!;
+      expect((back.client.id, back.client.status), ('user_7', 'active'));
+      expect(back.lastSuspension!.liftedAt, isNotNull);
+
+      final erased = await s.eraseClient(
+        one,
+        confirmEmail: kClientEmail,
+        reason: EraseReason.testAccount,
+        password: 'typed-by-a-test',
+      );
+      expect(erased.success, isTrue);
+      expect(server.eraseBodies.single.keys, [
+        'confirmEmail',
+        'reason',
+        'password',
+      ]);
+
+      expect((await s.openDispute('a1', 'Acompte')).data, 'd1');
+      expect(server.disputeBodies, [
+        {'appointmentId': 'a1', 'reason': 'Acompte'},
+      ]);
+      expect((await s.disputeDetail('d1')).success, isTrue);
+    });
+
+    test('a client nobody scripted does not exist', () async {
+      final s = (await on(FakeAdminServer())).service;
+      expect((await s.clientDetail(ClientId('user_9'))).code, 'not_found');
+    });
+
+    test('a verb a route does not take is a 405, never « not found »: that '
+        'one says the client is gone', () async {
+      final server = FakeAdminServer();
+      for (final (method, path) in [
+        ('POST', '/admin/users'),
+        ('GET', kClientLookupPath),
+        ('GET', '/admin/users/user_1/ban'),
+        ('GET', '/admin/users/user_1/unban'),
+        ('POST', '/admin/users/user_1/erase'),
+        ('DELETE', '/admin/users/user_1'),
+        ('PUT', '/admin/disputes'),
+        ('POST', '/admin/disputes/d1'),
+      ]) {
+        final res = await http.Response.fromStream(
+          await server.client.send(
+            http.Request(method, Uri.parse('http://admin.test$path')),
+          ),
+        );
+        expect(res.statusCode, 405, reason: '$method $path');
+        expect(res.body, contains('method_not_allowed'));
+      }
+    });
+  });
+
   group('« Clients » and « Journal »', () {
     test('their stores read the scripted answers', () async {
       final server = FakeAdminServer()
         ..users = jsonResponse(
-          usersPage(
+          clientsPage(
             items: [
-              userRow(),
-              userRow(id: 'user_2', status: 'banned'),
+              clientRow(),
+              clientRow(id: 'user_2', status: 'banned'),
             ],
           ),
         )
@@ -321,7 +395,7 @@ void main() {
       final p = await on(server);
 
       await p.users.load();
-      expect(p.users.items.map((r) => r['id']), ['user_1', 'user_2']);
+      expect(p.users.items.map((c) => c.id), ['user_1', 'user_2']);
 
       await p.audit.load();
       expect(p.audit.total, 51);
@@ -336,19 +410,19 @@ void main() {
       );
     });
 
-    testWidgets('« Clients » draws on its route; a row opens its stub', (
-      t,
-    ) async {
+    testWidgets('« Clients » draws on its route; a row opens the client’s '
+        'page', (t) async {
       final server = FakeAdminServer();
       await pumpConsole(t, server, location: '/admin/users');
 
       expect(find.text('Clients'), findsWidgets);
-      expect(find.text('Mariam Bamba'), findsOneWidget);
+      expect(find.text('Awa Koné'), findsOneWidget);
       expect(server.to('/admin/users'), hasLength(1));
 
-      await t.tap(find.text('Mariam Bamba'));
+      await t.tap(find.text('Awa Koné'));
       await t.pumpAndSettle();
-      expect(find.text('Client user_1'), findsOneWidget);
+      expect(find.text('Bannir'), findsOneWidget);
+      expect(server.to('/admin/users/user_1'), hasLength(1));
     });
 
     testWidgets('« Journal » draws on its route, with its pager', (t) async {

@@ -33,6 +33,8 @@ import 'brand_loader.dart';
 /// keyboard up, overflows its own Column and paints over the buttons) and
 /// cancel-takes-focus is deliberately NOT applied — a form focuses its first
 /// field, which is the same doctrine as §15's "the field takes it instead".
+/// A form with NO field has nothing to take it: its caller passes
+/// [autofocusCancel], and « Annuler » opens focused, as a decision's does.
 ///
 /// ## Enter in a field
 ///
@@ -60,6 +62,7 @@ class FormDialog extends StatefulWidget {
     required this.onSubmit,
     this.cancelLabel = 'Annuler',
     this.isDestructive = false,
+    this.autofocusCancel = false,
   });
 
   final String title;
@@ -79,6 +82,11 @@ class FormDialog extends StatefulWidget {
   /// confirm is (§15): a form whose outcome is a refusal — the console's
   /// « Refuser » of a salon's request (B0.18) — must not look like a save.
   final bool isDestructive;
+
+  /// `true` → the cancel button has the focus when the dialog opens: for a
+  /// dialog whose [child] holds no field, and which cannot be a
+  /// [ConfirmDialog] because it stays open until its answer.
+  final bool autofocusCancel;
 
   /// Submits the [FormDialog] that holds [context], as its button does — for
   /// a field's `onSubmitted` (Enter). Nothing happens while a submit is out.
@@ -186,6 +194,7 @@ class _FormDialogState extends State<FormDialog> {
       ),
       actions: [
         TextButton(
+          autofocus: widget.autofocusCancel,
           // Disabled only WHILE submitting — never as a way of expressing "the
           // form is invalid" (SYSTEM.md §844 rule 5).
           onPressed: _submitting
@@ -232,6 +241,7 @@ Future<bool?> showFormDialog({
   required Future<bool> Function() onSubmit,
   String cancelLabel = 'Annuler',
   bool isDestructive = false,
+  bool autofocusCancel = false,
 }) => showDialog<bool>(
   context: context,
   builder: (_) => FormDialog(
@@ -240,6 +250,7 @@ Future<bool?> showFormDialog({
     cancelLabel: cancelLabel,
     onSubmit: onSubmit,
     isDestructive: isDestructive,
+    autofocusCancel: autofocusCancel,
     child: child,
   ),
 );

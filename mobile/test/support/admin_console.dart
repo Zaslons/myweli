@@ -18,6 +18,10 @@
 /// the salon page's fixture has its validation view (`detail['provider_9']`);
 /// « Clients » and « Journal » have their stores, routes and answers; and
 /// the clipboard can be read, or told to refuse ([mockClipboard]).
+///
+/// **The client routes** (docs/design/admin-clients-page-erase.md §8.5) are
+/// each explicit, a wrong verb included: the default answer to a path nobody
+/// scripted is 404 `not_found`, which there means « the client is gone ».
 library;
 
 import 'dart:convert';
@@ -28,30 +32,37 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:myweli/core/router/admin_router.dart';
 import 'package:myweli/core/theme/app_theme.dart';
 import 'package:myweli/core/utils/salon_id.dart';
+import 'package:myweli/models/admin_client.dart';
 import 'package:myweli/providers/admin/admin_audit_provider.dart';
 import 'package:myweli/providers/admin/admin_auth_provider.dart';
 import 'package:myweli/providers/admin/admin_dashboard_provider.dart';
+import 'package:myweli/providers/admin/admin_dispute_detail_provider.dart';
 import 'package:myweli/providers/admin/admin_disputes_provider.dart';
 import 'package:myweli/providers/admin/admin_provider_detail_provider.dart';
 import 'package:myweli/providers/admin/admin_providers_provider.dart';
 import 'package:myweli/providers/admin/admin_salon_validation_count_provider.dart';
 import 'package:myweli/providers/admin/admin_salon_validation_detail_provider.dart';
 import 'package:myweli/providers/admin/admin_salon_validations_provider.dart';
+import 'package:myweli/providers/admin/admin_user_detail_provider.dart';
 import 'package:myweli/providers/admin/admin_users_provider.dart';
 import 'package:myweli/screens/admin/admin_audit_screen.dart';
 import 'package:myweli/screens/admin/admin_dashboard_screen.dart';
+import 'package:myweli/screens/admin/admin_dispute_detail_screen.dart';
 import 'package:myweli/screens/admin/admin_provider_detail_screen.dart';
 import 'package:myweli/screens/admin/admin_providers_screen.dart';
 import 'package:myweli/screens/admin/admin_salon_validation_detail_screen.dart';
 import 'package:myweli/screens/admin/admin_salon_validations_screen.dart';
+import 'package:myweli/screens/admin/admin_user_detail_screen.dart';
 import 'package:myweli/screens/admin/admin_users_screen.dart';
 import 'package:myweli/services/admin/admin_service.dart';
 import 'package:myweli/services/interfaces/session_store.dart';
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
 
+import 'admin_clients_fixtures.dart';
 import 'admin_salon_validation_fixtures.dart';
 import 'admin_salons_fixtures.dart';
 import 'fonts.dart';
@@ -173,7 +184,57 @@ class FakeAdminServer {
   ];
 
   /// `GET /admin/users` (« Clients »), whatever the tab and the search.
-  http.Response users = jsonResponse(usersPage());
+  http.Response users = jsonResponse(clientsPage());
+
+  /// `GET /admin/users/{id}` (a client's page), per id: an id with no answer
+  /// here does not exist (404 `not_found`).
+  final clientDetail = <String, http.Response>{
+    'user_1': jsonResponse(clientDetailJson()),
+  };
+
+  /// `POST /admin/users/lookup` (« Trouver un client par e-mail »).
+  http.Response clientLookup = jsonResponse(clientLookupJson());
+
+  /// `POST /admin/users/{id}/ban`; null answers the client of the path,
+  /// banned. [clientDetail] is not moved by it, nor by the two below: a test
+  /// that reads the page after a write scripts it.
+  http.Response? ban;
+
+  /// `POST /admin/users/{id}/unban`; null answers the client of the path,
+  /// active, its suspension lifted.
+  http.Response? unban;
+
+  /// `DELETE /admin/users/{id}/erase`: 204, no body.
+  http.Response erase = http.Response('', 204);
+
+  /// `POST /admin/disputes`.
+  http.Response openDispute = jsonResponse({'id': 'd1', 'status': 'open'});
+
+  /// `GET /admin/disputes`, whatever the filter.
+  http.Response disputes = jsonResponse({'items': <Object>[], 'total': 0});
+
+  /// `GET /admin/disputes/{id}`, per id.
+  final disputeDetail = <String, http.Response>{
+    'd1': jsonResponse(disputeDetailJson()),
+  };
+
+  List<Map<String, dynamic>> _bodies(String method, RegExp path) => [
+    for (final r in requests)
+      if (r.method == method && path.hasMatch(r.url.path)) bodyOf(r),
+  ];
+
+  /// The JSON bodies each client write sent, in order.
+  List<Map<String, dynamic>> get banBodies =>
+      _bodies('POST', RegExp(r'^/admin/users/[^/]+/ban$'));
+  List<Map<String, dynamic>> get eraseBodies =>
+      _bodies('DELETE', RegExp(r'^/admin/users/[^/]+/erase$'));
+  List<Map<String, dynamic>> get disputeBodies =>
+      _bodies('POST', RegExp(r'^/admin/disputes$'));
+
+  /// The JSON bodies the client lookup sent, in order.
+  List<Map<String, dynamic>> get clientLookupBodies => [
+    for (final r in to(kClientLookupPath)) bodyOf(r),
+  ];
 
   /// `GET /admin/audit` (« Journal »), for every page [auditFor] leaves
   /// unanswered.
@@ -187,6 +248,7 @@ class FakeAdminServer {
   final providerDetail = <String, http.Response>{
     'provider_9': jsonResponse({
       ...suspendedSalonRow(),
+      'bookings': salonBookingsJson(),
       'recentAppointments': <Object>[],
     }),
   };
@@ -245,7 +307,8 @@ class FakeAdminServer {
       }
       return lookup;
     }
-    if (path == '/admin/users') return users;
+    final client = _clientAnswer(r);
+    if (client != null) return client;
     if (path == '/admin/audit') {
       final page = int.tryParse(r.url.queryParameters['page'] ?? '') ?? 1;
       return auditFor[page] ?? audit;
@@ -323,6 +386,44 @@ class FakeAdminServer {
     return jsonResponse({'error': 'not_found'}, 404);
   }
 
+  /// The client routes and the disputes'; null for any other path.
+  http.Response? _clientAnswer(http.Request r) {
+    final path = r.url.path;
+    http.Response only(String method, http.Response Function() answer) =>
+        r.method == method
+        ? answer()
+        : jsonResponse({'error': 'method_not_allowed'}, 405);
+    http.Response missing() => jsonResponse({'error': 'not_found'}, 404);
+
+    if (path == '/admin/users') return only('GET', () => users);
+    if (path == kClientLookupPath) return only('POST', () => clientLookup);
+    if (path == '/admin/disputes') {
+      return r.method == 'POST' ? openDispute : only('GET', () => disputes);
+    }
+    final one = RegExp(
+      r'^/admin/(users|disputes)/([^/]+)(?:/(ban|unban|erase))?$',
+    ).firstMatch(path);
+    if (one == null) return null;
+    final id = Uri.decodeComponent(one.group(2)!);
+    if (one.group(1) == 'disputes') {
+      return one.group(3) == null
+          ? only('GET', () => disputeDetail[id] ?? missing())
+          : null;
+    }
+    return switch (one.group(3)) {
+      'ban' => only(
+        'POST',
+        () => ban ?? jsonResponse(clientStatusJson(id: id)),
+      ),
+      'unban' => only(
+        'POST',
+        () => unban ?? jsonResponse(clientStatusJson(id: id, status: 'active')),
+      ),
+      'erase' => only('DELETE', () => erase),
+      _ => only('GET', () => clientDetail[id] ?? missing()),
+    };
+  }
+
   /// The requests to [path], in order.
   List<http.Request> to(String path) => [
     for (final r in requests)
@@ -342,6 +443,9 @@ class FakeAdminServer {
 
 /// `POST` here: « Trouver par e-mail ».
 const kLookupPath = '/admin/provider-accounts/lookup';
+
+/// `POST` here: « Trouver un client par e-mail ».
+const kClientLookupPath = '/admin/users/lookup';
 
 /// A suspended salon as the admin providers list returns it. [owner] as in
 /// [salonRow]; by default the row has NO `owner` key, which is also what
@@ -393,8 +497,8 @@ class ConsoleProviders {
         baseUrl: 'http://x',
         store: store,
       ) {
-    // First: the Salons list, the salon's page, the queue and a request's
-    // page hear the session's end from it (B20.1 §6; decision 356). Not
+    // First: the Salons and the Clients lists, a salon's and a client's page,
+    // the queue and a request's page hear the session's end from it. Not
     // `main_admin.dart`'s wiring to the letter: there the stores are made
     // on first use, and the sidebar's count is given the session too. That
     // file's own wiring is read by test/infra/admin_session_end_guard_test.
@@ -419,7 +523,9 @@ class ConsoleProviders {
     );
     dashboard = AdminDashboardProvider(service: service);
     disputes = AdminDisputesProvider(service: service);
-    users = AdminUsersProvider(service: service);
+    disputeDetail = AdminDisputeDetailProvider(service: service);
+    users = AdminUsersProvider(service: service, auth: auth);
+    userDetail = AdminUserDetailProvider(service: service, auth: auth);
     audit = AdminAuditProvider(service: service);
   }
 
@@ -431,7 +537,9 @@ class ConsoleProviders {
   late final AdminProviderDetailProvider providerDetail;
   late final AdminDashboardProvider dashboard;
   late final AdminDisputesProvider disputes;
+  late final AdminDisputeDetailProvider disputeDetail;
   late final AdminUsersProvider users;
+  late final AdminUserDetailProvider userDetail;
   late final AdminAuditProvider audit;
   late final AdminAuthProvider auth;
 
@@ -446,7 +554,9 @@ class ConsoleProviders {
     ChangeNotifierProvider.value(value: providerDetail),
     ChangeNotifierProvider.value(value: dashboard),
     ChangeNotifierProvider.value(value: disputes),
+    ChangeNotifierProvider.value(value: disputeDetail),
     ChangeNotifierProvider.value(value: users),
+    ChangeNotifierProvider.value(value: userDetail),
     ChangeNotifierProvider.value(value: audit),
   ];
 }
@@ -490,7 +600,12 @@ GoRouter consoleRouter(String location) => GoRouter(
     GoRoute(
       path: '/admin/users/:id',
       builder: (_, state) =>
-          Scaffold(body: Text('Client ${state.pathParameters['id']}')),
+          AdminUserDetailScreen(id: ClientId(state.pathParameters['id']!)),
+    ),
+    GoRoute(
+      path: '/admin/disputes/:id',
+      builder: (_, state) =>
+          AdminDisputeDetailScreen(id: state.pathParameters['id']!),
     ),
     GoRoute(path: '/admin/audit', builder: (_, _) => const AdminAuditScreen()),
     GoRoute(
@@ -512,6 +627,13 @@ List<String> openPages(WidgetTester tester) {
       match is ImperativeRouteMatch ? match.matches.uri.path : shown.uri.path,
   ];
 }
+
+/// The icon button a screen reader hears as [name]: its icon carries the name,
+/// its tooltip being shorter.
+Finder iconButtonNamed(String name) => find.ancestor(
+  of: find.byWidgetPredicate((w) => w is Icon && w.semanticLabel == name),
+  matching: find.byType(IconButton),
+);
 
 /// The system clipboard, scripted ([mockClipboard]).
 class FakeClipboard {
@@ -598,4 +720,32 @@ Future<ConsoleProviders> pumpConsole(
   );
   if (settle) await tester.pumpAndSettle();
   return p;
+}
+
+/// The console on its own router ([createAdminRouter]), signed in and at
+/// [location]: once the session ends it shows the sign-in page, which
+/// [pumpConsole]'s router never does.
+Future<(ConsoleProviders, GoRouter)> pumpRoutedConsole(
+  WidgetTester tester,
+  FakeAdminServer server, {
+  required String location,
+  Size size = const Size(1400, 1100),
+}) async {
+  expect(realFontsLoaded, isTrue, reason: 'call loadRealFonts()');
+  final p = ConsoleProviders(server, await signedInStore());
+  await p.auth.restore();
+  final router = createAdminRouter(p.auth);
+  addTearDown(router.dispose);
+  pinSurface(tester, size: size);
+  await tester.pumpWidget(
+    wrapApp(
+      providers: p.list(),
+      routerConfig: router,
+      theme: AppTheme.consoleTheme(fontFamily: kRealFont),
+    ),
+  );
+  await tester.pumpAndSettle();
+  router.go(location);
+  await tester.pumpAndSettle();
+  return (p, router);
 }

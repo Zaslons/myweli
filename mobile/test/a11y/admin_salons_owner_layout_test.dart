@@ -7,6 +7,7 @@ import 'package:myweli/screens/admin/widgets/admin_owner_card.dart';
 import 'package:myweli/screens/admin/widgets/admin_owner_contact.dart';
 import 'package:myweli/widgets/common/form_dialog.dart';
 
+import '../support/admin_clients_fixtures.dart';
 import '../support/admin_console.dart';
 import '../support/admin_salons_fixtures.dart';
 import '../support/drawn_email.dart';
@@ -101,6 +102,7 @@ void main() {
     ..providerDetail['provider_9'] = jsonResponse({
       ...suspendedSalonRow(),
       'phoneNumber': salonPhone,
+      'bookings': salonBookingsJson(),
       'recentAppointments': <Object>[],
     });
 

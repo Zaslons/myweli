@@ -4,6 +4,7 @@ import 'package:myweli/screens/admin/widgets/admin_detail_widgets.dart';
 import 'package:myweli/screens/admin/widgets/admin_request_card.dart';
 import 'package:myweli/screens/admin/widgets/payment_dialog.dart';
 
+import '../support/admin_clients_fixtures.dart';
 import '../support/admin_console.dart';
 import '../support/admin_salon_validation_fixtures.dart';
 import '../support/frozen_clock.dart';
@@ -47,6 +48,7 @@ void main() {
         'name': 'Beauté Divine',
         'slug': 'beaute-divine',
         'status': status,
+        'bookings': salonBookingsJson(),
         'recentAppointments': <Object>[],
       })
       ..detail['provider_9'] = jsonResponse({

@@ -125,24 +125,19 @@ void main() {
   });
 
   group('AdminUsersProvider', () {
-    test('loads and bans; under Actifs the banned row drops', () async {
+    test('under Actifs the server is asked for its active clients', () async {
       final p = AdminUsersProvider(
         service: svc(
           MockClient((req) async {
-            if (req.url.path == '/admin/users') {
-              expect(req.url.queryParameters['status'], 'active');
-              return http.Response(
-                jsonEncode({
-                  'items': [
-                    {'id': 'u1', 'name': 'Awa', 'status': 'active'},
-                  ],
-                  'total': 1,
-                }),
-                200,
-              );
-            }
+            expect(req.url.path, '/admin/users');
+            expect(req.url.queryParameters['status'], 'active');
             return http.Response(
-              jsonEncode({'id': 'u1', 'status': 'banned'}),
+              jsonEncode({
+                'items': [
+                  {'id': 'u1', 'name': 'Awa', 'status': 'active'},
+                ],
+                'total': 1,
+              }),
               200,
             );
           }),
@@ -151,9 +146,8 @@ void main() {
 
       p.setTab(AdminUsersTab.active);
       await p.load();
-      expect(p.items, hasLength(1));
-      expect(await p.ban('u1', 'spam'), isTrue);
-      expect(p.items, isEmpty);
+      expect(p.items.single.id, 'u1');
+      expect(p.items.single.name, 'Awa');
     });
 
     test('search forwards the query', () async {
