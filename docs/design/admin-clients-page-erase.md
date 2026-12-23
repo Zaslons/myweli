@@ -2989,7 +2989,9 @@ decision, and no French sentence was invented.
 - **The fake server's refusal statuses are a hand copy** of the backend's `adminClientResponse`; no test compares
   the two.
 - **No golden for the status, dispute and lookup dialogs**: seven new pictures, the list (table and blocks), the
-  client's page (wide, narrow, banned) and the erase dialog (empty, blocked).
+  client's page (wide, narrow, banned) and the erase dialog (filled in, blocked). §8.5 asks for the erase dialog
+  empty: it is drawn filled in, so that the case number's field, which a reason brings, is in the picture. That
+  nothing is prefilled is a widget test's.
 
 **Found and not changed here:** « Journal »'s top bar overflows at 840 dp and 200 % text (SYSTEM.md §21) and its
 « Acteur » is still cut when long; a salon's page in two columns is heard bookings first; two bookings at one
