@@ -79,9 +79,9 @@ class PostgresLoginThrottle implements LoginThrottle {
   ///    same SET list. Repeating the first CASE inside the second is the mistake
   ///    to avoid.
   ///
-  /// `RETURNING` is unused by the caller and taken anyway: it is what lets the
-  /// concurrency test assert DISTINCT post-increment values rather than a final
-  /// total, which a different mistake could also produce.
+  /// `RETURNING` is what [takeTry] decides on, and what lets the concurrency
+  /// test assert DISTINCT post-increment values rather than a final total,
+  /// which a different mistake could also produce.
   @override
   Future<({int failCount, DateTime? lockedUntil})> recordFailure(
     String key,
@@ -119,6 +119,11 @@ class PostgresLoginThrottle implements LoginThrottle {
       lockedUntil: m['locked_until'] as DateTime?,
     );
   }
+
+  /// The upsert gives concurrent callers distinct numbers, on every instance.
+  @override
+  Future<bool> takeTry(String key) async =>
+      (await recordFailure(key)).failCount <= maxAttempts;
 
   /// Forgives everything for [key]. Called only after a SUCCESSFUL bcrypt, which
   /// is what makes it safe: the caller paid the credential to earn the refund.

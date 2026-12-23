@@ -7,7 +7,9 @@ import 'package:myweli_backend/src/access/membership_repository.dart';
 import 'package:myweli_backend/src/access/salon_owner_contacts.dart';
 import 'package:myweli_backend/src/admin/admin_auth_repository.dart';
 import 'package:myweli_backend/src/admin/admin_provider_service.dart';
+import 'package:myweli_backend/src/admin/disputes_repository.dart';
 import 'package:myweli_backend/src/appointments/appointment_repository.dart';
+import 'package:myweli_backend/src/auth/auth_repository.dart';
 import 'package:myweli_backend/src/auth/demo_seam.dart';
 import 'package:myweli_backend/src/auth/provider_auth_repository.dart';
 import 'package:test/test.dart';
@@ -331,6 +333,8 @@ void main() {
         // read made outside the reader must not pass unseen.
         members: members,
         owners: SalonOwnerContacts(members, accounts),
+        users: InMemoryAuthRepository(tokens: w.tokens, echoDevCode: true),
+        disputes: InMemoryDisputesRepository(),
       );
     });
 

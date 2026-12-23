@@ -1,12 +1,15 @@
 import '../access/membership_repository.dart';
 import '../access/salon_owner_contacts.dart';
 import '../appointments/appointment_repository.dart';
+import '../auth/auth_repository.dart';
 import '../providers_repository.dart';
 import '../site/site_rebuild_notifier.dart';
 import '../subscription/salon_subscription_service.dart';
 import '../validation/salon_validation_repository.dart';
+import 'admin_booking_views.dart';
 import 'admin_kyc_service.dart' show AdminResult;
 import 'audit_log_repository.dart';
+import 'disputes_repository.dart';
 
 /// Why « Lever la suspension » left a salon offline (B0.18 §3.4) — the
 /// console words each one (§4.4).
@@ -40,10 +43,16 @@ class AdminProviderService {
     required SalonValidationRepository validations,
     required MembershipRepository members,
     required SalonOwnerContacts owners,
+    required AuthRepository users,
+    required DisputesRepository disputes,
     SiteRebuildNotifier? rebuild,
+    DateTime Function()? clock,
   }) : _validations = validations,
        _members = members,
        _owners = owners,
+       _users = users,
+       _disputes = disputes,
+       _clock = clock ?? DateTime.now,
        _rebuild = rebuild ?? NoopSiteRebuildNotifier();
 
   final ProvidersRepository _providers;
@@ -63,6 +72,12 @@ class AdminProviderService {
   /// (docs/design/admin-salons-list-owner.md §3.1). Required: a forgotten
   /// wiring is a compile error, never a list with an empty column.
   final SalonOwnerContacts _owners;
+
+  /// Who the salon's bookings are for, and which are disputed
+  /// (docs/design/admin-clients-page-erase.md §3.8).
+  final AuthRepository _users;
+  final DisputesRepository _disputes;
+  final DateTime Function() _clock;
 
   /// Suspending or restoring changes the set `/sitemap/providers` lists, and
   /// the web prebuilds that set (`dynamicParams = false`). Without a rebuild a
@@ -110,15 +125,71 @@ class AdminProviderService {
     );
   }
 
-  /// Read-only support view: the provider + its recent bookings (no act-as).
+  /// Read-only support view: the provider + its bookings (no act-as), each
+  /// with its client's id and name and never a contact. Six reads for them,
+  /// whatever their number, and one instant for all
+  /// (docs/design/admin-clients-page-erase.md §3.8, §7).
   Future<AdminResult> detail(String id) async {
     final p = await _providers.byId(id);
     if (p == null) return (ok: false, error: 'not_found', data: null);
-    final appts = await _appointments.listForProvider(id);
+    final now = _clock().toUtc();
+    final scope = AdminBookingScope.salon(id);
+    // Two reads at a time, as [AdminUserService.detail].
+    final (upcoming, past) = await (
+      _appointments.adminBookings(
+        scope,
+        slice: AdminBookingSlice.upcoming,
+        now: now,
+      ),
+      _appointments.adminBookings(
+        scope,
+        slice: AdminBookingSlice.past,
+        now: now,
+      ),
+    ).wait;
+    final (all, totals) = await (
+      _appointments.adminBookings(
+        scope,
+        slice: AdminBookingSlice.all,
+        now: now,
+      ),
+      _appointments.adminBookingTotals(scope, now: now),
+    ).wait;
+    final (clients, disputes) = await (
+      _users.usersByIds(
+        adminBookingAccountIds([...upcoming, ...past, ...all]).toList(),
+      ),
+      _disputes.forAppointments([
+        for (final b in [...upcoming, ...past]) b.id,
+      ]),
+    ).wait;
+    final accounts = {for (final u in clients) u.id: u};
+    final marks = disputeByAppointment(disputes);
+    List<Map<String, dynamic>> bookings(List<AdminBookingRow> rows) => [
+      for (final b in rows)
+        adminBookingForSalon(
+          b,
+          account: accounts[b.userId],
+          dispute: marks[b.id],
+        ),
+    ];
     return (
       ok: true,
       error: null,
-      data: {...p, 'recentAppointments': appts.take(20).toList()},
+      data: {
+        ...p,
+        'bookings': {
+          'upcoming': adminBookingSection(bookings(upcoming), totals.upcoming),
+          'past': adminBookingSection(bookings(past), totals.past),
+        },
+        'recentAppointments': [
+          for (final b in all)
+            adminRecentAppointment(
+              b,
+              adminBookingClient(b, accounts[b.userId])['name'] as String?,
+            ),
+        ],
+      },
     );
   }
 

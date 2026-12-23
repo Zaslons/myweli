@@ -12,7 +12,7 @@ import 'package:myweli_backend/src/access/salon_owner_contacts.dart';
 import 'package:myweli_backend/src/admin/admin_provider_service.dart';
 import 'package:myweli_backend/src/admin/audit_log_repository.dart';
 import 'package:myweli_backend/src/appointments/appointment_repository.dart'
-    show RevenueLedgerStatus;
+    show AdminBookingScope, AdminBookingSlice, RevenueLedgerStatus;
 import 'package:myweli_backend/src/auth/apple_tokens.dart';
 import 'package:myweli_backend/src/auth/auth_repository.dart'
     show
@@ -39,6 +39,7 @@ import 'package:myweli_backend/src/db/postgres_client_version_repository.dart';
 import 'package:myweli_backend/src/db/postgres_clients_repository.dart';
 import 'package:myweli_backend/src/db/postgres_demo_snapshot_repository.dart';
 import 'package:myweli_backend/src/db/postgres_device_token_repository.dart';
+import 'package:myweli_backend/src/db/postgres_disputes_repository.dart';
 import 'package:myweli_backend/src/db/postgres_favorites_repository.dart';
 import 'package:myweli_backend/src/db/postgres_idempotency_store.dart';
 import 'package:myweli_backend/src/db/postgres_membership_repository.dart';
@@ -280,6 +281,48 @@ void main() {
         repo: () => PostgresAppointmentRepository(pool),
       );
     });
+
+    // docs/design/admin-clients-page-erase.md §7: a salon with thousands of
+    // bookings sends 20 rows, not all of them to be cut in Dart — which the
+    // contract above, reading only the answer, cannot tell apart.
+    test(
+      'adminBookings: the server sends the rows shown, and no more',
+      () async {
+        final now = DateTime.utc(2031, 5, 12, 10);
+        final store = PostgresAppointmentRepository(pool);
+        for (var i = 0; i < 25; i++) {
+          for (final day in [i + 1, -i - 1]) {
+            await store.create(
+              apptMap(
+                id: 'sent$day',
+                when: now.add(Duration(days: day)),
+              ),
+            );
+          }
+        }
+        final counting = _CountingPool(pool);
+        final repo = PostgresAppointmentRepository(counting);
+        for (final scope in const [
+          AdminBookingScope.client('u1'),
+          AdminBookingScope.salon('provider1'),
+        ]) {
+          for (final slice in AdminBookingSlice.values) {
+            await repo.adminBookings(scope, slice: slice, now: now);
+            await repo.adminBookings(scope, slice: slice, now: now, limit: 3);
+          }
+        }
+        expect(counting.rowsSent, [
+          for (var i = 0; i < 6; i++) ...[20, 3],
+        ]);
+        counting.rowsSent.clear();
+        final totals = await repo.adminBookingTotals(
+          const AdminBookingScope.client('u1'),
+          now: now,
+        );
+        expect((totals.upcoming, totals.past), (25, 25));
+        expect(counting.rowsSent, [1], reason: 'counted by the server');
+      },
+    );
 
     // R2 (docs/design/pro-revenue-analytics.md §8.3, §19): production stores
     // `service_ids` as a JSON STRING inside jsonb — `create` writes that form,
@@ -4435,6 +4478,8 @@ void main() {
         validations: PostgresSalonValidationRepository(pool),
         members: members,
         owners: SalonOwnerContacts(members, accounts),
+        users: PostgresAuthRepository(pool, tokens: tokens, echoDevCode: true),
+        disputes: PostgresDisputesRepository(pool),
       );
 
       // Scoped by a `q` only this group's salons match: `providers` is not
@@ -5550,4 +5595,35 @@ WHERE c.contype = 'f'
       expect(salon?['phoneNumber'], '', reason: 'and its contact erased');
     });
   });
+}
+
+/// Counts the rows each statement brings back from the server.
+class _CountingPool implements Pool<void> {
+  _CountingPool(this._inner);
+
+  final Pool<void> _inner;
+  final rowsSent = <int>[];
+
+  @override
+  Future<Result> execute(
+    Object query, {
+    Object? parameters,
+    bool ignoreRows = false,
+    QueryMode? queryMode,
+    Duration? timeout,
+  }) async {
+    final result = await _inner.execute(
+      query,
+      parameters: parameters,
+      ignoreRows: ignoreRows,
+      queryMode: queryMode,
+      timeout: timeout,
+    );
+    rowsSent.add(result.length);
+    return result;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation i) =>
+      throw StateError('a read reached the database another way');
 }

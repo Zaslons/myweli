@@ -31,6 +31,9 @@ class _FlakyThrottle implements LoginThrottle {
   Future<void> recordFailure(String key) async =>
       broken ? throw StateError('down') : _inner.recordFailure(key);
   @override
+  Future<bool> takeTry(String key) async =>
+      broken ? throw StateError('down') : _inner.takeTry(key);
+  @override
   Future<void> reset(String key) async =>
       broken ? throw StateError('down') : _inner.reset(key);
 }
@@ -242,15 +245,22 @@ void main() {
     );
 
     test('a new password beyond bcrypt 72 bytes is refused', () async {
-      // bcrypt truncates at 72, so a 100-char "password" is really its first 72
-      // and the rest is theatre.
-      final r = await pw_route.onRequest(
-        ctx({
-          'currentPassword': seedPw,
-          'newPassword': 'c' * 73,
-        }, bearer: adminBearer()),
-      );
-      expect(r.statusCode, HttpStatus.badRequest);
+      // Bytes, not characters: 40 « é » are 80, and bcrypt throws an error that
+      // quotes them. Either field.
+      for (final (current, next) in [
+        (seedPw, 'c' * 73),
+        (seedPw, 'é' * 40),
+        ('é' * 40, newPw),
+      ]) {
+        final r = await pw_route.onRequest(
+          ctx({
+            'currentPassword': current,
+            'newPassword': next,
+          }, bearer: adminBearer()),
+        );
+        expect(r.statusCode, HttpStatus.badRequest, reason: '$current $next');
+        expect(await r.json(), {'error': 'invalid_input'});
+      }
     });
 
     test('reusing the current password → 400 password_unchanged', () async {

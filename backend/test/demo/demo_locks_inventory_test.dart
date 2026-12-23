@@ -76,8 +76,10 @@ void main() {
     ),
   };
 
-  /// The CLIENT app's review account (T90): its own two powers less, in its own
-  /// seam file, docs/design/client-review-account.md §5.4.
+  /// The CLIENT app's review account (T90), in its own seam file: two powers
+  /// its holder does not have (docs/design/client-review-account.md §5.4), and
+  /// two things an admin cannot do to it
+  /// (docs/design/admin-clients-page-erase.md §3.5, §3.7).
   const clientLocks = <String, List<({String holder, String route})>>{
     'lib/src/auth/email_change_service.dart': [
       (
@@ -90,6 +92,13 @@ void main() {
       (
         holder: 'ReviewsService.submitForAppointment',
         route: 'POST /appointments/{id}/review',
+      ),
+    ],
+    'lib/src/admin/admin_user_service.dart': [
+      (holder: 'AdminUserService.ban', route: 'POST /admin/users/{id}/ban'),
+      (
+        holder: 'AdminUserService.erase',
+        route: 'DELETE /admin/users/{id}/erase',
       ),
     ],
   };
@@ -171,9 +180,10 @@ void main() {
       // Named for what it does, not for a lock.
       'DemoClientService.signIn',
     }, reason: 'the header names a method that holds no lock');
-    // One per file: the address, the review.
-    expect(clientLocks, hasLength(2));
-    expect(prose, contains('exactly two capabilities subtracted'));
+    // Four capabilities, five sites: changing the address takes two calls.
+    expect(clientLocks, hasLength(3));
+    expect(sites, hasLength(5));
+    expect(prose, contains('exactly four capabilities subtracted'));
   });
 
   test(

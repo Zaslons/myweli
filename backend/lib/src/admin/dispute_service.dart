@@ -21,6 +21,10 @@ class DisputeService {
   final DepositService _deposit;
   final AuditLogRepository _audit;
 
+  /// One open dispute per booking: `dispute_already_open`, with the first's
+  /// `disputeId`, rather than the reason just typed dropped in silence. A
+  /// resolved one does not count
+  /// (docs/design/admin-clients-page-erase.md §3.9).
   Future<AdminResult> open(
     String adminId,
     Object? appointmentId,
@@ -32,23 +36,37 @@ class DisputeService {
     if (reason is! String || reason.trim().isEmpty) {
       return (ok: false, error: 'invalid_input', data: null);
     }
-    if (await _appointments.byId(appointmentId) == null) {
-      return (ok: false, error: 'not_found', data: null);
+    // Postgres refuses U+0000 in a text, which would answer 500.
+    final nul = String.fromCharCode(0);
+    if (appointmentId.contains(nul) || reason.contains(nul)) {
+      return (ok: false, error: 'invalid_input', data: null);
     }
-    final dispute = await _disputes.create(
+    final opening = await _disputes.openIfNone(
       appointmentId: appointmentId,
       openedBy: adminId,
       reason: reason.trim(),
+      audit: (disputeId) => (
+        actorAdminId: adminId,
+        action: 'dispute.open',
+        targetType: 'appointment',
+        targetId: appointmentId,
+        reason: reason.trim(),
+        metadata: {'disputeId': disputeId},
+      ),
     );
-    await _audit.append((
-      actorAdminId: adminId,
-      action: 'dispute.open',
-      targetType: 'appointment',
-      targetId: appointmentId,
-      reason: reason.trim(),
-      metadata: {'disputeId': dispute['id']},
-    ));
-    return (ok: true, error: null, data: dispute);
+    return switch (opening) {
+      DisputeOpened(:final row) => (ok: true, error: null, data: row),
+      DisputeAlreadyOpen(:final id) => (
+        ok: false,
+        error: 'dispute_already_open',
+        data: {'disputeId': id},
+      ),
+      DisputeAppointmentMissing() => (
+        ok: false,
+        error: 'not_found',
+        data: null,
+      ),
+    };
   }
 
   Future<AdminResult> list({

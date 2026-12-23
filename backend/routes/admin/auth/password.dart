@@ -43,11 +43,10 @@ Future<Response> onRequest(RequestContext context) async {
       next is! String ||
       current.isEmpty ||
       next.length < kAdminPasswordMinLength ||
-      // bcrypt truncates at 72 bytes, so anything beyond it is not part of the
-      // password — accepting a 1 MB body would hash the first 72 characters and
-      // report success over a secret the caller does not actually have to know.
-      next.length > 72 ||
-      current.length > 72) {
+      // bcrypt takes 72 bytes, not characters. Past them the package throws an
+      // error that quotes the password, and the edge reports what it catches.
+      !passwordFitsBcrypt(next) ||
+      !passwordFitsBcrypt(current)) {
     return jsonError(HttpStatus.badRequest, 'invalid_input');
   }
 

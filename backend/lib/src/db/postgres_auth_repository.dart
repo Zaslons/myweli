@@ -2,8 +2,10 @@ import 'dart:math';
 
 import 'package:postgres/postgres.dart';
 
+import '../admin/audit_log_repository.dart' show AuditEntry;
 import '../auth/auth_repository.dart';
 import '../auth/tokens.dart';
+import 'postgres_audit_log_repository.dart';
 import 'refresh_exchange.dart';
 import 'transaction_retry.dart';
 
@@ -131,14 +133,18 @@ class PostgresAuthRepository implements AuthRepository {
     if (error != null) {
       return (ok: false, error: error, user: null, tokens: null);
     }
-    return _pool.runTx((tx) async {
-      await tx.execute(
-        Sql.named('DELETE FROM otp_codes WHERE phone_number = @p'),
-        parameters: {'p': phoneNumber},
-      );
-      final user = await _findOrCreateByPhone(tx, phoneNumber);
-      return _loginAs(tx, user);
-    });
+    // Run again after a deadlock: this locks the code, then the account;
+    // [deleteUser] locks the account, then the code.
+    return _retried(
+      () => _pool.runTx((tx) async {
+        await tx.execute(
+          Sql.named('DELETE FROM otp_codes WHERE phone_number = @p'),
+          parameters: {'p': phoneNumber},
+        );
+        final user = await _findOrCreateByPhone(tx, phoneNumber);
+        return _loginAs(tx, user);
+      }),
+    );
   }
 
   @override
@@ -183,11 +189,12 @@ class PostgresAuthRepository implements AuthRepository {
   /// Postgres aborted it for a reason a re-run resolves (B16.3, review):
   /// - `40P01`, a deadlock: a code sign-in locks the code row, then the
   ///   account (its take, or its refresh token's foreign key); an e-mail change
-  ///   locks the account, then the code rows. Postgres aborts one of the two;
-  ///   re-run, it queues behind the other.
+  ///   and a deletion lock the account, then the code rows. Postgres aborts one
+  ///   of the two; re-run, it queues behind the other.
   /// - with [raced], a `23505`: a sign-in found no proven holder and inserted
   ///   one, while another committed the address first (a concurrent sign-in,
-  ///   or a holder proving it). Re-run, it finds that holder.
+  ///   or a holder proving it). Re-run, it finds that holder. And a `23503`:
+  ///   the account it read was erased before its session was written.
   /// Each run rolled back whole, a code's consumption included, so a re-run
   /// is the first run against newer data. Three runs at most, then the error.
   /// The rule itself is [retriedTransaction], shared with MyWeli Pro's store
@@ -506,21 +513,24 @@ class PostgresAuthRepository implements AuthRepository {
   /// revoke past it; since F3 the session limits and the ban
   /// ([kClientRefreshTable]). Design:
   /// docs/design/backend-refresh-rotation-atomic.md,
-  /// docs/design/backend-session-end.md.
+  /// docs/design/backend-session-end.md. Run again after a deadlock: it holds
+  /// its row and needs the account, [deleteUser] the reverse.
   @override
   Future<RefreshResult> refresh(String refreshToken) {
     final hash = _tokens.hashToken(refreshToken);
-    return _pool.runTx(
-      (tx) => exchangeRefreshToken(
-        tx,
-        on: kClientRefreshTable,
-        tokenHash: hash,
-        issueChild: (row) => _issueInFamily(
+    return _retried(
+      () => _pool.runTx(
+        (tx) => exchangeRefreshToken(
           tx,
-          row['user_id'] as String,
-          row['role'] as String,
-          row['family_id'] as String,
-          familyStartedAt: row['family_started_at'] as DateTime,
+          on: kClientRefreshTable,
+          tokenHash: hash,
+          issueChild: (row) => _issueInFamily(
+            tx,
+            row['user_id'] as String,
+            row['role'] as String,
+            row['family_id'] as String,
+            familyStartedAt: row['family_started_at'] as DateTime,
+          ),
         ),
       ),
     );
@@ -547,6 +557,24 @@ class PostgresAuthRepository implements AuthRepository {
     );
     if (rows.isEmpty) return null;
     return _userFrom(rows.first.toColumnMap());
+  }
+
+  @override
+  Future<AuthUser?> userByEmail(String email) async {
+    final key = email.trim().toLowerCase();
+    if (key.isEmpty) return null;
+    // `lower(email)`: the expression of the unique index that serves it.
+    return _userWhere(_pool, 'lower(email) = @e', {'e': key});
+  }
+
+  @override
+  Future<List<AuthUser>> usersByIds(List<String> ids) async {
+    if (ids.isEmpty) return const [];
+    final rows = await _pool.execute(
+      Sql.named('SELECT * FROM users WHERE id = ANY(@ids:_text)'),
+      parameters: {'ids': ids.toSet().toList()},
+    );
+    return [for (final r in rows) _userFrom(r.toColumnMap())];
   }
 
   @override
@@ -628,28 +656,38 @@ class PostgresAuthRepository implements AuthRepository {
     );
   }
 
+  /// One transaction, the row locked first: two deletions at once queue, and
+  /// the second finds no account, so there is one line.
+  ///
+  /// **The retry is part of it** (docs/design/admin-clients-page-erase.md
+  /// §5.1): a code sign-in locks the code's row, then the account; this locks
+  /// the account, then the codes. Postgres aborts one of the two, and an
+  /// erasure that has already stripped the account must not answer 500. The
+  /// whole function runs again, the read included, so it deletes the codes of
+  /// the address the account holds by then.
   @override
-  Future<bool> deleteUser(String id) async {
-    final user = await userById(id);
-    if (user == null) return false;
-    if (user.phoneNumber != null) {
-      await _pool.execute(
-        Sql.named('DELETE FROM otp_codes WHERE phone_number = @p'),
-        parameters: {'p': user.phoneNumber},
+  Future<bool> deleteUser(String id, {AuditEntry? audit}) => _retried(
+    () => _pool.runTx((tx) async {
+      final user = await _userWhere(tx, 'id = @id FOR UPDATE', {'id': id});
+      if (user == null) return false;
+      if (user.phoneNumber != null) {
+        await tx.execute(
+          Sql.named('DELETE FROM otp_codes WHERE phone_number = @p'),
+          parameters: {'p': user.phoneNumber},
+        );
+      }
+      if (user.email != null) {
+        // Codes are kept under the lower-cased address.
+        await _consumeEmailCode(tx, user.email!.toLowerCase());
+      }
+      await tx.execute(
+        Sql.named('DELETE FROM users WHERE id = @id'),
+        parameters: {'id': id},
       );
-    }
-    if (user.email != null) {
-      await _pool.execute(
-        Sql.named('DELETE FROM email_otp_codes WHERE email = @e'),
-        parameters: {'e': user.email},
-      );
-    }
-    final res = await _pool.execute(
-      Sql.named('DELETE FROM users WHERE id = @id'),
-      parameters: {'id': id},
-    );
-    return res.affectedRows > 0;
-  }
+      if (audit != null) await PostgresAuditLogRepository.insert(tx, audit);
+      return true;
+    }),
+  );
 
   Future<AuthUser> _findOrCreateByPhone(
     Session session,
@@ -725,6 +763,8 @@ class PostgresAuthRepository implements AuthRepository {
     authProvider: m['auth_provider'] as String?,
     avatarUrl: m['avatar_url'] as String?,
     status: (m['status'] as String?) ?? 'active',
+    googleLinked: m['google_sub'] != null,
+    appleLinked: m['apple_sub'] != null,
   );
 
   /// F3 §3.3: the status and the end of every session in ONE transaction —
@@ -740,8 +780,9 @@ class PostgresAuthRepository implements AuthRepository {
   @override
   Future<StatusChange?> setStatus(
     String id,
-    String status,
-  ) => retriedTransaction(
+    String status, {
+    AuditEntry Function(int sessionsEnded)? audit,
+  }) => retriedTransaction(
     () => _pool.runTx((tx) async {
       // `FOR NO KEY UPDATE`, the lock the UPDATE takes anyway — not
       // `FOR UPDATE`, which would conflict with the `KEY SHARE` a racing
@@ -764,6 +805,9 @@ class PostgresAuthRepository implements AuthRepository {
               ownerId: id,
             )
           : 0;
+      if (audit != null && previous != status) {
+        await PostgresAuditLogRepository.insert(tx, audit(ended));
+      }
       return (user: _userFrom(rows.first.toColumnMap()), sessionsEnded: ended);
     }),
   );

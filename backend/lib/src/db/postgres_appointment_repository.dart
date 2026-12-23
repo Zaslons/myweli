@@ -466,6 +466,90 @@ class PostgresAppointmentRepository implements AppointmentRepository {
     return result.first.first! as bool;
   }
 
+  // ---- The admin console's bookings ----------------------------------------
+  // docs/design/admin-clients-page-erase.md §3.1. On `appointments_user_idx`
+  // or `appointments_provider_date_idx`.
+
+  static ({String where, String id}) _adminScope(AdminBookingScope scope) =>
+      switch (scope.userId) {
+        final String id => (where: 'user_id = @scope', id: id),
+        null => (where: 'provider_id = @scope', id: scope.providerId!),
+      };
+
+  /// Both columns are NOT NULL, so `NOT ($_isUpcoming)` is every other booking.
+  static const String _isUpcoming =
+      "(status IN ('pending', 'confirmed') "
+      'AND appointment_date > @now:timestamptz)';
+
+  @override
+  Future<List<AdminBookingRow>> adminBookings(
+    AdminBookingScope scope, {
+    required AdminBookingSlice slice,
+    required DateTime now,
+    int limit = kAdminBookingsShown,
+  }) async {
+    final s = _adminScope(scope);
+    final filter = switch (slice) {
+      AdminBookingSlice.upcoming => 'AND $_isUpcoming ',
+      AdminBookingSlice.past => 'AND NOT $_isUpcoming ',
+      AdminBookingSlice.all => '',
+    };
+    final dir = slice == AdminBookingSlice.upcoming ? 'ASC' : 'DESC';
+    // COLLATE "C": byte order, which is `compareTo` in the in-memory twin.
+    final result = await _pool.execute(
+      Sql.named(
+        'SELECT id, user_id, provider_id, appointment_date, status, '
+        'total_price, client_name FROM appointments '
+        'WHERE ${s.where} $filter'
+        'ORDER BY appointment_date $dir, id COLLATE "C" $dir LIMIT @limit',
+      ),
+      parameters: {
+        'scope': s.id,
+        'limit': limit,
+        if (slice != AdminBookingSlice.all) 'now': now.toUtc(),
+      },
+    );
+    return [
+      for (final r in result)
+        (
+          id: r[0]! as String,
+          userId: r[1]! as String,
+          providerId: r[2]! as String,
+          appointmentDate: (r[3]! as DateTime).toUtc(),
+          status: r[4]! as String,
+          totalPrice: (r[5] as num?)?.toDouble(),
+          clientName: r[6] as String?,
+        ),
+    ];
+  }
+
+  @override
+  Future<AdminBookingTotals> adminBookingTotals(
+    AdminBookingScope scope, {
+    required DateTime now,
+  }) async {
+    final s = _adminScope(scope);
+    final result = await _pool.execute(
+      Sql.named(
+        'SELECT COUNT(*) FILTER (WHERE $_isUpcoming)::int, '
+        'COUNT(*) FILTER (WHERE NOT $_isUpcoming)::int, '
+        "COUNT(*) FILTER (WHERE status = 'completed')::int, "
+        "COUNT(*) FILTER (WHERE status = 'cancelled')::int, "
+        "COUNT(*) FILTER (WHERE status = 'noShow')::int "
+        'FROM appointments WHERE ${s.where}',
+      ),
+      parameters: {'scope': s.id, 'now': now.toUtc()},
+    );
+    final r = result.first;
+    return (
+      upcoming: r[0]! as int,
+      past: r[1]! as int,
+      completed: r[2]! as int,
+      cancelled: r[3]! as int,
+      noShow: r[4]! as int,
+    );
+  }
+
   @override
   Future<Map<String, int>> countsByStatus() async {
     final rows = await _pool.execute(

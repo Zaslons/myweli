@@ -681,6 +681,10 @@ class _BrokenThrottle implements LoginThrottle {
       throw StateError('throttle store is down');
 
   @override
+  Future<bool> takeTry(String key) async =>
+      throw StateError('throttle store is down');
+
+  @override
   Future<void> reset(String key) async =>
       throw StateError('throttle store is down');
 }

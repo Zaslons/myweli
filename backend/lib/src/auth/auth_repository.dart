@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../admin/audit_log_repository.dart';
 import 'tokens.dart';
 
 /// An issued token pair + access expiry, returned to the client.
@@ -226,6 +227,8 @@ class AuthUser {
     this.name,
     this.avatarUrl,
     this.status = 'active',
+    this.googleLinked = false,
+    this.appleLinked = false,
   });
 
   final String id;
@@ -238,6 +241,13 @@ class AuthUser {
   String? name;
   String? avatarUrl;
   String status; // active | banned (admin-controlled)
+
+  /// Whether a Google / an Apple account signs in to this one. For the admin
+  /// console's sign-in methods only, and **never in [toJson]**, which the
+  /// client's own app reads
+  /// (docs/design/admin-clients-page-erase.md §5.1).
+  bool googleLinked;
+  bool appleLinked;
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -344,6 +354,15 @@ abstract interface class AuthRepository {
   Future<LogoutResult> logout(String refreshToken);
   Future<AuthUser?> userById(String id);
 
+  /// The account holding [email], whole and case ignored, proven or not; null
+  /// when nobody holds it. For the admin's lookup
+  /// (docs/design/admin-clients-page-erase.md §3.4).
+  Future<AuthUser?> userByEmail(String email);
+
+  /// The accounts among [ids] that exist, each once, **in no promised order**,
+  /// in one read. An empty list asks nothing.
+  Future<List<AuthUser>> usersByIds(List<String> ids);
+
   /// Update mutable profile fields. Empty string clears [phone]; setting a
   /// new [phone] resets `phoneVerified` (contact until verified).
   ///
@@ -356,7 +375,13 @@ abstract interface class AuthRepository {
     String? avatarUrl,
     String? phone,
   });
-  Future<bool> deleteUser(String id);
+
+  /// Deletes the account, its sessions and its pending codes; false when there
+  /// is none. With [audit], that line is written in the same transaction: a
+  /// deleted account always has its line, and a line always means the account
+  /// is gone (docs/design/admin-clients-page-erase.md §3.7). Without it —
+  /// `DELETE /me` — no line.
+  Future<bool> deleteUser(String id, {AuditEntry? audit});
 
   /// Signs in the account [id], which IS [email]: puts its row exactly so — the
   /// address proven, [name], [phone] unproven, no photo — made when absent,
@@ -402,7 +427,17 @@ abstract interface class AuthRepository {
   /// signs in again. « active » on an active account deletes nothing.
   /// Returns the updated user and how many refresh rows went, or null if
   /// absent.
-  Future<StatusChange?> setStatus(String id, String status);
+  ///
+  /// [audit] makes the action's line from the number of sessions ended. It is
+  /// called, and its line written in the same transaction, **only when the
+  /// status changed**: a repeated ban sweeps the sessions again and keeps the
+  /// first line and its reason (docs/design/admin-clients-page-erase.md §3.5).
+  /// It must be pure: a transaction run again calls it again.
+  Future<StatusChange?> setStatus(
+    String id,
+    String status, {
+    AuditEntry Function(int sessionsEnded)? audit,
+  });
 
   /// Admin list, filterable by status + free-text, paginated. One rule on
   /// both twins (docs/design/auth-store-twins.md §5.3, decision 286): newest
@@ -422,6 +457,8 @@ abstract interface class AuthRepository {
 /// attempt/resend budget), social-sub indexes, and refresh-token families
 /// (hashed, rotating, reuse detection).
 class InMemoryAuthRepository implements AuthRepository {
+  /// [audit] is the log the admin's lines go to. A store built without one
+  /// refuses a call that carries a line ([setStatus], [deleteUser]).
   InMemoryAuthRepository({
     required TokenService tokens,
     required bool echoDevCode,
@@ -429,13 +466,16 @@ class InMemoryAuthRepository implements AuthRepository {
     int maxAttempts = 5,
     int maxResends = 3,
     DateTime Function()? clock,
+    InMemoryAuditLogRepository? audit,
   }) : _tokens = tokens,
        _echoDevCode = echoDevCode,
        _otpValidity = otpValidity,
        _maxAttempts = maxAttempts,
        _maxResends = maxResends,
-       _clock = clock ?? DateTime.now;
+       _clock = clock ?? DateTime.now,
+       _audit = audit;
 
+  final InMemoryAuditLogRepository? _audit;
   final TokenService _tokens;
   final bool _echoDevCode;
   final Duration _otpValidity;
@@ -600,6 +640,8 @@ class InMemoryAuthRepository implements AuthRepository {
             authProvider: provider,
             name: name,
             avatarUrl: avatarUrl,
+            googleLinked: provider == 'google',
+            appleLinked: provider == 'apple',
           ),
           socialKey: key,
         );
@@ -620,7 +662,9 @@ class InMemoryAuthRepository implements AuthRepository {
       _usersBySocial[key] = holder;
       holder
         ..name ??= name
-        ..avatarUrl ??= avatarUrl;
+        ..avatarUrl ??= avatarUrl
+        ..googleLinked = holder.googleLinked || provider == 'google'
+        ..appleLinked = holder.appleLinked || provider == 'apple';
       return _loginAs(holder);
     }
     // 3. Take it from an unproven holder, then create.
@@ -674,6 +718,8 @@ class InMemoryAuthRepository implements AuthRepository {
       name: old.name,
       avatarUrl: old.avatarUrl,
       status: old.status,
+      googleLinked: old.googleLinked,
+      appleLinked: old.appleLinked,
     );
     for (final index in [
       _usersById,
@@ -816,18 +862,40 @@ class InMemoryAuthRepository implements AuthRepository {
   Future<AuthUser?> userById(String id) async => _usersById[id];
 
   @override
-  Future<StatusChange?> setStatus(String id, String status) async {
+  Future<AuthUser?> userByEmail(String email) async =>
+      _usersByEmail[email.trim().toLowerCase()];
+
+  @override
+  Future<List<AuthUser>> usersByIds(List<String> ids) async => [
+    for (final id in ids.toSet()) ?_usersById[id],
+  ];
+
+  /// The log a line goes to. Throws when this store was built without one: a
+  /// test that forgot the wiring must fail, not lose the line.
+  InMemoryAuditLogRepository _logFor(String call) =>
+      _audit ??
+      (throw StateError('$call needs the audit log its line goes to'));
+
+  /// No `await` from the read to the last write: one write, as on Postgres.
+  @override
+  Future<StatusChange?> setStatus(
+    String id,
+    String status, {
+    AuditEntry Function(int sessionsEnded)? audit,
+  }) async {
+    final log = audit == null ? null : _logFor('setStatus');
     final user = _usersById[id];
     if (user == null) return null;
-    final previous = user.status;
-    user.status = status;
     // Only a change to or from `banned` deletes, as on Postgres.
-    if (previous != 'banned' && status != 'banned') {
-      return (user: user, sessionsEnded: 0);
-    }
-    final before = _refreshByHash.length;
-    _refreshByHash.removeWhere((_, r) => r.userId == id);
-    return (user: user, sessionsEnded: before - _refreshByHash.length);
+    final sweeps = user.status == 'banned' || status == 'banned';
+    final ended = sweeps
+        ? _refreshByHash.values.where((r) => r.userId == id).length
+        : 0;
+    // The line first: if it throws, nothing else is written.
+    if (user.status != status) log?.appendNow(audit!(ended));
+    user.status = status;
+    if (sweeps) _refreshByHash.removeWhere((_, r) => r.userId == id);
+    return (user: user, sessionsEnded: ended);
   }
 
   @override
@@ -915,16 +983,21 @@ class InMemoryAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<bool> deleteUser(String id) async {
-    final user = _usersById.remove(id);
+  Future<bool> deleteUser(String id, {AuditEntry? audit}) async {
+    final log = audit == null ? null : _logFor('deleteUser');
+    final user = _usersById[id];
     if (user == null) return false;
+    // The line first: if it throws, nothing else is written.
+    log?.appendNow(audit!);
+    _usersById.remove(id);
     if (user.phoneNumber != null) {
       _usersByPhone.remove(user.phoneNumber);
       _otps.remove(user.phoneNumber);
     }
     if (user.email != null) {
-      _usersByEmail.remove(user.email);
-      _emailOtps.remove(user.email);
+      final key = user.email!.toLowerCase();
+      _usersByEmail.remove(key);
+      _emailOtps.remove(key);
     }
     _usersBySocial.removeWhere((_, u) => u.id == id);
     _refreshByHash.removeWhere((_, r) => r.userId == id);

@@ -91,6 +91,12 @@ three-valued logic, so the obvious `COALESCE` "fix" breaks it; and the threshold
 reads the pre-increment value plus one, because Postgres cannot see another
 column's new value in the same `SET`.
 
+**`takeTry`, for the erase's password check** (B20.3, threat T91): the same
+statement, run BEFORE bcrypt, and nothing is compared past the fifth number. Read,
+compare, then count leaves a gap in which requests sent together are all
+compared; the sign-in and the password change still work that way, behind their
+per-IP limit, which the erase's route does not have.
+
 **The parameters are type-annotated, and that is not decoration.** Without them
 the driver inferred `@until` as `text` inside the `CASE` and Postgres refused
 with `42804`. Measured against a real server before anything depended on the

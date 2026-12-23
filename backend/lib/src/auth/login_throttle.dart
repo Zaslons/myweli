@@ -84,6 +84,15 @@ abstract interface class LoginThrottle {
   /// endpoint would become an admin-address oracle.
   Future<void> recordFailure(String key);
 
+  /// Counts one try BEFORE its password is compared; false when the tries were
+  /// spent already, and then nothing may be compared.
+  ///
+  /// [isLocked], bcrypt, then [recordFailure] leaves a gap: requests sent
+  /// together all read « not locked » and are all compared. Here each takes its
+  /// own number first, so at most `maxAttempts` are, whatever arrives at once.
+  /// A right password gives its try back through [reset].
+  Future<bool> takeTry(String key);
+
   /// Forgives everything for [key].
   ///
   /// Called only after a SUCCESSFUL password check, which is what makes it
@@ -131,12 +140,19 @@ class InMemoryLoginThrottle implements LoginThrottle {
   }
 
   @override
-  Future<void> recordFailure(String key) async {
+  Future<void> recordFailure(String key) async => _count(key);
+
+  @override
+  Future<bool> takeTry(String key) async => _count(key) <= maxAttempts;
+
+  /// No `await`: the number is this caller's alone.
+  int _count(String key) {
     final count = (_state[key]?.count ?? 0) + 1;
     _state[key] = (
       count: count,
       until: count >= maxAttempts ? _clock().toUtc().add(lockout) : null,
     );
+    return count;
   }
 
   @override

@@ -925,7 +925,8 @@ describe('B2 — the policy and /suppression-compte tell a client the truth', ()
       'backend/routes/me/index.dart',
     ]);
     // The contract: `avatarUrl` is a field of `User` (and of PATCH /me's body),
-    // and `User` is returned to the person themself and to our admin console.
+    // and `User` is returned to the person themself only: our admin console has
+    // its own row, without the photo (docs/design/admin-clients-page-erase.md §6.7).
     const yaml = read('docs/api/openapi.yaml').replace(/^\s*#.*$/gm, '');
     expect(yaml.match(/avatarUrl/g)).toHaveLength(2);
     // Who returns a `User`: under `paths:` the enclosing path (2-space key),
@@ -941,7 +942,7 @@ describe('B2 — the policy and /suppression-compte tell a client the truth', ()
       if (key) where = key;
       if (/schemas\/User'/.test(line)) users.add(where);
     }
-    expect([...users].sort()).toEqual(['/admin/users', '/me', '/me/email/otp/verify', 'AuthSession']);
+    expect([...users].sort()).toEqual(['/me', '/me/email/otp/verify', 'AuthSession']);
   });
 
   it('« Votre connexion »: codes gone within two days, Apple’s token kept when given, to revoke (P3, decision 296)', () => {

@@ -41,11 +41,7 @@ void main() {
     await appt('a4', 'cancelled');
     // One suspended provider (provider2 exists in the seed).
     await providers.setStatus('provider2', 'suspended');
-    await disputes.create(
-      appointmentId: 'a1',
-      openedBy: 'admin_1',
-      reason: 'x',
-    );
+    disputes.plantForTest(id: 'd1', appointmentId: 'a1');
 
     final svc = AnalyticsService(
       appts,

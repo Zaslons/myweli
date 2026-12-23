@@ -129,6 +129,50 @@ Response salonValidationResponse(({bool ok, String? error, Object? data}) r) {
   }
 }
 
+/// The admin's Clients answers: the list, a client's page, the lookup, the ban
+/// and its lifting, the erase (docs/design/admin-clients-page-erase.md
+/// §3.2–§3.7). `future_bookings` and `open_dispute` carry what blocks, beside
+/// `error`.
+///
+/// **No default.** A code with no status here is our own omission, so it
+/// throws and answers 500: a wrong 400 would tell the admin that what they
+/// typed is at fault. A wrong password is a 403, never a 401, on which the
+/// console renews its session and sends the request again: one press would
+/// spend two of the five tries.
+Response adminClientResponse(({bool ok, String? error, Object? data}) r) {
+  if (r.ok) {
+    return r.data == null
+        ? Response(statusCode: HttpStatus.noContent)
+        : Response.json(body: r.data);
+  }
+  switch (r.error) {
+    case 'invalid_input' || 'note_too_long':
+      return jsonError(HttpStatus.badRequest, r.error!);
+    case 'not_found':
+      return jsonError(HttpStatus.notFound, 'not_found');
+    case 'demo_account_locked' || 'wrong_password':
+      return jsonError(HttpStatus.forbidden, r.error!);
+    case 'confirmation_mismatch' || 'email_unverified':
+      return jsonError(HttpStatus.conflict, r.error!);
+    case 'future_bookings' || 'open_dispute':
+      return Response.json(
+        statusCode: HttpStatus.conflict,
+        body: {'error': r.error, ...r.data! as Map<String, dynamic>},
+      );
+    case 'locked_out':
+      return jsonError(HttpStatus.tooManyRequests, 'locked_out');
+    case 'throttle_unavailable':
+      return jsonError(
+        HttpStatus.serviceUnavailable,
+        'throttle_unavailable',
+        null,
+        const {'retry-after': '5'},
+      );
+    default:
+      throw StateError('adminClientResponse: no status for "${r.error}"');
+  }
+}
+
 /// Shapes a login outcome as the **AuthSession** contract
 /// (`{ tokens: {...}, user }` — every login endpoint returns this exact
 /// nesting; drift here broke the web BFF once). Failures:

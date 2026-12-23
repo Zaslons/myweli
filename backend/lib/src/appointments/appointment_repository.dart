@@ -131,7 +131,73 @@ abstract interface class AppointmentRepository {
 
   /// Whether [providerId] has ever had a `completed` booking.
   Future<bool> hasCompleted(String providerId);
+
+  // ---- The admin console's bookings ----------------------------------------
+  // docs/design/admin-clients-page-erase.md §3.1, §5.1.
+
+  /// The first [limit] bookings of one client or one salon in [slice], and no
+  /// more read than that. `upcoming` is soonest first; `past` and `all` are
+  /// latest first; ties by id, in byte order, the same way as the date.
+  ///
+  /// [now] splits `upcoming` from `past` ([AdminBookingSlice]): one instant per
+  /// answer, given to [adminBookingTotals] too, or a booking whose hour passes
+  /// between two reads would be in both sections or in neither.
+  Future<List<AdminBookingRow>> adminBookings(
+    AdminBookingScope scope, {
+    required AdminBookingSlice slice,
+    required DateTime now,
+    int limit = kAdminBookingsShown,
+  });
+
+  /// Every booking of [scope] counted, never only the ones shown.
+  Future<AdminBookingTotals> adminBookingTotals(
+    AdminBookingScope scope, {
+    required DateTime now,
+  });
 }
+
+/// How many bookings each list of an admin page shows: the one place the
+/// figure is written, applied by the store's own query.
+const int kAdminBookingsShown = 20;
+
+/// Which bookings of a client or a salon an admin list holds.
+///
+/// - [upcoming]: `pending` or `confirmed`, and strictly after now — the
+///   bookings that make an erase refuse (`UserErasureService`).
+/// - [past]: every other one, a cancelled booking of next week included.
+/// - [all]: the list served before the two sections existed.
+enum AdminBookingSlice { upcoming, past, all }
+
+/// Whose bookings: exactly one of a client or a salon.
+final class AdminBookingScope {
+  const AdminBookingScope.client(String this.userId) : providerId = null;
+  const AdminBookingScope.salon(String this.providerId) : userId = null;
+
+  final String? userId;
+  final String? providerId;
+}
+
+/// A booking as the admin pages read it, its date in UTC. No notes, phone,
+/// deposit or service on purpose: what is not read cannot be served.
+/// `clientName` is the name kept with the booking, not the account's.
+typedef AdminBookingRow = ({
+  String id,
+  String userId,
+  String providerId,
+  DateTime appointmentDate,
+  String status,
+  double? totalPrice,
+  String? clientName,
+});
+
+/// `upcoming + past` is every booking of the scope.
+typedef AdminBookingTotals = ({
+  int upcoming,
+  int past,
+  int completed,
+  int cancelled,
+  int noShow,
+});
 
 /// The figures a ledger page can list (§7.2).
 enum RevenueLedgerStatus { completed, upcoming, toClose, noShow, cancelled }
@@ -415,6 +481,68 @@ class InMemoryAppointmentRepository implements AppointmentRepository {
   Future<bool> hasCompleted(String providerId) async => _all.any(
     (a) => a['providerId'] == providerId && a['status'] == 'completed',
   );
+
+  Iterable<Map<String, dynamic>> _inScope(AdminBookingScope scope) =>
+      switch (scope.userId) {
+        final String id => _all.where((a) => a['userId'] == id),
+        null => _all.where((a) => a['providerId'] == scope.providerId),
+      };
+
+  static bool _isUpcoming(Map<String, dynamic> a, DateTime now) =>
+      (a['status'] == 'pending' || a['status'] == 'confirmed') &&
+      _startOf(a).isAfter(now);
+
+  @override
+  Future<List<AdminBookingRow>> adminBookings(
+    AdminBookingScope scope, {
+    required AdminBookingSlice slice,
+    required DateTime now,
+    int limit = kAdminBookingsShown,
+  }) async {
+    final rows = _inScope(scope)
+        .where(
+          (a) => switch (slice) {
+            AdminBookingSlice.upcoming => _isUpcoming(a, now),
+            AdminBookingSlice.past => !_isUpcoming(a, now),
+            AdminBookingSlice.all => true,
+          },
+        )
+        .toList();
+    if (slice == AdminBookingSlice.upcoming) {
+      rows.sort(_byStartThenId);
+    } else {
+      rows.sort((a, b) => _byStartThenId(b, a));
+    }
+    return [
+      for (final a in rows.take(limit))
+        (
+          id: a['id'] as String,
+          userId: a['userId'] as String,
+          providerId: a['providerId'] as String,
+          appointmentDate: _startOf(a),
+          status: a['status'] as String,
+          totalPrice: (a['totalPrice'] as num?)?.toDouble(),
+          clientName: a['clientName'] as String?,
+        ),
+    ];
+  }
+
+  @override
+  Future<AdminBookingTotals> adminBookingTotals(
+    AdminBookingScope scope, {
+    required DateTime now,
+  }) async {
+    final rows = _inScope(scope).toList();
+    int withStatus(String s) => rows.where((a) => a['status'] == s).length;
+    final upcoming = rows.where((a) => _isUpcoming(a, now)).length;
+    return (
+      upcoming: upcoming,
+      past: rows.length - upcoming,
+      completed: withStatus('completed'),
+      cancelled: withStatus('cancelled'),
+      noShow: withStatus('noShow'),
+    );
+  }
 
   @override
   Future<Map<String, dynamic>?> create(Map<String, dynamic> appointment) async {

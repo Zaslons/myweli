@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:bcrypt/bcrypt.dart';
 
 import '../auth/auth_repository.dart'
@@ -32,6 +34,8 @@ typedef AdminLoginResult = ({bool ok, String? error, TokenPair? tokens});
 
 typedef AdminPasswordChangeResult = ({bool ok, String? error});
 
+typedef AdminPasswordCheckResult = ({bool ok, String? error});
+
 /// The floor on a staff password, and the first one this codebase states.
 ///
 /// The seeder has never had one: `ADMIN_PASSWORD` could be `x` and the admin
@@ -39,6 +43,19 @@ typedef AdminPasswordChangeResult = ({bool ok, String? error});
 /// secret into a service that will not start — but every password set through
 /// [AdminAuthRepository.changePassword] clears it.
 const int kAdminPasswordMinLength = 12;
+
+/// What bcrypt accepts: 72 BYTES of UTF-8, not characters (40 « é » are 80).
+/// Past them the package throws an error whose text is the password itself,
+/// which the edge would hand to the error reporter.
+const int kBcryptMaxBytes = 72;
+
+bool passwordFitsBcrypt(String password) =>
+    utf8.encode(password).length <= kBcryptMaxBytes;
+
+/// `BCrypt.checkpw`, except that a [password] too long to be anyone's does not
+/// match instead of throwing it. Both stores compare through this.
+bool adminPasswordMatches(String password, String hash) =>
+    passwordFitsBcrypt(password) && BCrypt.checkpw(password, hash);
 
 /// Admin authentication: email/password login → access JWT (role `admin`) + a
 /// rotating opaque refresh token (hashed at rest; reuse revokes the family,
@@ -79,6 +96,27 @@ abstract interface class AdminAuthRepository {
     required String adminId,
     required String currentPassword,
     required String newPassword,
+  });
+
+  /// Whether [password] is [adminId]'s own, asked again before an act that
+  /// cannot be undone (the erase of a client account). Changes nothing and
+  /// ends no session.
+  ///
+  /// **The sign-in's own counter**, as [changePassword]: failures there and
+  /// here add up, five lock both for fifteen minutes, a success clears them.
+  /// The try is counted BEFORE the comparison ([LoginThrottle.takeTry]): no
+  /// per-IP limit covers this route, and requests sent together would all be
+  /// compared. So a counter that cannot count refuses the right password too.
+  ///
+  /// Errors: `wrong_password`, `locked_out`, `throttle_unavailable`. Never
+  /// `not_found`: on the route that asks, that word means the client. An
+  /// unknown [adminId] is `wrong_password`, uncounted (the count is kept under
+  /// the admin's address, and there is none); a disabled admin is
+  /// `wrong_password` whatever was typed, counted.
+  /// Design: docs/design/admin-clients-page-erase.md §5.1.
+  Future<AdminPasswordCheckResult> verifyPassword({
+    required String adminId,
+    required String password,
   });
 
   /// **Bootstrap only — this does NOT rotate the password.**
@@ -190,7 +228,7 @@ class InMemoryAdminAuthRepository implements AdminAuthRepository {
         hash == null ||
         account == null ||
         account.status != 'active' ||
-        !BCrypt.checkpw(password, hash)) {
+        !adminPasswordMatches(password, hash)) {
       // Also fail closed: a failure that bcrypt rejected but the store did
       // not COUNT is a repeatable free guess, which is the whole attack.
       if (!await throttleOk(() => _throttle.recordFailure(e))) {
@@ -226,7 +264,7 @@ class InMemoryAdminAuthRepository implements AdminAuthRepository {
     if (locked == null) return (ok: false, error: 'throttle_unavailable');
     if (locked) return (ok: false, error: 'locked_out');
     final hash = _hashByEmail[e];
-    if (hash == null || !BCrypt.checkpw(currentPassword, hash)) {
+    if (hash == null || !adminPasswordMatches(currentPassword, hash)) {
       if (!await throttleOk(() => _throttle.recordFailure(e))) {
         return (ok: false, error: 'throttle_unavailable');
       }
@@ -235,11 +273,35 @@ class InMemoryAdminAuthRepository implements AdminAuthRepository {
     if (newPassword.length < kAdminPasswordMinLength) {
       return (ok: false, error: 'weak_password');
     }
-    if (BCrypt.checkpw(newPassword, hash)) {
+    if (adminPasswordMatches(newPassword, hash)) {
       return (ok: false, error: 'password_unchanged');
     }
     _hashByEmail[e] = BCrypt.hashpw(newPassword, BCrypt.gensalt());
     _refreshByHash.removeWhere((_, r) => r.adminId == adminId);
+    await throttleOk(() => _throttle.reset(e));
+    return (ok: true, error: null);
+  }
+
+  @override
+  Future<AdminPasswordCheckResult> verifyPassword({
+    required String adminId,
+    required String password,
+  }) async {
+    final account = _byId[adminId];
+    if (account == null) return (ok: false, error: 'wrong_password');
+    final e = adminThrottleKey(account.email);
+    final locked = await throttleValue(() => _throttle.isLocked(e));
+    if (locked == null) return (ok: false, error: 'throttle_unavailable');
+    if (locked) return (ok: false, error: 'locked_out');
+    final mayTry = await throttleValue(() => _throttle.takeTry(e));
+    if (mayTry == null) return (ok: false, error: 'throttle_unavailable');
+    if (!mayTry) return (ok: false, error: 'locked_out');
+    // Compared for a disabled admin too: the same time taken.
+    final hash = _hashByEmail[e];
+    final matches = hash != null && adminPasswordMatches(password, hash);
+    if (!matches || account.status != 'active') {
+      return (ok: false, error: 'wrong_password');
+    }
     await throttleOk(() => _throttle.reset(e));
     return (ok: true, error: null);
   }

@@ -1,5 +1,6 @@
 import 'package:http/http.dart' as http;
 
+import '../admin/audit_log_repository.dart' show AuditEntry;
 import '../appointments/appointment_repository.dart';
 import '../auth/apple_tokens.dart';
 import '../auth/auth_repository.dart';
@@ -101,7 +102,14 @@ class UserErasureService {
   /// That holds only while the identity goes last. Move [AuthRepository.deleteUser]
   /// up and the guarantee inverts: a partial failure becomes unrecoverable, and
   /// silently so.
-  Future<({bool ok, String? error})> eraseUser(String userId) async {
+  ///
+  /// [audit]: the admin's line, written with the identity's deletion or not at
+  /// all. `DELETE /me` passes none
+  /// (docs/design/admin-clients-page-erase.md §3.7).
+  Future<({bool ok, String? error})> eraseUser(
+    String userId, {
+    AuditEntry? audit,
+  }) async {
     // The row was fetched for a null check and thrown away; the avatar url is
     // on it, and step 7 needs it. Read once, use twice.
     final user = await _auth.userById(userId);
@@ -222,7 +230,7 @@ class UserErasureService {
     await _apple?.revokeAll(kind: 'user', accountId: userId);
 
     // 8. And only now the identity.
-    final ok = await _auth.deleteUser(userId);
+    final ok = await _auth.deleteUser(userId, audit: audit);
     return ok ? (ok: true, error: null) : (ok: false, error: 'not_found');
   }
 

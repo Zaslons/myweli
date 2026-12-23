@@ -5576,7 +5576,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         currentPassword: string;
-                        /** @description bcrypt truncates at 72 bytes, so anything past it is not part of the password. */
+                        /** @description At most 72 bytes of UTF-8 (an accented letter is two): bcrypt takes no more. */
                         newPassword: string;
                     };
                 };
@@ -5589,7 +5589,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description `invalid_body`, `invalid_input` (missing field, shorter than 12, or longer than 72), or `password_unchanged`. */
+                /** @description `invalid_body`, `invalid_input` (missing field, the new one shorter than 12, or either over 72 bytes of UTF-8), or `password_unchanged`. */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -6604,8 +6604,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Provider support view — provider + recent bookings (B-admin)
-         * @description Read-only (no act-as impersonation in this slice).
+         * Provider support view — the salon and its bookings (B-admin)
+         * @description Read-only (no act-as impersonation in this slice). The upcoming and the past bookings, 20 of each at most, each naming its client by id and name: never a contact, a note, the services or the deposit (docs/design/admin-clients-page-erase.md §3.8). Not audited.
          */
         get: {
             parameters: {
@@ -6618,12 +6618,24 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Provider + recentAppointments */
+                /** @description The salon's document, with its bookings */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            id: string;
+                            bookings: components["schemas"]["AdminSalonBookings"];
+                            /**
+                             * @deprecated
+                             * @description Read `bookings`. Kept for the console before it, newest first, whatever the status.
+                             */
+                            recentAppointments: components["schemas"]["AdminRecentAppointment"][];
+                        } & {
+                            [key: string]: unknown;
+                        };
+                    };
                 };
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -7105,7 +7117,7 @@ export interface paths {
         };
         /**
          * Consumer management list (B-admin)
-         * @description Newest first; a tie broken by the id, descending, in byte order. `q` matches the name, the phone or the e-mail, each on its own, case ignored, with `%`, `_`, `\` and accents taken as typed (B16.4, decision 286; docs/design/auth-store-twins.md §5.3).
+         * @description Newest first; a tie broken by the id, descending, in byte order. `q` matches the name, the phone or the e-mail, each on its own, case ignored, with `%`, `_`, `\` and accents taken as typed (B16.4, decision 286; docs/design/auth-store-twins.md §5.3). To find the account at one address, use `POST /admin/users/lookup`: the host's request log keeps a query string. Not audited.
          */
         get: {
             parameters: {
@@ -7121,17 +7133,17 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Paginated users (with status) */
+                /** @description One page of clients */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": {
-                            items?: components["schemas"]["User"][];
-                            page?: number;
-                            pageSize?: number;
-                            total?: number;
+                            items: components["schemas"]["AdminClientRow"][];
+                            page: number;
+                            pageSize: number;
+                            total: number;
                         };
                     };
                 };
@@ -7147,6 +7159,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/users/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find the client account at one exact address (B20.3) — read-only
+         * @description One account, matched on the exact address (trimmed,
+         *     case-insensitive): never a prefix, never a list. An address on file
+         *     that nobody proved is found too, and `emailVerified: false` says so.
+         *     The console's « Trouver par e-mail »
+         *     (docs/design/admin-clients-page-erase.md §3.4).
+         *     **POST, with the address in the body:** in a query string it would
+         *     land in the platform's request log. Answers no name, no phone and no
+         *     booking. Not audited, like every read-only admin view.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AdminClientLookupRequest"];
+                };
+            };
+            responses: {
+                /** @description The account */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminClientLookup"];
+                    };
+                };
+                /** @description `invalid_body` — the body is missing or not a JSON object, or `email` is absent or not a string. `invalid_input` — `email`, trimmed, is not 3–254 characters with exactly one `@`, or holds a control character. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                /** @description `not_found` — no client account at that address. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/users/{id}": {
         parameters: {
             query?: never;
@@ -7155,8 +7237,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * User support view — user + recent bookings (B-admin)
-         * @description Read-only (no act-as impersonation in this slice).
+         * A client's page (B-admin) — account, bookings, open disputes, last suspension
+         * @description Read-only (no act-as impersonation in this slice), not audited. The bookings are those made with the account: one a salon typed itself belongs to no account and is never here, even for the same person. No note, booking phone, service or deposit (docs/design/admin-clients-page-erase.md §3.3).
          */
         get: {
             parameters: {
@@ -7169,12 +7251,14 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description User + recentAppointments */
+                /** @description The client */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["AdminClientDetail"];
+                    };
                 };
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -7200,22 +7284,45 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Erase a consumer account (B-admin) — audited, irreversible
+         * Erase a consumer account (B-admin, B20.3) — audited, irreversible
          * @description Runs the **same cascade as `DELETE /me`** (`UserErasureService`, threat
          *     T59): children first — device tokens, notifications, preferences,
          *     favourites, review authorship, booking identity, salon client rows,
-         *     then storage objects, then the identity itself. Idempotent per step, so
-         *     a partial failure leaves a live account a retry converges on.
+         *     then storage objects, then the identity itself.
          *
          *     **Separate from ban.** Banning blocks login and is reversible; this
          *     removes the person. It exists because an erasure request arrives by
          *     e-mail, not through the app — the privacy policy promises erasure to
-         *     people who may no longer be able to sign in.
+         *     people who may no longer be able to sign in. The person is proven
+         *     first, by the written procedure
+         *     (docs/design/admin-clients-page-erase.md §10).
          *
-         *     Refuses with `409 future_bookings` when the user still holds a pending
-         *     or confirmed appointment in the future: a salon holding a slot for a
-         *     named person must not be stranded with one it can neither contact nor
-         *     fill. Cancel those first — the same rule `DELETE /me` enforces.
+         *     **The checks, in this order; the first that fails answers:** the body
+         *     · the four fields · the account · not the stores' review account
+         *     (refused whatever its sign-in's state) · the typed address is the one
+         *     on file · with `support_request`, that address is proven · no upcoming
+         *     booking · no open dispute on any booking of theirs · **the admin's
+         *     password, last**, so that a refusal the admin can do nothing about
+         *     costs no try. A wrong password is a **403, never a 401**: a 401 here
+         *     means only that the session is not valid. Its failures and the
+         *     sign-in's share one counter: five lock both for 15 minutes. Each try
+         *     is counted before the password is compared, so of many sent at once
+         *     five at most are compared.
+         *
+         *     An upcoming booking is a pending or confirmed one in the future: a
+         *     salon holding a slot for a named person must not be stranded with one
+         *     it can neither contact nor fill. Only the client can cancel them; the
+         *     salon can refuse one it has not confirmed. `DELETE /me` applies the
+         *     same rule. It does not apply the one on open disputes.
+         *
+         *     **One transaction:** the identity's deletion and its audit line
+         *     `user.erase` (the closed reason; metadata `{caseRef}` or `{}`; no
+         *     address, no name). **Not one transaction:** the cascade as a whole. A
+         *     failure before that last step leaves a live account that has lost some
+         *     of its data, and sending the request again finishes the work. So a 5xx
+         *     other than `throttle_unavailable`, or no answer, never means that
+         *     nothing changed. No `Idempotency-Key`: a repeat after a success, and
+         *     the second of two concurrent calls, answer 404 and write nothing.
          */
         delete: {
             parameters: {
@@ -7226,7 +7333,11 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AdminClientEraseRequest"];
+                };
+            };
             responses: {
                 /** @description Erased */
                 204: {
@@ -7235,12 +7346,57 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description `invalid_body` — the body is missing or not a JSON object, or a field arrived as another JSON type than string or null (null counts as absent). `invalid_input` — `confirmEmail` absent, not 3–254 characters with exactly one `@`, or holding a control character; `reason` absent or outside the set; `caseRef` missing or off its pattern with `support_request`, or present with `test_account`; `password` absent, empty or over 72 bytes of UTF-8. Nothing is read. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 401: components["responses"]["Unauthorized"];
-                403: components["responses"]["Forbidden"];
-                404: components["responses"]["NotFound"];
-                /** @description The user still holds future bookings (`future_bookings`) */
+                /** @description `forbidden` — not an admin. `demo_account_locked` — the stores' review account (T90). `wrong_password` — not this admin's password, or the admin was disabled since the token was issued; one try is spent. Nothing is written. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description `not_found` — no client account with that id: never one, erased already, or erased by a concurrent call. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Nothing is written. `confirmation_mismatch` — `confirmEmail` is not the address on file, or the account has none. `email_unverified` — a `support_request` on an address nobody proved. `future_bookings` — with `bookings` and `total`. `open_dispute` — with `disputes`. */
                 409: {
                     headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminClientEraseConflict"];
+                    };
+                };
+                /** @description `locked_out` — five wrong passwords, here and at the sign-in together; both are closed for 15 minutes. Nothing is written. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description `throttle_unavailable` — the lockout store could not answer, so the password was not accepted. Nothing is written. Carries `Retry-After`. */
+                503: {
+                    headers: {
+                        /** @description Seconds to wait before re-sending the identical request. */
+                        "Retry-After"?: number;
                         [name: string]: unknown;
                     };
                     content: {
@@ -7443,7 +7599,7 @@ export interface paths {
         put?: never;
         /**
          * Ban a consumer (B-admin) — audited
-         * @description Blocks login (and therefore booking). Optional `{reason}`.
+         * @description Blocks login (and therefore booking), ends every session and removes the person's devices. The status, the sessions and the audit line `user.ban` are one transaction. Already banned: 200 with the present state; sessions and devices are swept again, no second line is written and the first reason is kept (docs/design/admin-clients-page-erase.md §3.5).
          */
         post: {
             parameters: {
@@ -7457,20 +7613,40 @@ export interface paths {
             requestBody?: {
                 content: {
                     "application/json": {
-                        reason?: string;
+                        /** @description Trimmed (blank = none), at most 500 code points. Kept in the audit log with no limit, the person's erasure included: no name, address or number. */
+                        reason?: string | null;
                     };
                 };
             };
             responses: {
-                /** @description The banned user */
+                /** @description The banned client */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["AdminClientStatus"];
+                    };
+                };
+                /** @description `invalid_body` — there is a body and it is not a JSON object, or `reason` is not text. `note_too_long` — over 500 code points. `invalid_input` — `reason` holds U+0000. Nobody is banned. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
                 };
                 401: components["responses"]["Unauthorized"];
-                403: components["responses"]["Forbidden"];
+                /** @description `forbidden` — not an admin. `demo_account_locked` — the stores' review account while its sign-in is open (T90). */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 404: components["responses"]["NotFound"];
             };
         };
@@ -7489,7 +7665,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Unban a consumer (B-admin) — audited */
+        /**
+         * Unban a consumer (B-admin) — audited
+         * @description The person can sign in again. One transaction with the audit line `user.unban`. Already active: 200, and nothing is written. Reads no body.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -7501,12 +7680,14 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description The restored user */
+                /** @description The restored client */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["AdminClientStatus"];
+                    };
                 };
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
@@ -7559,7 +7740,10 @@ export interface paths {
             };
         };
         put?: never;
-        /** Open a dispute on a booking (B-admin) — audited */
+        /**
+         * Open a dispute on a booking (B-admin) — audited
+         * @description One open dispute per booking; a resolved one does not count. The dispute and its audit line `dispute.open` are one transaction.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -7583,10 +7767,27 @@ export interface paths {
                     };
                     content?: never;
                 };
-                400: components["responses"]["BadRequest"];
+                /** @description `invalid_body` — not a JSON object. `invalid_input` — either field absent, empty, not text, or holding U+0000. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
+                /** @description `dispute_already_open` — the booking has an open dispute already, `disputeId`. The reason just sent is not kept. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminDisputeConflict"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -7969,6 +8170,187 @@ export interface components {
         AdminProviderAccountLookupRequest: {
             /** @description One exact address (trimmed, case-insensitive); exactly one `@`. */
             email: string;
+        };
+        /** @description A client account as the admin console shows it (docs/design/admin-clients-page-erase.md §3.1). Not `User`, which the person's own app reads: no photo, no Google or Apple identifier. */
+        AdminClientRow: {
+            id: string;
+            name: string | null;
+            email: string | null;
+            emailVerified: boolean;
+            phoneNumber: string | null;
+            phoneVerified: boolean;
+            /**
+             * @description How the account was first made. Read `signInMethods` for how the person can sign in.
+             * @enum {string|null}
+             */
+            authProvider: "google" | "apple" | "email" | "phone" | null;
+            /** @description In this order, possibly empty. `google`, `apple`: linked. `email`, `phone`: on file and proven; `phone` does not say that signing in by SMS is open. */
+            signInMethods: ("google" | "apple" | "email" | "phone")[];
+            /** @description The stores' review account (T90). */
+            reviewAccount: boolean;
+            /** @enum {string} */
+            status: "active" | "banned";
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @description A client's page (docs/design/admin-clients-page-erase.md §3.3). */
+        AdminClientDetail: components["schemas"]["AdminClientRow"] & {
+            bookings: components["schemas"]["AdminClientBookings"];
+            /** @description Over all the client's bookings, not only those shown. Oldest first. */
+            openDisputes: components["schemas"]["AdminOpenDispute"][];
+            /** @description Null when no ban was ever recorded, even for a banned account. */
+            lastSuspension: components["schemas"]["AdminSuspension"] | null;
+            /**
+             * @deprecated
+             * @description Read `bookings`. Kept for the console before it, newest first, whatever the status.
+             */
+            recentAppointments: components["schemas"]["AdminRecentAppointment"][];
+        };
+        /** @description A client after a ban or its lifting. */
+        AdminClientStatus: components["schemas"]["AdminClientRow"] & {
+            /** @description Null when no ban was ever recorded. */
+            lastSuspension: components["schemas"]["AdminSuspension"] | null;
+        };
+        AdminClientLookupRequest: {
+            /** @description One exact address (trimmed, case-insensitive); exactly one `@`. */
+            email: string;
+        };
+        /** @description The account at one exact address. No name, phone or booking. */
+        AdminClientLookup: {
+            id: string;
+            /** @description The address on file. */
+            email: string;
+            /** @description False when nobody proved it. */
+            emailVerified: boolean;
+            /** @enum {string} */
+            status: "active" | "banned";
+            /** Format: date-time */
+            createdAt: string;
+            /** @description The stores' review account (T90). */
+            reviewAccount: boolean;
+        };
+        /** @description The body of a client account's erase (docs/design/admin-clients-page-erase.md §3.7). No free text: the audit line keeps the reason and the case number with no limit. Any other key is ignored and stored nowhere. */
+        AdminClientEraseRequest: {
+            /** @description The address on file, typed in full (compared trimmed, case-insensitively). */
+            confirmEmail: string;
+            /**
+             * @description The person asked support, or the account is one of our own test accounts.
+             * @enum {string}
+             */
+            reason: "support_request" | "test_account";
+            /** @description The support case's number. Required with `support_request`, refused with `test_account`, where null counts as absent. */
+            caseRef?: string | null;
+            /** @description The signed-in admin's own password, at most 72 bytes of UTF-8 (an accented letter is two). Never stored, logged or audited. */
+            password: string;
+        };
+        /** @description Why an account cannot be erased as it stands, with what blocks beside the code. */
+        AdminClientEraseConflict: {
+            /** @enum {string} */
+            error: "confirmation_mismatch" | "email_unverified" | "future_bookings" | "open_dispute";
+            /** @description With `future_bookings` only. The upcoming bookings, soonest first, each with its `salon`. */
+            bookings?: components["schemas"]["AdminBooking"][];
+            /** @description With `future_bookings` only. How many there are. 0, with `bookings` empty, in the rare case where the hour of the last one passes during the request. */
+            total?: number;
+            /** @description With `open_dispute` only. Every one, oldest first. */
+            disputes?: components["schemas"]["AdminOpenDispute"][];
+        };
+        /** @description A booking as the admin console lists it. Never its notes, a phone number, its services or its deposit. */
+        AdminBooking: {
+            id: string;
+            /** Format: date-time */
+            appointmentDate: string;
+            /** @enum {string} */
+            status: "pending" | "confirmed" | "completed" | "cancelled" | "noShow";
+            totalPrice: number | null;
+            /** @description Null when the booking has none. The open one when there are several, else the last. */
+            dispute: components["schemas"]["AdminBookingDispute"] | null;
+            /** @description Always sent on a client's page and in an erase's refusal, null when the salon no longer exists. Absent on a salon's page. */
+            salon?: components["schemas"]["AdminBookingSalon"] | null;
+            /** @description Always sent on a salon's page. Absent on a client's. */
+            client?: components["schemas"]["AdminBookingClient"];
+        };
+        AdminBookingSection: {
+            items: components["schemas"]["AdminBooking"][];
+            /** @description How many the section really holds, shown or not. */
+            total: number;
+        };
+        AdminBookingSalon: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            status: "draft" | "active" | "suspended";
+            /** @description IANA name, to show the hour on the salon's clock. Null when none is stored. */
+            timezone: string | null;
+        };
+        AdminBookingClient: {
+            /**
+             * @description `account` — the client's account exists. `manual` — the salon entered the booking itself. `gone` — the account was erased.
+             * @enum {string}
+             */
+            kind: "account" | "manual" | "gone";
+            /** @description The account; null unless `kind` is `account`. */
+            id: string | null;
+            /** @description The account's name, or the one the salon typed. Null when there is none. */
+            name: string | null;
+        };
+        AdminBookingDispute: {
+            id: string;
+            /** @enum {string} */
+            status: "open" | "resolved";
+        };
+        /** @description The bookings made with the account, split at one instant. Their items carry `salon`. */
+        AdminClientBookings: {
+            /** @description Pending or confirmed, and in the future. Soonest first. */
+            upcoming: components["schemas"]["AdminBookingSection"];
+            /** @description Every other one, a cancelled booking dated next week included. Latest first. */
+            past: components["schemas"]["AdminBookingSection"];
+            /** @description Over all the account's bookings. */
+            counts: {
+                completed: number;
+                cancelled: number;
+                noShow: number;
+            };
+        };
+        /** @description The salon's bookings, split as `AdminClientBookings`. Their items carry `client`. */
+        AdminSalonBookings: {
+            upcoming: components["schemas"]["AdminBookingSection"];
+            past: components["schemas"]["AdminBookingSection"];
+        };
+        /** @description The latest ban recorded for this client, and its lifting. */
+        AdminSuspension: {
+            /** Format: date-time */
+            at: string;
+            /** @description The admin's free text. */
+            reason: string | null;
+            /**
+             * Format: date-time
+             * @description Null while the ban stands.
+             */
+            liftedAt: string | null;
+        };
+        AdminOpenDispute: {
+            id: string;
+            appointmentId: string;
+            /** Format: date-time */
+            appointmentDate: string;
+            /** @description Null when the salon no longer exists. */
+            salon: components["schemas"]["AdminBookingSalon"] | null;
+        };
+        /** @description One row of the deprecated `recentAppointments`. */
+        AdminRecentAppointment: {
+            id: string;
+            /** Format: date-time */
+            appointmentDate: string;
+            /** @enum {string} */
+            status: "pending" | "confirmed" | "completed" | "cancelled" | "noShow";
+            totalPrice: number | null;
+            clientName: string | null;
+        };
+        AdminDisputeConflict: {
+            /** @enum {string} */
+            error: "dispute_already_open";
+            /** @description The dispute already open on this booking. */
+            disputeId: string;
         };
         /** @description A salon's owner on the admin's Salons list (docs/design/admin-salons-list-owner.md §3.1): its active owner row linked to an account. A salon has no e-mail of its own; the address is the owner account's. */
         AdminSalonOwnerContact: {
