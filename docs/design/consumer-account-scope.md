@@ -623,7 +623,11 @@ Maintenant :
 - l'enregistrement du téléphone part sans être attendu
   (`PushRegistration._registerMeanwhile`) : un serveur qui ne répond pas ne retient
   personne ;
-- la feuille fermée à la main laisse la réservation à la page, qui l'attend ;
+- la feuille de l'acompte ne réserve plus : elle s'ouvre **après** la réservation
+  (décision 416, [client-book-then-deposit.md](client-book-then-deposit.md)), sur
+  cette page seulement et pour la personne qui a réservé. Fermée à la main pendant
+  que la capture part, elle laisse l'envoi à la page, qui l'attend et dit ce qu'il
+  en est. Un refus de la réservation arrive donc avant tout paiement ;
 - **ce qu'il en est se dit où que soit la personne**, acceptée ou refusée : les phrases
   nomment la réservation, elles se lisent sur une autre page. Refusée à quelqu'un qui
   n'est plus connecté, la barre garde « Se connecter » : elle prend la place de celle qui

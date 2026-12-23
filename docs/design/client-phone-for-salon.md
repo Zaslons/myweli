@@ -559,7 +559,7 @@ On the owner's « Merge, then the apps ». Branch `feat/apps-client-phone`, from
     any more to name it, so the page passes the booking it shows. « Client arrivé » passes its salon too;
   - the page no longer reads again after « Client arrivé »: it hears its own change, with the number kept.
 - **The website drops its fallback** (§12 step 2): a 403 is « introuvable », and the list is not asked.
-- **« Payer l'acompte »** refuses without a number too, before the payment opens. §3.5 named « Confirmer » only.
+- **« Payer l'acompte »** refuses without a number too, before the payment opens. §3.5 named « Confirmer » only. *Since decision 416 (2026-12-23) there is one button, « Confirmer la réservation », at every salon: [client-book-then-deposit.md](client-book-then-deposit.md).*
 - **« Confirmer » reads the account again** (`GET /me`), when it opens and when it is pressed with no number. The phone keeps
   what its last sign-in or edit answered, so it showed a number the website had since changed, or asked for one it had. A
   read that fails leaves what the phone has. If she leaves during the second read, nothing is booked and she is told

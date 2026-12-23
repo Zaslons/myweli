@@ -17,6 +17,8 @@ import '../../core/utils/deposit.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/salon_id.dart';
 import '../../core/utils/salon_time.dart';
+import '../../models/appointment.dart';
+import '../../models/provider.dart' as models;
 import '../../providers/appointment_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/locality_provider.dart';
@@ -35,6 +37,16 @@ import '../../widgets/common/salon_time_hint.dart';
 import '../../widgets/common/salon_unavailable_view.dart';
 import '../../widgets/common/screen_title.dart';
 import '../../widgets/push/push_permission_sheet.dart';
+
+/// Under the deposit's rows, before « Confirmer la réservation »
+/// (docs/design/client-book-then-deposit.md §2, decision 416).
+const kDepositComesAfter =
+    'L’acompte se règle juste après, directement au salon.';
+
+/// What « Mes rendez-vous » says of a booking made with its deposit still to
+/// send: « Plus tard », or the deposit sheet closed.
+const kBookedDepositOwed =
+    'Réservation envoyée. Envoyez l’acompte depuis votre rendez-vous.';
 
 class BookingConfirmationScreen extends StatefulWidget {
   final SalonId providerId;
@@ -156,15 +168,18 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
     );
   }
 
-  /// « Confirmer », or « Payer l’acompte »: one booking, however it ends
-  /// (docs/design/consumer-account-scope.md §12.4).
+  /// « Confirmer »: one booking, however it ends
+  /// (docs/design/consumer-account-scope.md §12.4) — and, at a salon that asks
+  /// for a deposit, the deposit AFTER it
+  /// (docs/design/client-book-then-deposit.md, decision 416): the time is hers
+  /// before any payment is offered.
   ///
   /// - **The button stays busy until the page goes**, not until the answer: a
   ///   second tap after it is a second booking, under a key of its own.
   /// - **What it came to is said to the person who asked, wherever she is** —
   ///   this page left, she would believe nothing was booked, and book again.
   ///   Not to the next person, who can be signed in on this very page (§12.3).
-  Future<void> _handleConfirm(double depositAmount, double balanceDue) async {
+  Future<void> _handleConfirm(double depositAmount) async {
     final auth = context.read<AuthProvider>();
     final asked = auth.person;
     final messenger = ScaffoldMessenger.of(context);
@@ -181,7 +196,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
       // Her session ended on that very read: it was said, with the way back in.
       if (!auth.isAuthenticated) return;
       // She left, or a notification opened over this page: her press ends here,
-      // rather than pay or book from somewhere else, and she is told.
+      // rather than book from somewhere else, and she is told.
       if (!mounted || !(ModalRoute.isCurrentOf(context) ?? true)) {
         AppSnackBar.showOn(
           messenger,
@@ -195,69 +210,36 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
     final notes = _notesController.text.isEmpty ? null : _notesController.text;
     final router = GoRouter.of(context);
     final appointments = context.read<AppointmentProvider>();
+    // Read while the page is hers: the booking's answer does not carry the
+    // salon's account for the deposit.
+    final salon = context.read<ProviderProvider>().selectedProvider;
 
-    final bool made;
-    if (depositAmount > 0) {
-      // Deposit required → collect it via the Mobile Money sheet, which also
-      // creates the booking on success.
-      final p = context.read<ProviderProvider>().selectedProvider;
-      Future<bool>? out;
-      var refused = false;
-      final paid = await showDepositPaymentSheet(
-        context,
-        depositAmount: depositAmount,
-        balanceDue: balanceDue,
-        providerId: widget.providerId,
-        // « Wave · Salon »: a label, so the title form.
-        providerName: salonNameOr(p?.name, kUnnamedSalon),
-        serviceIds: widget.serviceIds,
-        appointmentDateTime: widget.appointmentDateTime,
-        depositOperator: p?.depositMobileMoneyOperator,
-        depositCountryCode: p?.countryCode,
-        depositNumber: p?.depositMobileMoneyNumber,
-        currency: p?.currency,
-        artistId: widget.artistId,
-        notes: notes,
-        onAsked: (booking) {
-          out = booking;
-          unawaited(
-            booking.then((made) {
-              out = null;
-              refused = !made;
-            }),
-          );
-        },
-      );
-      if (auth.someoneElseSince(asked)) return;
-      // Closed by hand with a booking still out: it is being made, and is
-      // waited for here. With nothing out, she did not book — or was refused,
-      // and read it in the sheet: unless the sign-in opened over it, and she
-      // closed both.
-      final booking = out;
-      if (paid != true && booking == null) {
-        if (!refused || auth.isAuthenticated) return;
-      }
-      if (mounted) setState(() => _isLoading = true);
-      made = paid == true || (booking != null && await booking);
-    } else {
-      // No deposit required → book directly (provider will confirm).
-      setState(() => _isLoading = true);
-      made = await appointments.bookAppointment(
-        providerId: widget.providerId,
-        serviceIds: widget.serviceIds,
-        appointmentDateTime: widget.appointmentDateTime,
-        artistId: widget.artistId,
-        notes: notes,
-      );
-      if (made && mounted && !auth.someoneElseSince(asked)) {
-        _fireBookingConfirmation(depositAmount);
-      }
+    setState(() => _isLoading = true);
+    final booked = await appointments.bookAppointment(
+      providerId: widget.providerId,
+      serviceIds: widget.serviceIds,
+      appointmentDateTime: widget.appointmentDateTime,
+      artistId: widget.artistId,
+      notes: notes,
+      // What this page showed. The server sets its own, from the salon's
+      // policy, and that one is read back below.
+      depositAmount: depositAmount,
+    );
+    final made = booked != null;
+    final deposit = booked?.depositAmount ?? 0;
+    if (made && deposit <= 0 && mounted && !auth.someoneElseSince(asked)) {
+      _fireBookingConfirmation(deposit);
     }
 
+    var proofSent = false;
     if (made && mounted) {
       // Her session may have ended meanwhile: the sign-in over this page is
       // not taken from under her.
       await SignInGate.whenClosed();
+      if (deposit > 0) {
+        proofSent = await _askForDeposit(booked, salon, auth, asked);
+      }
+      // After the deposit, never over it.
       if (mounted && !auth.someoneElseSince(asked)) await _maybeAskPush();
     }
     // Theirs by now: [reloadForSignIn] gave them the page as new.
@@ -271,9 +253,13 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
     if (made) {
       AppSnackBar.showOn(
         messenger,
-        depositAmount > 0
+        deposit <= 0
+            ? 'Réservation envoyée · en attente de confirmation du salon'
+            : proofSent
             ? 'Acompte envoyé · en attente de confirmation du salon'
-            : 'Réservation envoyée · en attente de confirmation du salon',
+            // « Plus tard », the sheet closed, or never opened (she is
+            // elsewhere by now): the booking is made, the deposit is owed.
+            : kBookedDepositOwed,
         kind: SnackKind.success,
       );
       return;
@@ -306,6 +292,61 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
               isOnlyRouteBack: false,
             ),
     );
+  }
+
+  /// The deposit, once the booking is made
+  /// (docs/design/client-book-then-deposit.md §2): over this page only, and
+  /// for the person who booked. True once her capture is with the salon.
+  ///
+  /// Not asked — she is told to send it from her appointment — when the page
+  /// is no longer hers, or no longer in front, or her session ended and she
+  /// closed the sign-in: the booking stands either way. Nor when this page
+  /// knows no account to pay to: the server refuses a deposit without one
+  /// (`_validateDepositPolicy`), so the salon began asking for it after this
+  /// page loaded, and her appointment has the account this page does not.
+  Future<bool> _askForDeposit(
+    Appointment booked,
+    models.Provider? salon,
+    AuthProvider auth,
+    int asked,
+  ) async {
+    if (!mounted || auth.someoneElseSince(asked) || !auth.isAuthenticated) {
+      return false;
+    }
+    if (!(ModalRoute.isCurrentOf(context) ?? true)) return false;
+    final number =
+        booked.depositMobileMoneyNumber ?? salon?.depositMobileMoneyNumber;
+    if (number == null || number.trim().isEmpty) return false;
+    Future<bool>? out;
+    final sent = await showDepositSheet(
+      context,
+      appointmentId: booked.id,
+      // The server's own figures, on the booking it made.
+      depositAmount: booked.depositAmount,
+      balanceDue: booked.balanceDue,
+      // « Wave · Salon »: a label, so the title form.
+      providerName: salonNameOr(salon?.name, kUnnamedSalon),
+      depositOperator:
+          booked.depositMobileMoneyOperator ??
+          salon?.depositMobileMoneyOperator,
+      depositCountryCode: booked.providerCountryCode ?? salon?.countryCode,
+      depositNumber: number,
+      currency: booked.currency ?? salon?.currency,
+      justBooked: true,
+      onAsked: (sending) {
+        out = sending;
+        unawaited(
+          sending.whenComplete(() {
+            if (identical(out, sending)) out = null;
+          }),
+        );
+      },
+    );
+    if (sent == true) return true;
+    // Closed by hand with her capture still out: it is being sent, and is
+    // waited for here — the button stays busy, and she is told what it came to.
+    final sending = out;
+    return sending != null && await sending;
   }
 
   bool _hasNumber(AuthProvider auth) =>
@@ -557,6 +598,14 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
                             color: AppColors.textTertiary,
                           ),
                         ),
+                        const SizedBox(height: AppTheme.spacingS),
+                        // Before she confirms: nothing is paid on this page.
+                        Text(
+                          kDepositComesAfter,
+                          style: AppTextStyles.bodySmall.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
                       ],
                     ],
                   ),
@@ -590,13 +639,13 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
                   maxLines: 4,
                 ),
                 const SizedBox(height: AppTheme.spacingL),
+                // One label, deposit or not (decision 416): it books. The
+                // deposit is asked for once the time is hers.
                 AppButton(
-                  text: depositAmount > 0
-                      ? 'Payer l’acompte · ${Formatters.formatCurrency(depositAmount, currency: p.currency)}'
-                      : 'Confirmer la réservation',
+                  text: 'Confirmer la réservation',
                   onPressed: _isLoading
                       ? null
-                      : () => _handleConfirm(depositAmount, balanceDue),
+                      : () => _handleConfirm(depositAmount),
                   isLoading: _isLoading,
                 ),
                 const SizedBox(height: AppTheme.spacingM),

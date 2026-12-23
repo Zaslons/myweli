@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| **Status** | **Approved 2026-12-23** (« Yes, build it », decision 416) |
+| **Status** | **Built 2026-12-23** — approved the same day (« Yes, build it », decision 416). Where the build differs: §12 |
 | **Owner** | Sadreddine |
 | **Last updated** | 2026-12-23 |
 | **PRD ref / phase** | FR-BOOK-007, FR-PAY-001…004 · V1 |
-| **ROADMAP entry** | added with the build |
+| **ROADMAP entry** | [2026-12-23-client-book-then-deposit.md](../roadmap/entries/2026-12-23-client-book-then-deposit.md) |
 | **Skills checked** | myweli-dev-guardrails · myweli-verification-guardrails |
 
 Changes the « At booking » flow of [consumer-deposit.md](consumer-deposit.md) §2.
@@ -71,6 +71,7 @@ opens from the appointment.
   l'acompte ».
 - **« Plus tard »**, only right after booking. Swiping the sheet away is the same.
 - It scrolls; every control is reachable at 200 % text.
+- **« Fermer »**, a cross in the title's row, always in view (§12.1).
 
 **After the sheet**, « Mes rendez-vous » opens, as today, and says:
 
@@ -107,8 +108,9 @@ None.
 
 - `AppointmentProvider.bookAppointment` returns the booking made (null when
   refused), not a bool: the screen needs its id and amounts.
-- `deposit_payment_sheet.dart` loses its book mode: `showDepositPaymentSheet`,
-  its booking fields and `onAsked` go.
+- `deposit_payment_sheet.dart` loses its book mode: `showDepositPaymentSheet`
+  and its booking fields go. One way in, `showDepositSheet`. `onAsked` stays
+  (§12.2).
 - `_handleConfirm` has one way to book. The rules of
   [consumer-account-scope.md](consumer-account-scope.md) §12.3–§12.4 hold: the
   button stays busy until the page goes, nothing of one person reaches the next,
@@ -147,17 +149,51 @@ first iPhone test build.
 
 ## 10. Definition of done
 
-- [ ] Owner's yes on §11.
-- [ ] `analyze` 0, format clean, full suite green, goldens looked at.
-- [ ] `consumer-deposit.md` §2, PRD FR-BOOK-007, the audit's §2.3 note,
+- [x] Owner's yes on §11.
+- [x] `analyze` 0, format clean, full suite green, goldens looked at.
+- [x] `consumer-deposit.md` §2, PRD FR-BOOK-007, the audit's §2.3 note,
       `app-store-forms-client.md` §6 (« Confirmer » offers « Payer l'acompte »)
       and this status say what is built.
-- [ ] French roadmap entry, decision filed in BACKLOG, PR, CI green.
+- [x] French roadmap entry, decision filed in BACKLOG, PR, CI green.
 
 ## 11. Question
 
 **Q1.** Book first, then ask for the deposit, as the website does?
 *Recommended: yes.* — ✅ **Answered (2026-12-23): « Yes, build it »**
-(decision 416). The alternative kept the order and only adds a sentence and
+(decision 416). The alternative kept the order and only added a sentence and
 « Appeler » when a booking is refused after payment. It was smaller, and left
 case 2 of §1 as it was: money sent, no booking, nobody told.
+
+## 12. Where the build differs from §2 and §5
+
+1. **« Fermer », in both cases.** §2 gave the sheet one way out, « Plus tard »,
+   and only right after booking. Once the sheet scrolls, a drag on it scrolls
+   it instead of closing it; at 200 % text it is as tall as the screen, so there
+   is nothing outside it to touch; and an iPhone has no back button. Opened from
+   the appointment, it would have had no way out at all. A cross sits in the
+   title's row, above the part that scrolls: the pattern of the commune and
+   salon pickers. It does what « Plus tard » does.
+2. **`onAsked` stays.** §5 removed it with the book mode. The page still needs
+   it: closed by hand while her capture is leaving, the sheet answers nothing,
+   and the page would say « Envoyez l'acompte depuis votre rendez-vous » of a
+   capture that then arrives. The page waits for the sending it was handed, and
+   says what it came to (consumer-account-scope.md §12.4).
+3. **No sheet when the page knows no account to pay to.** A booking can come
+   back with a deposit the page never showed: the salon began asking for one
+   after the page loaded. The server refuses a deposit without an account, so
+   the appointment has one; the page does not, and the sheet would say « Ce
+   salon n'a pas encore configuré de compte ». She is told « Réservation
+   envoyée. Envoyez l'acompte depuis votre rendez-vous. » instead.
+4. **No sheet either** when she is signed out by the time the booking is made
+   (a capture could not be sent), when someone else is signed in, or when the
+   page is no longer in front. Same sentence, said wherever she is.
+5. **The mock's « booking confirmation » message** is sent only for a booking
+   without a deposit. Its template says « Acompte reçu », which is no longer
+   true at that moment. Mock only: the app has no real messaging service.
+6. **`depositScreenshotUrl` stays a parameter** of `bookAppointment` in the
+   provider and the service. The page no longer passes it (§3); a test holds
+   that the booking leaves with none.
+7. **Left as it was, for the owner to decide:** the sheet has two filled
+   buttons, « Payer avec Wave » and « Envoyer l'acompte ». SYSTEM.md asks for
+   one primary action, and the website draws Wave outlined. Not changed here:
+   it was not in the approved plan.
