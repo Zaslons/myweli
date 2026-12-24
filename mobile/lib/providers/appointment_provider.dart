@@ -96,16 +96,27 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     return refused != null && !bookingTime.isAfter(refused);
   }
 
-  /// A booking as the server just answered it. Where the server's word is
-  /// kept for it on a LATER time than this one, the word is brought down to
-  /// this one.
+  /// A booking as the server just answered it, **and as its page now holds
+  /// it**. Where the server's word is kept for it on a LATER time than this
+  /// one, the word is brought down to this one.
   ///
   /// The time kept at a refusal is the one held here then, and it can be out
   /// of date: the salon had moved the booking from tomorrow to this morning,
   /// the app had not read it since, and the server refused this morning's
   /// time. Kept on tomorrow's, the word would cover a later move to this
-  /// evening, which the server never refused. An earlier time than the one
-  /// kept has come too, so bringing the word down is never wrong.
+  /// evening, which the server never refused.
+  ///
+  /// Bringing the word down never makes a time read « past » that did not
+  /// before. It does not always land on the time the server refused: the
+  /// refusal does not carry that time, and a booking moved again before any
+  /// read succeeds is read at its newest time
+  /// (docs/design/deposit-proof-late-or-not-due.md §10).
+  ///
+  /// **Only from a read that replaces the booking its page shows**
+  /// ([loadAppointmentById], [_readAgainQuietly]). The list's read does not
+  /// replace it: brought down by that read, the word would sit under a page
+  /// still holding the later time, and give its button back on the time the
+  /// server had just refused — one upload and one refusal per press.
   void _serverShows(Appointment booking) {
     final kept = _timePassedByServer[booking.id];
     if (kept != null && booking.appointmentDate.isBefore(kept)) {
@@ -213,7 +224,6 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     }
     if (account != _account) return;
     _appointments = loaded ?? [];
-    _appointments.forEach(_serverShows);
     _error = error;
     _listError = error;
     _isLoading = false;

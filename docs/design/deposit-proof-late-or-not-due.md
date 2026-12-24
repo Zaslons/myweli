@@ -14,8 +14,8 @@
 | **Governs** | The words, for all three: `docs/design/fixtures/deposit-refusals.json`. Server: `backend/lib/src/deposit_service.dart` (`submit`) · `backend/routes/appointments/[id]/deposit.dart` · `docs/api/openapi.yaml` (`POST /appointments/{id}/deposit`). App: `mobile/lib/core/utils/deposit_refusal.dart` · `mobile/lib/widgets/booking/deposit_payment_sheet.dart` · `mobile/lib/providers/appointment_provider.dart` (`submitDeposit`) · `mobile/lib/services/api/api_appointment_service.dart` · `mobile/lib/services/mock/mock_appointment_service.dart` · `mobile/lib/screens/booking/booking_confirmation_screen.dart` · `mobile/lib/screens/appointments/appointment_detail_screen.dart`. Website: `web/lib/booking/deposit-refusal.ts` · `web/components/booking/DepositProof.tsx` · `web/lib/booking/deposit.ts` · `web/components/account/AppointmentDetailClient.tsx`. Shared: `docs/design/fixtures/deposit-refusals.json` (new) |
 
 **The marks.** **[O]** observed on 2026-12-23 in the code at `539c3558`, at the place named. **[I]** inferred
-from what was observed. **[U]** unverified: §10 says who can check it. Nothing here was seen on a phone
-or in a browser.
+from what was observed. **[U]** unverified: §10 says who can check it. Nothing here was seen on a
+phone. §14 says what the tests saw, a browser's included.
 
 **Size.** The backlog wrote « S ». The server's part is small. The two screens need more than a new
 sentence (§3.3), so the whole is a medium piece of work.
@@ -386,6 +386,12 @@ will be made for it.
   sending (§13, point 3). If the salon moved the booking between the last read and the sending, the
   page keeps the time it held until the booking is read again. The first build took the whole answer
   and showed the new time, at the cost of the salon's facts. What settles B12.17 settles this.
+- **Known limit:** the app's word on the time is kept with the time the app held, not with the time
+  the server refused: the refusal does not carry it (§13, point 9). Three things together leave a
+  booking « past » at a time the server never refused: the app held a later time than the server,
+  the read behind the message failed, and the salon moved the booking again before any read
+  succeeded. It lasts until the salon moves the booking later, or the app is closed. Closing it for
+  good needs the server to send the booking's time with its refusal.
 - **Known limit:** the sentence said under a page, after a window closed by hand, stays six seconds,
   the design system's time for an error ([SYSTEM.md](SYSTEM.md) §15). It is about thirty words. The
   page under it shows what is true for as long as it is open. It is said by a bar on the screen the
@@ -453,8 +459,11 @@ unreadable date in §3.1; two more specs in §3.4; one more test and two citatio
    that booking is ahead again, with its deposit to send and its move, and the server said nothing of
    the new time. The word holds for the time it was refused for and for any earlier one. The time
    kept is the one the app held when it was refused. That time can be out of date, and later than
-   the one the server refused: each later read of the booking that shows an earlier time brings the
-   word down to it, and no read brings it up. **The website does not do this.** It keeps its refusal
+   the one the server refused: each later read of the booking for its page that shows an earlier
+   time brings the word down to it, and no read brings it up. The list's read does not bring it
+   down: it leaves the open page's booking as it was, and the word brought down under that page
+   would give its button back on the time just refused. One limit stays, written in §10.
+   **The website does not do this.** It keeps its refusal
    with the booking's id, for the open page only. Should that page read the booking again at a later
    time (after a cancellation, or « Réessayer » after a read that failed), it still shows the booking
    past, under the sentence, until the page is opened again.

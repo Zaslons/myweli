@@ -732,9 +732,11 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
             AppButton(
               text: 'Envoyer l’acompte',
               icon: Icons.send_outlined,
-              // Busy like « Reporter » and « Annuler » beside it: a capture
-              // still leaving after she closed the sheet by hand must not meet
-              // a second sheet, opened over what the first one comes to.
+              // Busy while another action of this page is out, like
+              // « Reporter » and « Annuler » beside it, and while a capture is
+              // still leaving for this booking: closed by hand, the sheet
+              // leaves its sending out, and a second sheet must not open over
+              // what the first one comes to.
               isLoading: busy,
               onPressed: () => _handleSendDeposit(a),
             ),

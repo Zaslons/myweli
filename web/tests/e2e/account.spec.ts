@@ -564,13 +564,21 @@ for (const [id, code, onTheTime] of [
     });
     const send = page.getByRole('button', { name: 'Envoyer la preuve' });
     const move = page.getByRole('button', { name: 'Reporter', exact: true });
-    // The control: before the refusal the page offers the form and the move.
+    // The control: before the refusal the page offers the payment, the form
+    // and the move.
+    const wave = page.getByRole('link', { name: /Payer avec Wave/ });
     await expect(pay.getByText('Acompte à envoyer')).toBeVisible();
+    await expect(wave).toBeVisible();
     await expect(send).toBeVisible();
     await expect(move).toBeVisible();
 
     const refused = page.waitForResponse(
       (r) => r.url().endsWith(`/api/appointments/${id}/deposit`) && r.request().method() === 'POST',
+    );
+    // Armed now, the page's first read being over: the next one is the read
+    // behind the refusal.
+    const readAgain = page.waitForResponse(
+      (r) => r.url().endsWith(`/api/appointments/${id}`) && r.request().method() === 'GET',
     );
     await page.setInputFiles('input[type=file]', {
       name: 'preuve.jpg',
@@ -582,6 +590,8 @@ for (const [id, code, onTheTime] of [
     const answer = await refused;
     expect(answer.status()).toBe(409);
     expect(await answer.json()).toEqual({ error: code });
+    // The page reads the booking again behind the refusal.
+    expect((await readAgain).status()).toBe(200);
 
     // The sentence where the form stood, with the focus on it…
     const sentence = pay.getByText(row!.text!, { exact: true });
@@ -590,9 +600,9 @@ for (const [id, code, onTheTime] of [
     // …and nothing left to pay or send with.
     await expect(send).toHaveCount(0);
     await expect(page.locator('input[type=file]')).toHaveCount(0);
-    await expect(page.getByRole('link', { name: /Payer avec Wave/ })).toHaveCount(0);
+    await expect(wave).toHaveCount(0);
     await expect(page.getByText(/Vérifiez l’image/)).toHaveCount(0);
-    // The page was read again under it: its h1 is back.
+    // The page stands under it, rebuilt by that read.
     await expect(page.getByRole('heading', { level: 1, name: 'Beauté Divine' })).toBeVisible();
 
     if (onTheTime) {
@@ -610,13 +620,17 @@ for (const [id, code, onTheTime] of [
     const { violations } = await new AxeBuilder({ page }).analyze();
     expect(violations.map((v) => `${v.id}: ${v.nodes.length}`)).toEqual([]);
 
-    // On a narrow phone at twice the text size, the sentence wraps: nothing
-    // is cut, and the page does not scroll sideways.
+    // On a narrow phone at twice the text size, the sentence wraps: its box
+    // stays inside the screen, and the page does not scroll sideways.
     await page.setViewportSize({ width: 320, height: 640 });
     await page.evaluate(() => {
       document.documentElement.style.fontSize = '200%';
     });
     await expect(sentence).toBeVisible();
+    const box = await sentence.boundingBox();
+    expect(box, 'the sentence has no box').not.toBeNull();
+    expect(box!.x, 'the sentence starts off the screen').toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width, 'the sentence runs off the screen').toBeLessThanOrEqual(320);
     const spill = await page.evaluate(() => {
       const d = document.documentElement;
       return d.scrollWidth - d.clientWidth;

@@ -556,41 +556,72 @@ void main() {
       expect(p.timePassedByServer('a1', tomorrow), isFalse);
     });
 
-    test('…and when that read fails, the next read of the booking brings the '
-        'word down: its page opened again, or the list', () async {
+    test('…and when that read fails, the booking’s page opened again brings '
+        'the word down', () async {
       final tomorrow = at.add(const Duration(days: 1));
       final thisEvening = at.add(const Duration(hours: 8));
       sendingAnswers(
         () => ApiResponse.error('Trop tard.', code: 'appointment_passed'),
       );
+      var reads = 0;
+      when(() => service.getAppointmentById('a1')).thenAnswer((_) async {
+        reads++;
+        if (reads == 1) return ApiResponse.success(pending(time: tomorrow));
+        if (reads == 2) throw const SocketException('no network');
+        return ApiResponse.success(pending(time: at));
+      });
+      final p = AppointmentProvider();
+      await p.loadAppointmentById('a1');
+      await send(p);
+      await settled();
+      expect(reads, 2, reason: 'the scenario: the quiet read failed');
+      // Nothing read since: the word is still on the time held.
+      expect(p.timePassedByServer('a1', thisEvening), isTrue);
 
-      for (final next in ['page', 'list']) {
-        var reads = 0;
-        when(() => service.getAppointmentById('a1')).thenAnswer((_) async {
-          reads++;
-          if (reads == 1) return ApiResponse.success(pending(time: tomorrow));
-          if (reads == 2) throw const SocketException('no network');
-          return ApiResponse.success(pending(time: at));
-        });
-        when(
-          () => service.getUserAppointments(status: any(named: 'status')),
-        ).thenAnswer((_) async => ApiResponse.success([pending()]));
-        final p = AppointmentProvider();
-        await p.loadAppointmentById('a1');
-        await send(p);
-        await settled();
-        expect(reads, 2, reason: '$next — the scenario: the quiet read failed');
-        // Nothing read since: the word is still on the time held.
-        expect(p.timePassedByServer('a1', thisEvening), isTrue, reason: next);
+      await p.loadAppointmentById('a1');
+      expect(p.selectedAppointment!.appointmentDate, at);
+      expect(p.timePassedByServer('a1', at), isTrue);
+      expect(p.timePassedByServer('a1', thisEvening), isFalse);
+    });
 
-        if (next == 'page') {
-          await p.loadAppointmentById('a1');
-        } else {
-          await p.loadAppointments();
-        }
-        expect(p.timePassedByServer('a1', at), isTrue, reason: next);
-        expect(p.timePassedByServer('a1', thisEvening), isFalse, reason: next);
-      }
+    test('the LIST read again does not bring the word down under an open '
+        'page: that page still holds the later time, and would offer its '
+        'button again on the time the server just refused', () async {
+      final tomorrow = at.add(const Duration(days: 1));
+      sendingAnswers(
+        () => ApiResponse.error('Trop tard.', code: 'appointment_passed'),
+      );
+      var reads = 0;
+      when(() => service.getAppointmentById('a1')).thenAnswer((_) async {
+        reads++;
+        if (reads == 1) return ApiResponse.success(pending(time: tomorrow));
+        throw const SocketException('no network');
+      });
+      // The list answers what the server holds: this morning's time.
+      when(
+        () => service.getUserAppointments(status: any(named: 'status')),
+      ).thenAnswer((_) async => ApiResponse.success([pending()]));
+      final p = AppointmentProvider();
+      await p.loadAppointmentById('a1');
+      await send(p);
+      await settled();
+      expect(reads, 2, reason: 'the scenario: the quiet read failed');
+      expect(p.selectedAppointment!.appointmentDate, tomorrow);
+      expect(p.timePassedByServer('a1', tomorrow), isTrue);
+
+      // « Voir le salon », from that page, reads the list.
+      await p.loadAppointments();
+      expect(p.appointments.single.appointmentDate, at, reason: 'the scenario');
+      expect(
+        p.selectedAppointment!.appointmentDate,
+        tomorrow,
+        reason: 'the scenario: the list’s read leaves the page’s booking',
+      );
+      expect(
+        p.timePassedByServer('a1', p.selectedAppointment!.appointmentDate),
+        isTrue,
+        reason: 'the page asks with the time it holds',
+      );
     });
 
     test('a read never RAISES the word: the booking read at a later time is '
