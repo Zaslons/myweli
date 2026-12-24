@@ -22,8 +22,8 @@ le §10 dit qui peut le vérifier.
 3. **Les captures d'écran** (lot B4) : iPhone seulement, aucune d'iPad. Leur plan est écrit et approuvé (2026-12-23,
    décisions 417 à 421) : [consumer-app-store-screenshots.md](consumer-app-store-screenshots.md). Elles devaient montrer de
    vrais salons publics, chacun avec son accord écrit, et attendre le point 1. Le 2026-12-24 le propriétaire a demandé
-   des salons inventés pour le premier jeu : cette voie est le §19 du plan, avec sept questions (décisions 423 à 429),
-   en attente de son accord. Aucune capture n'est prise.
+   des salons inventés pour le premier jeu : cette voie est le §19 du plan, approuvée le même jour (décisions 423 à 429),
+   sauf la source des photos (décision 425, reposée). Aucune capture n'est prise.
 4. **La politique de confidentialité en ligne** avec la phrase sur la commune trouvée par « Près de moi »
    (décision 300), **avant** de saisir l'étiquette du §5.
 
