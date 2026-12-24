@@ -2,24 +2,27 @@
 
 | | |
 |---|---|
-| **Status** | **Draft, waiting for the owner's answers (§0). Nothing is built.** The defect is proved by tests that fail today (§2.3). The build also waits for [PR #1011](https://github.com/Zaslons/myweli/pull/1011), which changes the same file and is not merged. |
+| **Status** | **Approved by the owner on 2026-12-24 (« Approve as recommended », the three recommendations of §0) and built in [PR #1013](https://github.com/Zaslons/myweli/pull/1013). Not merged.** No server change, no deploy. It reaches people with the client app's next build. §12 says where the build differs from §4; §11 how it was checked. Nothing was seen on a phone. |
 | **Owner** | the project owner: the answers of §0, the merge, and the client app's next build |
 | **Last updated** | 2026-12-24 |
 | **PRD ref / phase** | FR-APPT-004 (« Reporter ») · V1 |
-| **BACKLOG item** | B12.17, found on 2026-12-23 by the review of [PR #1011](https://github.com/Zaslons/myweli/pull/1011). Its line is in that PR, not yet on `main`. |
-| **ROADMAP entry** | written with the build (§9) |
-| **Skills checked** | myweli-dev-guardrails · myweli-backend-guardrails (read for the server side of §3) · myweli-verification-guardrails |
-| **Related** | [salon-state-and-refusals.md](salon-state-and-refusals.md) §5 (Decision C: the salon's facts ride the client's own bookings) · [appointment-detail-complete.md](appointment-detail-complete.md) (the page) · `deposit-proof-late-or-not-due.md` §10 and §13 (in PR #1011: the same shape for a deposit proof, and the limit it left) |
-| **Read at** | `main` `ba1b973e`; PR #1011 at `d71a41ac` |
-| **Governs (once built)** | `mobile/lib/providers/appointment_provider.dart` (`rescheduleAppointment`, `submitDeposit`) · `mobile/lib/models/appointment.dart` · `mobile/test/support/write_answer.dart` · `docs/api/openapi.yaml` (one sentence on three routes) |
+| **BACKLOG item** | B12.17, found on 2026-12-23 by the review of [PR #1011](https://github.com/Zaslons/myweli/pull/1011) |
+| **ROADMAP entry** | [2026-12-24-client-move-keeps-salon.md](../roadmap/entries/2026-12-24-client-move-keeps-salon.md) |
+| **Skills checked** | myweli-dev-guardrails · myweli-backend-guardrails (read for the server side of §3, and for the contract's sentence) · myweli-web-guardrails (the generated types) · myweli-verification-guardrails |
+| **Related** | [salon-state-and-refusals.md](salon-state-and-refusals.md) §5 (Decision C: the salon's facts ride the client's own bookings) · [appointment-detail-complete.md](appointment-detail-complete.md) (the page) · [deposit-proof-late-or-not-due.md](deposit-proof-late-or-not-due.md) §10 and §13 (the same shape for a deposit proof, and the limit it left, settled here) |
+| **Read at** | the plan: `main` `ba1b973e` and PR #1011 at `d71a41ac`. The build: `main` `0234ba70`, which holds PR #1011 (`bd257a68`) |
+| **Governs** | `mobile/lib/providers/appointment_provider.dart` (`_takeAnswer`, used by `rescheduleAppointment` and `submitDeposit`) · `mobile/lib/models/appointment.dart` (`completedFrom`) · `mobile/test/support/write_answer.dart` · `docs/api/openapi.yaml` (one sentence on three routes) |
 
 **The marks.** **[O]** observed on 2026-12-24: by a test run, or in the code at the place named.
 **[I]** inferred from what was observed. **[U]** unverified: §10 says who can check it. Nothing here
-was seen on a phone.
+was seen on a phone. §2 describes the app **before** this work; its tests are green since the fix.
 
 ---
 
-## 0. Questions for the owner
+## 0. Questions for the owner, and the answers
+
+**Answered on 2026-12-24: « Approve as recommended », for the three.** Their decision numbers come
+with the next records PR.
 
 1. **Where the fix goes.** Two sides can fix it (§3 has what each costs).
    - **The app** keeps the salon's facts it already holds and takes from the answer what the answer
@@ -35,16 +38,22 @@ was seen on a phone.
    server that serves a live salon. The server's side stays possible later; the app's fix does not
    get in its way (§4.1).
 
+   **Answer: the app.**
+
 2. **The deposit proof follows the same rule, in the same PR.** PR #1011 takes only the proof from
    the server's answer to a sending. So a time the salon changed between the last read and the
    sending shows only at the next read (its §10). With the rule of §4.1 the time and the status come
    from that answer too. *Recommended: yes.* One rule for both writes. Two rules in one file for the
    same shape is how the third one gets written.
 
+   **Answer: yes.**
+
 3. **What is left alone.** A cancellation (the app already keeps its booking and changes the status
    only), the answer to a new booking (the list is read again on the next screen, §2.2), the
    website, the Pro app, and the server. *Recommended: leave them.* One sentence is added to the
    contract, so that it says what a write answers (§5).
+
+   **Answer: leave them.**
 
 ---
 
@@ -59,7 +68,7 @@ must answer as the server does; one sentence in the contract.
 **Out of scope:** any server change (unless question 1 is answered « the server »); the website; the
 Pro app; the answer to a new booking; reading the booking again after a write (§3, third row).
 
-## 2. What happens today
+## 2. What happened before this work
 
 ### 2.1 What the server answers
 
@@ -97,7 +106,7 @@ history of the two files.
 
 ### 2.3 What the client sees after « Reporter »
 
-Each line is a test that fails on `main` `ba1b973e`, and on PR #1011's head `d71a41ac` **[O]**
+Each line is a test that failed on `main` `ba1b973e`, and on PR #1011's head `d71a41ac` **[O]**
 (`mobile/test/unit/reschedule_answer_test.dart`, `mobile/test/widget/appointment_detail_after_move_test.dart`;
 the second one presses « Reporter », picks a time and confirms, on the real page).
 
@@ -207,12 +216,12 @@ server. To undo: revert the PR.
 
 ## 9. Definition of done
 
-- [ ] The owner's answers to §0 written here, with their decision numbers when the records PR gives them.
-- [ ] PR #1011 merged into `main` first; this branch rebased on it.
-- [ ] The six tests of §2.3 green, the controls still green; every new guard seen red on committed work.
-- [ ] `flutter analyze` 0 · format clean · the mobile suite green · the web types regenerated and its checks green · the backend untouched.
-- [ ] The contract's sentence (§5); a French roadmap entry in `docs/roadmap/entries/`; BACKLOG B12.17 and the limit in `deposit-proof-late-or-not-due.md` §10 updated; this spec's status and index row updated.
-- [ ] Feature branch and PR; CI green; merged on the owner's word.
+- [x] The owner's answers to §0 written here. Their decision numbers come with the next records PR.
+- [x] PR #1011 merged into `main` first (`bd257a68`, 2026-12-24); this branch rebased on it, then on `0234ba70`.
+- [x] The six tests of §2.3 green, the controls still green; every new guard seen red on committed work (§11).
+- [x] `flutter analyze` 0 · format clean · the mobile suite green · the web types regenerated and its checks green · the backend untouched (§11).
+- [x] The contract's sentence (§5); a French roadmap entry in `docs/roadmap/entries/`; BACKLOG B12.17 and the limit in `deposit-proof-late-or-not-due.md` §10 updated; this spec's status and index row updated.
+- [ ] Feature branch and PR ([#1013](https://github.com/Zaslons/myweli/pull/1013)); CI green; merged on the owner's word.
 
 ## 10. Unverified, and found on the way
 
@@ -228,6 +237,28 @@ server. To undo: revert the PR.
 - **Known limit, unchanged by this:** the salon's facts on a page are as old as its last read. A
   salon that changes its deposit number while a client has the page open is seen at the next read,
   before and after this work.
+- **Known limit, new for a deposit proof [I]:** a write's answer that arrives after a newer read lays
+  its time and its status over that read, until the next read. It needs three things together: the
+  proof's answer is slow to come back, the salon acts on the booking meanwhile (accepts it, moves
+  it), and the page is opened again before that answer arrives. For a move this was already so. For
+  a proof it comes with answer 2: before, only the proof was taken. Reasoned from the code, not
+  tried. One guard is possible and is not built, because the plan promised no extra request: read
+  the booking again when another read or write settled it while the answer was out.
+- **Known limit, unchanged [I]:** when the salon gave the booking to another specialist since the
+  last read, the row « Spécialiste » goes after a write, until the next read (§4.1). A client's own
+  move never changes the specialist: the server writes it only on the salon's move (`_moveTo`,
+  `appointment_lifecycle_service.dart`) **[O]** in the code.
+- **Found, and left [I]:** the server's word on a booking's time (PR #1011) is brought down by a
+  write's answer, never dropped. A move the server accepts says the new time is ahead, so a word
+  that still covered it would be wrong. No press reaches that case: while the word covers the time
+  its page holds, the page withholds « Reporter » and « Envoyer l’acompte ». Reasoned from the code,
+  not tried. The word is not dropped on an accepted proof on purpose: the server answers « sent » to
+  a proof sent twice even after the booking's time (`deposit_service.dart`), so « accepted » does
+  not always mean « ahead ».
+- **[O] The sample service already answered as the server does.** `MockAppointmentService` answers a
+  move and a proof with its stored booking, and adds the salon's facts on its reads only. So it is
+  not changed. The tests that hid the defect used doubles of their own, which answered a whole
+  booking.
 
 ## 11. How this was checked
 
@@ -238,3 +269,57 @@ server. To undo: revert the PR.
   separate checkout that was then removed.
 - The other routes and the other clients: read in the code at the places named in §2.
 - Not done: no phone, no production read, no test booking, no deploy.
+
+**The build (2026-12-24, on `main` `0234ba70`).**
+
+- **The six tests of §2.3 are green**, with their two controls, on the fix **[O]**.
+- **The mobile suite:** 7,798 passed, 152 skipped (the images, which are made on Linux), 0 failed;
+  `flutter analyze` 0; format clean **[O]**. Run on the fix's commit, before the contract's
+  sentence and before the rebase on `0234ba70`, which brought documents only.
+- **The website:** the types generated again from the contract (three comment lines change, nothing
+  else); typecheck 0; lint clean; 254 test files, 4,028 tests passed, 1 skipped **[O]**, on its own
+  installed dependencies. `next build` and the browser tests were not run here; the PR's checks run
+  them.
+- **The server:** not changed. Its 22 test files that read the contract were run after the
+  contract's sentence: 223 tests passed **[O]**. The rest of its suite was not run. The app's tests
+  that read the server's source ran with the mobile suite.
+- **Every new guard was seen red, on committed work, one break at a time: 58 breaks, 58 red**, each
+  on a named test and none by a compile error **[O]**. The list is in the fix's commit message.
+  - Each of the 20 facts, not kept from the booking held (20 breaks).
+  - Each of the 20 facts, the held one winning over the answer's (20).
+  - The specialist's name surviving a change of specialist; the held duration winning; the duration
+    not kept; a stored field brought back from the booking held (the proof, then the note); the
+    check that it is the same booking removed (6).
+  - The store: the answer laid as it came in both places (the defect itself: the six tests, and
+    four of the proof's); under the page alone; in the list alone; the page's booking completed from
+    the list's, and the list's from the page's; the server's word not brought down; the proof's
+    answer giving the proof only; the move not taking its answer (8).
+  - The doubles: the helper answering a whole booking; its list missing a fact; the server's own
+    list gaining a fact, and losing one (4).
+- **The images:** no screen changes, and no image test sends a proof that succeeds or moves a
+  booking **[O]** (`test/golden/` read). They are made on Linux by the PR's checks.
+- **Not done:** nothing was seen on a phone. No production read, no test booking, no deploy. No
+  independent review of this build was run.
+
+## 12. Where the build differs from §4, and what it adds
+
+1. **One function in the store takes a write's answer, for the move and for the proof**
+   (`_takeAnswer`). §4.2 named the two methods; they now share the rule instead of each holding it.
+2. **The server's word on a booking's time is brought down by a move's answer too**, not only by a
+   proof's (§4.2 named the proof). It is the same line of the shared function. It never makes a time
+   read « past » that did not before (§10).
+3. **One of PR #1011's tests changed.** §4.2 said its tests stay green. One of them pinned the rule
+   that answer 2 replaces: « only the proof is taken », told by another total in the answer. It now
+   pins the new rule: the total is the answer's, and the salon's facts are kept. What it guarded is
+   still guarded. Its other tests are unchanged and green.
+4. **The double of PR #1011's page test answers through the shared helper.** It built its bare
+   booking by hand, and left out the note, the specialist and the duration, which the stored row
+   carries. Under the new rule those would be taken as empty, which no server answers.
+5. **Three tests are added for the proof:** a time the salon changed since the last read shows at
+   once, from the answer alone (one read, the page's opening); the list's booking and the page's are
+   each completed from what that place held; the server's word comes down on a write's answer. The
+   last one asks the store directly: the page withholds its buttons in that case (§10).
+6. **The function refuses another booking** than the one held, by an assertion. It runs in tests and
+   in debug builds, not in a store build.
+7. **The contract's sentence is on the `200` answer** of the three routes. The website's generated
+   types change by those three comments.
