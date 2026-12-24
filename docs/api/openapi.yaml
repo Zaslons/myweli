@@ -47,8 +47,9 @@ paths:
       description: >
         Dispatches the code over SMS (Twilio) — best-effort. Dev builds also
         return it inline (`devCode`); production never does. Dormant at launch:
-        404 `auth_method_disabled` unless `AUTH_METHODS` includes `phone`
-        (design: docs/design/auth-social-email.md).
+        404 `auth_method_disabled` where `AUTH_METHODS` is set and leaves
+        `phone` out, as both deployed services do. **Unset, every method is on,
+        phone included** (design: docs/design/auth-social-email.md).
       requestBody:
         required: true
         content:
@@ -303,7 +304,20 @@ paths:
   /auth/otp/verify:
     post:
       tags: [auth]
-      summary: Verify a code and issue tokens (B2)
+      summary: Verify a code and issue tokens (B2 — dormant at launch)
+      description: >
+        Dormant, like `/auth/otp/request`: 404 `auth_method_disabled` where
+        `AUTH_METHODS` is set and leaves `phone` out (unset, every method is
+        on). **Which account a proven number opens** (decisions 431 and 432,
+        docs/design/phone-number-one-account.md §3.2): the account that holds
+        the number **as proven** (`phoneVerified`), of which there is at most
+        one; with none, a new account is created, holding it as proven. An
+        account that only typed the number (`PATCH /me`) is never signed into
+        and never marked proven: a typed number may be on several accounts and
+        opens none. Two sign-ins for one number at the same instant give the
+        same account, never a 500. Not ready to be switched on: an account
+        of today holds its number as typed, so its holder would get a second,
+        empty account (the same document, §7).
       requestBody:
         required: true
         content:
@@ -594,8 +608,15 @@ paths:
                   description: >
                     Contact phone (E.164, no separators; a +225 number has
                     exactly 10 digits after the code — anything else → 400
-                    `invalid_phone`). Empty string clears it. Setting a new
-                    value resets phoneVerified (verified later via SMS).
+                    `invalid_phone`). Empty string clears it. A number that
+                    differs from the stored one is stored **typed, not proven**
+                    (`phoneVerified` false); the same number sent again keeps
+                    its state. **A typed number may also be on another
+                    account** (decision 430,
+                    docs/design/phone-number-one-account.md): nothing is
+                    refused for that, and no answer of this route depends on
+                    it. A typed number opens nothing and joins nothing: only a
+                    proven one does, and a proven number is on one account.
       responses:
         '200':
           description: The updated user
@@ -6261,8 +6282,19 @@ components:
       allOf:
         - { $ref: '#/components/schemas/AdminClientRow' }
         - type: object
-          required: [bookings, openDisputes, lastSuspension, recentAppointments]
+          required: [phoneAlsoOn, bookings, openDisputes, lastSuspension, recentAppointments]
           properties:
+            phoneAlsoOn:
+              type: integer
+              minimum: 0
+              description: >
+                How many OTHER client accounts hold exactly this account's
+                `phoneNumber`, typed or proven; 0 when it has none. A number is
+                a contact detail a person types, so two accounts may hold the
+                same one (decisions 430 and 434,
+                docs/design/phone-number-one-account.md §3.4). A count, never
+                the accounts: the list's `q` on that number returns them. Not
+                in the list's rows.
             bookings: { $ref: '#/components/schemas/AdminClientBookings' }
             openDisputes:
               type: array

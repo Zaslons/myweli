@@ -135,7 +135,17 @@ class PostgresAuthRepository implements AuthRepository {
     }
     // Run again after a deadlock: this locks the code, then the account;
     // [deleteUser] locks the account, then the code.
+    //
+    // And after a refused duplicate (`raced`). Two sign-ins for one number
+    // are put in line by the code's row, which each deletes first: the second
+    // waits, then finds the first's account. That line is only there while
+    // the row is: when it is already gone for both (consumed, expired or
+    // deleted between their check and this transaction), both find no proven
+    // holder and `users_phone_proven_key` (0056) refuses the second account.
+    // Run again, it finds the first and signs in as it: one account, never a
+    // 500 (docs/design/phone-number-one-account.md §3.2 rule 4, §14.5).
     return _retried(
+      raced: true,
       () => _pool.runTx((tx) async {
         await tx.execute(
           Sql.named('DELETE FROM otp_codes WHERE phone_number = @p'),
@@ -192,9 +202,10 @@ class PostgresAuthRepository implements AuthRepository {
   ///   and a deletion lock the account, then the code rows. Postgres aborts one
   ///   of the two; re-run, it queues behind the other.
   /// - with [raced], a `23505`: a sign-in found no proven holder and inserted
-  ///   one, while another committed the address first (a concurrent sign-in,
-  ///   or a holder proving it). Re-run, it finds that holder. And a `23503`:
-  ///   the account it read was erased before its session was written.
+  ///   one, while another committed the address — or, for a phone code, the
+  ///   number — first (a concurrent sign-in, or a holder proving it). Re-run,
+  ///   it finds that holder. And a `23503`: the account it read was erased
+  ///   before its session was written.
   /// Each run rolled back whole, a code's consumption included, so a re-run
   /// is the first run against newer data. Three runs at most, then the error.
   /// The rule itself is [retriedTransaction], shared with MyWeli Pro's store
@@ -584,35 +595,61 @@ class PostgresAuthRepository implements AuthRepository {
     String? avatarUrl,
     String? phone,
   }) async {
-    final existing = await userById(id);
-    if (existing == null) return null;
-    final newPhone = phone == null
-        ? existing.phoneNumber
-        : (phone.isEmpty ? null : phone.trim());
-    final phoneChanged = newPhone != existing.phoneNumber;
+    // **One statement, and every column from the row it updates** — never
+    // from a read made before it. The address is not written here (B16.3):
+    // `changeEmail` only.
+    //
+    // This function used to read the account first, then write the name, the
+    // number AND `phone_verified` back from that read on every save, the ones
+    // that sent no number included. Two saves of one account crossing each
+    // other could then put back what the other had just changed: B2's review
+    // found it for the photo (docs/design/consumer-privacy-truth.md §14, a
+    // REPLACED url put back, an object `PATCH /me` had just erased), and
+    // docs/design/phone-number-one-account.md §2.4 for the number — the old
+    // number put back, and with it a proven state the account no longer held,
+    // which `users_phone_proven_key` (0056) would refuse with a 500 the day
+    // another account had proved that number in between.
+    //
+    // **The number and its proven state:** left alone when no number is sent
+    // (`@t` false). A number that differs from the row's — a cleared one
+    // included — is stored NOT proven: it was typed. The same number sent
+    // again keeps its state. Nothing here can turn the flag on, so no save is
+    // ever refused by that index.
     final rows = await _pool.execute(
       Sql.named(
-        'UPDATE users SET name = @n:text, '
+        'UPDATE users SET name = COALESCE(@n:text, name), '
         'avatar_url = COALESCE(@a:text, avatar_url), '
-        'phone_number = @p:text, phone_verified = @pv '
+        'phone_number = CASE WHEN @t THEN @p:text ELSE phone_number END, '
+        'phone_verified = phone_verified '
+        'AND NOT (@t AND @p:text IS DISTINCT FROM phone_number) '
         'WHERE id = @id RETURNING *',
       ),
       parameters: {
-        'n': (name != null && name.isNotEmpty) ? name : existing.name,
-        // A changed phone is unverified until proven again. The address is
-        // not written here (B16.3): `changeEmail` only.
-        //
-        // **The photo only when given, from the row itself otherwise** (B2's
-        // review, docs/design/consumer-privacy-truth.md §14): writing back
-        // the value read above let a name save that raced a photo change put
-        // the REPLACED url back — an object `PATCH /me` had just erased.
+        'n': (name != null && name.isNotEmpty) ? name : null,
         'a': avatarUrl,
-        'p': newPhone,
-        'pv': phoneChanged ? false : existing.phoneVerified,
+        't': phone != null,
+        'p': (phone == null || phone.isEmpty) ? null : phone.trim(),
         'id': id,
       },
     );
+    if (rows.isEmpty) return null;
     return _userFrom(rows.first.toColumnMap());
+  }
+
+  @override
+  Future<int> othersWithPhone(
+    String phoneNumber, {
+    required String except,
+  }) async {
+    // Served by `users_phone_number_idx` (0022).
+    final rows = await _pool.execute(
+      Sql.named(
+        'SELECT count(*)::int AS n FROM users '
+        'WHERE phone_number = @p AND id <> @id',
+      ),
+      parameters: {'p': phoneNumber, 'id': except},
+    );
+    return rows.first.toColumnMap()['n'] as int;
   }
 
   @override
@@ -670,6 +707,13 @@ class PostgresAuthRepository implements AuthRepository {
     () => _pool.runTx((tx) async {
       final user = await _userWhere(tx, 'id = @id FOR UPDATE', {'id': id});
       if (user == null) return false;
+      // KNOWN, and left as it was (docs/design/phone-number-one-account.md
+      // §14.5, BACKLOG B22.3): this deletes the number's pending code for an
+      // account that only TYPED the number too, whose code it is not. With
+      // the phone sign-in open, anyone could type a number, delete the
+      // account, and with it cancel the holder's pending code and give that
+      // number a new count of sends and tries. No code exists while the route
+      // is closed; to repair with the code's own counting, before it opens.
       if (user.phoneNumber != null) {
         await tx.execute(
           Sql.named('DELETE FROM otp_codes WHERE phone_number = @p'),
@@ -689,26 +733,28 @@ class PostgresAuthRepository implements AuthRepository {
     }),
   );
 
+  /// The account a proven [phoneNumber] opens (decisions 431 and 432,
+  /// docs/design/phone-number-one-account.md §3.2): the one that holds it **as
+  /// proven**, of which `users_phone_proven_key` (0056) allows one; with none,
+  /// a new account that holds it as proven.
+  ///
+  /// **An account that only TYPED the number is not read here.** The lookup
+  /// used to have no `phone_verified` condition: whoever proved a number was
+  /// signed into an account that had typed it, someone else's included, and
+  /// that account was then marked proven — so it also received the
+  /// salon-entered bookings made for that number (threat model T92). A typed
+  /// number may be on any number of accounts (decision 430): it opens none of
+  /// them, and proving the number changes none of them.
   Future<AuthUser> _findOrCreateByPhone(
     Session session,
     String phoneNumber,
   ) async {
-    final found = await session.execute(
-      Sql.named('SELECT * FROM users WHERE phone_number = @p LIMIT 1'),
-      parameters: {'p': phoneNumber},
+    final holder = await _userWhere(
+      session,
+      'phone_number = @p AND phone_verified',
+      {'p': phoneNumber},
     );
-    if (found.isNotEmpty) {
-      final user = _userFrom(found.first.toColumnMap());
-      if (!user.phoneVerified) {
-        // OTP proved possession of the number.
-        await session.execute(
-          Sql.named('UPDATE users SET phone_verified = true WHERE id = @id'),
-          parameters: {'id': user.id},
-        );
-        user.phoneVerified = true;
-      }
-      return user;
-    }
+    if (holder != null) return holder;
     final created = await session.execute(
       Sql.named(
         'INSERT INTO users (id, phone_number, phone_verified, auth_provider) '

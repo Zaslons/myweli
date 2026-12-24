@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:myweli_backend/src/auth/auth_methods.dart';
 import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 
@@ -29,6 +30,15 @@ void main() {
 
   YamlMap load(String name) =>
       loadYaml(File('$root/infra/gcp/$name').readAsStringSync()) as YamlMap;
+
+  /// What a person reads the day a phone channel is switched back on in a
+  /// service file, followed by which channel (decision 436).
+  const smsDayFirst =
+      'docs/design/phone-number-one-account.md §7 lists seven decisions to '
+      'take first (BACKLOG B22.3), among them who a message may be sent to '
+      'and what happens to the accounts that only typed their number. Take '
+      'them, then change this test in the same pull request as the setting. '
+      'What was switched on:';
 
   final files = {
     'prod': load('service.yaml'),
@@ -384,12 +394,17 @@ void main() {
 
     test('SMS is explicitly disabled in both', () {
       for (final entry in files.entries) {
+        final value = plainEnv(entry.value, 'MESSAGING_PROVIDER');
+        // Two reasons, and which one applies depends on what was written.
+        // Unset is the old one. A real provider is the second (decision 436).
         expect(
-          plainEnv(entry.value, 'MESSAGING_PROVIDER'),
+          value,
           'disabled',
-          reason:
-              '${entry.key}: unset falls through to auto-detect → null → '
-              'the fail-fast, which is a boot failure rather than a channel',
+          reason: value == null
+              ? '${entry.key}: unset falls through to auto-detect → null → '
+                    'the fail-fast, which is a boot failure rather than a '
+                    'channel'
+              : '${entry.key}: $smsDayFirst message sending',
         );
       }
     });
@@ -401,6 +416,25 @@ void main() {
       final prod = plainEnv(files['prod']!, 'AUTH_METHODS');
       expect(prod, isNotNull);
       expect(plainEnv(files['staging']!, 'AUTH_METHODS'), prod);
+    });
+
+    // Decision 436 (docs/design/phone-number-one-account.md §3.5). The event
+    // that turns this red is « someone switches sign-in by phone code on ».
+    // With the seven decisions of that document's §7 not taken, that is a
+    // defect: a client of today would get a second, empty account. With them
+    // taken, the same pull request edits this test, in view of a reviewer.
+    test('sign-in by phone code is switched on in neither', () {
+      for (final entry in files.entries) {
+        // Read as the server reads it: spaces and capitals do not hide it.
+        final methods = AuthMethods.parse(
+          plainEnv(entry.value, 'AUTH_METHODS'),
+        );
+        expect(
+          methods.contains('phone'),
+          isFalse,
+          reason: '${entry.key}: $smsDayFirst sign-in by phone code',
+        );
+      }
     });
 
     test("staging's CORS allowlist contains no production origin", () {
