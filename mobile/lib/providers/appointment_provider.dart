@@ -46,6 +46,8 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     _timePassedByServer.clear();
     _depositsLeaving.clear();
     _changesLeaving.clear();
+    _answersTakenFor.clear();
+    _quietReads.clear();
     // The same form under the next account is another submission.
     _bookingKey.settle();
     notifyListeners();
@@ -165,8 +167,10 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     }
   }
 
-  /// How many writes the server ACCEPTED have been taken here: a move, a
-  /// deposit proof, a cancellation. A read notes it when it leaves.
+  /// How many writes the server ACCEPTED have been taken here, in all and for
+  /// each booking: a move, a deposit proof, a cancellation. A read notes the
+  /// count when it leaves — the page's read its booking's, the list's read
+  /// the whole.
   ///
   /// **A read that an accepted write overtook is not laid**
   /// (docs/design/booking-reads-and-answers.md §3, item 2). Served before the
@@ -174,21 +178,30 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
   /// the two, and nothing in it says so: laid as it came, it showed a proof
   /// just recorded as not sent and offered « Envoyer l’acompte » again, gave
   /// a booking just cancelled back as « en attente », and put one just moved
-  /// back at its old time. The page's read and the list's are asked again
-  /// ([_kReadAsks]); the quiet read is dropped, since another follows the
-  /// answer ([_accepted]).
+  /// back at its old time.
   ///
-  /// **A read asked again that then FAILS leaves what is held as it is.** The
-  /// first answer was not laid because it may be the older one; the second
-  /// never came. What the place holds is the booking the write's answer was
-  /// laid on, which is the newest thing the app has: a failure nobody asked
-  /// for does not take it away, nor put its message over it. Where the place
-  /// holds nothing, the failure shows, as any failed read does.
+  /// What happens instead, by who read:
+  /// - **the page's read, its page holding the booking**: nothing more. That
+  ///   booking has the write's answer on it, and the read that left behind
+  ///   the write ([_accepted]) brings the rest. A third request would only
+  ///   race that one;
+  /// - **the page's read, its page holding nothing**: the read behind the
+  ///   write is waited for, and its booking shown. Where that read failed or
+  ///   was over already, the page's read is asked again, [_kReadAsks] asks in
+  ///   all at most;
+  /// - **the list's read**: asked again, [_kReadAsks] asks in all at most.
+  ///   When the second ask reaches nobody, the list held stays, with the
+  ///   write's answer on it, and the failure is said: an empty tab shows it,
+  ///   and whoever asks whether the list is a real answer is told no
+  ///   (`data_export_screen.dart`);
+  /// - **the quiet read**: dropped by its turn ([_turns]); another follows
+  ///   the answer.
   ///
-  /// One count for every booking: a write accepted for one booking asks the
-  /// read of another's page again too. It costs one request, and the list's
-  /// read needs the count whole.
+  /// **By booking, for a page.** A proof accepted for one booking says
+  /// nothing about another's: counted in one sum, it made the page of
+  /// another booking throw away a read that had come back whole.
   int _answersTaken = 0;
+  final Map<String, int> _answersTakenFor = {};
 
   /// How many times a read is asked before its answer is laid whatever
   /// crossed it: once, and twice more. A page never waits for a quiet moment
@@ -207,6 +220,7 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
   /// moves, a fact the salon removed since the last read.
   void _accepted(String id) {
     _answersTaken++;
+    _answersTakenFor[id] = (_answersTakenFor[id] ?? 0) + 1;
     unawaited(_readAgainQuietly(id));
   }
 
@@ -349,15 +363,18 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
 
   Future<void> loadAppointments({AppointmentStatus? status}) async {
     final account = _account;
-    _isLoading = true;
     _error = null;
-    notifyListeners();
 
     List<Appointment>? loaded;
     String? error;
     var askedAgain = false;
     for (var asked = 1; ; asked++) {
       final answersTaken = _answersTaken;
+      // At each ask: the end of the write that overtook the last one gave the
+      // one flag back, and a list that holds nothing would say « Aucun
+      // rendez-vous » while it is being asked again.
+      _isLoading = true;
+      notifyListeners();
       loaded = null;
       error = null;
       try {
@@ -379,14 +396,9 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
       if (!overtaken || asked >= _kReadAsks) break;
       askedAgain = true;
     }
-    if (loaded == null && askedAgain && _appointments.isNotEmpty) {
-      // Asked again, and nobody answered: the list held, which the write's
-      // answer was laid on, stays ([_answersTaken]).
-      _isLoading = false;
-      notifyListeners();
-      return;
-    }
-    _appointments = loaded ?? [];
+    // Asked again, and nobody answered: the list held stays, and the failure
+    // is said ([_answersTaken]). Any other failure empties it, as before.
+    _appointments = loaded ?? (askedAgain ? _appointments : []);
     _error = error;
     _listError = error;
     _isLoading = false;
@@ -470,7 +482,7 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
   }) async {
     final account = _account;
     final leftWith = _holding(appointmentId);
-    _bookingTurn++;
+    _nextTurn(appointmentId);
     _isLoading = true;
     _leaves(_depositsLeaving, appointmentId);
     _error = null;
@@ -546,16 +558,15 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     if (_selectedAppointment?.id != id) _selectedAppointment = null;
     final account = _account;
     _selectedId = id;
-    _isLoading = true;
     _error = null;
-    notifyListeners();
 
     Appointment? found;
     String? error;
-    var askedAgain = false;
     for (var asked = 1; ; asked++) {
-      final answersTaken = _answersTaken;
-      _bookingTurn++;
+      final answersTaken = _answersTakenFor[id] ?? 0;
+      _nextTurn(id);
+      _isLoading = true;
+      notifyListeners();
       found = null;
       error = null;
       try {
@@ -573,19 +584,35 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
       // is it when the account changed, even for the same id: a push of A's
       // replayed under B opens A's id (consumer-account-scope.md §9).
       if (_selectedId != id || account != _account) return;
-      // An accepted write was taken while this read was out: the read may be
-      // the older of the two ([_answersTaken]). Asked again, the page still
-      // loading over what it holds.
-      final overtaken = found != null && answersTaken != _answersTaken;
-      if (!overtaken || asked >= _kReadAsks) break;
-      askedAgain = true;
-    }
-    if (found == null && askedAgain && _selectedAppointment?.id == id) {
-      // Asked again, and nobody answered: the booking its page holds, which
-      // the write's answer was laid on, stays ([_answersTaken]).
-      _isLoading = false;
-      notifyListeners();
-      return;
+      final overtaken =
+          found != null && answersTaken != (_answersTakenFor[id] ?? 0);
+      if (!overtaken) break;
+      // An accepted write about this booking was taken while this read was
+      // out: the read may be the older of the two, and is not laid
+      // ([_answersTaken]).
+      if (_selectedAppointment?.id == id) {
+        // Its page holds the booking, with the write's answer on it, and the
+        // read that left behind the write brings the rest.
+        _isLoading = false;
+        notifyListeners();
+        return;
+      }
+      // Its page holds nothing. The read behind the write, when it is still
+      // out, is this booking asked again: its answer is the page's.
+      final quiet = _quietReads[id];
+      Appointment? behind;
+      if (quiet != null) {
+        // Still loading: the end of the write gave the one flag back.
+        _isLoading = true;
+        notifyListeners();
+        behind = await quiet;
+      }
+      if (_selectedId != id || account != _account) return;
+      if (behind != null) {
+        found = behind;
+        break;
+      }
+      if (asked >= _kReadAsks) break;
     }
     if (found != null) _serverShows(found);
     _selectedAppointment = found;
@@ -594,37 +621,63 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     notifyListeners();
   }
 
-  /// Moved by whatever settles a booking's state here, so that
-  /// [_readAgainQuietly] never lays an older answer over a newer one: when a
-  /// write leaves, when a read of a booking leaves — and so when an accepted
-  /// write is answered, by the read that follows it ([_accepted]).
-  int _bookingTurn = 0;
+  /// Each booking's turn: moved by whatever settles that booking's state
+  /// here, so that [_readAgainQuietly] never lays an older answer over a newer
+  /// one — when a write about it leaves, when a read of it leaves, and so
+  /// when an accepted write is answered, by the read that follows it
+  /// ([_accepted]).
+  ///
+  /// **By booking.** It was one turn for the whole store. The read behind an
+  /// accepted proof of one booking then dropped the read behind a failed
+  /// cancellation of ANOTHER, which stayed « en attente » on its page while
+  /// the server held it cancelled; and opening another booking dropped the
+  /// read that would have put a card right.
+  final Map<String, int> _turns = {};
+
+  int _nextTurn(String id) => _turns[id] = (_turns[id] ?? 0) + 1;
+
+  /// The quiet read out for each booking, answering the booking it laid, or
+  /// nothing when it failed or was dropped. A page's read that an accepted
+  /// write overtook waits for it rather than ask a third time
+  /// ([_answersTaken]).
+  final Map<String, Future<Appointment?>> _quietReads = {};
 
   /// A save about [id] failed, perhaps only by its answer — or the server
   /// accepted it ([_accepted]): the booking is read again behind its page, so
   /// that the page shows what is true (docs/design/network-time-limits.md
   /// §4.2, docs/design/booking-reads-and-answers.md §3). Nothing is said, and
   /// a failed read changes nothing.
-  Future<void> _readAgainQuietly(String id) async {
+  Future<Appointment?> _readAgainQuietly(String id) {
+    final read = _quietRead(id);
+    _quietReads[id] = read;
+    return read.whenComplete(() {
+      if (identical(_quietReads[id], read)) _quietReads.remove(id);
+    });
+  }
+
+  Future<Appointment?> _quietRead(String id) async {
     final account = _account;
-    final turn = ++_bookingTurn;
+    final turn = _nextTurn(id);
     final Appointment? booking;
     try {
       booking = (await _appointmentService.getAppointmentById(id)).data;
     } catch (_) {
-      return;
+      return null;
     }
-    if (booking == null || account != _account || turn != _bookingTurn) return;
+    if (booking == null || account != _account || turn != _turns[id]) {
+      return null;
+    }
     _serverShows(booking);
     final index = _appointments.indexWhere((a) => a.id == id);
     if (index != -1) _appointments[index] = booking;
     if (_selectedAppointment?.id == id) _selectedAppointment = booking;
     notifyListeners();
+    return booking;
   }
 
   Future<bool> cancelAppointment(String id) async {
     final account = _account;
-    _bookingTurn++;
+    _nextTurn(id);
     _isLoading = true;
     _leaves(_changesLeaving, id);
     _error = null;
@@ -676,7 +729,7 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
   }) async {
     final account = _account;
     final leftWith = _holding(id);
-    _bookingTurn++;
+    _nextTurn(id);
     _isLoading = true;
     _leaves(_changesLeaving, id);
     _error = null;
