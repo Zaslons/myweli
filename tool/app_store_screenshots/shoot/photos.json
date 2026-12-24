@@ -82,12 +82,39 @@
    "from": "~/Downloads, where the file is dated 2026-08-26; copied on 2026-12-24 on the owner's « Go ahead »",
    "shows": "Care products out of focus, salon chairs in a round mirror. Nobody, no brand that reads.",
    "cover_of": null
+  },
+  {
+   "file": "iwaria-inc-DzMmp0uewcg-unsplash.jpg",
+   "sha256": "123a7ba2c74a87522b066604736f47453798997728a6aab65836f620a930f308",
+   "bytes": 1821920,
+   "width": 5568,
+   "height": 3712,
+   "author": "Iwaria Inc.",
+   "page": "https://unsplash.com/photos/DzMmp0uewcg",
+   "published": "2022-06-20",
+   "page_says": "Free to use under the Unsplash License",
+   "page_read": "2026-12-24",
+   "from": "Unsplash's own « Download free » button on the photograph's page, in the browser on this Mac, on 2026-12-24 on the owner's « Download both »; it arrived in ~/Downloads and was copied the same day",
+   "shows": "Two dark-skinned hands on white: one paints the other's nail with a pale polish. No face. The bottle in hand carries a printed black leaf and, under it, the tops of a few letters that the thumb hides: no word reads at full size, and whose mark it is is not known. The other nails wear an older olive polish, with flakes of it on the table. To be looked at at the cover's size during the dry run; if the leaf reads as a brand there, the second choice (unsplash.com/photos/GV6HYWXhmvE) takes its place.",
+   "cover_of": "onglerie-zaia"
+  },
+  {
+   "file": "engin-akyurt-SMwCQZWayj0-unsplash.jpg",
+   "sha256": "ed1840819b465c104a4d57549db0ac8868e6081cee42ee3681f75d032dad9c93",
+   "bytes": 4105022,
+   "width": 5622,
+   "height": 3748,
+   "author": "engin akyurt",
+   "page": "https://unsplash.com/photos/SMwCQZWayj0",
+   "published": "2020-09-17",
+   "page_says": "Free to use under the Unsplash License",
+   "page_read": "2026-12-24",
+   "from": "Unsplash's own « Download free » button on the photograph's page, in the browser on this Mac, on 2026-12-24 on the owner's « Download both »; it arrived in ~/Downloads and was copied the same day",
+   "shows": "A therapist's dark-skinned hands placing black stones on a client's back; white flowers beside the client and in the client's hair. The client's skin is fair. The head is turned away: no face. No brand and no printed word at full size.",
+   "cover_of": "studio-yafa"
   }
  ],
- "missing": [
-  {"cover_of": "onglerie-zaia", "why": "No picture of a nail salon was found on this Mac. The owner picks one (a free-licence photograph from a short list, or a picture they generate); its entry is written here, with its checksum, before the salon can be seeded."},
-  {"cover_of": "studio-yafa", "why": "No picture of a massage studio was found on this Mac. Same as above."}
- ],
+ "missing": [],
  "plain": {
   "made_by": "seed.py, on this Mac, each time the photos' folder is prepared",
   "why": "The server asks for three photos before a salon goes live (backend/lib/src/salon_provisioning_service.dart, publishGate). Only the first is ever drawn by a screen of the set. The two others of each salon are one flat colour, so that nothing borrowed or invented stands where no picture was chosen.",

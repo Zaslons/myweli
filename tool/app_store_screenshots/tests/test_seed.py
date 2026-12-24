@@ -354,33 +354,53 @@ class WithServer(unittest.TestCase):
 
 class Files(unittest.TestCase):
     def found(self, change) -> list[str]:
-        """The problems of the committed files once `change` is made to a
-        copy that has a cover for every salon."""
+        """The problems of the committed salons, with pictures made here for
+        covers, once `change` is made to that copy."""
         with tempfile.TemporaryDirectory() as tmp:
             kit = Kit(tmp)
             change(kit.book, kit.manifest)
             return seed.problems(kit.book, kit.manifest)
 
-    def test_the_committed_files_lack_only_the_two_covers_still_to_choose(self):
-        # Decision 425: the nail salon and the massage studio have no picture
-        # yet. When they have one, this test says so and is changed with them.
-        self.assertEqual(seed.problems(BOOK, MANIFEST), [
-            "Onglerie Zaïa: no cover yet (decision 425: the picture is still to be chosen)",
+    def test_the_committed_files_have_no_problem_and_a_cover_for_each_salon(self):
+        # Decision 425: the last two covers were picked on 2026-12-24.
+        self.assertEqual(seed.problems(BOOK, MANIFEST), [])
+        self.assertEqual(MANIFEST["missing"], [])
+        given = {p["cover_of"]: p["file"] for p in MANIFEST["photographs"] if p["cover_of"]}
+        self.assertEqual({s["key"]: s["cover"] for s in BOOK["salons"]}, given)
+        self.assertEqual(len(given), 6)
+        # One photograph is the spare: it is recorded and given to no salon.
+        self.assertEqual([p["file"] for p in MANIFEST["photographs"] if p["cover_of"] is None],
+                         ["giorgio-trovato-gI9rvJK61L8-unsplash.jpg"])
+
+    def test_a_salon_without_a_cover_is_a_problem(self):
+        def none(book, manifest):
+            book["salons"][5]["cover"] = None
+            manifest["photographs"][5]["cover_of"] = None
+        self.assertEqual(self.found(none), [
             "Studio Yafa: no cover yet (decision 425: the picture is still to be chosen)"])
-        self.assertEqual([m["cover_of"] for m in MANIFEST["missing"]], ["onglerie-zaia", "studio-yafa"])
 
     def test_with_a_cover_for_each_the_files_have_no_problem(self):
         self.assertEqual(self.found(lambda book, manifest: None), [])
 
     def test_nothing_is_done_with_files_that_have_a_problem(self):
-        for command in (["check"], ["photos", "--from", "/nowhere", "--to", "/nowhere"], ["serve", "--dir", "/nowhere"],
-                        ["seed", "--api", "http://127.0.0.1:1", "--photos", "http://127.0.0.1:2"],
-                        ["accept", "--api", "http://127.0.0.1:1", "--salon", "maison-nala"]):
-            with self.subTest(command=command[0]):
-                code, out, err = run(*command, env=ADMIN)
-                self.assertEqual(code, 1)
-                self.assertIn("the files are not ready", err)
-                self.assertIn("Studio Yafa: no cover yet", err)
+        with tempfile.TemporaryDirectory() as tmp:
+            kit = Kit(tmp)
+            kit.book["salons"][5]["cover"] = None
+            kit.manifest["photographs"][5]["cover_of"] = None
+            kit.write()
+            for command in (["check"], ["photos", "--from", "/nowhere", "--to", "/nowhere"], ["serve", "--dir", "/nowhere"],
+                            ["seed", "--api", "http://127.0.0.1:1", "--photos", "http://127.0.0.1:2"],
+                            ["accept", "--api", "http://127.0.0.1:1", "--salon", "maison-nala"]):
+                with self.subTest(command=command[0]):
+                    code, out, err = run(*kit.files, *command, env=ADMIN)
+                    self.assertEqual(code, 1)
+                    self.assertIn("the files are not ready", err)
+                    self.assertIn("Studio Yafa: no cover yet", err)
+
+    def test_the_committed_files_pass_the_tool_s_own_check(self):
+        code, out, err = run("check")
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("6 salons and 7 pictures: nothing to say", out)
 
     def test_a_cover_is_a_recorded_picture_given_to_that_salon(self):
         def other(book, manifest):

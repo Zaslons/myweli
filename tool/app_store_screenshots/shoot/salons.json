@@ -87,7 +87,7 @@
     {"name": "Pédicure", "price": 7000, "minutes": 60}
    ],
    "team": [],
-   "cover": null
+   "cover": "iwaria-inc-DzMmp0uewcg-unsplash.jpg"
   },
   {
    "key": "institut-kewa",
@@ -127,7 +127,7 @@
     {"name": "Massage aux pierres chaudes", "price": 25000, "minutes": 75}
    ],
    "team": [],
-   "cover": null
+   "cover": "engin-akyurt-SMwCQZWayj0-unsplash.jpg"
   }
  ]
 }
