@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Approved by the owner on 2026-12-23**: « Approve as recommended », on the five questions of §0 (decisions 417–421). The answer was given in the session that started this one, and relayed here. It was not a word to merge, to build or to shoot. **The tool's code and its guards were built on 2026-12-23**, on the owner's « Build the code PR » (§14 step 2; §18 says where the build differs from this spec). The spec's own PR (#1007) was merged on 2026-12-23 at 19:58 UTC, on the owner's « Merge both » (`539c3558`), and the code PR (#1010) at 20:49 UTC on the same word (`d07ffeb9`). **The route changed on 2026-12-24:** the owner said « I think we can use the not real salons ». §19 writes up that route (R3: six salons invented for the shoot, on a server on this Mac) and asks seven questions (decisions 423–429); **§19 was approved the same day** (« yes approved »): decisions 423, 424 and 426 to 429 as recommended. On the photos (decision 425) the owner prefers free-to-use pictures from the internet to generated ones and pointed to the earlier sample salons' pictures; §19.5 says what those four files are. On the owner's « search if we have more pictures », this Mac was searched the same day: five free-licence photographs from Unsplash are in Downloads, each with its page (§19.5). The question was asked again on that footing and **answered the same day: « Go ahead »** (decision 425): the five photographs are the pictures of four salons, and were copied into the shoot's folder. For the two covers still missing the owner then offered: « if you want we can also generate more pictures on chat gpt, you just give me the prompts and I generate them »; a short list of free-licence photographs and two prompts were given to them (§19.5). **The owner picked the free photographs the same day** (« Use the free photos », then « Download both »): the two first choices were downloaded with Unsplash's own button, looked at at full size and recorded as the covers of the nail salon and of the massage studio (§19.5). **The tool that fills the local server was built the same day**, on that « Go ahead », and tried on a development server on this Mac (§19.10, PR #1015). §19's own PR (#1014) was merged on 2026-12-24 at 18:06 UTC, on the owner's « Merge 1014 » (`952a7f3a`). Still true: no screenshot of the app was taken, the app was not built or run, no file was downloaded but those two photographs, nothing was uploaded, no console was opened, and nobody signed in anywhere but on that local server, with addresses that exist only in its database |
+| **Status** | **Approved by the owner on 2026-12-23**: « Approve as recommended », on the five questions of §0 (decisions 417–421). The answer was given in the session that started this one, and relayed here. It was not a word to merge, to build or to shoot. **The tool's code and its guards were built on 2026-12-23**, on the owner's « Build the code PR » (§14 step 2; §18 says where the build differs from this spec). The spec's own PR (#1007) was merged on 2026-12-23 at 19:58 UTC, on the owner's « Merge both » (`539c3558`), and the code PR (#1010) at 20:49 UTC on the same word (`d07ffeb9`). **The route changed on 2026-12-24:** the owner said « I think we can use the not real salons ». §19 writes up that route (R3: six salons invented for the shoot, on a server on this Mac) and asks seven questions (decisions 423–429); **§19 was approved the same day** (« yes approved »): decisions 423, 424 and 426 to 429 as recommended. On the photos (decision 425) the owner prefers free-to-use pictures from the internet to generated ones and pointed to the earlier sample salons' pictures; §19.5 says what those four files are. On the owner's « search if we have more pictures », this Mac was searched the same day: five free-licence photographs from Unsplash are in Downloads, each with its page (§19.5). The question was asked again on that footing and **answered the same day: « Go ahead »** (decision 425): the five photographs are the pictures of four salons, and were copied into the shoot's folder. For the two covers still missing the owner then offered: « if you want we can also generate more pictures on chat gpt, you just give me the prompts and I generate them »; a short list of free-licence photographs and two prompts were given to them (§19.5). **The owner picked the free photographs the same day** (« Use the free photos », then « Download both »): the two first choices were downloaded with Unsplash's own button, looked at at full size and recorded as the covers of the nail salon and of the massage studio (§19.5). **The tool that fills the local server was built the same day**, on that « Go ahead », and tried on a development server on this Mac (§19.10). §19's own PR (#1014) was merged on 2026-12-24 at 18:06 UTC, on the owner's « Merge 1014 » (`952a7f3a`), and the tool's PR (#1015) at 18:56 UTC, on the owner's « Merge 1015 » (`527e0cec`). Still true: no screenshot of the app was taken, the app was not built or run, no file was downloaded but those two photographs, nothing was uploaded, no console was opened, and nobody signed in anywhere but on that local server, with addresses that exist only in its database |
 | **Owner** | the project owner: the answers of §0, each production write of the shoot, the review account's code, the sign-off on the overview, every upload |
 | **Last updated** | 2026-12-24 |
 | **App** | « MyWeli », `com.myweli.app`, iPhone only (decision 162), French only |
@@ -715,7 +715,8 @@ What each of these cannot see, and what covers it:
    the six salons, the photos' manifest, the seeding tool and its guards (§19.8) — **built on
    2026-12-24** on that « Go ahead », as PR #1015 (§19.10). This section's own PR (#1014) was merged
    that day at 18:06 UTC, on the owner's « Merge 1014 » (`952a7f3a`), 12 checks of 12 green on its head
-   `2e66464b`;
+   `2e66464b`; PR #1015 was merged at 18:56 UTC, on the owner's « Merge 1015 » (`527e0cec`), 13 checks
+   of 13 green on its head `b66ab976`;
    the last two covers, picked and recorded the same day (§19.5); a dry run; the shoot. None of it touches production.
 4. **Route R1, for a later version's set, on the owner's word:** the dry look, then the shoot, when
    §10.1 holds.
@@ -736,6 +737,8 @@ For this spec:
 For the shoot, later:
 
 - [x] The code PR merged (#1010, `d07ffeb9`, 2026-12-23). Each guard was seen red that day (§18.4).
+- [x] Route R3's tool merged (#1015, `527e0cec`, 2026-12-24), after the route's own text (#1014,
+      `952a7f3a`). Each of its guards was seen red that day (§19.10).
 - [ ] G3 and G4 run again on the day.
 - [ ] Each salon's yes, dated. The dry look done, its findings fixed or accepted.
 - [ ] Each frame captured twice and compared; both sizes composed; G4, G5 and G6 passed and recorded.
@@ -1470,6 +1473,11 @@ the composer's are: one added there without a test is an error.
   lines, the salon that takes the spare, and the test that watches « a salon without a cover is not
   said so », which now works on a copy. Those six were run again one by one, and each failed for its
   own reason [O].
+- **Not run again on the head that was merged** (`b66ab976`; PR #1015, `527e0cec` on `main`). Between
+  `3003fdad` and that head no file changes under `tool/`, `mobile/`, `backend/` or `web/` [O: `git diff
+  --stat 3003fdad b66ab976`]: the commits after it are documents and merges of `main`. On that head the
+  tool's suite (141 tests), the tool's own check on the committed files and G1 passed on this Mac, and
+  G1 passed in CI [O].
 
 **Not watched, said plainly:** the order of the checks before the first write (below), and what §18.4
 already lists.
