@@ -225,6 +225,36 @@ void main() {
     });
   });
 
+  group('the sign-in reads the proven holder, not the first row the database '
+      'gives', () {
+    // The shared contract cannot show this here. When the holder's row was
+    // written before the typer's, a lookup by number alone returns the holder
+    // first, by the order of rows: the old sign-in then looked right on
+    // Postgres, and « the holder is opened, whoever typed the number since »
+    // stayed green on it. So the typer's row is written first, by hand.
+    test('the typer\'s row is listed first: the holder is the one opened, and '
+        'the typer is not marked', () async {
+      final x = number();
+      final typer = newId();
+      final h = newId();
+      await plant(pool, typer, x, proven: false);
+      await plant(pool, h, x, proven: true);
+      final first = await sql(
+        pool,
+        'SELECT id FROM users WHERE phone_number = @p LIMIT 1',
+        {'p': x},
+      );
+      expect(first.first[0], typer, reason: 'the premise: the typer is first');
+
+      final code = (await repo.requestOtp(x)).devCode!;
+      final r = await no500(repo.verifyOtp(x, code), 'the sign-in');
+      expect(r.ok, isTrue);
+      expect(r.user!.id, h);
+      expect(await rowOf(typer), (x, false, null));
+      expect(await provenOn(x), [h]);
+    });
+  });
+
   group('two correct codes for one number at the same instant', () {
     // `side` plays the first sign-in: it has made the account and not yet
     // committed. The real one finds no holder, inserts, and waits on the

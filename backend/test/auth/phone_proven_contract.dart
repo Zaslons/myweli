@@ -123,6 +123,7 @@ void phoneProvenContract({required AuthRepository Function() repo}) {
       final r = await prove(x);
       expect(r.ok, isTrue);
       expect(r.user!.id, h);
+      expect(await numberOf(h), (x, true));
       expect(await numberOf(b), (x, false));
       expect(await provenOn(x), [h]);
     });
