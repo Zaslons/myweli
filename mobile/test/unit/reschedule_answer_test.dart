@@ -1,0 +1,178 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:myweli/core/di/dependency_injection.dart';
+import 'package:myweli/core/utils/salon_id.dart';
+import 'package:myweli/models/api_response.dart';
+import 'package:myweli/models/appointment.dart';
+import 'package:myweli/providers/appointment_provider.dart';
+import 'package:myweli/services/interfaces/appointment_service_interface.dart';
+
+import '../support/dart_source.dart';
+import '../support/write_answer.dart';
+
+class _Service extends Mock implements AppointmentServiceInterface {}
+
+/// A booking moved by its client, as the app's store holds it afterwards
+/// (BACKLOG B12.17; docs/design/booking-write-answers.md).
+///
+/// `POST /appointments/{id}/reschedule` answers the stored row. The salon's
+/// facts — its name, address, numbers, status, clock, the deposit's account,
+/// the services' names — are added by the two read routes only. The store
+/// laid that answer over the booking it held, in the list and under the
+/// booking's page, and the page does not read the booking again.
+///
+/// The doubles answered a whole booking, so no test saw it. This one answers
+/// as the server does.
+void main() {
+  late _Service service;
+
+  setUpAll(() {
+    service = _Service();
+    serviceLocator.appointmentService = service;
+    registerFallbackValue(DateTime.utc(2027));
+  });
+
+  setUp(() => reset(service));
+
+  final movedTo = DateTime.utc(2027, 3, 16, 9, 30);
+
+  /// A booking as a READ carries it: every fact of the salon set.
+  Appointment whole() => Appointment(
+    id: 'a1',
+    userId: 'u1',
+    providerId: const SalonId('p1'),
+    serviceIds: const ['s1', 's2'],
+    artistId: 'artist1',
+    appointmentDate: DateTime.utc(2027, 3, 14, 15),
+    status: AppointmentStatus.pending,
+    totalPrice: 20000,
+    depositAmount: 6000,
+    balanceDue: 14000,
+    durationMinutes: 180,
+    currency: 'NGN',
+    createdAt: DateTime.utc(2027, 3),
+    providerName: 'Beauté Divine',
+    providerSlug: 'beaute-divine',
+    providerStatus: 'active',
+    providerPhone: '+2348030000001',
+    providerWhatsapp: '+2348030000002',
+    providerAddress: '12 Adeola Odeku Street',
+    providerLatitude: 6.4281,
+    providerLongitude: 3.4219,
+    providerCommune: 'Victoria Island',
+    providerCity: 'Lagos',
+    providerPhotoUrl: 'https://img.example/cover.jpg',
+    providerCountryCode: 'NG',
+    providerTimezone: 'Africa/Lagos',
+    providerCurrency: 'NGN',
+    depositMobileMoneyOperator: 'opay',
+    depositMobileMoneyNumber: '+2348030000003',
+    artistName: 'Awa',
+    serviceNames: const ['Tresses', 'Soin'],
+    providerBookingHorizonDays: 30,
+    providerMinimumNoticeMinutes: 120,
+  );
+
+  void theServerHolds(Appointment booking) {
+    when(
+      () => service.getUserAppointments(status: any(named: 'status')),
+    ).thenAnswer((_) async => ApiResponse.success([booking]));
+    when(
+      () => service.getAppointmentById(any()),
+    ).thenAnswer((_) async => ApiResponse.success(booking));
+  }
+
+  void aMoveAnswers(Appointment answer) {
+    when(
+      () => service.rescheduleAppointment(
+        id: any(named: 'id'),
+        newDateTime: any(named: 'newDateTime'),
+      ),
+    ).thenAnswer((_) async => ApiResponse.success(answer));
+  }
+
+  /// The list read, the booking's page opened, then the move.
+  Future<AppointmentProvider> moved() async {
+    final store = AppointmentProvider();
+    await store.loadAppointments();
+    await store.loadAppointmentById('a1');
+    expect(
+      await store.rescheduleAppointment(id: 'a1', newDateTime: movedTo),
+      isTrue,
+      reason: 'the scenario: the server moved it',
+    );
+    return store;
+  }
+
+  group('the double answers as the server does', () {
+    test('a write answers none of the facts a read adds — and the booking '
+        'held before carries every one of them', () {
+      final answer = asAWriteAnswers(whole(), appointmentDate: movedTo);
+      expect(
+        answer.toJson().keys.toSet().intersection(kFactsAReadAdds),
+        isEmpty,
+      );
+      expect(answer.appointmentDate, movedTo);
+      // What the row stores travels: the move's answer is not an empty shell.
+      expect(answer.durationMinutes, 180);
+      expect(answer.currency, 'NGN');
+      expect(answer.depositAmount, 6000);
+      // A fact the booking under test left unset could not be seen lost.
+      expect(whole().toJson().keys, containsAll(kFactsAReadAdds));
+    });
+
+    test('the facts a read adds are the server’s own list', () {
+      // Its map keys, comments apart: `'providerName': …`.
+      final written = RegExp(r"'([A-Za-z]+)'\s*:")
+          .allMatches(
+            stripDartComments(
+              File(
+                '../backend/lib/src/appointments/appointment_enrichment.dart',
+              ).readAsStringSync(),
+            ),
+          )
+          .map((m) => m.group(1)!)
+          .toSet();
+      expect(written, {...kFactsAReadAdds, kStoredAndBackfilled});
+    });
+  });
+
+  group('after a move', () {
+    test('the booking its page reads takes the new time and keeps its '
+        'salon', () async {
+      theServerHolds(whole());
+      aMoveAnswers(asAWriteAnswers(whole(), appointmentDate: movedTo));
+
+      final shown = (await moved()).selectedAppointment!;
+
+      expect(shown.appointmentDate, movedTo);
+      expect(factsLost(whole(), shown), isEmpty);
+    });
+
+    test('the booking in the list too', () async {
+      theServerHolds(whole());
+      aMoveAnswers(asAWriteAnswers(whole(), appointmentDate: movedTo));
+
+      final listed = (await moved()).appointments.single;
+
+      expect(listed.appointmentDate, movedTo);
+      expect(factsLost(whole(), listed), isEmpty);
+    });
+
+    test(
+      'the control: answered with a whole booking, nothing is lost — the '
+      'two tests above fail on the answer’s shape and on nothing else',
+      () async {
+        theServerHolds(whole());
+        aMoveAnswers(whole().copyWith(appointmentDate: movedTo));
+
+        final store = await moved();
+
+        expect(factsLost(whole(), store.selectedAppointment!), isEmpty);
+        expect(factsLost(whole(), store.appointments.single), isEmpty);
+      },
+    );
+  });
+}
