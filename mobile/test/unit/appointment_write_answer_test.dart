@@ -256,6 +256,16 @@ void main() {
       expect(kFactsAReadAdds, isNot(contains('artistNameKept')));
       expect(held().toJson().containsKey('artistNameKept'), isFalse);
     });
+
+    test('two bookings that keep different names are not the same booking, '
+        'and a copy keeps the name', () {
+      final awa = withJson(held(), {'artistNameKept': 'Awa'});
+      final fatou = withJson(held(), {'artistNameKept': 'Fatou'});
+      expect(awa, isNot(fatou));
+      expect(awa, withJson(held(), {'artistNameKept': 'Awa'}));
+      expect(awa.copyWith(notes: 'x').artistNameKept, 'Awa');
+      expect(awa.copyWith(artistNameKept: 'Fatou'), fatou);
+    });
   });
 
   group('the duration', () {

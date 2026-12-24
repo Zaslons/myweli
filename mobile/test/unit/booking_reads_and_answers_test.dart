@@ -745,6 +745,26 @@ void main() {
       expect(listReads, 1);
     });
 
+    test('the list’s read that FAILED is not asked again either: its message '
+        'shows', () async {
+      final p = await opened();
+      var listReads = 0;
+      final slow = Completer<ApiResponse<List<Appointment>>>();
+      onList = () {
+        listReads++;
+        return listReads == 1 ? slow.future : listAtOnce();
+      };
+      final listing = p.loadAppointments();
+      expect(await p.cancelAppointment('a1'), isTrue);
+      await settled();
+
+      slow.completeError(const SocketException('no network'));
+      await listing;
+      await settled();
+      expect(listReads, 1);
+      expect(p.listError, isNotNull);
+    });
+
     test('a read that FAILED is not asked again, whatever it crossed: its '
         'message shows', () async {
       final p = await opened();
