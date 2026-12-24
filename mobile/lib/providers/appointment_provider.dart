@@ -190,7 +190,7 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
   ///   overtaken read is back ([_readAgainAfter]): that one is served after
   ///   both, whichever was the older.
   ///
-  /// **Nothing is asked in a loop, and no failure is made here.** A first
+  /// **Nothing is asked in a loop, and no failure is made here.** An earlier
   /// build asked the overtaken read again, up to three times. When the second
   /// ask reached nobody, a page ended on « Chargement impossible » and a list
   /// on nothing, over a read that had come back whole and right; and a third
@@ -566,7 +566,7 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     final account = _account;
     _selectedId = id;
     final answersTaken = _answersTakenFor[id] ?? 0;
-    _nextTurn(id);
+    _pageAsks[id] = (_pageAsks[id] ?? 0) + 1;
     _isLoading = true;
     _error = null;
     notifyListeners();
@@ -602,11 +602,13 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     if (overtaken) unawaited(_readAgainAfter(id));
   }
 
-  /// Each booking's turn: moved by whatever settles that booking's state
-  /// here, so that [_readAgainQuietly] never lays an older answer over a newer
-  /// one — when a write about it leaves, when a read of it leaves, and so
-  /// when an accepted write is answered, by the read that follows it
-  /// ([_accepted]).
+  /// Each booking's turn: moved when a write about it leaves and when a
+  /// quiet read of it leaves — and so when a write is answered, by the read
+  /// that follows it ([_accepted]). A quiet read whose turn has moved is
+  /// dropped ([_readAgainQuietly]): what left since settles the booking, and
+  /// a quiet read follows it.
+  ///
+  /// A read of the booking's PAGE does not move it: [_pageAsks].
   ///
   /// **By booking.** It was one turn for the whole store. The read behind an
   /// accepted proof of one booking then dropped the read behind a failed
@@ -616,6 +618,19 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
   final Map<String, int> _turns = {};
 
   int _nextTurn(String id) => _turns[id] = (_turns[id] ?? 0) + 1;
+
+  /// How many reads of each booking's PAGE have left
+  /// ([loadAppointmentById]). A quiet read notes it when it leaves: a page
+  /// read since then was asked after it, and over that one this read may be
+  /// the older. It stays off the page.
+  ///
+  /// **Off the page, and nowhere else.** A page's read used to move the
+  /// booking's turn, and the quiet read was dropped whole. But a page's read
+  /// never lays the booking's card: that card then kept what it held, where
+  /// a list that an accepted write had overtaken counted on this read to put
+  /// it right ([_readAgainAfter]) — the salon's confirmation, which the list
+  /// had brought, showed nowhere on it.
+  final Map<String, int> _pageAsks = {};
 
   /// How many times the list has been asked for. A quiet read notes it when
   /// it leaves: a list asked for since then was asked after it, and what the
@@ -649,8 +664,9 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
       final turn = _turns[id];
       await out;
       // Something left for the booking meanwhile, and moved its turn: a
-      // write, which a read follows, or a read. Asked after this point, that
-      // one is the one wanted here.
+      // write, which a quiet read follows whatever the server answers, or a
+      // quiet read. Asked after this point, that read is the one wanted
+      // here. A read of the booking's PAGE is not: it lays no card.
       if (account != _account || turn != _turns[id]) return;
     }
     await _readAgainQuietly(id);
@@ -660,6 +676,7 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     final account = _account;
     final turn = _nextTurn(id);
     final listAsks = _listAsks;
+    final pageAsks = _pageAsks[id];
     final Appointment? booking;
     try {
       booking = (await _appointmentService.getAppointmentById(id)).data;
@@ -667,7 +684,12 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
       return;
     }
     if (booking == null || account != _account || turn != _turns[id]) return;
-    _serverShows(booking);
+    // Its page, unless that page was read since this read left: that read is
+    // the one to lay there ([_pageAsks]). The page then keeps what it holds,
+    // and the server's word stays on it ([_serverShows]).
+    final open = _selectedAppointment?.id == id;
+    final pageReadSince = pageAsks != _pageAsks[id];
+    if (!(open && pageReadSince)) _serverShows(booking);
     // Its card, unless the list was asked for since this read left: that
     // list is the one to lay it, and over it this read may be the older. A
     // list asked for BEFORE a write's answer, and back after it, leaves that
@@ -676,7 +698,7 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
       final index = _appointments.indexWhere((a) => a.id == id);
       if (index != -1) _appointments[index] = booking;
     }
-    if (_selectedAppointment?.id == id) _selectedAppointment = booking;
+    if (open && !pageReadSince) _selectedAppointment = booking;
     notifyListeners();
   }
 

@@ -1201,6 +1201,98 @@ void main() {
     });
   });
 
+  group('what was built: a read behind the page is not dropped for a read '
+      'of the page', () {
+    test('the list’s read overtaken, the salon’s confirmation on it, and she '
+        'opens the booking while it is read again: the card ends on what '
+        'the server holds — dropped for the page’s read, that read left the '
+        'card « en attente » where the list had said « confirmé »', () async {
+      final p = await opened();
+      final first = theNextListIsSlow();
+      final listing = p.loadAppointments();
+      // Her proof is accepted while the list is out; the salon confirms;
+      // the list is served after both.
+      expect((await send(p)).sent, isTrue);
+      await settled();
+      server.salonSets({'status': AppointmentStatus.confirmed.name});
+      final served = server.list();
+      final after = theNextReadIsSlow();
+      first.complete(served);
+      await listing;
+      await settled();
+      expect(
+        p.appointments.single.status,
+        AppointmentStatus.pending,
+        reason: 'the scenario: the card as held, the booking read again',
+      );
+
+      // She opens the booking before that read is back.
+      await p.loadAppointmentById('a1');
+      expect(p.selectedAppointment, server.holds, reason: 'the scenario');
+      after.complete(server.read());
+      await settled();
+      expect(p.appointments.single, server.holds);
+    });
+
+    test('the read behind an accepted move, and she taps the booking before '
+        'it is back: the page keeps its own read, asked last, and the card '
+        'takes the one behind the move', () async {
+      final p = await opened();
+      final quiet = theNextReadIsSlow();
+      expect(
+        await p.rescheduleAppointment(id: 'a1', newDateTime: thisEvening),
+        isTrue,
+      );
+      await settled();
+      // The salon removes its number; the read behind the move is served.
+      server.salonSets({'providerWhatsapp': null});
+      final servedFirst = server.read();
+      // The salon confirms; she taps the booking, and its page is read.
+      server.salonSets({'status': AppointmentStatus.confirmed.name});
+      await p.loadAppointmentById('a1');
+      expect(p.selectedAppointment, server.holds, reason: 'the scenario');
+
+      quiet.complete(servedFirst);
+      await settled();
+      expect(p.selectedAppointment, server.holds, reason: 'not the older one');
+      expect(p.appointments.single.providerWhatsapp, isNull);
+      expect(p.appointments.single.appointmentDate, thisEvening);
+    });
+
+    test('kept off the page, it leaves the server’s word where the page’s '
+        'time is: brought down under a page still holding the later time, '
+        'the word gave « Envoyer l’acompte » back on a time the server had '
+        'just refused', () async {
+      final p = await opened();
+      // The salon moved the booking to this morning; the server refuses her
+      // proof for that time. The word is kept on the time her page holds.
+      server.salonSets({'appointmentDate': thisMorning.toIso8601String()});
+      onProof = () async =>
+          ApiResponse.error('Trop tard.', code: 'appointment_passed');
+      final quiet = theNextReadIsSlow();
+      expect((await send(p)).sent, isFalse);
+      await settled();
+      // She taps the booking again, and that read is slow too.
+      final pageRead = theNextReadIsSlow();
+      final opening = p.loadAppointmentById('a1');
+      expect(p.selectedAppointment!.appointmentDate, tomorrow);
+
+      // The read behind the refusal is back first: the card takes it, the
+      // page keeps what it holds, and the word still covers that.
+      quiet.complete(server.read());
+      await settled();
+      expect(p.appointments.single.appointmentDate, thisMorning);
+      expect(p.selectedAppointment!.appointmentDate, tomorrow);
+      expect(p.timePassedByServer('a1', tomorrow), isTrue);
+
+      pageRead.complete(server.read());
+      await opening;
+      expect(p.selectedAppointment!.appointmentDate, thisMorning);
+      expect(p.timePassedByServer('a1', thisMorning), isTrue);
+      expect(p.timePassedByServer('a1', tomorrow), isFalse);
+    });
+  });
+
   group('what was built: the read behind a write, and a list asked for '
       'since it left', () {
     /// A proof is accepted, and the read behind it is served at once and
