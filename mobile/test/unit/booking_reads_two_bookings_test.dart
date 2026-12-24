@@ -266,6 +266,45 @@ void main() {
     expect(p.selectedAppointment, server.holds('a2'));
   });
 
+  test('she opens ANOTHER booking while a page that holds nothing waits for '
+      'the read behind a write: that read, back, is not laid on the other '
+      'booking’s page', () async {
+    final p = AppointmentProvider();
+    await p.loadAppointments();
+    // a1's page is opening, and holds nothing; a proof for a1 is accepted
+    // meanwhile, and the read behind it is slow.
+    var readsOfA1 = 0;
+    final first = Completer<ApiResponse<Appointment>>();
+    final quiet = Completer<ApiResponse<Appointment>>();
+    onRead['a1'] = () {
+      readsOfA1++;
+      return readsOfA1 == 1 ? first.future : quiet.future;
+    };
+    final opening = p.loadAppointmentById('a1');
+    final servedBefore = server.read('a1');
+    expect(
+      (await p.submitDeposit(appointmentId: 'a1', screenshotKey: 'k')).sent,
+      isTrue,
+    );
+    await settled();
+    first.complete(servedBefore);
+    await settled();
+    expect(readsOfA1, 2, reason: 'the scenario: it waits, and asks nothing');
+    expect(p.selectedAppointment, isNull, reason: 'the scenario');
+
+    // She goes back and opens a2.
+    await p.loadAppointmentById('a2');
+    expect(p.selectedAppointment, server.holds('a2'), reason: 'the scenario');
+
+    quiet.complete(server.read('a1'));
+    await opening;
+    await settled();
+    expect(p.selectedAppointment, server.holds('a2'));
+    expect(p.isLoading, isFalse);
+    // The card of a1 has it all the same.
+    expect(p.appointments.firstWhere((a) => a.id == 'a1'), server.holds('a1'));
+  });
+
   test('the LIST’s read is asked again whichever booking the accepted write '
       'was about: it holds them all', () async {
     final p = AppointmentProvider();

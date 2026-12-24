@@ -46,8 +46,6 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     _timePassedByServer.clear();
     _depositsLeaving.clear();
     _changesLeaving.clear();
-    _answersTakenFor.clear();
-    _quietReads.clear();
     // The same form under the next account is another submission.
     _bookingKey.settle();
     notifyListeners();

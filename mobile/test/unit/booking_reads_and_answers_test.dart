@@ -737,24 +737,32 @@ void main() {
       await p.loadAppointments();
       var reads = 0;
       final first = Completer<ApiResponse<Appointment>>();
+      final again = Completer<ApiResponse<Appointment>>();
       onRead = () {
         reads++;
         // 1: the page's first read. 2: the quiet read: nobody. 3: again.
         if (reads == 1) return first.future;
         if (reads == 2) return noNetwork();
-        return readAtOnce();
+        return again.future;
       };
       final opening = p.loadAppointmentById('a1');
       final servedBefore = server.read();
       expect((await send(p)).sent, isTrue);
       await settled();
       expect(reads, 2, reason: 'the scenario');
+      expect(p.isLoading, isFalse, reason: 'the scenario: the proof ended');
 
       first.complete(servedBefore);
-      await opening;
+      await settled();
       expect(reads, 3, reason: 'asked again');
+      expect(p.selectedAppointment, isNull, reason: 'the older read: not laid');
+      expect(p.isLoading, isTrue, reason: 'loading again meanwhile');
+
+      again.complete(server.read());
+      await opening;
       expect(p.selectedAppointment, server.holds);
       expect(p.selectedAppointment!.depositScreenshotUrl, 'deposit/x');
+      expect(p.isLoading, isFalse);
     });
 
     test('her page holding nothing, overtaken every time: asked three times '
