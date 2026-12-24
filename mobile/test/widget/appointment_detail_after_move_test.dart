@@ -218,8 +218,12 @@ void main() {
     await open(tester);
     await moveIt(tester);
     // 16:30 UTC: 17:30 in Lagos, where the salon is.
-    expect(onPage(find.text('17:30 – 20:30')), findsOneWidget);
-    expect(onPage(find.text('16:30 – 19:30')), findsNothing);
+    expect([
+      if (onPage(find.text('17:30 – 20:30')).evaluate().length != 1)
+        'not the salon’s hour, 17:30 – 20:30',
+      if (onPage(find.text('16:30 – 19:30')).evaluate().isNotEmpty)
+        'Abidjan’s hour instead, 16:30 – 19:30',
+    ], isEmpty);
   });
 
   testWidgets('after « Reporter », a second one offers the salon’s own '
