@@ -19,6 +19,7 @@ import 'package:myweli/services/mock/mock_data.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/frozen_clock.dart';
+import '../support/write_answer.dart';
 
 class _Service extends Mock implements AppointmentServiceInterface {}
 
@@ -299,7 +300,7 @@ void main() {
 
     test('the server answers a proof with the stored row, WITHOUT the salon’s '
         'facts: the booking held here keeps them, on its page and in the '
-        'list — only the proof is taken', () async {
+        'list — and what the row stores is the answer’s', () async {
       when(
         () => service.getAppointmentById('a1'),
       ).thenAnswer((_) async => ApiResponse.success(read()));
@@ -307,9 +308,12 @@ void main() {
         () => service.getUserAppointments(status: any(named: 'status')),
       ).thenAnswer((_) async => ApiResponse.success([read()]));
       // As `POST /appointments/{id}/deposit` answers: no name, no status, no
-      // number — and, to tell a copy from a replacement, another total.
-      final bare = pending(proof: 'deposit/x').copyWith(totalPrice: 1);
+      // number — and, to tell what is taken from what is kept, another total.
+      final bare = asAWriteAnswers(
+        read(proof: 'deposit/x'),
+      ).copyWith(totalPrice: 1);
       expect(bare.providerName, isNull, reason: 'the scenario: a bare row');
+      expect(bare.providerStatus, isNull, reason: 'the scenario: a bare row');
       sendingAnswers(() => ApiResponse.success(bare));
 
       final p = AppointmentProvider();
@@ -320,7 +324,9 @@ void main() {
 
       for (final held in [p.selectedAppointment!, p.appointments.single]) {
         expect(held.depositScreenshotUrl, 'deposit/x');
-        expect(held, read(proof: 'deposit/x'));
+        expect(held.totalPrice, 1, reason: 'the row’s own: the answer’s');
+        expect(held, read(proof: 'deposit/x').copyWith(totalPrice: 1));
+        expect(factsLost(read(), held), isEmpty);
         expect(held.providerName, 'Beauté Divine');
         expect(held.providerPhone, '+2250700000002');
         expect(held.providerAddress, 'Rue des Jardins, Cocody');
@@ -330,6 +336,66 @@ void main() {
         expect(held.salonIsLive, isFalse);
       }
     });
+
+    test('the salon had moved the booking since the app last read it: the '
+        'proof’s answer shows the new time at once, on its page and in the '
+        'list — it showed only at the next read', () async {
+      final tomorrow = at.add(const Duration(days: 1));
+      when(
+        () => service.getAppointmentById('a1'),
+      ).thenAnswer((_) async => ApiResponse.success(read()));
+      when(
+        () => service.getUserAppointments(status: any(named: 'status')),
+      ).thenAnswer((_) async => ApiResponse.success([read()]));
+      sendingAnswers(
+        () => ApiResponse.success(
+          asAWriteAnswers(read(proof: 'deposit/x'), appointmentDate: tomorrow),
+        ),
+      );
+
+      final p = AppointmentProvider();
+      await p.loadAppointments();
+      await p.loadAppointmentById('a1');
+      expect(p.selectedAppointment!.appointmentDate, at, reason: 'scenario');
+      await send(p);
+
+      for (final held in [p.selectedAppointment!, p.appointments.single]) {
+        expect(held.appointmentDate, tomorrow);
+        expect(held.depositScreenshotUrl, 'deposit/x');
+        expect(factsLost(read(), held), isEmpty);
+      }
+      // From the answer alone: the one read is the page's opening.
+      verify(() => service.getAppointmentById('a1')).called(1);
+    });
+
+    test(
+      'the list’s booking and the page’s are each completed from what '
+      'that place held: the page’s was read alone, and is the newer',
+      () async {
+        // The list was read before the salon changed its number; the page after.
+        when(
+          () => service.getUserAppointments(status: any(named: 'status')),
+        ).thenAnswer((_) async => ApiResponse.success([read()]));
+        when(() => service.getAppointmentById('a1')).thenAnswer(
+          (_) async => ApiResponse.success(
+            read().copyWith(providerPhone: '+2250700000009'),
+          ),
+        );
+        sendingAnswers(
+          () => ApiResponse.success(asAWriteAnswers(read(proof: 'deposit/x'))),
+        );
+
+        final p = AppointmentProvider();
+        await p.loadAppointments();
+        await p.loadAppointmentById('a1');
+        await send(p);
+
+        expect(p.selectedAppointment!.providerPhone, '+2250700000009');
+        expect(p.appointments.single.providerPhone, '+2250700000002');
+        expect(p.selectedAppointment!.depositScreenshotUrl, 'deposit/x');
+        expect(p.appointments.single.depositScreenshotUrl, 'deposit/x');
+      },
+    );
 
     test('sent for another booking than the page’s: that page is left '
         'alone', () async {
@@ -582,6 +648,47 @@ void main() {
       expect(p.selectedAppointment!.appointmentDate, at);
       expect(p.timePassedByServer('a1', at), isTrue);
       expect(p.timePassedByServer('a1', thisEvening), isFalse);
+    });
+
+    test('…and so does a write’s ANSWER, which replaces the time its page '
+        'holds as a read does (asked of the store: the page withholds its '
+        'buttons while the word covers its time)', () async {
+      final tomorrow = at.add(const Duration(days: 1));
+      final thisEvening = at.add(const Duration(hours: 8));
+      var sendings = 0;
+      sendingAnswers(() {
+        sendings++;
+        return sendings == 1
+            ? ApiResponse.error('Trop tard.', code: 'appointment_passed')
+            // Answered as sent, with the row the server holds: this
+            // morning's time, which the app had never read.
+            : ApiResponse.success(asAWriteAnswers(pending(proof: 'deposit/x')));
+      });
+      var reads = 0;
+      when(() => service.getAppointmentById('a1')).thenAnswer((_) async {
+        reads++;
+        if (reads == 1) return ApiResponse.success(pending(time: tomorrow));
+        throw const SocketException('no network');
+      });
+      final p = AppointmentProvider();
+      await p.loadAppointmentById('a1');
+      await send(p);
+      await settled();
+      expect(reads, 2, reason: 'the scenario: the quiet read failed');
+      expect(
+        p.timePassedByServer('a1', thisEvening),
+        isTrue,
+        reason: 'the scenario: the word is still on tomorrow’s time',
+      );
+
+      await send(p);
+      expect(p.selectedAppointment!.appointmentDate, at);
+      expect(p.timePassedByServer('a1', at), isTrue);
+      expect(
+        p.timePassedByServer('a1', thisEvening),
+        isFalse,
+        reason: 'the server never refused this evening’s time',
+      );
     });
 
     test('the LIST read again does not bring the word down under an open '

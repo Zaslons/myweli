@@ -24,6 +24,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../support/pump_app.dart';
 import '../support/settle.dart';
 import '../support/surface.dart';
+import '../support/write_answer.dart';
 
 /// The server this page talks to: one booking, and what it answers a capture.
 class _Server extends MockAppointmentService {
@@ -70,22 +71,7 @@ class _Server extends MockAppointmentService {
     // As `POST /appointments/{id}/deposit` answers: the stored row, WITHOUT
     // the salon's facts, which the server adds on its read routes only. A
     // double that answered the whole booking hid a page that lost them.
-    return ApiResponse.success(
-      Appointment(
-        id: held.id,
-        userId: held.userId,
-        providerId: held.providerId,
-        serviceIds: held.serviceIds,
-        appointmentDate: held.appointmentDate,
-        status: held.status,
-        totalPrice: held.totalPrice,
-        depositAmount: held.depositAmount,
-        balanceDue: held.balanceDue,
-        depositScreenshotUrl: screenshotKey,
-        currency: held.currency,
-        createdAt: held.createdAt,
-      ),
-    );
+    return ApiResponse.success(asAWriteAnswers(held));
   }
 }
 

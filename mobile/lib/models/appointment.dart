@@ -356,6 +356,59 @@ class Appointment extends Equatable {
     );
   }
 
+  /// This booking as a WRITE answered it, completed from [held], the same
+  /// booking as the app held it (docs/design/booking-write-answers.md §4.1).
+  ///
+  /// The server answers a move, a cancellation and a deposit proof with the
+  /// stored row. The salon's facts are added by its two read routes only
+  /// (`withProviderFacts`). Laid as it came over the booking held, a move's
+  /// answer left a page that named « Salon », had lost its address, its
+  /// numbers and its services, showed the hour on Abidjan's clock and opened
+  /// the deposit on no account to pay (BACKLOG B12.17).
+  ///
+  /// - **What the row stores is the answer's, empty or not:** the time, the
+  ///   status, the proof, the specialist's id, the prices.
+  /// - **A fact of the salon the answer does not say stays as [held] has
+  ///   it.** One it does say wins: a server that answers them is shown.
+  /// - **The specialist's name stays only while the specialist is the same.**
+  ///   Given to someone else meanwhile, no name is better than the wrong one.
+  /// - **The duration is the answer's when it has one:** a read fills it in
+  ///   from the catalogue only where the row stores none.
+  ///
+  /// Every fact a read adds is here. `test/unit/appointment_write_answer_test
+  /// .dart` fails when one is missing, and the list it reads is the server's.
+  Appointment completedFrom(Appointment held) {
+    assert(id == held.id, 'another booking: $id is not ${held.id}');
+    return copyWith(
+      providerName: providerName ?? held.providerName,
+      providerSlug: providerSlug ?? held.providerSlug,
+      providerStatus: providerStatus ?? held.providerStatus,
+      providerPhone: providerPhone ?? held.providerPhone,
+      providerWhatsapp: providerWhatsapp ?? held.providerWhatsapp,
+      providerAddress: providerAddress ?? held.providerAddress,
+      providerLatitude: providerLatitude ?? held.providerLatitude,
+      providerLongitude: providerLongitude ?? held.providerLongitude,
+      providerCommune: providerCommune ?? held.providerCommune,
+      providerCity: providerCity ?? held.providerCity,
+      providerPhotoUrl: providerPhotoUrl ?? held.providerPhotoUrl,
+      providerCountryCode: providerCountryCode ?? held.providerCountryCode,
+      providerTimezone: providerTimezone ?? held.providerTimezone,
+      providerCurrency: providerCurrency ?? held.providerCurrency,
+      depositMobileMoneyOperator:
+          depositMobileMoneyOperator ?? held.depositMobileMoneyOperator,
+      depositMobileMoneyNumber:
+          depositMobileMoneyNumber ?? held.depositMobileMoneyNumber,
+      artistName:
+          artistName ?? (artistId == held.artistId ? held.artistName : null),
+      serviceNames: serviceNames.isNotEmpty ? serviceNames : held.serviceNames,
+      providerBookingHorizonDays:
+          providerBookingHorizonDays ?? held.providerBookingHorizonDays,
+      providerMinimumNoticeMinutes:
+          providerMinimumNoticeMinutes ?? held.providerMinimumNoticeMinutes,
+      durationMinutes: durationMinutes ?? held.durationMinutes,
+    );
+  }
+
   Map<String, dynamic> toJson() {
     return {
       'id': id,

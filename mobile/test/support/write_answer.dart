@@ -2,7 +2,7 @@ import 'package:myweli/models/appointment.dart';
 
 /// What the server answers a client's WRITE on a booking — a move, a
 /// cancellation, a deposit proof: the stored row, and nothing of the salon
-/// (docs/design/booking-write-answers.md §1).
+/// (docs/design/booking-write-answers.md §2.1).
 ///
 /// The salon's facts are added by the two READ routes only
 /// (`withProviderFacts`, `backend/lib/src/appointments/appointment_enrichment

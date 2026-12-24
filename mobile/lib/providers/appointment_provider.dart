@@ -112,11 +112,12 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
   /// read succeeds is read at its newest time
   /// (docs/design/deposit-proof-late-or-not-due.md §10).
   ///
-  /// **Only from a read that replaces the booking its page shows**
-  /// ([loadAppointmentById], [_readAgainQuietly]). The list's read does not
-  /// replace it: brought down by that read, the word would sit under a page
-  /// still holding the later time, and give its button back on the time the
-  /// server had just refused — one upload and one refusal per press.
+  /// **Only from what replaces the booking its page shows**: a read
+  /// ([loadAppointmentById], [_readAgainQuietly]) or a write's answer
+  /// ([_takeAnswer]). The list's read does not replace it: brought down by
+  /// that read, the word would sit under a page still holding the later time,
+  /// and give its button back on the time the server had just refused — one
+  /// upload and one refusal per press.
   void _serverShows(Appointment booking) {
     final kept = _timePassedByServer[booking.id];
     if (kept != null && booking.appointmentDate.isBefore(kept)) {
@@ -143,6 +144,36 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
       if (a.id == id) return a;
     }
     return null;
+  }
+
+  /// A write about booking [id] — a move, a deposit proof — was answered with
+  /// [answer]: it is taken for what it says, in the list and under the
+  /// booking's page (docs/design/booking-write-answers.md §4.1).
+  ///
+  /// **The server answers a write with the stored row, WITHOUT the salon's
+  /// facts** a read adds: its name, address, numbers, status, time zone,
+  /// deposit account, services' names. Laid as it came over the booking held
+  /// here, a move left a page that named « Salon », had lost « Appeler » and
+  /// « Itinéraire », showed the hour on Abidjan's clock and opened the deposit
+  /// on no account to pay (BACKLOG B12.17). So each fact the answer does not
+  /// say stays as held ([Appointment.completedFrom]).
+  ///
+  /// **Each place keeps its own.** The list's booking and the page's are each
+  /// completed from what that place held: the page's was read alone, and can
+  /// be the newer of the two.
+  void _takeAnswer(String id, Appointment answer) {
+    final index = _appointments.indexWhere((a) => a.id == id);
+    if (index != -1) {
+      _appointments[index] = answer.completedFrom(_appointments[index]);
+    }
+    final open = _selectedAppointment;
+    if (open != null && open.id == id) {
+      final shown = answer.completedFrom(open);
+      // The time its page now holds is the server's: its word, kept on a
+      // later one, comes down to it, as after a read.
+      _serverShows(shown);
+      _selectedAppointment = shown;
+    }
   }
 
   List<Appointment> get appointments => _appointments;
@@ -337,25 +368,16 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
       _depositsLeaving.remove(appointmentId);
     }
     if (sent) {
-      // Only what a proof changes is taken from the answer. The server answers
-      // the stored row, **without the salon's facts** a read adds (its name,
-      // address, numbers, status, time zone): laid whole over the booking held
-      // here, its page would name « Salon », lose « Appeler » and « Itinéraire
-      // », and take a stopped salon for a live one.
-      final proof = response.data!.depositScreenshotUrl;
-      final i = _appointments.indexWhere((a) => a.id == appointmentId);
-      if (i != -1) {
-        _appointments[i] = _appointments[i].copyWith(
-          depositScreenshotUrl: proof,
-        );
-      }
-      // Its page reads the selection, not the list: left as it was, the row
+      // The proof, and with it whatever else the stored booking says now: a
+      // time the salon changed since the last read shows at once, on the page
+      // the proof was sent from. The salon's facts, which this answer does
+      // not carry, stay as held: laid whole, it would name « Salon », lose
+      // « Appeler » and « Itinéraire », and take a stopped salon for a live
+      // one.
+      //
+      // The page reads the selection, not the list: left as it was, its row
       // kept « Acompte à envoyer » and its button over a proof just sent.
-      if (_selectedAppointment?.id == appointmentId) {
-        _selectedAppointment = _selectedAppointment?.copyWith(
-          depositScreenshotUrl: proof,
-        );
-      }
+      _takeAnswer(appointmentId, response.data!);
       _error = null;
     } else {
       _error = response == null
@@ -483,6 +505,8 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     return cancelled;
   }
 
+  /// « Reporter »: the booking moves to [newDateTime], and the list and its
+  /// page show it there, **with the salon they showed before** ([_takeAnswer]).
   Future<bool> rescheduleAppointment({
     required String id,
     required DateTime newDateTime,
@@ -505,14 +529,7 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     final moved = response != null && response.success && response.data != null;
     if (account != _account) return moved;
     if (moved) {
-      final updated = response.data!;
-      final index = _appointments.indexWhere((a) => a.id == id);
-      if (index != -1) {
-        _appointments[index] = updated;
-      }
-      if (_selectedAppointment?.id == id) {
-        _selectedAppointment = updated;
-      }
+      _takeAnswer(id, response.data!);
       _error = null;
     } else {
       _error = response == null
