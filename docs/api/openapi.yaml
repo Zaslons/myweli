@@ -3622,7 +3622,13 @@ paths:
         - { in: path, name: id, required: true, schema: { type: string } }
       responses:
         '200':
-          description: The cancelled appointment
+          description: >
+            The cancelled appointment, **as stored**: without the consumer-read
+            enrichment (the salon's name, address, numbers, status, time zone
+            and deposit account, the services' and the specialist's names),
+            which only `GET /appointments` and `GET /appointments/{id}` add.
+            A client that shows the salon keeps what it last read
+            (docs/design/booking-write-answers.md).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Appointment' }
@@ -3692,7 +3698,14 @@ paths:
                   description: Key from `/uploads/sign?purpose=deposit`.
       responses:
         '200':
-          description: The updated appointment (with the screenshot attached)
+          description: >
+            The updated appointment (with the screenshot attached), **as
+            stored**: without the consumer-read enrichment (the salon's name,
+            address, numbers, status, time zone and deposit account, the
+            services' and the specialist's names), which only
+            `GET /appointments` and `GET /appointments/{id}` add.
+            A client that shows the salon keeps what it last read
+            (docs/design/booking-write-answers.md).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Appointment' }
@@ -3827,7 +3840,13 @@ paths:
                     `invalid_artist`.
       responses:
         '200':
-          description: The rescheduled appointment
+          description: >
+            The rescheduled appointment, **as stored**: without the consumer-read
+            enrichment (the salon's name, address, numbers, status, time zone
+            and deposit account, the services' and the specialist's names),
+            which only `GET /appointments` and `GET /appointments/{id}` add.
+            A client that shows the salon keeps what it last read
+            (docs/design/booking-write-answers.md).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Appointment' }

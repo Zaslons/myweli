@@ -4883,7 +4883,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description The cancelled appointment */
+                /** @description The cancelled appointment, **as stored**: without the consumer-read enrichment (the salon's name, address, numbers, status, time zone and deposit account, the services' and the specialist's names), which only `GET /appointments` and `GET /appointments/{id}` add. A client that shows the salon keeps what it last read (docs/design/booking-write-answers.md). */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -4949,7 +4949,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description The updated appointment (with the screenshot attached) */
+                /** @description The updated appointment (with the screenshot attached), **as stored**: without the consumer-read enrichment (the salon's name, address, numbers, status, time zone and deposit account, the services' and the specialist's names), which only `GET /appointments` and `GET /appointments/{id}` add. A client that shows the salon keeps what it last read (docs/design/booking-write-answers.md). */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -5127,7 +5127,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description The rescheduled appointment */
+                /** @description The rescheduled appointment, **as stored**: without the consumer-read enrichment (the salon's name, address, numbers, status, time zone and deposit account, the services' and the specialist's names), which only `GET /appointments` and `GET /appointments/{id}` add. A client that shows the salon keeps what it last read (docs/design/booking-write-answers.md). */
                 200: {
                     headers: {
                         [name: string]: unknown;
