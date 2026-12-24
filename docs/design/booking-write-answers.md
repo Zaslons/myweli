@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Approved by the owner on 2026-12-24 (« Approve as recommended », the three recommendations of §0) and built in [PR #1013](https://github.com/Zaslons/myweli/pull/1013). Not merged.** No server source changes (a test file is added to the server), no deploy. It reaches people with the client app's next build. §12 says where the build differs from §4; §13 what three independent reviews of the build found, and what was corrected; §11 how it was checked. Nothing was seen on a phone. |
+| **Status** | **Approved by the owner on 2026-12-24 (« Approve as recommended », the three recommendations of §0) and built in [PR #1013](https://github.com/Zaslons/myweli/pull/1013). Merged on 2026-12-24 at 12:53 UTC (`b8f9f490`), on the owner's « Merge 1013 ».** No server source changes (a test file is added to the server), no deploy. It reaches people with the client app's next build. §12 says where the build differs from §4; §13 what three independent reviews of the build found, and what was corrected; §11 how it was checked. Nothing was seen on a phone. |
 | **Owner** | the project owner: the answers of §0, the merge, and the client app's next build |
 | **Last updated** | 2026-12-24 |
 | **PRD ref / phase** | FR-APPT-004 (« Reporter ») · V1 |
@@ -21,8 +21,7 @@ was seen on a phone. §2 describes the app **before** this work; its tests are g
 
 ## 0. Questions for the owner, and the answers
 
-**Answered on 2026-12-24: « Approve as recommended », for the three.** Their decision numbers come
-with the next records PR.
+**Answered on 2026-12-24: « Approve as recommended », for the three.** Their decision numbers are not given yet. They come after those of the answers of PR #1008 and of PR #1011, which are queued first ([deposit-proof-late-or-not-due.md](deposit-proof-late-or-not-due.md) §0) and are not numbered either; and 423 to 429 are held by an open pull request ([#1014](https://github.com/Zaslons/myweli/pull/1014)).
 
 1. **Where the fix goes.** Two sides can fix it (§3 has what each costs).
    - **The app** keeps the salon's facts it already holds and takes from the answer what the answer
@@ -231,12 +230,12 @@ server. To undo: revert the PR.
 
 ## 9. Definition of done
 
-- [x] The owner's answers to §0 written here. Their decision numbers come with the next records PR.
+- [x] The owner's answers to §0 written here. Their decision numbers are still owed (§0 says why).
 - [x] PR #1011 merged into `main` first (`bd257a68`, 2026-12-24); this branch rebased on it, then on `0234ba70`.
 - [x] The six tests of §2.3 green, the controls still green; every new guard seen red on committed work (§11).
 - [x] `flutter analyze` 0 · format clean · the mobile suite green · the web types regenerated and its checks green · no server source changed, its new test file and the files that read the contract green (§11).
 - [x] The contract's paragraph (§5); a French roadmap entry in `docs/roadmap/entries/`; BACKLOG B12.17 and the limit in `deposit-proof-late-or-not-due.md` §10 updated; this spec's status and index row updated.
-- [ ] Feature branch and PR ([#1013](https://github.com/Zaslons/myweli/pull/1013)); CI green; merged on the owner's word.
+- [x] Feature branch and PR ([#1013](https://github.com/Zaslons/myweli/pull/1013)); the ten required checks green; merged on the owner's word (« Merge 1013 », 2026-12-24 at 12:53 UTC, `b8f9f490`). The iOS build is not a required check and did not run: §11, « The merge ».
 
 ## 10. Unverified, and found on the way
 
@@ -428,6 +427,23 @@ build's. These are the corrected build's, on the two code commits that follow it
   read again by a second reader.
 - **Not done:** nothing was seen on a phone. No production read, no test booking, no deploy. The
   production database was not read: the production store's row was read in its source.
+
+**The merge (2026-12-24).**
+
+- **Merged at 12:53 UTC as `b8f9f490`**, one squashed commit, on the owner's « Merge 1013 ». The
+  tree of `main` after it is the tree of the head that was checked, `ef24294e` **[O]**. No message
+  carries an attribution line.
+- **The PR's checks on `ef24294e`:** twelve of thirteen green, the ten required ones among them
+  **[O]**. The thirteenth, the iOS build, did not run: at each of its two attempts GitHub found no
+  macOS machine, and no step began **[O]** (the run's annotation).
+- **`main`'s checks on `b8f9f490`:** the ten jobs of CI green, and the production checks green
+  **[O]**. The iOS build did not run there either, for the same reason, at its one attempt **[O]**.
+  So the iOS build has not been run on this change.
+- **Not a deploy.** The merge started the backend's workflow, which built and checked an image and
+  deployed nothing: staging is absent (`infra/gcp/staging.state`), and production is deployed only
+  on the owner's word **[O]** (the run's own notice). No server source changed.
+- **Still true:** nothing was seen on a phone. The fix reaches people with the client app's next
+  build.
 
 ## 12. Where the build differs from §4, and what it adds
 

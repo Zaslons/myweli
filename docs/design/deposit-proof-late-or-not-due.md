@@ -375,7 +375,7 @@ will be made for it.
   others still answer a whole booking, in tests of other things. Read in the code and shown by
   tests; not seen on a phone.
 - **Found, and left for the backlog (B12.17; fixed on 2026-12-24 in
-  [PR #1013](https://github.com/Zaslons/myweli/pull/1013)):** « Reporter » has the same shape, and is older than
+  [PR #1013](https://github.com/Zaslons/myweli/pull/1013), merged the same day, `b8f9f490`):** « Reporter » has the same shape, and is older than
   this work. The server answers a move with the stored row
   (`routes/appointments/[id]/reschedule.dart`), and the app lays it over the booking its page reads
   (`AppointmentProvider.rescheduleAppointment`). After a move the page should name « Salon », lose
