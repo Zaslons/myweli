@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Approved by the owner on 2026-12-23**: « Approve as recommended », on the five questions of §0 (decisions 417–421). The answer was given in the session that started this one, and relayed here. It was not a word to merge, to build or to shoot. **The tool's code and its guards were built on 2026-12-23**, on the owner's « Build the code PR » (§14 step 2; §18 says where the build differs from this spec). The spec's own PR (#1007) was merged on 2026-12-23 at 19:58 UTC, on the owner's « Merge both » (`539c3558`), and the code PR (#1010) at 20:49 UTC on the same word (`d07ffeb9`). **The route changed on 2026-12-24:** the owner said « I think we can use the not real salons ». §19 writes up that route (R3: six salons invented for the shoot, on a server on this Mac) and asks seven questions (decisions 423–429); **§19 was approved the same day** (« yes approved »): decisions 423, 424 and 426 to 429 as recommended. On the photos (decision 425) the owner prefers free-to-use pictures from the internet to generated ones and pointed to the earlier sample salons' pictures; §19.5 says what those four files are, and the question is asked again. Nothing of it is built, downloaded or shot. Still true: no screenshot of the app was taken, nothing was uploaded, no console was opened, nobody signed in |
+| **Status** | **Approved by the owner on 2026-12-23**: « Approve as recommended », on the five questions of §0 (decisions 417–421). The answer was given in the session that started this one, and relayed here. It was not a word to merge, to build or to shoot. **The tool's code and its guards were built on 2026-12-23**, on the owner's « Build the code PR » (§14 step 2; §18 says where the build differs from this spec). The spec's own PR (#1007) was merged on 2026-12-23 at 19:58 UTC, on the owner's « Merge both » (`539c3558`), and the code PR (#1010) at 20:49 UTC on the same word (`d07ffeb9`). **The route changed on 2026-12-24:** the owner said « I think we can use the not real salons ». §19 writes up that route (R3: six salons invented for the shoot, on a server on this Mac) and asks seven questions (decisions 423–429); **§19 was approved the same day** (« yes approved »): decisions 423, 424 and 426 to 429 as recommended. On the photos (decision 425) the owner prefers free-to-use pictures from the internet to generated ones and pointed to the earlier sample salons' pictures; §19.5 says what those four files are. On the owner's « search if we have more pictures », this Mac was searched the same day: five free-licence photographs from Unsplash are in Downloads, each with its page (§19.5). The question is asked again on that footing. Nothing of it is built, downloaded, copied or shot. Still true: no screenshot of the app was taken, nothing was uploaded, no console was opened, nobody signed in |
 | **Owner** | the project owner: the answers of §0, each production write of the shoot, the review account's code, the sign-off on the overview, every upload |
 | **Last updated** | 2026-12-24 |
 | **App** | « MyWeli », `com.myweli.app`, iPhone only (decision 162), French only |
@@ -40,8 +40,10 @@ asked for the owner's yes before anything is made, as §4.2 requires, with seven
   No name was struck from the six.
 - **Question 3, the photos: not as recommended.** The owner prefers free-to-use pictures from the
   internet to generated ones, and points to the pictures of the earlier sample salons. Those were looked
-  at the same day (§19.5): they cannot be the set's pictures. The question is asked again below,
-  narrower, with the owner's idea as the recommendation.
+  at the same day (§19.5): they cannot be the set's pictures. The owner then said: « the one that is a
+  screenshot, is a screenshot you took before from our own app , and search if we have more pictures ».
+  The search found five free-licence photographs on this Mac (§19.5). The question is asked again
+  below, with the owner's idea as the recommendation.
 - This is a sign-off on §19. Each step after it still waits for its own word, as the owner was told
   when the questions were asked: the build of §19.8, the pictures, the dry run, the shoot.
 
@@ -53,14 +55,15 @@ asked for the owner's yes before anything is made, as §4.2 requires, with seven
    approve the table, and strike any name you know as a real business in Abidjan.* One web search for
    each name found none; a search does not see a salon that lives only on social networks. ✅ **Approved,
    with no name struck.**
-3. **The photos** (decision 425; §19.5) — **open, asked again after the owner's answer.** Six pictures
-   are in frame, one cover for each salon, not eighteen. The four pictures of the earlier sample salons
-   cannot be the six: one is a screenshot of another app, none has a recorded source, and they are three
-   at most. *Recommended: the owner's idea, from a place that says it in writing: six pictures of salon
-   interiors with no person in them, from a site whose licence allows free commercial use (Unsplash or
-   Pexels), each recorded with its page's address, its author and the date. The assistant brings a short
-   list; the owner picks; each file is downloaded on the owner's yes.* It costs nothing. The other way:
-   generated pictures, as first recommended.
+3. **The photos** (decision 425; §19.5) — **open, asked again after the owner's answers.** Six pictures
+   are in frame, one cover for each salon, not eighteen. On the owner's « search if we have more
+   pictures », this Mac was searched: five photographs downloaded from Unsplash are in Downloads, and
+   each one's page says « Free to use under the Unsplash License » (§19.5). *Recommended: those five as
+   the covers of four salons, and two more found the same way for the nail salon and the massage studio.
+   The assistant brings a short list; the owner picks; each file is downloaded on the owner's yes.* It
+   costs nothing. The four files of the earlier sample salons are left aside: none has a recorded
+   source, and one has a phone screen's buttons on it. The other way: generated pictures, as first
+   recommended.
 4. **Ratings and reviews** (decision 426; §19.4). *Recommended: none invented. Every salon shows
    « Nouveau », as a new salon does in production.* ✅ **Approved.**
 5. **A deposit frame, now that an invented salon could ask for a deposit?** (decision 427; §8.)
@@ -934,7 +937,7 @@ if the commune pill filters [U: its default was not seen on a device].
 
 | # | Name | Chip | Commune | Services, with the prices proposed (FCFA) | In the set |
 |---|---|---|---|---|---|
-| 1 | **Maison Nala** | Coiffure | Marcory (« Zone 4, Marcory ») | Coupe femme 10 000 · Coupe homme 3 000 · Brushing 5 000 · Tresses 15 000–25 000 · Soin Capillaire 8 000 | first card of 01; frames 02, 03 and 05; the « Confirmé » booking of 04 |
+| 1 | **Maison Nala** | Coiffure | Marcory (« Zone 4, Marcory ») | Coupe femme 10 000 · Coupe homme 5 000 · Brushing 7 000 · Tresses 15 000–25 000 · Soin Capillaire 8 000 | first card of 01; frames 02, 03 and 05; the « Confirmé » booking of 04 |
 | 2 | **Atelier Tilé** | Coiffure | Cocody | Tresses 12 000–30 000 · Tissage 10 000 · Coiffure enfant 5 000 | 01, 06 |
 | 3 | **Barbier Mivo** | Barbier | Plateau | Coupe homme 3 000 · Barbe 2 000 · Coupe + barbe 4 500 | 01, 06 |
 | 4 | **Onglerie Zaïa** | Onglerie | Treichville | Manucure 5 000 · Vernis semi-permanent 8 000 · Pédicure 7 000 | the « En attente » booking of 04; 06 |
@@ -943,8 +946,10 @@ if the commune pill filters [U: its default was not seen on a device].
 
 - **« Maison Nala » is the invented salon of MyWeli Pro's set,** with the address and the five services
   that set already shows ([pro-app-store-screenshots.md](pro-app-store-screenshots.md) §6a) [O]. The two
-  apps then tell one story. Its Tresses price is the one Pro's set shows; its four other prices are
-  proposed here, because the demo salon's own were not read (it is in production, behind a session) [U].
+  apps then tell one story. Its prices are the ones MyWeli Pro's store images show, in the frame « Vos
+  prestations » (read on 2026-12-24 in the marketing folder's copy of that set) [O]. **Two were corrected
+  after the owner's approval, to match:** Coupe homme 5 000 (the table said 3 000) and Brushing 7 000
+  (it said 5 000). The owner is told with this change.
   The production demo salon itself is not touched or read: this is a second, local salon of the same
   name.
 - **The name check.** One web search for each of the six names with « Abidjan », on 2026-12-24: no
@@ -998,36 +1003,82 @@ picture each one is, is a reading of the picture [I]:
 
 | File | Size | What it shows |
 |---|---|---|
-| `beaute_divine_photo.png` | 735 × 674 | a screenshot of another app's screen: a back arrow, a « ••• » menu and a round search button are on the picture [O]. It cannot be in a store image |
+| `beaute_divine_photo.png` | 735 × 674 | a screenshot of a phone's screen: a back arrow, a « ••• » menu and a round search button with brackets are on the picture [O]. It cannot be a cover as it is |
 | `salon_excellence_photo.png` | 720 × 1080 | what looks like a photograph of a real salon's room |
 | `spa_relax_photo.png` | 864 × 1080 | what looks like a designer's computer drawing of a treatment room |
 | `barber_shop_pro_photo.png` | 680 × 1080 | what looks like a designer's computer drawing of a salon |
 
 - **Nothing records where they come from:** no note in the commit, in the code or in the documents, and
   no source field inside the files [O]. That they were free to use is the owner's recollection; it
-  cannot be checked from here [U]. One was taken from another app's screen, and a picture seen in an app
-  does not come with a licence.
+  cannot be checked from here [U].
+- **Where the screenshot was taken.** The owner says it was taken earlier from MyWeli's own app
+  (2026-12-24). That could not be confirmed. No screen of the apps draws a search button with brackets,
+  in the first commit or today: no such icon is in the code or among the image files [O]. The early
+  prototype's screenshots of January 2026, kept in the marketing folder, show no such screen [O]. The
+  sessions kept on this Mac begin on 2026-07-26, after the file, so none shows how it was made [O].
+  Whichever app it was, the buttons are part of the picture, and the photograph under them has no
+  recorded source.
 - **If one is a real salon's room,** it would stand in the store as the picture of an invented salon:
   the thing 19.7 says this set does not do.
 - **Three pictures at most for six covers.** Frame 01 alone needs four salons with a cover (§5.2).
 - **They are small:** 680 to 864 px wide, where a cover fills the screen's width, 960 px in the composed
   frame (`tool/app_store_screenshots/compose.py`, `card_w`) [O]. They would be enlarged.
 
-So the six covers have to be found in any case. The owner's idea, free pictures from the internet, works
-when the pictures come from a place that says so in writing.
+**More pictures, searched for on 2026-12-24** (the owner: « search if we have more pictures »).
+
+- **The repository,** every branch and tag: no other picture of a salon was ever added [O].
+- **The marketing folder** (`~/Desktop/MyWeli Marketing`): copies of the same four files; two pictures
+  made by an image generator for the reels, each with a person's face, with a note of how they were
+  made kept beside them [O]; screenshots.
+- **Downloads:** six photographs downloaded from Unsplash, three on 2026-08-26 and three on 2026-10-19.
+  Unsplash names a file by its author and the photo's id, so each one's page was found and read
+  (2026-12-24, by a subagent of this session, not opened again by hand) [O]. Five fit a salon; the sixth
+  is a notebook and a pen.
+
+| File in `~/Downloads` (its SHA-256 begins) | Size | Author, page, published | Licence line on the page | What it shows | Cover of |
+|---|---|---|---|---|---|
+| `benyamin-bohlouli-vSZbEjCSDRw-unsplash.jpg` (`3bc39e06eabfd299`) | 5472 × 3649 | Benyamin Bohlouli, `unsplash.com/photos/vSZbEjCSDRw`, 2021-10-08 | « Free to use under the Unsplash License » | a salon's room: mirrors, tables, chairs; nobody in it, no brand in view | Maison Nala |
+| `mohamed-b-O1W2ZYGxFPA-unsplash.jpg` (`3792ce14ca351dcd`) | 1920 × 2400 | Mohamed B., `unsplash.com/photos/O1W2ZYGxFPA`, 2025-09-14 | the same | two hands braiding hair, close; no face | Atelier Tilé |
+| `salah-regouane-MRCdF3qUbp0-unsplash.jpg` (`f884c243ec2fa4b8`) | 1920 × 2880 | Salah Regouane, `unsplash.com/photos/MRCdF3qUbp0`, 2021-10-26 | the same | a barber's hands and clipper on the top of a head; no face | Barbier Mivo |
+| `daniel-W2IZ8ZA4w7I-unsplash.jpg` (`034c3a1418a8e806`) | 3587 × 5380 | Daniel, `unsplash.com/photos/W2IZ8ZA4w7I`, 2023-09-24 | the same | shelves of care products and plants; small printed labels on the boxes | Institut Kéwa, if no label can be read at the cover's size [U] |
+| `giorgio-trovato-gI9rvJK61L8-unsplash.jpg` (`80c8e1a474d81d3b`) | 5760 × 3840 | Giorgio Trovato, `unsplash.com/photos/gI9rvJK61L8`, 2021-07-15 | the same | care products out of focus, salon chairs in a round mirror; nobody, no label readable | a spare, or Institut Kéwa |
+
+- **Also in Downloads, and not for covers:** three portraits of a client in a salon made by an image
+  generator, a face each, with no note of how each was made; two drawings of a café, for another
+  project.
+- **Nothing by name** on the Desktop, in Documents, in Pictures or in iCloud Drive [O].
+- **Not searched:** the Photos library, the phone, the online accounts (Canva, the image generators),
+  and production's storage, where Maison Nala's own photos are. The search in Downloads was by file
+  name: its 482 pictures were not opened one by one, so a salon's picture saved under a camera's name
+  would not be seen [U].
+
+**What this changes.** The owner's recollection holds for these five: they are free to use, and the
+source of each can be shown. Four salons have a cover. Two have none yet: Onglerie Zaïa (nails) and
+Studio Yafa (massage).
+
+- Two of the five show a person's hands, and one of those the top of a head: no face, nobody who can
+  be recognised [I]. The licence says nothing about people.
+- The two tall pictures are cut by the app to the cover's shape, from their middle (`BoxFit.cover`,
+  `m/widgets/provider/provider_card.dart:193-198`) [O]. How they look there is [U] until seen.
+
+So the four sample files are left aside, and the covers come from free-licence pictures whose page can
+be shown: the five above, and two to find the same way.
 
 **Where the six can come from.**
 
 | Source | For | Against |
 |---|---|---|
-| **(c) Free-licence pictures of salon interiors, with no person in them,** from a site that publishes its licence | the owner's idea; it costs nothing; each picture's page names its author and can be written down. Unsplash's and Pexels' licence pages, read on 2026-12-24 by a subagent of this session and not opened again by hand [O]: free for commercial use, no permission and no credit needed | neither licence speaks of a logo, a brand or a private place seen in a picture: the six are chosen with none in view. Pexels forbids using a picture as part of a business name or a trade mark; a cover is not one [I]. The same picture can be on someone else's page. Unsplash's paid collection, « Unsplash+ », is under another licence, not read: it is left out |
+| **(c) Free-licence pictures of a salon's room or work, with no face in them,** from a site that publishes its licence | the owner's idea; it costs nothing; each picture's page names its author and can be written down. Unsplash's and Pexels' licence pages, read on 2026-12-24 by a subagent of this session and not opened again by hand [O]: free for commercial use, no permission and no credit needed | neither licence speaks of a logo, a brand or a private place seen in a picture: the six are chosen with none in view. Pexels forbids using a picture as part of a business name or a trade mark; a cover is not one [I]. The same picture can be on someone else's page. Unsplash's paid collection, « Unsplash+ », is under another licence, not read: it is left out |
 | (a) Made for the shoot by an image generator, with no recognisable face: interiors, hands, hair seen from behind, tools | no real person, place or business; the origin of each file is known and can be written down the day it is made; ready in a day | they are not photographs of anything; a generated picture can look generated, so each is looked at before it is kept; the generator's terms on commercial use were not read [U]; it spends credits on the owner's account |
 | (b) Photographs the owner holds the rights to: their own, or a photographer's, with a written licence | the most natural pictures | slower; any person in them is real and must agree (2.3.9) |
 | The four sample files, or Maison Nala's present photos | already there | no recorded source. Maison Nala's are « found online »; the licence is the owner's statement and the source of each is still owed ([pro-app-store-screenshots.md](pro-app-store-screenshots.md) §6, « Photos ») [O] |
 
-*Recommended now: (c),* landscape pictures 1,600 px wide or more. The assistant brings a short list with
-each picture's address; the owner picks; each file is downloaded on the owner's yes, and the licence
-page is read again that day. (a), the first recommendation, stays the other way.
+*Recommended now: (c).* The five pictures already in Downloads, as the table above assigns them, and
+two more from Unsplash for the nail salon and the massage studio, landscape and 1,600 px wide or more.
+The assistant brings a short list with each picture's address; the owner picks; each file is downloaded
+on the owner's yes. On the owner's yes too, the five are copied from Downloads into the shoot's folder;
+until then nothing is moved. The licence page is read again that day. (a), the first recommendation,
+stays the other way.
 
 **The record, whatever the source.** A manifest in the repository names every file with its SHA-256, its
 source, the date, and either the tool and the full prompt, or the author, the page's address, the
