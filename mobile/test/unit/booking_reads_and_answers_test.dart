@@ -1759,39 +1759,47 @@ void main() {
       expect(p.timePassedByServer('a1', thisMorning), isTrue);
     });
 
-    test('the word follows the booking as it is LAID, her move put back on '
-        'it, not the read as it came: a read of the page served before her '
-        'move comes back after the server refused her proof for the new '
-        'time — brought down to the old time, the word gave « Envoyer '
-        'l’acompte » back on a time the server had just refused', () async {
-      server = _Server(whole(time: thisMorning));
-      final p = await opened();
-      // She taps the booking again: that read is served now, and comes back
-      // last.
+    test('the word follows a read of the page as the SERVER answered it, '
+        'not as it is laid with her move put back: the read that carried '
+        'the time the server had refused crossed her move — brought down to '
+        'her move’s later time instead, the word stayed on a time the '
+        'server never refused, and read a booking the salon then moved '
+        'under it, still ahead, as passed', () async {
+      // The word is on tomorrow, the time the app held; the server refused
+      // this morning's, which the app has not read.
+      final p = await refusedAt(tomorrow);
+      // She taps the booking: that read is served now, with this morning's
+      // time, and comes back late.
       final read = theNextReadIsSlow();
       final opening = p.loadAppointmentById('a1');
-      final servedBeforeTheMove = server.read();
+      final servedThisMorning = server.read();
+      // The salon moves the booking two days ahead, and she taps it again.
+      server.salonSets({'appointmentDate': theDayAfter.toIso8601String()});
+      await p.loadAppointmentById('a1');
+      expect(p.selectedAppointment!.appointmentDate, theDayAfter);
+      // She moves it two hours later: accepted. The word, on an earlier
+      // time than the new one, is kept.
+      final later = theDayAfter.add(const Duration(hours: 2));
       expect(
-        await p.rescheduleAppointment(id: 'a1', newDateTime: thisEvening),
+        await p.rescheduleAppointment(id: 'a1', newDateTime: later),
         isTrue,
       );
       await settled();
-      // This evening comes, and the server refuses her proof for it.
-      onProof = () async =>
-          ApiResponse.error('Trop tard.', code: 'appointment_passed');
-      expect((await send(p)).sent, isFalse);
-      await settled();
-      expect(
-        p.timePassedByServer('a1', thisEvening),
-        isTrue,
-        reason: 'the scenario',
-      );
+      expect(p.timePassedByServer('a1', tomorrow), isTrue, reason: 'so far');
 
-      read.complete(servedBeforeTheMove);
+      read.complete(servedThisMorning);
       await opening;
       await settled();
+      expect(p.selectedAppointment!.appointmentDate, later);
+
+      // The salon moves it to this evening: after the time the server
+      // refused, before the one the word was kept on. She taps it.
+      server.salonSets({'appointmentDate': thisEvening.toIso8601String()});
+      await p.loadAppointmentById('a1');
+      await settled();
       expect(p.selectedAppointment!.appointmentDate, thisEvening);
-      expect(p.timePassedByServer('a1', thisEvening), isTrue);
+      expect(p.timePassedByServer('a1', thisEvening), isFalse);
+      expect(p.timePassedByServer('a1', thisMorning), isTrue);
     });
 
     test('a move the server REFUSED forgets nothing', () async {

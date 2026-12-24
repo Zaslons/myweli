@@ -119,6 +119,13 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
   /// that read, the word would sit under a page still holding the later time,
   /// and give its button back on the time the server had just refused — one
   /// upload and one refusal per press.
+  ///
+  /// Two cases beside that rule. A read of the page that crossed her accepted
+  /// move is laid with her move's time put back on it ([_answersTakenFor]),
+  /// and the word follows the read as the server answered it
+  /// ([loadAppointmentById]). And a quiet read brings the word down when the
+  /// page shown is another booking's: nothing of this booking is on a page
+  /// then.
   void _serverShows(Appointment booking) {
     final kept = _timePassedByServer[booking.id];
     if (kept != null && booking.appointmentDate.isBefore(kept)) {
@@ -180,9 +187,13 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
   /// back at its old time.
   ///
   /// It may as well be the NEWER of the two, served after the write: then it
-  /// holds that change already, and putting it back changes nothing. Either
-  /// way the read is laid as it always was, in the page as in the list, and
-  /// what she just did is not undone. This is what [_takeAnswer] already does
+  /// holds that change already, and putting it back changes nothing — unless
+  /// the same thing was written again after hers by a write this store does
+  /// not count (the salon's, one of hers nobody answered or sent under the
+  /// sign-in before): her change then covers that one until the read asked
+  /// after is laid (docs/design/booking-reads-and-answers.md §10, limit 3).
+  /// Either way the read is laid as it always was, in the page as in the
+  /// list, and what she just did is not undone. This is what [_takeAnswer] already does
   /// when the two come the other way round, the read first and the answer
   /// after it: the read, and the write's own change on it.
   ///
@@ -232,7 +243,8 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
   /// served after the write was recorded: it brings the time the salon gave
   /// the booking while a move was out, the second of two moves, a fact the
   /// salon removed since the last read. It is laid only where no read was
-  /// laid since it left ([_listLaid]).
+  /// laid since it left ([_listLaid]), and on the booking's page only if
+  /// that page was not asked for since ([_pageAsks]).
   ///
   /// [itsOwn] is what this write changed of the booking, and nothing else:
   /// put back on a read that crossed its answer ([_answersTakenFor]).
@@ -600,7 +612,14 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     // booking is read again ([_answersTakenFor]).
     final crossed = found != null && taken != _taken(id);
     final shown = found == null ? null : _withAnswersSince(found, taken);
-    if (shown != null) _serverShows(shown);
+    // The word follows the read as the SERVER answered it, not as it is laid
+    // with her move put back on it. A time the server showed, earlier than
+    // the one the word is kept on, may be the one it refused: the word comes
+    // down to it, as it did when this read was laid as it came. Brought down
+    // to her move's later time instead, it stayed on a time the server had
+    // never refused, and « Reporter » and « Envoyer l’acompte » were withheld
+    // on a booking still ahead once the salon moved it under that time.
+    if (found != null) _serverShows(found);
     _selectedAppointment = shown;
     _pageLaid[id] = (_pageLaid[id] ?? 0) + 1;
     _error = error;
