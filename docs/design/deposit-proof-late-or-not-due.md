@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Approved on 2026-12-23 (« Approve as recommended », §0) and built in the same PR, [PR #1011](https://github.com/Zaslons/myweli/pull/1011). Not merged; the server is not deployed.** §13 says where the build differs from §3, §14 how it was checked. |
+| **Status** | **Approved on 2026-12-23 (« Approve as recommended », §0) and built in the same PR, [PR #1011](https://github.com/Zaslons/myweli/pull/1011). Merged on 2026-12-24 at 09:03 UTC (`bd257a68`), and the server deployed to production at 09:40 UTC (run 51557314635: image tag `bd257a6`, revision `myweli-api-00077-p55` → `myweli-api-00078-b64`; read in the run's log, nothing was read in production).** The app's part ships with the client app's next build. §13 says where the build differs from §3, §14 how it was checked. |
 | **Owner** | the project owner: the answers of §0, the merge, the production deploy |
 | **Last updated** | 2026-12-24 |
 | **PRD ref / phase** | FR-PAY-001 to FR-PAY-005 (the deposit, no custody) · V1 |
@@ -25,8 +25,9 @@ sentence (§3.3), so the whole is a medium piece of work.
 ## 0. Questions for the owner
 
 **All five answered on 2026-12-23: « Approve as recommended ».** Each answer is the recommendation written
-under its question. Their decision numbers are given by the next records PR, after those of the five
-answers of [PR #1008](https://github.com/Zaslons/myweli/pull/1008), which wait for the same PR.
+under its question. **Questions 1 to 5 are decisions 442 to 446**, in this order
+([BACKLOG.md](../BACKLOG.md) §2), numbered on 2026-12-24 after the five answers of
+[PR #1008](https://github.com/Zaslons/myweli/pull/1008) (decisions 437 to 441).
 
 1. **The rule.** The server refuses a deposit proof once the booking's time has come, and on a booking
    that asks for no deposit. *Recommended: yes.* It is the rule the app and the website already follow
@@ -339,7 +340,7 @@ will be made for it.
 
 ## 9. Definition of done
 
-- [x] The five answers of §0 are recorded here. Their decision numbers come with the next records PR.
+- [x] The five answers of §0 are recorded here. They are decisions 442 to 446.
 - [x] Server: the two refusals, in the order of §3.1; format and analysis clean; the suite green.
 - [x] Contract and generated types updated in the same PR.
 - [x] App: the closed state, the third ending, the words, the sample service; analysis clean; the
