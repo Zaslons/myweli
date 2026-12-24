@@ -1039,7 +1039,7 @@ picture each one is, is a reading of the picture [I]:
 |---|---|---|---|---|---|
 | `benyamin-bohlouli-vSZbEjCSDRw-unsplash.jpg` (`3bc39e06eabfd299`) | 5472 × 3649 | Benyamin Bohlouli, `unsplash.com/photos/vSZbEjCSDRw`, 2021-10-08 | « Free to use under the Unsplash License » | a salon's room: mirrors, tables, chairs; nobody in it, no brand in view | Maison Nala |
 | `mohamed-b-O1W2ZYGxFPA-unsplash.jpg` (`3792ce14ca351dcd`) | 1920 × 2400 | Mohamed B., `unsplash.com/photos/O1W2ZYGxFPA`, 2025-09-14 | the same | two hands braiding hair, close; no face | Atelier Tilé |
-| `salah-regouane-MRCdF3qUbp0-unsplash.jpg` (`f884c243ec2fa4b8`) | 1920 × 2880 | Salah Regouane, `unsplash.com/photos/MRCdF3qUbp0`, 2021-10-26 | the same | a barber's hands and clipper on the top of a head; no face | Barbier Mivo |
+| `salah-regouane-MRCdF3qUbp0-unsplash.jpg` (`f884c243ec2fa4b8`) | 1920 × 2880 | Salah Regouane, `unsplash.com/photos/MRCdF3qUbp0`, 2021-10-26 | the same | a barber's hands and clipper at a client's hairline; the side of the head in shadow, no face that can be recognised [I] | Barbier Mivo |
 | `daniel-W2IZ8ZA4w7I-unsplash.jpg` (`034c3a1418a8e806`) | 3587 × 5380 | Daniel, `unsplash.com/photos/W2IZ8ZA4w7I`, 2023-09-24 | the same | shelves of care products and plants; small printed labels on the boxes | Institut Kéwa, if no label can be read at the cover's size [U] |
 | `giorgio-trovato-gI9rvJK61L8-unsplash.jpg` (`80c8e1a474d81d3b`) | 5760 × 3840 | Giorgio Trovato, `unsplash.com/photos/gI9rvJK61L8`, 2021-07-15 | the same | care products out of focus, salon chairs in a round mirror; nobody, no label readable | a spare, or Institut Kéwa |
 
@@ -1056,8 +1056,8 @@ picture each one is, is a reading of the picture [I]:
 source of each can be shown. Four salons have a cover. Two have none yet: Onglerie Zaïa (nails) and
 Studio Yafa (massage).
 
-- Two of the five show a person's hands, and one of those the top of a head: no face, nobody who can
-  be recognised [I]. The licence says nothing about people.
+- Two of the five show a person's hands, and one of those the side of a client's head, in shadow:
+  nobody who can be recognised [I]. The licence says nothing about people.
 - The two tall pictures are cut by the app to the cover's shape, from their middle (`BoxFit.cover`,
   `m/widgets/provider/provider_card.dart:193-198`) [O]. How they look there is [U] until seen.
 
