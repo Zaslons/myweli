@@ -9,6 +9,8 @@ each image is judged against its screens file:
           sign-in or error screen, a sample salon…) or a phone number;
   always  the simulator's clock, « 9:41 »;
   labels  the frame's own labels: the screen is the one its caption is for;
+  salons  the salon a frame is taken on, where its name is in frame: the
+          screen shows the salon that was meant, and not another one;
   caption on a composed frame, its own caption, as a control: a reader that
           cannot read the caption it was given proves nothing by finding
           nothing.
@@ -125,7 +127,8 @@ def zones(page: dict) -> tuple[list[str], list[str]]:
 
 
 def expected(screen: dict, capture: list[str], book: dict) -> list[str]:
-    """What a capture must show and does not: the clock, the frame's labels."""
+    """What a capture must show and does not: the clock, the frame's labels,
+    and the name of the salon it is taken on."""
     inside, found = " ".join(capture), []
     for text in book.get("always", []):
         if not has(inside, text):
@@ -133,6 +136,9 @@ def expected(screen: dict, capture: list[str], book: dict) -> list[str]:
     for label in screen.get("labels", []):
         if not has(inside, label["text"]):
             found.append(f"the label « {label['text']} » is not read in the capture")
+    for salon in screen.get("salons", []):
+        if not has(inside, salon):
+            found.append(f"the salon « {salon} » is not read in the capture")
     return found
 
 

@@ -1,0 +1,133 @@
+{
+ "_spec": "docs/design/consumer-app-store-screenshots.md §19.3 (decision 424, approved by the owner on 2026-12-24). Six salons invented for the App Store screenshots of the client app. They exist only on a development server on this Mac: seed.py refuses any other address. Names, chips, communes, services and prices are the approved table, word for word; the guard G1 (mobile/test/infra/app_store_screenshots_client_test.dart) compares them. Everything else here is « invented and plain » (§19.3): one sentence of description, a quarter for an address, a pin inside the commune (each one read on OpenStreetMap on 2026-12-24), a duration for each service. The order of this file is the order of « Accueil »: the server lists featured salons first, then by id, and an id is the time of creation. No rating, no review, no badge and no deposit are ever written (§19.4).",
+ "hours": {
+  "_": "Monday to Saturday, 9:00 to 18:00 (§19.3). Day 0 is Monday, as the server counts.",
+  "days": [0, 1, 2, 3, 4, 5],
+  "open": "09:00",
+  "close": "18:00"
+ },
+ "salons": [
+  {
+   "key": "maison-nala",
+   "name": "Maison Nala",
+   "chip": "Coiffure",
+   "type": "salon",
+   "commune": "marcory",
+   "address": "Zone 4, Marcory",
+   "pin": [5.2925, -3.9865],
+   "description": "Salon de coiffure de Marcory : coupes, tresses et soins, sur rendez-vous.",
+   "phone": "+2250000000101",
+   "owner": "maison-nala@shoot.myweli.test",
+   "featured": true,
+   "services": [
+    {"name": "Coupe femme", "price": 10000, "minutes": 60},
+    {"name": "Coupe homme", "price": 5000, "minutes": 30},
+    {"name": "Brushing", "price": 7000, "minutes": 45},
+    {"name": "Tresses", "price": 15000, "priceMax": 25000, "minutes": 120},
+    {"name": "Soin Capillaire", "price": 8000, "minutes": 45}
+   ],
+   "team": ["Aminata", "Ismaël"],
+   "cover": "benyamin-bohlouli-vSZbEjCSDRw-unsplash.jpg"
+  },
+  {
+   "key": "atelier-tile",
+   "name": "Atelier Tilé",
+   "chip": "Coiffure",
+   "type": "salon",
+   "commune": "cocody",
+   "address": "Deux-Plateaux, Cocody",
+   "pin": [5.3735, -3.9935],
+   "description": "Tresses, tissages et coiffures pour enfants aux Deux-Plateaux, sur rendez-vous.",
+   "phone": "+2250000000102",
+   "owner": "atelier-tile@shoot.myweli.test",
+   "featured": true,
+   "services": [
+    {"name": "Tresses", "price": 12000, "priceMax": 30000, "minutes": 120},
+    {"name": "Tissage", "price": 10000, "minutes": 90},
+    {"name": "Coiffure enfant", "price": 5000, "minutes": 45}
+   ],
+   "team": [],
+   "cover": "mohamed-b-O1W2ZYGxFPA-unsplash.jpg"
+  },
+  {
+   "key": "barbier-mivo",
+   "name": "Barbier Mivo",
+   "chip": "Barbier",
+   "type": "barber",
+   "commune": "plateau",
+   "address": "Centre des affaires, Plateau",
+   "pin": [5.3215, -4.0195],
+   "description": "Coupes et barbes au Plateau, sur rendez-vous.",
+   "phone": "+2250000000103",
+   "owner": "barbier-mivo@shoot.myweli.test",
+   "featured": true,
+   "services": [
+    {"name": "Coupe homme", "price": 3000, "minutes": 30},
+    {"name": "Barbe", "price": 2000, "minutes": 20},
+    {"name": "Coupe + barbe", "price": 4500, "minutes": 45}
+   ],
+   "team": [],
+   "cover": "salah-regouane-MRCdF3qUbp0-unsplash.jpg"
+  },
+  {
+   "key": "onglerie-zaia",
+   "name": "Onglerie Zaïa",
+   "chip": "Onglerie",
+   "type": "nailSalon",
+   "commune": "treichville",
+   "address": "Quartier France-Amérique, Treichville",
+   "pin": [5.3040, -4.0045],
+   "description": "Manucure, pédicure et vernis semi-permanent à Treichville, sur rendez-vous.",
+   "phone": "+2250000000104",
+   "owner": "onglerie-zaia@shoot.myweli.test",
+   "featured": false,
+   "services": [
+    {"name": "Manucure", "price": 5000, "minutes": 45},
+    {"name": "Vernis semi-permanent", "price": 8000, "minutes": 60},
+    {"name": "Pédicure", "price": 7000, "minutes": 60}
+   ],
+   "team": [],
+   "cover": "iwaria-inc-DzMmp0uewcg-unsplash.jpg"
+  },
+  {
+   "key": "institut-kewa",
+   "name": "Institut Kéwa",
+   "chip": "Spa",
+   "type": "spa",
+   "commune": "cocody",
+   "address": "Bonoumin, Cocody",
+   "pin": [5.3565, -3.9715],
+   "description": "Soins du visage et du corps à Cocody, sur rendez-vous.",
+   "phone": "+2250000000105",
+   "owner": "institut-kewa@shoot.myweli.test",
+   "featured": false,
+   "services": [
+    {"name": "Soin du visage", "price": 15000, "minutes": 60},
+    {"name": "Gommage corps", "price": 12000, "minutes": 45},
+    {"name": "Épilation jambes", "price": 8000, "minutes": 30}
+   ],
+   "team": [],
+   "cover": "daniel-W2IZ8ZA4w7I-unsplash.jpg"
+  },
+  {
+   "key": "studio-yafa",
+   "name": "Studio Yafa",
+   "chip": "Massage",
+   "type": "massage",
+   "commune": "cocody",
+   "address": "Angré, Cocody",
+   "pin": [5.3975, -3.9880],
+   "description": "Massages relaxants à Angré, sur rendez-vous.",
+   "phone": "+2250000000106",
+   "owner": "studio-yafa@shoot.myweli.test",
+   "featured": false,
+   "services": [
+    {"name": "Massage relaxant", "price": 20000, "minutes": 60},
+    {"name": "Massage du dos", "price": 12000, "minutes": 30},
+    {"name": "Massage aux pierres chaudes", "price": 25000, "minutes": 75}
+   ],
+   "team": [],
+   "cover": "engin-akyurt-SMwCQZWayj0-unsplash.jpg"
+  }
+ ]
+}

@@ -168,13 +168,14 @@ class WholeSet(unittest.TestCase):
     `compose.py`, then `check_frames.py` with the real reader."""
 
     def captures(self, **planted: str) -> dict[str, Image.Image]:
-        """A capture per frame: the clock and the frame's labels at body
-        size, and `planted[id]` in the app's smallest text."""
+        """A capture per frame: the clock, the frame's labels and the salon
+        it is taken on at body size, and `planted[id]` in the app's smallest
+        text."""
         out = {}
         for sc in BOOK["screens"]:
             im, d = blank()
-            for i, label in enumerate(sc["labels"]):
-                d.text((72, 320 + 130 * i), label["text"], font=inter(BODY), fill=INK)
+            for i, text in enumerate([label["text"] for label in sc["labels"]] + sc.get("salons", [])):
+                d.text((72, 320 + 130 * i), text, font=inter(BODY), fill=INK)
             if sc["id"] in planted:
                 d.text((72, 1800), planted[sc["id"]], font=inter(SMALLEST), fill=TERTIARY)
             out[sc["raw"]] = im
