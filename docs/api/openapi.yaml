@@ -3623,12 +3623,16 @@ paths:
       responses:
         '200':
           description: >
-            The cancelled appointment, **as stored**: without the consumer-read
-            enrichment (the salon's name, address, numbers, status, time zone
-            and deposit account, the services' and the specialist's names),
-            which only `GET /appointments` and `GET /appointments/{id}` add.
-            A client that shows the salon keeps what it last read
-            (docs/design/booking-write-answers.md).
+            The cancelled appointment, **as stored**. None of the
+            fields the `Appointment` schema marks « Consumer-read enrichment »
+            is answered (the salon's facts, `artistName` and `serviceNames`):
+            only `GET /appointments` and `GET /appointments/{id}` add them,
+            for a client. `durationMinutes` is the stored value, not
+            backfilled. What the booking stores is answered, `serviceLines`
+            (each with its `name`) and `artistNameKept` included. A client
+            that shows the salon keeps what it last read
+            (docs/design/booking-write-answers.md; the list of fields:
+            docs/design/fixtures/appointment-read-facts.json).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Appointment' }
@@ -3699,13 +3703,16 @@ paths:
       responses:
         '200':
           description: >
-            The updated appointment (with the screenshot attached), **as
-            stored**: without the consumer-read enrichment (the salon's name,
-            address, numbers, status, time zone and deposit account, the
-            services' and the specialist's names), which only
-            `GET /appointments` and `GET /appointments/{id}` add.
-            A client that shows the salon keeps what it last read
-            (docs/design/booking-write-answers.md).
+            The updated appointment (with the screenshot attached), **as stored**. None of the
+            fields the `Appointment` schema marks « Consumer-read enrichment »
+            is answered (the salon's facts, `artistName` and `serviceNames`):
+            only `GET /appointments` and `GET /appointments/{id}` add them,
+            for a client. `durationMinutes` is the stored value, not
+            backfilled. What the booking stores is answered, `serviceLines`
+            (each with its `name`) and `artistNameKept` included. A client
+            that shows the salon keeps what it last read
+            (docs/design/booking-write-answers.md; the list of fields:
+            docs/design/fixtures/appointment-read-facts.json).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Appointment' }
@@ -3841,12 +3848,16 @@ paths:
       responses:
         '200':
           description: >
-            The rescheduled appointment, **as stored**: without the consumer-read
-            enrichment (the salon's name, address, numbers, status, time zone
-            and deposit account, the services' and the specialist's names),
-            which only `GET /appointments` and `GET /appointments/{id}` add.
-            A client that shows the salon keeps what it last read
-            (docs/design/booking-write-answers.md).
+            The rescheduled appointment, **as stored**. None of the
+            fields the `Appointment` schema marks « Consumer-read enrichment »
+            is answered (the salon's facts, `artistName` and `serviceNames`):
+            only `GET /appointments` and `GET /appointments/{id}` add them,
+            for a client. `durationMinutes` is the stored value, not
+            backfilled. What the booking stores is answered, `serviceLines`
+            (each with its `name`) and `artistNameKept` included. A client
+            that shows the salon keeps what it last read
+            (docs/design/booking-write-answers.md; the list of fields:
+            docs/design/fixtures/appointment-read-facts.json).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Appointment' }

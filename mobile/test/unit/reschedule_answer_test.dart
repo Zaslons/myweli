@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -9,7 +10,6 @@ import 'package:myweli/models/appointment.dart';
 import 'package:myweli/providers/appointment_provider.dart';
 import 'package:myweli/services/interfaces/appointment_service_interface.dart';
 
-import '../support/dart_source.dart';
 import '../support/write_answer.dart';
 
 class _Service extends Mock implements AppointmentServiceInterface {}
@@ -107,8 +107,12 @@ void main() {
   }
 
   group('the double answers as the server does', () {
-    test('a write answers none of the facts a read adds — and the booking '
-        'held before carries every one of them', () {
+    test('the helper leaves out every fact of the list and keeps what the '
+        'row stores — and the booking held before carries every one of '
+        'them', () {
+      // A fact the booking under test left unset could not be seen lost.
+      expect(whole().toJson().keys, containsAll(kFactsAReadAdds));
+
       final answer = asAWriteAnswers(whole(), appointmentDate: movedTo);
       expect(
         answer.toJson().keys.toSet().intersection(kFactsAReadAdds),
@@ -119,23 +123,25 @@ void main() {
       expect(answer.durationMinutes, 180);
       expect(answer.currency, 'NGN');
       expect(answer.depositAmount, 6000);
-      // A fact the booking under test left unset could not be seen lost.
-      expect(whole().toJson().keys, containsAll(kFactsAReadAdds));
     });
 
-    test('the facts a read adds are the server’s own list', () {
-      // Its map keys, comments apart: `'providerName': …`.
-      final written = RegExp(r"'([A-Za-z]+)'\s*:")
-          .allMatches(
-            stripDartComments(
-              File(
-                '../backend/lib/src/appointments/appointment_enrichment.dart',
-              ).readAsStringSync(),
-            ),
-          )
-          .map((m) => m.group(1)!)
-          .toSet();
-      expect(written, {...kFactsAReadAdds, kStoredAndBackfilled});
+    test('the list of facts is the one the server’s own test holds to its '
+        'routes', () {
+      // `backend/test/appointments/write_answers_test.dart` calls the two
+      // read routes and the three writes, and holds this same file to what
+      // they answer. A pattern over the server's source stood here before: it
+      // saw one way of writing a key, in one file.
+      final shared =
+          jsonDecode(
+                File(
+                  '../docs/design/fixtures/appointment-read-facts.json',
+                ).readAsStringSync(),
+              )
+              as Map<String, dynamic>;
+      final facts = (shared['facts'] as List).cast<String>();
+      expect(facts.toSet(), kFactsAReadAdds);
+      expect(facts, hasLength(kFactsAReadAdds.length), reason: 'each once');
+      expect(shared['storedAndBackfilled'], [kStoredAndBackfilled]);
     });
   });
 

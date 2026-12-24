@@ -4883,7 +4883,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description The cancelled appointment, **as stored**: without the consumer-read enrichment (the salon's name, address, numbers, status, time zone and deposit account, the services' and the specialist's names), which only `GET /appointments` and `GET /appointments/{id}` add. A client that shows the salon keeps what it last read (docs/design/booking-write-answers.md). */
+                /** @description The cancelled appointment, **as stored**. None of the fields the `Appointment` schema marks « Consumer-read enrichment » is answered (the salon's facts, `artistName` and `serviceNames`): only `GET /appointments` and `GET /appointments/{id}` add them, for a client. `durationMinutes` is the stored value, not backfilled. What the booking stores is answered, `serviceLines` (each with its `name`) and `artistNameKept` included. A client that shows the salon keeps what it last read (docs/design/booking-write-answers.md; the list of fields: docs/design/fixtures/appointment-read-facts.json). */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -4949,7 +4949,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description The updated appointment (with the screenshot attached), **as stored**: without the consumer-read enrichment (the salon's name, address, numbers, status, time zone and deposit account, the services' and the specialist's names), which only `GET /appointments` and `GET /appointments/{id}` add. A client that shows the salon keeps what it last read (docs/design/booking-write-answers.md). */
+                /** @description The updated appointment (with the screenshot attached), **as stored**. None of the fields the `Appointment` schema marks « Consumer-read enrichment » is answered (the salon's facts, `artistName` and `serviceNames`): only `GET /appointments` and `GET /appointments/{id}` add them, for a client. `durationMinutes` is the stored value, not backfilled. What the booking stores is answered, `serviceLines` (each with its `name`) and `artistNameKept` included. A client that shows the salon keeps what it last read (docs/design/booking-write-answers.md; the list of fields: docs/design/fixtures/appointment-read-facts.json). */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -5127,7 +5127,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description The rescheduled appointment, **as stored**: without the consumer-read enrichment (the salon's name, address, numbers, status, time zone and deposit account, the services' and the specialist's names), which only `GET /appointments` and `GET /appointments/{id}` add. A client that shows the salon keeps what it last read (docs/design/booking-write-answers.md). */
+                /** @description The rescheduled appointment, **as stored**. None of the fields the `Appointment` schema marks « Consumer-read enrichment » is answered (the salon's facts, `artistName` and `serviceNames`): only `GET /appointments` and `GET /appointments/{id}` add them, for a client. `durationMinutes` is the stored value, not backfilled. What the booking stores is answered, `serviceLines` (each with its `name`) and `artistNameKept` included. A client that shows the salon keeps what it last read (docs/design/booking-write-answers.md; the list of fields: docs/design/fixtures/appointment-read-facts.json). */
                 200: {
                     headers: {
                         [name: string]: unknown;

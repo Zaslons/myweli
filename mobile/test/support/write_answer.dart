@@ -9,10 +9,13 @@ import 'package:myweli/models/appointment.dart';
 /// .dart`). The doubles used to answer a move with the whole booking, which is
 /// why no test saw a page that lost its salon (BACKLOG B12.17).
 ///
-/// **Kept in step with the server by a test**, not by hand
+/// **Kept in step with the server through one shared file**,
+/// `docs/design/fixtures/appointment-read-facts.json`. The server's test
+/// (`backend/test/appointments/write_answers_test.dart`) holds that file to
+/// what its routes answer and to the keys its enrichment writes; the app's
 /// (`test/unit/reschedule_answer_test.dart`, « the double answers as the
-/// server does »): a fact added to the enrichment and not to this set turns
-/// that test red.
+/// server does ») holds this set to the file. What the server's test does
+/// not see is written at its head.
 const Set<String> kFactsAReadAdds = {
   'providerName',
   'providerSlug',
