@@ -255,11 +255,20 @@ void main() {
     });
   });
 
-  group('two correct codes for one number at the same instant', () {
-    // `side` plays the first sign-in: it has made the account and not yet
-    // committed. The real one finds no holder, inserts, and waits on the
-    // index; when `side` commits, Postgres refuses it (23505).
-    test('the second finds the first\'s account and signs in as it: one '
+  group('another account proves the number while a sign-in is making its '
+      'own', () {
+    // Two real sign-ins for one number do not meet here: each deletes the
+    // code's row first, so the second waits for the first, then finds its
+    // account. They meet when that row is already gone for both (consumed,
+    // expired, or deleted between their check and their transaction): both
+    // find no proven holder, and both insert.
+    //
+    // `side` plays the other one: it has made the account and not yet
+    // committed, and it has not touched the code's row. The sign-in under
+    // test finds no holder, inserts, and waits on the index; when `side`
+    // commits, Postgres refuses it (23505). What is pinned is that the
+    // refusal is run again, not surfaced.
+    test('the refused sign-in is run again and opens that account: one '
         'account, no 500', () async {
       final x = number();
       final first = newId();

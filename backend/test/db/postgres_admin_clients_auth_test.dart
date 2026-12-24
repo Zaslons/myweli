@@ -645,6 +645,11 @@ void main() {
         // never a session of the erased one.
         if (r.ok) expect(r.user!.id, isNot(id));
         expect(await sessionsOf(id), 0);
+      } else {
+        // The erase was the one Postgres stopped: the account is there, and
+        // the sign-in opened it.
+        expect((r.ok, r.user?.id), (true, id));
+        expect(await repo.userById(id), isNotNull);
       }
     });
   });

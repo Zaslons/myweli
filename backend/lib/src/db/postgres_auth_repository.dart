@@ -136,11 +136,14 @@ class PostgresAuthRepository implements AuthRepository {
     // Run again after a deadlock: this locks the code, then the account;
     // [deleteUser] locks the account, then the code.
     //
-    // And after a refused duplicate (`raced`): two correct codes for one
-    // number at the same instant both find no proven holder, and
-    // `users_phone_proven_key` (0056) refuses the second account. Run again,
-    // it finds the first and signs in as it: one account, never a 500
-    // (docs/design/phone-number-one-account.md §3.2, rule 4).
+    // And after a refused duplicate (`raced`). Two sign-ins for one number
+    // are put in line by the code's row, which each deletes first: the second
+    // waits, then finds the first's account. That line is only there while
+    // the row is: when it is already gone for both (consumed, expired or
+    // deleted between their check and this transaction), both find no proven
+    // holder and `users_phone_proven_key` (0056) refuses the second account.
+    // Run again, it finds the first and signs in as it: one account, never a
+    // 500 (docs/design/phone-number-one-account.md §3.2 rule 4, §14.5).
     return _retried(
       raced: true,
       () => _pool.runTx((tx) async {
@@ -704,6 +707,13 @@ class PostgresAuthRepository implements AuthRepository {
     () => _pool.runTx((tx) async {
       final user = await _userWhere(tx, 'id = @id FOR UPDATE', {'id': id});
       if (user == null) return false;
+      // KNOWN, and left as it was (docs/design/phone-number-one-account.md
+      // §14.5, BACKLOG B22.3): this deletes the number's pending code for an
+      // account that only TYPED the number too, whose code it is not. With
+      // the phone sign-in open, anyone could type a number, delete the
+      // account, and with it cancel the holder's pending code and give that
+      // number a new count of sends and tries. No code exists while the route
+      // is closed; to repair with the code's own counting, before it opens.
       if (user.phoneNumber != null) {
         await tx.execute(
           Sql.named('DELETE FROM otp_codes WHERE phone_number = @p'),

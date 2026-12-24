@@ -1015,6 +1015,8 @@ class InMemoryAuthRepository implements AuthRepository {
     // The line first: if it throws, nothing else is written.
     log?.appendNow(audit!);
     _usersById.remove(id);
+    // For a typer too, as on Postgres: known, and left as it was (the twin's
+    // comment says why and where it is written down).
     if (user.phoneNumber != null) _otps.remove(user.phoneNumber);
     if (user.email != null) {
       final key = user.email!.toLowerCase();

@@ -51,7 +51,7 @@ export interface paths {
         put?: never;
         /**
          * Request a one-time code for a phone number (B2 — dormant at launch)
-         * @description Dispatches the code over SMS (Twilio) — best-effort. Dev builds also return it inline (`devCode`); production never does. Dormant at launch: 404 `auth_method_disabled` unless `AUTH_METHODS` includes `phone` (design: docs/design/auth-social-email.md).
+         * @description Dispatches the code over SMS (Twilio) — best-effort. Dev builds also return it inline (`devCode`); production never does. Dormant at launch: 404 `auth_method_disabled` where `AUTH_METHODS` is set and leaves `phone` out, as both deployed services do. **Unset, every method is on, phone included** (design: docs/design/auth-social-email.md).
          */
         post: {
             parameters: {
@@ -325,7 +325,7 @@ export interface paths {
         put?: never;
         /**
          * Verify a code and issue tokens (B2 — dormant at launch)
-         * @description Dormant, like `/auth/otp/request`: 404 `auth_method_disabled` unless `AUTH_METHODS` includes `phone`. **Which account a proven number opens** (decisions 431 and 432, docs/design/phone-number-one-account.md §3.2): the account that holds the number **as proven** (`phoneVerified`), of which there is at most one; with none, a new account is created, holding it as proven. An account that only typed the number (`PATCH /me`) is never signed into and never marked proven: a typed number may be on several accounts and opens none. Two correct codes for one number at the same instant give the same account, never a 500. Not ready to be switched on: an account of today holds its number as typed, so its holder would get a second, empty account (the same document, §7).
+         * @description Dormant, like `/auth/otp/request`: 404 `auth_method_disabled` where `AUTH_METHODS` is set and leaves `phone` out (unset, every method is on). **Which account a proven number opens** (decisions 431 and 432, docs/design/phone-number-one-account.md §3.2): the account that holds the number **as proven** (`phoneVerified`), of which there is at most one; with none, a new account is created, holding it as proven. An account that only typed the number (`PATCH /me`) is never signed into and never marked proven: a typed number may be on several accounts and opens none. Two sign-ins for one number at the same instant give the same account, never a 500. Not ready to be switched on: an account of today holds its number as typed, so its holder would get a second, empty account (the same document, §7).
          */
         post: {
             parameters: {
