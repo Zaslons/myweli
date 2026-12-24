@@ -165,46 +165,47 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     }
   }
 
-  /// How many writes the server ACCEPTED have been taken here, in all and for
-  /// each booking: a move, a deposit proof, a cancellation. A read notes the
-  /// count when it leaves — the page's read its booking's, the list's read
-  /// the whole.
+  /// How many writes the server ACCEPTED have been taken here for each
+  /// booking: a move, a deposit proof, a cancellation. A read notes the
+  /// counts when it leaves.
   ///
-  /// **A read that an accepted write overtook is not laid**
-  /// (docs/design/booking-reads-and-answers.md §3, item 2). Served before the
-  /// write was recorded and answered after its answer, it is the older of
-  /// the two, and nothing in it says so: laid as it came, it showed a proof
-  /// just recorded as not sent and offered « Envoyer l’acompte » again, gave
-  /// a booking just cancelled back as « en attente », and put one just moved
-  /// back at its old time.
+  /// **A read that an accepted write about a booking overtook does not
+  /// replace what is held here of THAT booking**
+  /// (docs/design/booking-reads-and-answers.md §3, item 2). Asked before the
+  /// write's answer was taken and answered after it, the read may be the
+  /// older of the two, served before the write was recorded, and nothing in
+  /// it says so. Laid as it came, it showed a proof just recorded as not sent
+  /// and offered « Envoyer l’acompte » again, gave a booking just cancelled
+  /// back as « en attente », and put one just moved back at its old time.
   ///
-  /// What happens instead, by who read:
-  /// - **the page's read, its page holding the booking**: nothing more. That
-  ///   booking has the write's answer on it, and the read that left behind
-  ///   the write ([_accepted]) brings the rest. A third request would only
-  ///   race that one;
-  /// - **the page's read, its page holding nothing**: the read behind the
-  ///   write is waited for, and its booking shown. Where that read failed or
-  ///   was over already, the page's read is asked again, [_kReadAsks] asks in
-  ///   all at most;
-  /// - **the list's read**: asked again, [_kReadAsks] asks in all at most.
-  ///   When the second ask reaches nobody, the list held stays, with the
-  ///   write's answer on it, and the failure is said: an empty tab shows it,
-  ///   and whoever asks whether the list is a real answer is told no
-  ///   (`data_export_screen.dart`);
-  /// - **the quiet read**: dropped by its turn ([_turns]); another follows
-  ///   the answer.
+  /// It may as well be the NEWER of the two, served after the write. So it is
+  /// neither trusted nor thrown away for another ask:
+  /// - what is held of that booking stays, with the write's answer on it: the
+  ///   page's booking for the page's read ([loadAppointmentById]), that
+  ///   booking's card for the list's ([loadAppointments]), whose other
+  ///   bookings are laid as they came;
+  /// - where that place holds nothing of it, the other place's is taken; and
+  ///   where neither holds it, the read is laid as it came, as it always was;
+  /// - and the booking is read again, quietly, by a request asked once the
+  ///   overtaken read is back ([_readAgainAfter]): that one is served after
+  ///   both, whichever was the older.
   ///
-  /// **By booking, for a page.** A proof accepted for one booking says
-  /// nothing about another's: counted in one sum, it made the page of
-  /// another booking throw away a read that had come back whole.
-  int _answersTaken = 0;
+  /// **Nothing is asked in a loop, and no failure is made here.** A first
+  /// build asked the overtaken read again, up to three times. When the second
+  /// ask reached nobody, a page ended on « Chargement impossible » and a list
+  /// on nothing, over a read that had come back whole and right; and a third
+  /// answer, laid whatever had crossed it, undid a cancellation.
+  ///
+  /// **By booking.** A proof accepted for one booking says nothing about
+  /// another's: counted in one sum, it made the page of another booking throw
+  /// away a read that had come back whole.
   final Map<String, int> _answersTakenFor = {};
 
-  /// How many times a read is asked before its answer is laid whatever
-  /// crossed it: once, and twice more. A page never waits for a quiet moment
-  /// that may not come.
-  static const int _kReadAsks = 3;
+  /// The bookings an accepted write was taken for since [before] was noted.
+  Set<String> _writtenSince(Map<String, int> before) => {
+    for (final taken in _answersTakenFor.entries)
+      if (taken.value != before[taken.key]) taken.key,
+  };
 
   /// The server accepted a write about booking [id], and its answer has been
   /// taken: the booking is read again behind its page, saying nothing — as
@@ -217,7 +218,6 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
   /// time the salon gave the booking while a move was out, the second of two
   /// moves, a fact the salon removed since the last read.
   void _accepted(String id) {
-    _answersTaken++;
     _answersTakenFor[id] = (_answersTakenFor[id] ?? 0) + 1;
     unawaited(_readAgainQuietly(id));
   }
@@ -229,6 +229,14 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
       if (a.id == id) return a;
     }
     return null;
+  }
+
+  /// The booking held here under [id]: the list's first, the open one else.
+  Appointment? _heldForTheList(String id) {
+    for (final a in _appointments) {
+      if (a.id == id) return a;
+    }
+    return _selectedAppointment?.id == id ? _selectedAppointment : null;
   }
 
   /// What the list and the booking's page hold of booking [id], right now.
@@ -361,46 +369,47 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
 
   Future<void> loadAppointments({AppointmentStatus? status}) async {
     final account = _account;
+    final answersTaken = Map.of(_answersTakenFor);
+    _listAsks++;
+    _isLoading = true;
     _error = null;
+    notifyListeners();
 
     List<Appointment>? loaded;
     String? error;
-    var askedAgain = false;
-    for (var asked = 1; ; asked++) {
-      final answersTaken = _answersTaken;
-      // At each ask: the end of the write that overtook the last one gave the
-      // one flag back, and a list that holds nothing would say « Aucun
-      // rendez-vous » while it is being asked again.
-      _isLoading = true;
-      notifyListeners();
-      loaded = null;
-      error = null;
-      try {
-        final response = await _appointmentService.getUserAppointments(
-          status: status,
-        );
-        if (response.success && response.data != null) {
-          loaded = response.data!;
-        } else {
-          error = response.error ?? kGenericErrorMessage;
-        }
-      } catch (e) {
-        error = kGenericErrorMessage;
+    try {
+      final response = await _appointmentService.getUserAppointments(
+        status: status,
+      );
+      if (response.success && response.data != null) {
+        loaded = response.data!;
+      } else {
+        error = response.error ?? kGenericErrorMessage;
       }
-      if (account != _account) return;
-      // An accepted write was taken while this list was out: the list may
-      // be the older of the two ([_answersTaken]). Asked again.
-      final overtaken = loaded != null && answersTaken != _answersTaken;
-      if (!overtaken || asked >= _kReadAsks) break;
-      askedAgain = true;
+    } catch (e) {
+      error = kGenericErrorMessage;
     }
-    // Asked again, and nobody answered: the list held stays, and the failure
-    // is said ([_answersTaken]). Any other failure empties it, as before.
-    _appointments = loaded ?? (askedAgain ? _appointments : []);
+    if (account != _account) return;
+    // An accepted write about these was taken while this list was out: of
+    // each, the list may be the older of the two ([_answersTakenFor]). Its
+    // card stays as held, and the others are laid as they came.
+    final written = loaded == null
+        ? const <String>{}
+        : _writtenSince(answersTaken);
+    if (loaded != null && written.isNotEmpty) {
+      loaded = [
+        for (final read in loaded)
+          written.contains(read.id) ? _heldForTheList(read.id) ?? read : read,
+      ];
+    }
+    _appointments = loaded ?? [];
     _error = error;
     _listError = error;
     _isLoading = false;
     notifyListeners();
+    for (final id in written) {
+      unawaited(_readAgainAfter(id));
+    }
   }
 
   /// The booking made, or null when it was refused or nothing answered. The
@@ -556,67 +565,41 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     if (_selectedAppointment?.id != id) _selectedAppointment = null;
     final account = _account;
     _selectedId = id;
+    final answersTaken = _answersTakenFor[id] ?? 0;
+    _nextTurn(id);
+    _isLoading = true;
     _error = null;
+    notifyListeners();
 
     Appointment? found;
     String? error;
-    for (var asked = 1; ; asked++) {
-      final answersTaken = _answersTakenFor[id] ?? 0;
-      _nextTurn(id);
-      _isLoading = true;
-      notifyListeners();
-      found = null;
-      error = null;
-      try {
-        final response = await _appointmentService.getAppointmentById(id);
-        if (response.success && response.data != null) {
-          found = response.data;
-        } else {
-          error = response.error ?? 'Rendez-vous non trouvé';
-        }
-      } catch (e) {
-        error = kGenericErrorMessage;
+    try {
+      final response = await _appointmentService.getAppointmentById(id);
+      if (response.success && response.data != null) {
+        found = response.data;
+      } else {
+        error = response.error ?? 'Rendez-vous non trouvé';
       }
-      // Another booking was opened while this read was out: its answer is no
-      // longer anybody's (`ProviderProvider.loadProviderById`'s guard) — nor
-      // is it when the account changed, even for the same id: a push of A's
-      // replayed under B opens A's id (consumer-account-scope.md §9).
-      if (_selectedId != id || account != _account) return;
-      final overtaken =
-          found != null && answersTaken != (_answersTakenFor[id] ?? 0);
-      if (!overtaken) break;
-      // An accepted write about this booking was taken while this read was
-      // out: the read may be the older of the two, and is not laid
-      // ([_answersTaken]).
-      if (_selectedAppointment?.id == id) {
-        // Its page holds the booking, with the write's answer on it, and the
-        // read that left behind the write brings the rest.
-        _isLoading = false;
-        notifyListeners();
-        return;
-      }
-      // Its page holds nothing. The read behind the write, when it is still
-      // out, is this booking asked again: its answer is the page's.
-      final quiet = _quietReads[id];
-      Appointment? behind;
-      if (quiet != null) {
-        // Still loading: the end of the write gave the one flag back.
-        _isLoading = true;
-        notifyListeners();
-        behind = await quiet;
-      }
-      if (_selectedId != id || account != _account) return;
-      if (behind != null) {
-        found = behind;
-        break;
-      }
-      if (asked >= _kReadAsks) break;
+    } catch (e) {
+      error = kGenericErrorMessage;
     }
-    if (found != null) _serverShows(found);
-    _selectedAppointment = found;
+    // Another booking was opened while this read was out: its answer is no
+    // longer anybody's (`ProviderProvider.loadProviderById`'s guard) — nor is
+    // it when the account changed, even for the same id: a push of A's
+    // replayed under B opens A's id (consumer-account-scope.md §9).
+    if (_selectedId != id || account != _account) return;
+    // An accepted write about this booking was taken while this read was
+    // out: the read may be the older of the two ([_answersTakenFor]). What
+    // is held of the booking stays; the read is laid only where nothing is.
+    final overtaken =
+        found != null && answersTaken != (_answersTakenFor[id] ?? 0);
+    final shown = (overtaken ? _held(id) : null) ?? found;
+    if (shown != null) _serverShows(shown);
+    _selectedAppointment = shown;
     _error = error;
     _isLoading = false;
     notifyListeners();
+    if (overtaken) unawaited(_readAgainAfter(id));
   }
 
   /// Each booking's turn: moved by whatever settles that booking's state
@@ -634,43 +617,67 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
 
   int _nextTurn(String id) => _turns[id] = (_turns[id] ?? 0) + 1;
 
-  /// The quiet read out for each booking, answering the booking it laid, or
-  /// nothing when it failed or was dropped. A page's read that an accepted
-  /// write overtook waits for it rather than ask a third time
-  /// ([_answersTaken]).
-  final Map<String, Future<Appointment?>> _quietReads = {};
+  /// How many times the list has been asked for. A quiet read notes it when
+  /// it leaves: a list asked for since then was asked after it, and what the
+  /// quiet read holds of the booking's card may be the older of the two.
+  int _listAsks = 0;
+
+  /// The last quiet read asked for each booking, out or back:
+  /// [_readAgainAfter] lets it come back before it asks another.
+  final Map<String, Future<void>> _quietReads = {};
 
   /// A save about [id] failed, perhaps only by its answer — or the server
   /// accepted it ([_accepted]): the booking is read again behind its page, so
   /// that the page shows what is true (docs/design/network-time-limits.md
   /// §4.2, docs/design/booking-reads-and-answers.md §3). Nothing is said, and
   /// a failed read changes nothing.
-  Future<Appointment?> _readAgainQuietly(String id) {
-    final read = _quietRead(id);
-    _quietReads[id] = read;
-    return read.whenComplete(() {
-      if (identical(_quietReads[id], read)) _quietReads.remove(id);
-    });
+  Future<void> _readAgainQuietly(String id) => _quietReads[id] = _quietRead(id);
+
+  /// A read of booking [id] came back overtaken by an accepted write
+  /// ([_answersTakenFor]): the booking is read again, quietly, by a request
+  /// asked FROM NOW ON. Whichever of that read and the write's answer was the
+  /// older, this one is served after both.
+  ///
+  /// A quiet read still out for the booking comes back first. Asked at once,
+  /// this one would move the booking's turn and drop that one's answer
+  /// ([_turns]); should this one then fail, a good answer had been thrown
+  /// away for nothing.
+  Future<void> _readAgainAfter(String id) async {
+    final account = _account;
+    final out = _quietReads[id];
+    if (out != null) {
+      final turn = _turns[id];
+      await out;
+      // Something left for the booking meanwhile, and moved its turn: a
+      // write, which a read follows, or a read. Asked after this point, that
+      // one is the one wanted here.
+      if (account != _account || turn != _turns[id]) return;
+    }
+    await _readAgainQuietly(id);
   }
 
-  Future<Appointment?> _quietRead(String id) async {
+  Future<void> _quietRead(String id) async {
     final account = _account;
     final turn = _nextTurn(id);
+    final listAsks = _listAsks;
     final Appointment? booking;
     try {
       booking = (await _appointmentService.getAppointmentById(id)).data;
     } catch (_) {
-      return null;
+      return;
     }
-    if (booking == null || account != _account || turn != _turns[id]) {
-      return null;
-    }
+    if (booking == null || account != _account || turn != _turns[id]) return;
     _serverShows(booking);
-    final index = _appointments.indexWhere((a) => a.id == id);
-    if (index != -1) _appointments[index] = booking;
+    // Its card, unless the list was asked for since this read left: that
+    // list is the one to lay it, and over it this read may be the older. A
+    // list asked for BEFORE a write's answer, and back after it, leaves that
+    // booking's card as held ([_answersTakenFor]), for this read to lay.
+    if (listAsks == _listAsks) {
+      final index = _appointments.indexWhere((a) => a.id == id);
+      if (index != -1) _appointments[index] = booking;
+    }
     if (_selectedAppointment?.id == id) _selectedAppointment = booking;
     notifyListeners();
-    return booking;
   }
 
   Future<bool> cancelAppointment(String id) async {
