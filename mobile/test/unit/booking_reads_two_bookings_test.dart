@@ -340,6 +340,93 @@ void main() {
     expect(p.listError, isNull);
   });
 
+  test('ONE read of the list crossed accepted writes about BOTH bookings: '
+      'each card is the read with her change on it, and EACH booking is '
+      'read again — with one alone, the other kept her change over what '
+      'the salon did since', () async {
+    final p = AppointmentProvider();
+    await p.loadAppointments();
+    final first = Completer<ApiResponse<List<Appointment>>>();
+    onList = () => first.future;
+    final listing = p.loadAppointments();
+    final served = server.list();
+    final reads = {'a1': 0, 'a2': 0};
+    for (final id in ['a1', 'a2']) {
+      onRead[id] = () async {
+        reads[id] = reads[id]! + 1;
+        return server.read(id);
+      };
+    }
+    // A proof for each, with no page shown: both accepted, each followed
+    // by its own read.
+    for (final id in ['a1', 'a2']) {
+      expect(
+        (await p.submitDeposit(appointmentId: id, screenshotKey: 'k')).sent,
+        isTrue,
+      );
+    }
+    await settled();
+    expect(reads, {'a1': 1, 'a2': 1}, reason: 'the scenario');
+    // The salon confirms both since.
+    for (final id in ['a1', 'a2']) {
+      server.salonSets(id, {'status': AppointmentStatus.confirmed.name});
+    }
+
+    first.complete(served);
+    await listing;
+    await settled();
+    expect(reads, {'a1': 2, 'a2': 2});
+    expect(p.appointments, [server.holds('a1'), server.holds('a2')]);
+  });
+
+  test('the server’s word is brought down by the read behind a refusal '
+      'while ANOTHER booking’s page is shown: nothing of the booking is on '
+      'a page then — left where it was, the word read the booking as '
+      'passed once the salon moved it under the time the app had held, '
+      'still ahead', () async {
+    final p = AppointmentProvider();
+    await p.loadAppointments();
+    await p.loadAppointmentById('a1');
+    // The salon moved a1 to this evening, which the app has not read. That
+    // time has come: her proof is refused, and the word is on tomorrow, the
+    // time the app holds.
+    server.salonSets('a1', {
+      'appointmentDate': thisEvening.toUtc().toIso8601String(),
+    });
+    onProof = (_) async =>
+        ApiResponse.error('Trop tard.', code: 'appointment_passed');
+    final quiet = Completer<ApiResponse<Appointment>>();
+    onRead['a1'] = () => quiet.future;
+    expect(
+      (await p.submitDeposit(appointmentId: 'a1', screenshotKey: 'k')).sent,
+      isFalse,
+    );
+    await settled();
+    expect(
+      p.timePassedByServer('a1', tomorrow),
+      isTrue,
+      reason: 'the scenario',
+    );
+    final servedBehind = server.read('a1');
+
+    // She opens a2; the read behind the refusal comes back under it.
+    await p.loadAppointmentById('a2');
+    quiet.complete(servedBehind);
+    await settled();
+
+    // The salon moves a1 two hours later: after the time the server refused,
+    // before the one the app had held. She opens it.
+    final between = thisEvening.add(const Duration(hours: 2));
+    server.salonSets('a1', {
+      'appointmentDate': between.toUtc().toIso8601String(),
+    });
+    onRead['a1'] = () async => server.read('a1');
+    await p.loadAppointmentById('a1');
+    expect(p.selectedAppointment!.appointmentDate, between);
+    expect(p.timePassedByServer('a1', between), isFalse);
+    expect(p.timePassedByServer('a1', thisEvening), isTrue);
+  });
+
   test('the booking read again after an overtaken list is the one written, '
       'and no other', () async {
     final p = AppointmentProvider();

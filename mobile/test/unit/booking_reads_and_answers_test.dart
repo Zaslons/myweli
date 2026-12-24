@@ -1138,6 +1138,34 @@ void main() {
       expect(p.selectedAppointment, server.holds, reason: 'the scenario');
       expect(told, 1);
     });
+
+    test('TWO accepted writes crossed by ONE read of the page, her proof '
+        'then her move: both are put back on it, in the order their answers '
+        'came — with the last one alone, « Envoyer l’acompte » came back '
+        'over a proof just recorded', () async {
+      final p = await opened();
+      // She taps the booking again: that read is served now, before both
+      // writes. No read asked after it is answered: what the page shows is
+      // what was put back, and nothing else.
+      final read = Completer<ApiResponse<Appointment>>();
+      var reads = 0;
+      onRead = () => ++reads == 1 ? read.future : noNetwork();
+      final opening = p.loadAppointmentById('a1');
+      final servedBeforeBoth = server.read();
+      expect((await send(p)).sent, isTrue);
+      expect(
+        await p.rescheduleAppointment(id: 'a1', newDateTime: thisEvening),
+        isTrue,
+      );
+      await settled();
+
+      read.complete(servedBeforeBoth);
+      await opening;
+      await settled();
+      expect(p.selectedAppointment!.depositScreenshotUrl, 'deposit/x');
+      expect(p.selectedAppointment!.appointmentDate, thisEvening);
+      expect(p.selectedAppointment, server.holds);
+    });
   });
 
   group('what was built: the list’s read that crossed an accepted write', () {
@@ -1692,6 +1720,31 @@ void main() {
       await settled();
       expect(p.appointments.single.status, AppointmentStatus.cancelled);
       expect(p.appointments.single, server.holds);
+    });
+
+    test('…and the same for a PROOF nobody answered, recorded late, after '
+        'the list was read again: its card shows the proof — kept off the '
+        'card, that read left « Envoyer l’acompte » on a proof the server '
+        'holds', () async {
+      final p = await opened();
+      onProof = noNetwork;
+      final quiet = theNextReadIsSlow();
+      expect((await send(p)).sent, isFalse);
+      await settled();
+      // She reads the list again: served before the proof is recorded.
+      await p.loadAppointments();
+      expect(
+        p.appointments.single.depositScreenshotUrl,
+        isNull,
+        reason: 'the scenario',
+      );
+      // Recorded now, late. The read behind the failure is served after.
+      server.proof('deposit/x');
+      quiet.complete(server.read());
+      await settled();
+      expect(p.appointments.single.depositScreenshotUrl, 'deposit/x');
+      expect(p.appointments.single, server.holds);
+      expect(p.selectedAppointment, server.holds);
     });
 
     test('…and not when something else has left since, as it always was: a '
