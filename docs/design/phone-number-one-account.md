@@ -611,10 +611,15 @@ bring the reader here.
    construction. With sending on, the reminders of those two bookings would go to those numbers;
    with proving on, whoever proves one would see the demo salon's bookings in their app. **[O]**
 
-**And one repair, which is not a decision** (found while building, §10 item 9): the phone code's
-tries are counted after the code is compared, and the code is consumed in another statement than its
-check. Both are to be repaired before the path is opened, the way the e-mail code's were (B16.3
-§5.3).
+**And two repairs, which are not decisions** (found while building and by the code's review; §10
+items 6 and 9, §14.5). The phone code's tries are counted after the code is compared, and the code
+is consumed in another statement than its check: to be repaired the way the e-mail code's were
+(B16.3 §5.3). And erasing an account that only typed a number must stop deleting that number's
+pending code. Both before the path is opened.
+
+**And one thing more to decide that day** (§14.5, point 2): whether a ban holds a number. Today a
+ban is on an account. A holder that changes or clears its number leaves it free, and the next
+correct code for it makes a new account.
 
 ## 8. Security & authz
 
@@ -749,8 +754,11 @@ while phone sign-in is closed: nothing it can then write is refused.
    routes are public addresses closed only by the server's switch. Once §3.2 is in, what they call
    is repaired. They wait for §7, or go under answer 3 (b).
 6. **Deleting an account deletes any pending phone code for its number**
-   (`postgres_auth_repository.dart:673-678`), another holder's included. Harmless: the path is
-   closed, and a code can be asked again.
+   (`postgres_auth_repository.dart`, `deleteUser`), another holder's included, and for an account
+   that only typed the number too. First written here as harmless; **it is not, once the route is
+   open** (§14.5, point 1): it cancels the holder's pending code and gives the number a new count of
+   sends and tries. Dormant: no code exists while the route is closed. A repair to make before the
+   path is opened (§7, B22.3).
 7. **A save of the name that crosses a change of number puts the old number back**, today, on
    Postgres (§2.4). Rare: it needs two saves of one account within the same instant. Repaired in the
    server pull request, because the same statement is the one §3.2 changes.
@@ -762,9 +770,10 @@ while phone sign-in is closed: nothing it can then write is refused.
    `verifyOtp`). The check reads the tries left, compares, then writes « one fewer » in a second
    statement, with no lock on the row: wrong codes sent at the same instant are all compared against
    the same count. And a correct code is checked there, then consumed later in the sign-in's
-   transaction: sent twice at once, it passes twice. Since B22.1 both sessions are of the same
-   account (§3.2, rule 4), which is what the forced race of §9.1 shows. The e-mail code has neither
-   weakness: it is checked and consumed in one transaction, its row locked (B16.3 §5.3). **[O]**
+   transaction: sent twice at once, it passes twice. Both sessions are of the same account: the
+   code's row, which each sign-in deletes first, puts the two in line (§14.5, point 3). The e-mail
+   code has neither weakness: it is checked and consumed in one transaction, its row locked (B16.3
+   §5.3). **[O]**
    Dormant with the route; not changed here, because it is the code's own counting and not the rule
    of which account a number opens. Written in the backlog as a repair to make before the path is
    opened (B22.3).
@@ -847,7 +856,7 @@ Branch `feat/phone-proven-one-account`. Not deployed. No production row was read
 |---|---|---|
 | 1 | §3.2: in the in-memory twin the map « number → account » becomes « number → the account that proved it » | **The map is gone.** The one read by number looks through the accounts for the one that holds the number as proven. Four writers keeping a map in step is what produced the fault; with no map there is nothing to keep in step. That store serves the tests and a local run only. |
 | 2 | §3.2: `updateUser` touches the number only when one is sent, and works the flag out from the row | The same, and the **name** too is no longer written from an earlier read: the save is one statement, with no read before it. A save for an account that no longer exists answers « not found » from the statement itself. |
-| 3 | §3.2, rule 4: the sign-in asks for the run-again on a refused duplicate | As written. The same switch also runs again when the account that was read is erased before its session is written (`23503`): it is the shared rule's own (`retriedTransaction`), and no new behaviour was written for it. |
+| 3 | §3.2, rule 4: two correct codes at the same instant; the database refuses the second account, and the sign-in runs again | The run-again is as written. **What rule 4 describes is narrower than it reads** (§14.5, point 3): two real sign-ins for one number are put in line by the code's row, which each deletes first; the database refuses a second account only where that row is already gone for both. The same switch also runs again when the account that was read is erased before its session is written (`23503`): it is the shared rule's own (`retriedTransaction`). |
 | 4 | §3.3: `CREATE UNIQUE INDEX` | As written, and not `CONCURRENTLY`: a migration is one transaction. Writes to `users` wait while the index is built. The table's size is line 1 of the read of §9.2. |
 | 5 | §3.4: one indexed count | As written, and read on its own after the page's two pairs of reads, so the page never holds three connections at once (an instance has four). An account with no number costs no read: nine as before, ten with a number. |
 | 6 | §3.5: `AUTH_METHODS` does not contain `phone` | The test reads the value through the server's own parser (`AuthMethods.parse`), so capitals and spaces do not hide it. |
@@ -859,8 +868,10 @@ Branch `feat/phone-proven-one-account`. Not deployed. No production row was read
 
 - `dart format` and `dart analyze --fatal-infos --fatal-warnings`: nothing to report.
 - The whole server suite with a local Postgres 16, on a database of its own: **4,292 passed, 6
-  skipped, none failed** (on `d8d86553`'s tree). After the test added in `5aff1af1`, the two files
-  of the rule: 34 passed, and the nine files of §14.3's control: 356.
+  skipped, none failed** on `d8d86553`, and **4,293 passed, 6 skipped, none failed** on `4182f6b3`,
+  the last commit that changes code or tests. The nine files of §14.3's control: 356 passed.
+- The pull request's own checks on `4f2bb668`: the server's analysis and tests, its boot test, the
+  site's lint, type check and build, its browser tests, the security scan, green.
 - `web/lib/api/schema.ts` regenerated by the site's own script (`npm run gen:api`), 7 lines added
   and 2 removed, all in the three descriptions and the one new field. The eight site test files
   that read the server's sources, the contract or the app's: 353 passed.
@@ -873,14 +884,14 @@ Branch `feat/phone-proven-one-account`. Not deployed. No production row was read
 
 ### 14.3 Each guard, broken on purpose
 
-On commit `5aff1af1`, in a clean copy of it (a separate checkout, never the work). Each fault below
+On commit `4182f6b3`, in a clean copy of it (a separate checkout, never the work). Each fault below
 was introduced alone. The harness refuses a fault whose text does not match the file, checks that the
 copy is clean before and after each one, and reads the names of the failed tests from the runner. A
 control ran first, with no fault: the nine test files concerned, 356 passed. Faults on the database
 store ran against a local Postgres 16.
 
-**42 faults: each applied, each compiled, each turned at least one test red** (135 test failures in
-all).
+**44 faults: each applied, each compiled, each turned at least one test red** (139 test failures in
+all, on 52 distinct tests).
 
 | Fault, introduced alone | Tests red | Among them |
 |---|---|---|
@@ -888,8 +899,8 @@ all).
 | M02 postgres: the old sign-in function, whole (adopts and marks a typer) | 6 | « a typed number opens nothing a correct code for a number one account typed signs in as a NEW account; the typer is … » · « a typed number opens nothing two accounts typed it: neither is opened, neither is marked » · and 4 more |
 | M03 memory: the lookup loses its proven condition | 5 | « a typed number opens nothing a correct code for a number one account typed signs in as a NEW account; the typer is … » · « a typed number opens nothing two accounts typed it: neither is opened, neither is marked » · and 3 more |
 | M04 memory: the old store, whole (a map number -> last writer) | 8 | « a typed number opens nothing a correct code for a number one account typed signs in as a NEW account; the typer is … » · « a typed number opens nothing two accounts typed it: neither is opened, neither is marked » · and 6 more |
-| M05 postgres: no run-again on a refused duplicate | 1 | « two correct codes for one number at the same instant the second finds the first's account and signs in as it: one a… » |
-| M06 postgres: no run-again at all in the phone sign-in | 2 | « two correct codes for one number at the same instant the second finds the first's account and signs in as it: one a… » · « an erase and a code sign-in at the same address the phone sign-in waits on the account while the erase goes for its… » |
+| M05 postgres: no run-again on a refused duplicate | 1 | « another account proves the number while a sign-in is making its own the refused sign-in is run again and opens that… » |
+| M06 postgres: no run-again at all in the phone sign-in | 2 | « another account proves the number while a sign-in is making its own the refused sign-in is run again and opens that… » · « an erase and a code sign-in at the same address the phone sign-in waits on the account while the erase goes for its… » |
 | M07 postgres: the lookup passes over a banned holder | 1 | « a proven number is on one account a banned holder is refused, and no second account is made for its number » |
 | M08 memory: the lookup passes over a banned holder | 1 | « a proven number is on one account a banned holder is refused, and no second account is made for its number » |
 | M09 migration: the index is not unique | 4 | « the index of migration 0056 is there, unique, and over the proven numbers only » · « the index of migration 0056 a second proven holder is refused: inserted, or marked » · and 2 more |
@@ -926,6 +937,8 @@ all).
 | M40 postgres: a save for an account that is gone does not answer « not found » | 1 | « a profile save and the proven state a save of the name alone keeps the name of an account that has one, and an unkn… » |
 | M41 service files: phone sign-in switched on in staging only | 2 | « channels staging must not have AUTH_METHODS is identical, and never unset » · « channels staging must not have sign-in by phone code is switched on in neither » |
 | M42 service files: a messaging provider is set in staging | 1 | « channels staging must not have SMS is explicitly disabled in both » |
+| M43 service files: the sign-in switch is left unset in staging (every method on) | 2 | « channels staging must not have AUTH_METHODS is identical, and never unset » · « channels staging must not have sign-in by phone code is switched on in neither » |
+| M44 service files: the sign-in switch is left unset in both (every method on) | 2 | « channels staging must not have AUTH_METHODS is identical, and never unset » · « channels staging must not have sign-in by phone code is switched on in neither » |
 
 **What the first run taught** (on `d8d86553`, 31 faults, all red):
 
@@ -941,9 +954,11 @@ all).
    list it first, and goes red under both M01 and M02. The shared test still stays green on Postgres
    under those two faults, for the reason given; the order where the typer comes first is also the
    shared test « whatever the order of typing and proving… », red on both stores.
-3. Eleven faults were added for the second run (M32 to M42): the in-memory twins of four database
-   faults, an account made by a phone code not being proven, the same number sent again turning the
-   state on, and the two switches in the staging file.
+3. Thirteen faults were added after it (M32 to M44): the in-memory twins of four database faults,
+   an account made by a phone code not being proven, the same number sent again turning the state
+   on, the two switches in the staging file, and the sign-in switch left unset.
+4. A second run, on `5aff1af1` (42 faults, all red), came before the code's review (§14.5). The
+   table above is the third, on the commit that holds the review's corrections.
 
 **The two messages of §3.5, read as they print** (M30, M31): « prod:
 docs/design/phone-number-one-account.md §7 lists seven decisions to take first (BACKLOG B22.3),
@@ -964,3 +979,23 @@ no concurrency.
   `0055` (`postgres_notices_true_sentences_test.dart`); how many notices it changes in production,
   if any, is not known from here.
 - **A setting changed by hand on the cloud service** (§3.5, B22.4).
+
+### 14.5 The independent review of the code (2026-12-24)
+
+One reviewer, told to refute the change and not to agree with it, read the three commits at
+`4f2bb668`. Read-only: it ran nothing. **It could not refute what the change does.** It found no path
+where a typed number opens, links or marks an account; no other statement that can meet the new
+index; the one-statement save equal to the old one for every input; the two stores in agreement; the
+migration safe for its stated assumptions, and its rollback line true while the route is closed. It
+found five smaller things. Each was read in the code by the author before being taken; the
+corrections are commit `4182f6b3`, which changes no behaviour.
+
+| # | What it found | What was done |
+|---|---|---|
+| 1 | Erasing an account deletes the pending code of its number even where it only typed that number (`deleteUser`, both stores). With the route open: type a number, delete the account, and the holder's pending code is cancelled and the number gets a new count of sends and tries. §10 item 6 called this harmless. | **Written down, not changed.** Tried first: with the delete limited to the account that proved the number, five tests of the erase fail on Postgres (B20.3): four of its lock order, which use that delete as the statement that waits, and the one that says both kinds of pending codes go. (The message of `4182f6b3` says « five tests of the erase's lock order »; this is the exact count.) No code exists while the route is closed. It goes with the repair of the code's own counting, before the path is opened (§7, B22.3; T92). A comment sits at the statement; §10 item 6 is corrected. |
+| 2 | A ban does not hold the number. A holder that clears its number, before a ban or while its access token still lives after one (15 minutes at most), leaves it free, and the next correct code makes a new account. | Written down: a ban is on an account, not on a number. One thing more to decide for the day SMS returns (§7; T92). |
+| 3 | « Two correct codes at the same instant » described a path two real sign-ins do not take: each deletes the code's row first, so that row puts them in line. The database refuses a second account only where the row is already gone for both. The forced test pinned the run-again, not its title. | Corrected: the comment in `verifyOtp`, the contract's sentence, T92, §10 item 9, §14.1 row 3, and the test's name and comment. |
+| 4 | The contract said the routes are closed « unless `AUTH_METHODS` includes `phone` ». Unset, every method is on, phone included. | Corrected in both routes' descriptions (one of the two was there before this change); T92 names it. Both service files set the variable, and the test of §3.5 fails if either leaves it unset. |
+| 5 | The erase-crossing test rewritten in `d8d86553` checked its outcome on one branch only. | The other branch is checked: when the erase is the one Postgres stops, the account is there and the sign-in opened it. |
+
+**Not done by the review:** it ran no test and no service, and it did not read production.
