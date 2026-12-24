@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | **Approved on 2026-12-23 (« Approve as recommended », §0) and built in the same PR, [PR #1011](https://github.com/Zaslons/myweli/pull/1011). Not merged; the server is not deployed.** §13 says where the build differs from §3, §14 how it was checked. |
 | **Owner** | the project owner: the answers of §0, the merge, the production deploy |
-| **Last updated** | 2026-12-23 |
+| **Last updated** | 2026-12-24 |
 | **PRD ref / phase** | FR-PAY-001 to FR-PAY-005 (the deposit, no custody) · V1 |
 | **BACKLOG item** | B12.15, found on 2026-12-23 by the review of [PR #1008](https://github.com/Zaslons/myweli/pull/1008) |
 | **ROADMAP entry** | [2026-12-23-deposit-proof-late-or-not-due.md](../roadmap/entries/2026-12-23-deposit-proof-late-or-not-due.md) |
@@ -339,17 +339,17 @@ will be made for it.
 
 ## 9. Definition of done
 
-- [ ] The five answers of §0 are recorded.
-- [ ] Server: the two refusals, in the order of §3.1; format and analysis clean; the suite green.
-- [ ] Contract and generated types updated in the same PR.
-- [ ] App: the closed state, the third ending, the words, the sample service; analysis clean; the
+- [x] The five answers of §0 are recorded here. Their decision numbers come with the next records PR.
+- [x] Server: the two refusals, in the order of §3.1; format and analysis clean; the suite green.
+- [x] Contract and generated types updated in the same PR.
+- [x] App: the closed state, the third ending, the words, the sample service; analysis clean; the
       suite green; the pictures looked at.
-- [ ] Website: the closed state, the words, the sentence kept on the booking's page; lint, types and
+- [x] Website: the closed state, the words, the sentence kept on the booking's page; lint, types and
       build clean; the tests green.
-- [ ] The shared table is read by the three suites.
-- [ ] Every new guard seen red; the list in the commit message.
-- [ ] §3.4's five places edited.
-- [ ] A roadmap entry for the build.
+- [x] The shared table is read by the three suites.
+- [x] Every new guard seen red; the list in the commit message (§14).
+- [x] §3.4's five places edited.
+- [x] A roadmap entry for the build.
 
 ## 10. Unverified, and found on the way
 
@@ -479,3 +479,107 @@ unreadable date in §3.1; two more specs in §3.4; one more test and two citatio
     its own reloads, after a move or a cancellation. The sentence stays, and does not take the
     focus a second time. Where the focus goes after those reloads is the page's older behaviour,
     which this work does not change.
+
+## 14. How the build was checked
+
+On 2026-12-23 and 2026-12-24, on the PR's commits. « Seen » below means run and read, on this
+machine unless it says otherwise. The code is that of `51bd2f32`. The next commit, `ca0cf60a`,
+changes the browser test only, and the commit that adds this section changes documents only.
+
+**The suites.**
+
+- **Server.** Not changed since `91db6398`, where the PR's checks ran its format, its analysis, its
+  whole suite and its start-up test: green.
+- **App.** Analysis: no issue. Format clean. The whole suite, on the second fixes (`518e2187`):
+  7,752 passed, 152 skipped. The skipped ones are the pictures, which run on Linux only. On
+  `51bd2f32`, which changes one line of the provider and two of its tests: analysis again, and the
+  five test files of the deposit, 315 passed. The PR's checks then ran the whole suite on
+  `ca0cf60a`, on Linux, the pictures included: 7,902 passed, 3 skipped.
+- **Website.** Types and lint clean. The whole unit suite: 4,028 passed, 1 skipped, in 254 files.
+  Three browser tests in a real browser, through the website's own server and against the test
+  server (`web/tests/e2e/account.spec.ts`), on `ca0cf60a`: the two new ones, one per code, and the
+  page's older test beside them. All three passed. The test's own command builds the website first,
+  so the build succeeds.
+- **Contract.** The generated types were made again from the contract at the first build. They
+  differ by descriptions only. The contract is not changed since.
+- **The PR's checks, on `ca0cf60a`.** Twelve green: the server's suite and its start-up test, the
+  app's suite, its size and the console's build, the website's lint, types, build, browser tests
+  and page-speed budget, its preview and the preview's comment, the scan for secrets, and the check
+  that the production monitor still fires. One did not run: the iOS build was given no macOS
+  machine in fifteen minutes and was cancelled, a shortage on GitHub's side. It had passed on
+  `51bd2f32`, and `ca0cf60a` changes one browser test of the website.
+
+**The pictures.** Made on Linux by the repository's own job (run 51468190690, on `91db6398`). The
+window is not changed since. The four new ones were looked at: the title, the sentence in the error
+style, « Fermer »; at 200 % text the whole window fits a phone 360 wide and 780 tall. The 148 others
+came back byte-identical. Only the four were copied.
+
+**Each guard seen red.** 115 faults: 106 in the unit and widget suites, 9 in the browser. Each is
+one rule of this work broken on purpose, on committed work, in a separate copy of the repository,
+one at a time, then restored. The suites were first run in that copy with no fault: green. A fault
+that does not apply counts as no result; every one applied. **All 115 turned a named test red.**
+
+The 106 were run on `518e2187`. The next commit, `51bd2f32`, changed one line of the app's
+provider and two of its tests. On it the 37 faults of the provider and of the booking's page (P, D)
+were run again, one of them rewritten for the changed line. The other 69 touch files, and are
+caught by tests, that `51bd2f32` did not change. The 9 browser faults were run on `ca0cf60a`. Each
+needs its own build of the website.
+
+| Where | Faults | What was broken |
+|---|---|---|
+| Server, the service and the route (S01 to S15) | 15 | « after » for « at or after » · the time rule removed · the time rule above the check of a second sending · the no-deposit rule removed · a deposit of zero taken as due · a missing deposit let through · an unreadable date answered as « too late » · the order of the two rules · the owner check · a clock read once · the route's own answer, status and code, for each of the two · a clock given to production |
+| Contract (O01, O02) | 2 | a code no longer listed under `409` |
+| The shared table (F01 to F06) | 6 | a sentence · a status · a code · « closes » · a row |
+| App, the words and the instant (A01 to A07) | 7 | a sentence · a plain space before the colon · one code more, one code less · the instant ignoring the server's word · a phone already past the time set back · a proof that was sent closing the window |
+| App, the provider (P01 to P29) | 29 | the code dropped · an older code kept · the page's booking not updated, or the wrong one · the server's bare answer laid over the page's booking, and over the list's · the word on the time never kept, kept for any refusal, kept across accounts, kept before the account is checked, kept whatever the booking's time, lost for the very time refused · the time taken from the list when a page is open, or never from the list · no second read after a refusal, or one after a proof that was sent · a sending that does not outdate an earlier read · the phone's clock asked before a sending · the word never brought down by a read, or not by the read behind the message, or not by the page opened again · the word brought down by the list's read under an open page · the word raised by a read · a proof leaving not counted, counted for ever, freed by the first of two to end, kept across accounts, ended by the last account's sending, or counted for every booking |
+| App, the window (W01 to W10) | 10 | no closed state · payment and sending kept in it · the sentence as plain text · no « Fermer » · « Fermer » as a second filled button · the page not told · a sending not waited for · a late refusal told as « not sent » · closing on any refusal · a late success told as « not sent » |
+| App, the page after a booking (C01 to C03) | 3 | « Envoyez l'acompte » said after the window said why · a late refusal not said · said in the colour of a success |
+| App, the booking's page (D01 to D08) | 8 | the server's word ignored · a late refusal not said, or said as a success · the button never busy · the cancel question asking the phone's clock · nothing said once the page was left · the button busy by the general flag alone, or by its own sending alone |
+| App, the sample service and the real one (K01 to K04, I01) | 5 | the boundary · the no-deposit rule · a lost answer · the order · no words for the new code |
+| Website, the words and the instant (X01 to X08) | 8 | a sentence · a plain space · one code more, one code less · codes looked up in a plain object · the instant ignoring the server's word · a device past the time set back · an unreadable date |
+| Website, the block (Y01 to Y05) | 5 | no closed state · the status deciding instead of the code · the page not told · no focus · the form kept |
+| Website, the booking's page (Z01 to Z08) | 8 | the sentence lost after the reload · a form back under it · the server's word ignored, or taken from any refusal · no second read · the focus taken at every reload, never, or not for a second booking |
+| Website, in the browser (E1 to E9) | 9 | no closed state · the server's word on the time ignored · no focus · a sentence that does not wrap · a closed block the accessibility checker refuses · the website's own server answering another status · no second read of the booking · the sentence lost after that read · a form back under it |
+
+**What breaking the guards found.** Two things, both put right before this section was written.
+One fault's red, in the first two runs, was a test file that did not load: the fault was rewritten,
+and it turns a named test red. And in the browser, the fault « a sentence that does not wrap »
+showed that a check added for the third reading could not fail: it read the sentence's box, which
+keeps its width when its words run out of it. The test stayed red through its other check, the page
+scrolling sideways. The check now measures the words against their own box (`ca0cf60a`), and it is
+the one that stops the test under that fault.
+
+The full list is in the message of the commit that adds this section. Two earlier runs had the same
+result: 78 faults on the first build (`21e4209c`), and 93 on the first review's fixes (`91db6398`).
+
+**Three independent readings**, each by a reader that had not written the code, and that ran
+nothing. Each point was confirmed in the code before anything was changed.
+
+- Of the build (`21e4209c`): two blockers and eight other points. The blockers: the page losing its
+  salon after a proof was sent (§10), and the four pictures not yet in the commit. The others: the
+  word on the time kept without its time, the button not busy, the focus retaken on the website, the
+  cancel question, a case called unreachable that can be reached (§13, point 6), a refusal not said
+  once the page was left, four tests that could not fail or missed a break, and this section missing
+  while three places pointed to it.
+- Of those fixes (`21e4209c..91db6398`): no blocker. Two points in the app's code, fixed: the time
+  kept could be out of date (§13, point 9), and the button could come back live on a page opened
+  again (§13, point 10). Three checks of one test could not fail: replaced. Sentences of §10, of §13
+  and of the backlog said more than the code: corrected. Three rare cases are written down as known
+  limits and left (§10; §13, point 9).
+- Of the second fixes (`91db6398..518e2187`): no blocker, and one step backwards, fixed. The list's
+  read brought the word on the time down under an open page, which gave that page's button back on
+  the time just refused (§13, point 9). Three checks of the browser test could not fail for what
+  they named: replaced. One more limit is written in §10: the refusal does not carry the time the
+  server refused. The backlog line B12.17 gained four losses.
+- The last fixes (`518e2187..ca0cf60a`) were not read by a fourth reader. They take one line out of
+  the provider, which returns the list's read to what it did before the second fixes, and change
+  tests and documents. Their guards were seen red as above.
+
+**Not checked.**
+
+- Nothing was seen on a phone. The website's closed state was seen by browser tests against a test
+  server, not by a person and not on the deployed site.
+- The rule on production: it cannot be read there without a real booking whose time has passed, and
+  none will be made for it (§8).
+- The counts of §10.
+- « Reporter » losing the salon's facts (B12.17): read in the code, not tried.
