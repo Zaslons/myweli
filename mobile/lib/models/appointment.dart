@@ -366,17 +366,27 @@ class Appointment extends Equatable {
   /// numbers and its services, showed the hour on Abidjan's clock and opened
   /// the deposit on no account to pay (BACKLOG B12.17).
   ///
-  /// - **What the row stores is the answer's, empty or not:** the time, the
+  /// - **What the row stores is the answer's**, empty or not: the time, the
   ///   status, the proof, the specialist's id, the prices.
-  /// - **A fact of the salon the answer does not say stays as [held] has
-  ///   it.** One it does say wins: a server that answers them is shown.
+  /// - **A fact of the salon the answer says is the answer's; one it does
+  ///   not say stays as [held] has it.** No fact is taken away here, the
+  ///   specialist's name below apart: a server that one day answers some of
+  ///   the facts on a write, or all of them, is believed for each one it
+  ///   says.
   /// - **The specialist's name stays only while the specialist is the same.**
   ///   Given to someone else meanwhile, no name is better than the wrong one.
   /// - **The duration is the answer's when it has one:** a read fills it in
   ///   from the catalogue only where the row stores none.
   ///
-  /// Every fact a read adds is here. `test/unit/appointment_write_answer_test
-  /// .dart` fails when one is missing, and the list it reads is the server's.
+  /// **What it cannot tell:** « not said » from « none ». A fact the salon
+  /// removed since the last read stays as held until the next read, whatever
+  /// a write answers. The booking parsed no longer knows which fields the
+  /// answer carried (docs/design/booking-write-answers.md §10).
+  ///
+  /// The facts kept are those of
+  /// `docs/design/fixtures/appointment-read-facts.json`: the app's test
+  /// (`appointment_write_answer_test.dart`) fails when one of that list is
+  /// not kept.
   Appointment completedFrom(Appointment held) {
     assert(id == held.id, 'another booking: $id is not ${held.id}');
     return copyWith(

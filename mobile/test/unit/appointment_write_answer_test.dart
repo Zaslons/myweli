@@ -7,9 +7,12 @@ import '../support/write_answer.dart';
 /// `Appointment.completedFrom`: a write's answer, completed from the booking
 /// the app held (docs/design/booking-write-answers.md §4.1).
 ///
-/// The list of facts is `kFactsAReadAdds`, which another test keeps equal to
-/// the server's own (`reschedule_answer_test.dart`). A fact added there and
-/// not to the function turns the first test below red.
+/// The list of facts is `kFactsAReadAdds`, which another test holds to the
+/// file the server's own test holds to its routes
+/// (`reschedule_answer_test.dart`,
+/// `docs/design/fixtures/appointment-read-facts.json`). A fact in that list
+/// which the function does not keep turns « a bare answer: every fact of the
+/// salon is kept » red, and the per-fact tests after it.
 void main() {
   final movedTo = DateTime.utc(2027, 3, 16, 9, 30);
 
@@ -145,8 +148,27 @@ void main() {
       });
     }
 
-    test('a whole answer is shown as it came', () {
+    test('an answer that says every fact is shown as it came', () {
+      expect(
+        readLater().toJson().keys,
+        containsAll(kFactsAReadAdds),
+        reason: 'the scenario: every fact said',
+      );
       expect(readLater().completedFrom(held()), readLater());
+    });
+
+    test('an answer that says the salon’s name and nothing else of it keeps '
+        'every other fact held: naming the salon takes nothing away', () {
+      final answer = withJson(
+        asAWriteAnswers(held(), appointmentDate: movedTo),
+        {'providerName': 'Beauté Divine (Cocody)'},
+      );
+
+      final shown = answer.completedFrom(held());
+
+      expect(shown.providerName, 'Beauté Divine (Cocody)');
+      expect(factsLost(held(), shown), ['providerName']);
+      expect(shown.appointmentDate, movedTo);
     });
   });
 
