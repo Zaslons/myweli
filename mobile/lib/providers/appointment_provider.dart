@@ -499,7 +499,7 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
   }) async {
     final account = _account;
     final leftWith = _holding(appointmentId);
-    _nextTurn(appointmentId);
+    _writeLeaves(appointmentId);
     _isLoading = true;
     _leaves(_depositsLeaving, appointmentId);
     _error = null;
@@ -573,6 +573,7 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     _selectedId = id;
     final taken = _taken(id);
     _pageAsks[id] = (_pageAsks[id] ?? 0) + 1;
+    _storeTurn++;
     _isLoading = true;
     _error = null;
     notifyListeners();
@@ -625,6 +626,18 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
 
   int _nextTurn(String id) => _turns[id] = (_turns[id] ?? 0) + 1;
 
+  /// The ONE turn the whole store had before each booking got its own: moved
+  /// when a read of any booking's page leaves, when any write leaves, and
+  /// when the quiet read behind a write that FAILED leaves. Kept for one
+  /// thing: [_listLaid].
+  int _storeTurn = 0;
+
+  /// A write about booking [id] leaves.
+  void _writeLeaves(String id) {
+    _nextTurn(id);
+    _storeTurn++;
+  }
+
   /// How many reads of each booking's PAGE have left
   /// ([loadAppointmentById]). A quiet read notes it when it leaves: where
   /// the page was asked for since, that read is the one to lay there, and
@@ -639,18 +652,23 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
   final Map<String, int> _pageAsks = {};
 
   /// How many reads have been LAID in the list, and on each booking's page.
-  /// A quiet read that follows an ACCEPTED write notes both when it leaves,
-  /// and leaves alone a place where a read was laid since: what is there
-  /// came back after this read left, and nothing says which of the two was
-  /// served last. So this read is only ever laid over what was already there
-  /// when it left, and that it is newer than: it was asked after that came
-  /// back. A read this store adds never makes a place older than it would
-  /// have been without it.
+  /// A quiet read notes both when it leaves.
   ///
-  /// **Not the read behind a write that FAILED**, which is laid on the card
-  /// as it always was. A write nobody answered may be recorded all the same,
-  /// late, after a list asked for since was served: that read is then the
-  /// first to say so.
+  /// **Where no read was laid since it left, a quiet read is laid.** What is
+  /// there was already there when it left, and this read is newer than that:
+  /// it was asked after that came back.
+  ///
+  /// **Where a read was laid since, nothing says which of the two was served
+  /// last.**
+  /// - The read that follows an ACCEPTED write, which the store did not ask
+  ///   before, is left out of that place. So it never makes a place older
+  ///   than it would have been without it.
+  /// - The read behind a write that FAILED, which the store always asked, is
+  ///   laid there as it always was: only when nothing else has left since
+  ///   ([_storeTurn]). Laid whatever left, it put a card back to « en
+  ///   attente » over a list that had just said « confirmé ». Never laid, it
+  ///   left a booking « en attente » whose cancellation, which nobody had
+  ///   answered, was recorded after the list was read.
   int _listLaid = 0;
   final Map<String, int> _pageLaid = {};
 
@@ -701,6 +719,7 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
   }) async {
     final account = _account;
     final turn = _nextTurn(id);
+    final storeTurn = afterAnAcceptedWrite ? _storeTurn : ++_storeTurn;
     final pageAsks = _pageAsks[id];
     final pageLaid = _pageLaid[id];
     final listLaid = _listLaid;
@@ -711,29 +730,28 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
       return;
     }
     if (booking == null || account != _account || turn != _turns[id]) return;
-    // Its page, unless that page was read since this read left: that read is
-    // the one to lay there ([_pageAsks]) — or, for a read that follows an
-    // accepted write, unless a read was laid there since ([_pageLaid]). The
-    // page then keeps what it holds, and the server's word stays on it
+    // A place where a read was laid since this one left ([_listLaid]).
+    bool keptOff(bool laidSince) =>
+        laidSince && (afterAnAcceptedWrite || storeTurn != _storeTurn);
+    // Its page, unless that page was asked for since this read left: that
+    // read is the one to lay there ([_pageAsks]). Kept off the page, this
+    // read leaves the server's word where the page's time is
     // ([_serverShows]).
     final open = _selectedAppointment?.id == id;
-    final pageIsNewer =
-        pageAsks != _pageAsks[id] ||
-        (afterAnAcceptedWrite && pageLaid != _pageLaid[id]);
-    if (!(open && pageIsNewer)) _serverShows(booking);
-    // Its card — unless this read follows an accepted write and the list was
-    // laid since it left ([_listLaid]).
-    if (!(afterAnAcceptedWrite && listLaid != _listLaid)) {
+    final offThePage =
+        pageAsks != _pageAsks[id] || keptOff(pageLaid != _pageLaid[id]);
+    if (!(open && offThePage)) _serverShows(booking);
+    if (!keptOff(listLaid != _listLaid)) {
       final index = _appointments.indexWhere((a) => a.id == id);
       if (index != -1) _appointments[index] = booking;
     }
-    if (open && !pageIsNewer) _selectedAppointment = booking;
+    if (open && !offThePage) _selectedAppointment = booking;
     notifyListeners();
   }
 
   Future<bool> cancelAppointment(String id) async {
     final account = _account;
-    _nextTurn(id);
+    _writeLeaves(id);
     _isLoading = true;
     _leaves(_changesLeaving, id);
     _error = null;
@@ -781,7 +799,7 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
   }) async {
     final account = _account;
     final leftWith = _holding(id);
-    _nextTurn(id);
+    _writeLeaves(id);
     _isLoading = true;
     _leaves(_changesLeaving, id);
     _error = null;

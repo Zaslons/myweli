@@ -369,6 +369,160 @@ void main() {
     expect(p.appointments.firstWhere((a) => a.id == 'a1'), server.holds('a1'));
   });
 
+  group('the read behind a write that FAILED, over a list laid since it '
+      'left: laid only when nothing else has left since, as it always was '
+      '— whatever the booking that something was about', () {
+    late Completer<ApiResponse<Appointment>> quiet;
+    late ApiResponse<Appointment> servedBehind;
+
+    /// Her cancellation of a1 gets no answer, and the read behind the
+    /// message is answered late. She reads the list meanwhile. Nothing says
+    /// which of that read and the list was served last:
+    /// - [recordedLate]: the list is served, THEN the server records the
+    ///   cancellation, then that read is served. It is the newer of the two;
+    /// - otherwise the cancellation is never recorded: that read is served,
+    ///   THEN the salon confirms, then the list is served. It is the older.
+    Future<void> aCancellationOfA1Failed(
+      AppointmentProvider p, {
+      required bool recordedLate,
+    }) async {
+      final others = onCancel;
+      onCancel = (id) => id == 'a1' ? noNetwork() : others(id);
+      quiet = Completer();
+      onRead['a1'] = () => quiet.future;
+      expect(await p.cancelAppointment('a1'), isFalse);
+      await settled();
+      if (recordedLate) {
+        await p.loadAppointments();
+        server.cancel('a1');
+        servedBehind = server.read('a1');
+      } else {
+        servedBehind = server.read('a1');
+        server.salonSets('a1', {'status': AppointmentStatus.confirmed.name});
+        await p.loadAppointments();
+      }
+    }
+
+    Future<AppointmentProvider> theStore() async {
+      final p = AppointmentProvider();
+      await p.loadAppointments();
+      await p.loadAppointmentById('a1');
+      return p;
+    }
+
+    Appointment cardOfA1(AppointmentProvider p) =>
+        p.appointments.firstWhere((a) => a.id == 'a1');
+
+    test('the control: nothing else has left, and that read is laid — the '
+        'first to say the cancellation was recorded', () async {
+      final p = await theStore();
+      await aCancellationOfA1Failed(p, recordedLate: true);
+      expect(cardOfA1(p).status, AppointmentStatus.pending, reason: 'so far');
+      quiet.complete(servedBehind);
+      await settled();
+      expect(cardOfA1(p).status, AppointmentStatus.cancelled);
+      expect(cardOfA1(p), server.holds('a1'));
+    });
+
+    test('ANOTHER booking was opened since: that read is left off the '
+        'card', () async {
+      final p = await theStore();
+      await aCancellationOfA1Failed(p, recordedLate: false);
+      await p.loadAppointmentById('a2');
+
+      quiet.complete(servedBehind);
+      await settled();
+      expect(cardOfA1(p), server.holds('a1'));
+    });
+
+    test('a write about ANOTHER booking has left since: the same', () async {
+      final p = await theStore();
+      await aCancellationOfA1Failed(p, recordedLate: false);
+      final proof = Completer<ApiResponse<Appointment>>();
+      onProof = (_) => proof.future;
+      final sending = p.submitDeposit(appointmentId: 'a2', screenshotKey: 'k');
+
+      quiet.complete(servedBehind);
+      await settled();
+      expect(cardOfA1(p), server.holds('a1'));
+
+      proof.complete(server.proof('a2', 'deposit/x'));
+      await sending;
+    });
+
+    test('the read behind a failed write about ANOTHER booking has left '
+        'since: the same', () async {
+      final p = await theStore();
+      // A cancellation of a2 is out before anything else.
+      final cancelOfA2 = Completer<ApiResponse<void>>();
+      onCancel = (_) => cancelOfA2.future;
+      final cancelling = p.cancelAppointment('a2');
+      await aCancellationOfA1Failed(p, recordedLate: false);
+      // Nobody answers it either: the read behind IT leaves now.
+      cancelOfA2.completeError(const SocketException('no network'));
+      expect(await cancelling, isFalse);
+      await settled();
+
+      quiet.complete(servedBehind);
+      await settled();
+      expect(cardOfA1(p), server.holds('a1'));
+    });
+
+    test('the read behind an ACCEPTED write about another booking has left '
+        'since: that one was never asked before, and counts for nothing — '
+        'the read behind the failure is laid', () async {
+      final p = await theStore();
+      // A proof for a2 is out before anything else.
+      final proof = Completer<ApiResponse<Appointment>>();
+      onProof = (_) => proof.future;
+      final sending = p.submitDeposit(appointmentId: 'a2', screenshotKey: 'k');
+      await aCancellationOfA1Failed(p, recordedLate: true);
+      // It is accepted: the read behind it leaves now.
+      proof.complete(server.proof('a2', 'deposit/x'));
+      await sending;
+      await settled();
+
+      quiet.complete(servedBehind);
+      await settled();
+      expect(cardOfA1(p).status, AppointmentStatus.cancelled);
+      expect(cardOfA1(p), server.holds('a1'));
+    });
+
+    test('the same rule on her page: a read of it asked before the failure '
+        'and laid after, and a write about another booking left since — '
+        'the read behind the failure stays off the page', () async {
+      final p = await theStore();
+      // She taps a1 again, and that read is slow; then she cancels: nobody
+      // answers, and the read behind the message is slow too.
+      final pageRead = Completer<ApiResponse<Appointment>>();
+      final behind = Completer<ApiResponse<Appointment>>();
+      var reads = 0;
+      onRead['a1'] = () => ++reads == 1 ? pageRead.future : behind.future;
+      final opening = p.loadAppointmentById('a1');
+      onCancel = (_) => noNetwork();
+      expect(await p.cancelAppointment('a1'), isFalse);
+      await settled();
+      expect(reads, 2, reason: 'the scenario');
+      final served = server.read('a1');
+      // The salon confirms; the page's read is served after, and laid.
+      server.salonSets('a1', {'status': AppointmentStatus.confirmed.name});
+      pageRead.complete(server.read('a1'));
+      await opening;
+      expect(p.selectedAppointment, server.holds('a1'), reason: 'the scenario');
+      // A proof for a2 leaves.
+      final proof = Completer<ApiResponse<Appointment>>();
+      onProof = (_) => proof.future;
+      final sending = p.submitDeposit(appointmentId: 'a2', screenshotKey: 'k');
+
+      behind.complete(served);
+      await settled();
+      expect(p.selectedAppointment, server.holds('a1'));
+
+      proof.complete(server.proof('a2', 'deposit/x'));
+      await sending;
+    });
+  });
+
   test('a write out for one booking does not make another booking’s page '
       'busy', () async {
     final p = await aProofForA1IsOut();
