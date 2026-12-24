@@ -177,6 +177,17 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
   /// back at its old time. The page's read and the list's are asked again
   /// ([_kReadAsks]); the quiet read is dropped, since another follows the
   /// answer ([_accepted]).
+  ///
+  /// **A read asked again that then FAILS leaves what is held as it is.** The
+  /// first answer was not laid because it may be the older one; the second
+  /// never came. What the place holds is the booking the write's answer was
+  /// laid on, which is the newest thing the app has: a failure nobody asked
+  /// for does not take it away, nor put its message over it. Where the place
+  /// holds nothing, the failure shows, as any failed read does.
+  ///
+  /// One count for every booking: a write accepted for one booking asks the
+  /// read of another's page again too. It costs one request, and the list's
+  /// read needs the count whole.
   int _answersTaken = 0;
 
   /// How many times a read is asked before its answer is laid whatever
@@ -344,6 +355,7 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
 
     List<Appointment>? loaded;
     String? error;
+    var askedAgain = false;
     for (var asked = 1; ; asked++) {
       final answersTaken = _answersTaken;
       loaded = null;
@@ -365,6 +377,14 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
       // be the older of the two ([_answersTaken]). Asked again.
       final overtaken = loaded != null && answersTaken != _answersTaken;
       if (!overtaken || asked >= _kReadAsks) break;
+      askedAgain = true;
+    }
+    if (loaded == null && askedAgain && _appointments.isNotEmpty) {
+      // Asked again, and nobody answered: the list held, which the write's
+      // answer was laid on, stays ([_answersTaken]).
+      _isLoading = false;
+      notifyListeners();
+      return;
     }
     _appointments = loaded ?? [];
     _error = error;
@@ -532,6 +552,7 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
 
     Appointment? found;
     String? error;
+    var askedAgain = false;
     for (var asked = 1; ; asked++) {
       final answersTaken = _answersTaken;
       _bookingTurn++;
@@ -557,6 +578,14 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
       // loading over what it holds.
       final overtaken = found != null && answersTaken != _answersTaken;
       if (!overtaken || asked >= _kReadAsks) break;
+      askedAgain = true;
+    }
+    if (found == null && askedAgain && _selectedAppointment?.id == id) {
+      // Asked again, and nobody answered: the booking its page holds, which
+      // the write's answer was laid on, stays ([_answersTaken]).
+      _isLoading = false;
+      notifyListeners();
+      return;
     }
     if (found != null) _serverShows(found);
     _selectedAppointment = found;
