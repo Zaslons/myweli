@@ -305,6 +305,16 @@ class _Refresh {
 abstract interface class AuthRepository {
   // --- Phone OTP (dormant at launch — AUTH_METHODS gates the routes) --------
   Future<OtpRequestResult> requestOtp(String phoneNumber);
+
+  /// A correct [code] proves the phone. The rule (decisions 431 and 432,
+  /// docs/design/phone-number-one-account.md §3.2), one on both stores and
+  /// pinned by `test/auth/phone_proven_contract.dart`:
+  /// 1. the account that holds [phoneNumber] **as proven** is signed in, and
+  ///    there is at most one;
+  /// 2. with none, an account is created, holding it as proven;
+  /// 3. an account that only TYPED the number is not read, not signed into
+  ///    and not marked: a typed number may be on several accounts (decision
+  ///    430) and opens none (threat model T92).
   Future<OtpVerifyResult> verifyOtp(String phoneNumber, String code);
 
   // --- Email OTP (docs/design/auth-social-email.md §7) ----------------------
@@ -363,8 +373,12 @@ abstract interface class AuthRepository {
   /// in one read. An empty list asks nothing.
   Future<List<AuthUser>> usersByIds(List<String> ids);
 
-  /// Update mutable profile fields. Empty string clears [phone]; setting a
-  /// new [phone] resets `phoneVerified` (contact until verified).
+  /// Update mutable profile fields. Empty string clears [phone]; a [phone]
+  /// that differs from the account's is stored NOT proven (it was typed, and
+  /// may also be on another account: decision 430); the same number sent
+  /// again keeps its state. A null [name], [avatarUrl] or [phone] leaves that
+  /// field as the account holds it **when the save is written**, never as an
+  /// earlier read saw it (docs/design/phone-number-one-account.md §3.2).
   ///
   /// **The address is not here** (B16.3): it changes only through
   /// [changeEmail], proven. A profile edit that could write it stored an
@@ -375,6 +389,12 @@ abstract interface class AuthRepository {
     String? avatarUrl,
     String? phone,
   });
+
+  /// How many OTHER accounts hold exactly [phoneNumber], typed or proven: the
+  /// count behind the console's line on a client's page (decision 434,
+  /// docs/design/phone-number-one-account.md §3.4). A count, never the
+  /// accounts.
+  Future<int> othersWithPhone(String phoneNumber, {required String except});
 
   /// Deletes the account, its sessions and its pending codes; false when there
   /// is none. With [audit], that line is written in the same transaction: a
@@ -489,7 +509,12 @@ class InMemoryAuthRepository implements AuthRepository {
   /// clock.
   final DateTime Function() _clock;
 
-  final Map<String, AuthUser> _usersByPhone = {};
+  // No index by number, on purpose (docs/design/phone-number-one-account.md
+  // §3.2): a number is not a key to an account. The one read by number is
+  // [_findOrCreateByPhone], which looks for the account that PROVED it. A map
+  // « number → account » kept here before filed whichever account wrote the
+  // number last, typed or not, and four writers each removed the entry of
+  // whichever account held it, their own or not.
   final Map<String, AuthUser> _usersById = {};
   final Map<String, AuthUser> _usersByEmail = {}; // lowercased email
   final Map<String, AuthUser> _usersBySocial = {}; // '<provider>:<sub>'
@@ -721,12 +746,7 @@ class InMemoryAuthRepository implements AuthRepository {
       googleLinked: old.googleLinked,
       appleLinked: old.appleLinked,
     );
-    for (final index in [
-      _usersById,
-      _usersByPhone,
-      _usersByEmail,
-      _usersBySocial,
-    ]) {
+    for (final index in [_usersById, _usersByEmail, _usersBySocial]) {
       for (final key in [
         for (final e in index.entries)
           if (identical(e.value, old)) e.key,
@@ -947,15 +967,21 @@ class InMemoryAuthRepository implements AuthRepository {
     if (phone != null) {
       final newPhone = phone.isEmpty ? null : phone.trim();
       if (newPhone != user.phoneNumber) {
-        if (user.phoneNumber != null) _usersByPhone.remove(user.phoneNumber);
         user
           ..phoneNumber = newPhone
-          ..phoneVerified = false; // contact until verified (via SMS later)
-        if (newPhone != null) _usersByPhone[newPhone] = user;
+          ..phoneVerified = false; // typed: not proven, and maybe not theirs
       }
     }
     return user;
   }
+
+  @override
+  Future<int> othersWithPhone(
+    String phoneNumber, {
+    required String except,
+  }) async => _usersById.values
+      .where((u) => u.id != except && u.phoneNumber == phoneNumber)
+      .length;
 
   @override
   Future<({OtpVerifyResult login, String? replacedPhoto})> loginReserved({
@@ -970,7 +996,6 @@ class InMemoryAuthRepository implements AuthRepository {
     final user =
         _usersById[id] ?? AuthUser(id: id, createdAt: DateTime.now().toUtc());
     final photo = user.avatarUrl;
-    if (user.phoneNumber != null) _usersByPhone.remove(user.phoneNumber);
     user
       ..email = key
       ..emailVerified = true
@@ -990,10 +1015,9 @@ class InMemoryAuthRepository implements AuthRepository {
     // The line first: if it throws, nothing else is written.
     log?.appendNow(audit!);
     _usersById.remove(id);
-    if (user.phoneNumber != null) {
-      _usersByPhone.remove(user.phoneNumber);
-      _otps.remove(user.phoneNumber);
-    }
+    // For a typer too, as on Postgres: known, and left as it was (the twin's
+    // comment says why and where it is written down).
+    if (user.phoneNumber != null) _otps.remove(user.phoneNumber);
     if (user.email != null) {
       final key = user.email!.toLowerCase();
       _usersByEmail.remove(key);
@@ -1040,12 +1064,15 @@ class InMemoryAuthRepository implements AuthRepository {
   void _revokeFamily(String familyId) =>
       _refreshByHash.removeWhere((_, r) => r.familyId == familyId);
 
+  /// The account a proven [phoneNumber] opens: the one that holds it AS
+  /// PROVEN, else a new one ([AuthRepository.verifyOtp], rules 1 to 3). An
+  /// account that only typed the number is passed over. This is the only
+  /// writer of a proven number, and it writes one only when no account holds
+  /// it proven: so at most one does, which the Postgres twin's
+  /// `users_phone_proven_key` (0056) holds in the database.
   AuthUser _findOrCreateByPhone(String phoneNumber) {
-    final existing = _usersByPhone[phoneNumber];
-    if (existing != null) {
-      // OTP proved possession of the number.
-      existing.phoneVerified = true;
-      return existing;
+    for (final user in _usersById.values) {
+      if (user.phoneNumber == phoneNumber && user.phoneVerified) return user;
     }
     return _addUser(
       AuthUser(
@@ -1060,7 +1087,6 @@ class InMemoryAuthRepository implements AuthRepository {
 
   AuthUser _addUser(AuthUser user, {String? socialKey}) {
     _usersById[user.id] = user;
-    if (user.phoneNumber != null) _usersByPhone[user.phoneNumber!] = user;
     if (user.email != null) _usersByEmail[user.email!] = user;
     if (socialKey != null) _usersBySocial[socialKey] = user;
     return user;

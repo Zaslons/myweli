@@ -300,7 +300,10 @@ purpose.
      nothing on a second run. So they are a list of their own (`_noticesTrueSentences`), and
      `backend/test/db/notices_true_sentences_again_test.dart` fails in the pull request that adds
      the next migration until that migration is followed by `NNNN_notices_true_sentences_again`
-     with the same list.
+     with the same list. **Done on 2026-12-24:** the next migration was `0056` (B22.1,
+     [phone-number-one-account.md](phone-number-one-account.md) §3.3), and
+     `0057_notices_true_sentences_again` follows it with the same list. It runs at that server's
+     deploy and changes only notices the old code stored after 0055 had passed.
    - How the repository's migration rules treat it: data only, no DDL, so
      `migration_reversibility_test.dart` has nothing to flag. It cannot be undone, and the list says
      so.

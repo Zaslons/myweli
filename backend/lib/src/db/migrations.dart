@@ -1419,6 +1419,51 @@ CREATE TABLE IF NOT EXISTS salon_purge_queue (
     // they are a list of their own, are at [_noticesTrueSentences].
     statements: _noticesTrueSentences,
   ),
+  (
+    id: '0056_users_phone_proven_unique',
+    // Decision 431 (docs/design/phone-number-one-account.md §3.3): a PROVEN
+    // phone number belongs to one client account, held by the database. A
+    // typed number is outside the index: it may be on several accounts
+    // (decision 430), which 0022 chose when it dropped
+    // `users_phone_number_key`. `provider_users` is not touched (decision 433).
+    //
+    // rollback-safe: users_phone_proven_key is unique over the PROVEN numbers
+    // only, and an older image writes `phone_verified = true` in two places.
+    // (1) Its phone sign-in, which marked proven an account that had only
+    // typed the number (T92): the route is closed, `AUTH_METHODS` leaves
+    // `phone` out and `test/infra/service_files_test.dart` holds it out.
+    // (2) Its profile save, which wrote the flag back from an earlier read:
+    // with the route closed it can only restore a pair the same row already
+    // held. So while phone sign-in is closed nothing an older image writes is
+    // refused. THE CONDITION: with phone sign-in switched on, do not roll
+    // back to an image from before this one.
+    //
+    // It refuses to be created over two accounts proven on one number, and
+    // that failure stops the boot (each migration is one transaction). The
+    // counts-only read of the spec's §9.2 comes before the deploy for that
+    // reason. No column, no backfill, no row changed.
+    //
+    // **Never dropped by hand.** A migration already recorded does not run
+    // again, so a dropped index would not come back, and the sign-in's
+    // run-again on a duplicate (`verifyOtp`) depends on it.
+    statements: [
+      'CREATE UNIQUE INDEX IF NOT EXISTS users_phone_proven_key '
+          'ON users (phone_number) '
+          'WHERE phone_verified AND phone_number IS NOT NULL',
+    ],
+  ),
+  (
+    id: '0057_notices_true_sentences_again',
+    // Decision 421, the second run that 0055 was written to need
+    // (docs/design/booking-notices-true-sentences.md §13.4): 0055 ran while
+    // the revision before it still served, and any notice that revision
+    // stored afterwards kept the old words. Nothing to do with 0056: it is
+    // here because 0056 is the next migration to have been added, which is
+    // the moment `test/db/notices_true_sentences_again_test.dart` asks for
+    // it. The same list, not a copy; data only, no DDL; it changes nothing
+    // where no such notice was written.
+    statements: _noticesTrueSentences,
+  ),
 ];
 
 /// What migration 0055 runs: the notices already stored lose three texts that

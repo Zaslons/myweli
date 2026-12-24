@@ -65,6 +65,7 @@ void main() {
       expect(row.keys.toSet(), keys);
       expect((await page(id)).keys.toSet(), {
         ...keys,
+        'phoneAlsoOn',
         'bookings',
         'openDisputes',
         'lastSuspension',
@@ -351,6 +352,85 @@ void main() {
         expect(calls, ['listUsers']);
       },
     );
+  });
+
+  // Decision 434, docs/design/phone-number-one-account.md §3.4.
+  group('« ce numéro figure aussi sur … »: the count on the page', () {
+    const x = '+2250700000042';
+    Future<Object?> alsoOn(String id) async =>
+        ((await svc.detail(id)).data! as Map)['phoneAlsoOn'];
+
+    test('no number: 0. A number nobody else holds: 0', () async {
+      final id = await w.google();
+      expect(await alsoOn(id), 0);
+      await w.auth.updateUser(id, phone: x);
+      expect(await alsoOn(id), 0);
+    });
+
+    test('the OTHER accounts holding exactly this number, typed or proven; '
+        'never this one, never a longer number', () async {
+      final a = await w.google(email: 'a@example.test');
+      final b = await w.google(email: 'b@example.test');
+      final c = await w.google(email: 'c@example.test');
+      await w.auth.updateUser(a, phone: x);
+      await w.auth.updateUser(b, phone: x);
+      await w.auth.updateUser(c, phone: '${x}9');
+      expect((await alsoOn(a), await alsoOn(b), await alsoOn(c)), (1, 1, 0));
+
+      // An account that PROVED the number counts like one that typed it.
+      final proven = (await w.auth.verifyOtp(
+        x,
+        (await w.auth.requestOtp(x)).devCode!,
+      )).user!.id;
+      expect((await alsoOn(a), await alsoOn(proven)), (2, 2));
+
+      await w.auth.updateUser(b, phone: '');
+      expect((await alsoOn(a), await alsoOn(b)), (1, 0));
+    });
+
+    test('a count, never the accounts: no other account\'s id, name or '
+        'address is in the answer', () async {
+      final a = await w.google(email: 'a@example.test', name: 'Awa');
+      final b = await w.google(email: 'other@example.test', name: 'Bintou K.');
+      await w.auth.updateUser(a, phone: x);
+      await w.auth.updateUser(b, phone: x);
+      final text = jsonEncode((await svc.detail(a)).data);
+      expect(text, contains('"phoneAlsoOn":1'));
+      for (final secret in [b, 'other@example.test', 'Bintou']) {
+        expect(text, isNot(contains(secret)));
+      }
+    });
+
+    test('not in the list\'s rows, nor in the answer of a ban', () async {
+      final a = await w.google();
+      await w.auth.updateUser(a, phone: x);
+      final rows = ((await svc.list()).data! as Map)['items'] as List;
+      expect((rows.single as Map).containsKey('phoneAlsoOn'), isFalse);
+      final banned = (await svc.ban('admin_1', a, 'x')).data! as Map;
+      expect(banned.containsKey('phoneAlsoOn'), isFalse);
+    });
+
+    test('one read more for an account that holds a number, ten in all, and '
+        'still two at a time', () async {
+      final calls = <String>[];
+      final gauge = ReadGauge();
+      final counted = w.service(clock: () => now, calls: calls, gauge: gauge);
+      final without = await w.google(email: 'sans@example.test');
+      final withOne = await w.google(email: 'avec@example.test');
+      await w.auth.updateUser(withOne, phone: x);
+      Future<List<String>> readsOf(String id) async {
+        calls.clear();
+        expect((await counted.detail(id)).ok, isTrue);
+        return [...calls]..sort();
+      }
+
+      final few = await readsOf(without);
+      expect(few, hasLength(9));
+      expect(few, isNot(contains('othersWithPhone')));
+      final more = await readsOf(withOne);
+      expect(more, [...few, 'othersWithPhone']..sort());
+      expect(gauge.most, 2, reason: 'an instance has four connections');
+    });
   });
 
   group('the suspension on the page', () {
