@@ -850,6 +850,14 @@ leaves no half-built index.
 
 Branch `feat/phone-proven-one-account`. Not deployed. No production row was read.
 
+**The commit ids named below.** They are those of the branch as it stood when each check ran. After
+the plan was merged (2026-12-24, 20:35 UTC) the branch was rebased onto `main`, which gives every
+commit a new id: `d8d86553` is `5509cff4`, `5aff1af1` is `70232b7e`, `4f2bb668` is `3fb60958`,
+`4182f6b3` is `ed76fcea`. Each pair was compared after the rebase: no file differs under `backend/`,
+`infra/`, `docs/api/`, `web/` or `mobile/lib/`; the 18 files that do differ are those of the one
+commit `main` had gained meanwhile (documents, a screenshots tool, one app test). The runs below
+were therefore not repeated on the new ids. What runs on them is the pull request's own checks.
+
 ### 14.1 Where the build differs from the text above
 
 | # | This text said | What was built, and why |
