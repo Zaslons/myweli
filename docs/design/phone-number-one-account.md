@@ -51,9 +51,9 @@ one small console pull request. Under answer 1 (b) it becomes a large piece of w
 6. **One real fault was found, and it is closed today.** The old « sign in by phone code » still
    exists on the server for clients, switched off. As written, a person who proves a number would be
    signed into an account that had only **typed** that number, someone else's included. I ran it in a
-   test, on the store the tests use: it happens (§2.4). It cannot be reached in production today: the door answers « disabled »
-   (seen on the live server) and no message can be sent. The same fault on the Pro side was removed
-   in October (decision 31). **[O]**
+   test, on the store the tests use: it happens (§2.4). It cannot be reached in production today:
+   the door answers « disabled » (seen on the live server) and no message can be sent. The same
+   fault on the Pro side was removed in October (decision 31). **[O]**
 7. **How many accounts share a number in production is not known.** That needs a read of production,
    which waits for your word (question 6). **[U]**
 
@@ -144,8 +144,8 @@ one small console pull request. Under answer 1 (b) it becomes a large piece of w
    how many accounts hold a proven number, whether any number is proven on two accounts, and whether
    the fault of fact 6 ever fired (a proven number on an account that was made with Google, Apple or
    an e-mail code). The last two must be zero for question 2's rule to go in: the rule would
-   otherwise lock the wrong account in as a number's holder. I expect zero for both (§2.5) but have not
-   seen it. The read prints counts only: no number, no name, no address.
+   otherwise lock the wrong account in as a number's holder. I expect zero for both (§2.5) but have
+   not seen it. The read prints counts only: no number, no name, no address.
 
 7. **For the day SMS or WhatsApp returns: what must be decided first, and how it cannot be
    forgotten.** Seven things are left for that day (§7). Among them: how a signed-in person proves
