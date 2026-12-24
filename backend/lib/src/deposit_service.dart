@@ -31,7 +31,9 @@ class DepositService {
     this._members,
     this._storage, {
     UploadVerificationService? verifier,
-  }) : _verifier = verifier ?? UploadVerificationService(storage: _storage);
+    DateTime Function()? clock,
+  }) : _verifier = verifier ?? UploadVerificationService(storage: _storage),
+       _now = clock ?? (() => DateTime.now().toUtc());
 
   final AppointmentRepository _appointments;
   final MembershipService _members;
@@ -42,10 +44,21 @@ class DepositService {
   /// docs/design/backend-upload-size-verification.md.
   final UploadVerificationService _verifier;
 
+  /// The server's present, which decides whether a booking's time has come
+  /// ([submit]). The wall clock in production; a test chooses the instant, as
+  /// with `BookingService`'s own clock. Never a value of the request: a
+  /// client's clock is exactly what this rule does not trust.
+  final DateTime Function() _now;
+
   static const _viewTtl = Duration(minutes: 5);
 
   /// The consumer attaches/replaces the deposit screenshot on their own pending
   /// booking. [key] must be one they just uploaded (`deposit/{userId}/…`).
+  ///
+  /// Refused, in this order (docs/design/deposit-proof-late-or-not-due.md
+  /// §3.1): `not_found`, `forbidden`, `invalid_state`, `no_deposit_due`,
+  /// `invalid_input`, then — after the replay of a lost answer, which is
+  /// answered as sent — `appointment_passed`, then the size check.
   Future<DepositSubmitResult> submit(
     String userId,
     String appointmentId,
@@ -62,6 +75,33 @@ class DepositService {
     }
     if (appt['status'] != 'pending') {
       return (ok: false, error: 'invalid_state', data: null, replayed: false);
+    }
+    // **The rule the two screens already follow, held here too** (decision
+    // 197: the app and the website offer the proof only where a deposit is
+    // due and the booking's time is ahead). Until this, only they held it: a
+    // window left open, a phone whose clock runs late or a direct call got a
+    // proof recorded on a visit already past, the client told « Le salon
+    // confirmera après vérification. » and the salon « Justificatif d’acompte
+    // reçu ».
+    //
+    // Both rules read the ROW — the time and the deposit the server stored —
+    // and the server's own clock. Nothing of the request is consulted.
+    //
+    // A date that cannot be read refuses, with the code of a booking that is
+    // not in a state to take a proof: the column is `timestamptz NOT NULL`, so
+    // production cannot hold one, and taking the proof on an unknown time is
+    // the answer this rule exists to stop giving.
+    final rawAt = appt['appointmentDate'];
+    final at = rawAt is String ? DateTime.tryParse(rawAt)?.toUtc() : null;
+    if (at == null) {
+      return (ok: false, error: 'invalid_state', data: null, replayed: false);
+    }
+    // No deposit asked: there is nothing a proof would prove. Above the key
+    // check and the replay on purpose — no screen reaches this, and on such a
+    // booking every sending gets the one answer.
+    final due = appt['depositAmount'];
+    if (due is! num || due <= 0) {
+      return (ok: false, error: 'no_deposit_due', data: null, replayed: false);
     }
     // The key the signer issued is a PENDING one; ownership is checked against
     // the path it will take after promotion.
@@ -91,6 +131,23 @@ class DepositService {
     final already = promotedKey(key);
     if (already != null && appt['depositScreenshotUrl'] == already) {
       return (ok: true, error: null, data: appt, replayed: true);
+    }
+
+    // **The booking's time has come: too late for a new proof.** Exactly at
+    // the time counts as past, as on both screens, and there is no grace.
+    //
+    // BELOW the replay, and the order is the point: a proof recorded before
+    // the time whose answer was lost WAS sent, so its second sending is
+    // answered as sent — « too late » would be false. ABOVE the size check,
+    // which is where an object leaves `pending/`: a refused image is never
+    // promoted, and the lifecycle rule collects it with the rest.
+    if (!_now().toUtc().isBefore(at)) {
+      return (
+        ok: false,
+        error: 'appointment_passed',
+        data: null,
+        replayed: false,
+      );
     }
 
     // **Captured BEFORE the update.** `InMemoryAppointmentRepository.update`

@@ -5,7 +5,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { chipLinkClasses } from "../Chip";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   type Appointment,
   canAttachDeposit,
@@ -32,6 +32,11 @@ import { writeFailureMessage } from "../../lib/api/network";
 import { countryName } from "../../lib/localities";
 import { fetchSlots } from "../../lib/booking/client";
 import {
+  DEPOSIT_TIME_PASSED,
+  depositRefusedForGood,
+  instantForBooking,
+} from "../../lib/booking/deposit-refusal";
+import {
   DEFAULT_HORIZON_DAYS,
   DEFAULT_NOTICE_MINUTES,
   conflictMessage,
@@ -50,7 +55,7 @@ import { ErrorState } from "../ErrorState";
 import { Loading } from "../Loading";
 import { TextField } from "../TextField";
 import { SalonTimeHint } from "../SalonTimeHint";
-import { DepositProof } from "../booking/DepositProof";
+import { DepositProof, DepositRefused } from "../booking/DepositProof";
 import { ReviewForm } from "./ReviewForm";
 import { loadFailure, loadFailureMessage, type LoadFailure } from "../../lib/api/load-failure";
 import { UNNAMED_SALON, salonNameOr } from '../../lib/salon-name';
@@ -91,6 +96,25 @@ export function AppointmentDetailClient({ id }: { id: string }) {
   const [pickedSlot, setPickedSlot] = useState<string | null>(null);
   const [reschedError, setReschedError] = useState<string | null>(null);
   const [rescheduled, setRescheduled] = useState(false);
+  // The server refused a deposit proof for this booking FOR GOOD, with this
+  // code (docs/design/deposit-proof-late-or-not-due.md §3.3). Reading the
+  // booking again takes the form off the page, so the page keeps the refusal
+  // and says it where the form stood — until the page is left. Held with the
+  // booking's id: it is that booking's, never the next one's.
+  const [depositRefused, setDepositRefused] = useState<{
+    id: string;
+    code: string;
+  } | null>(null);
+  // The sentence takes the focus once, when the page first shows it. Each
+  // later reload rebuilds the page, sentence included (a move, a
+  // cancellation): it does not take the focus a second time. Where the focus
+  // goes after such a reload is this page's older behaviour, not decided here.
+  const refusalFocused = useRef(false);
+  const focusRefusalOnce = useCallback((el: HTMLElement | null) => {
+    if (!el || refusalFocused.current) return;
+    refusalFocused.current = true;
+    el.focus();
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -237,7 +261,17 @@ export function AppointmentDetailClient({ id }: { id: string }) {
   // the cancel sentence still must — a client who opens the page at 09:59 and
   // taps « Annuler » at 10:01 is told the time has passed, and the chip and
   // « Reporter » beside it now say the same.
-  const now = new Date();
+  //
+  // The device's — unless the server said this booking's time has come, by
+  // refusing a deposit proof for it: then never before that time, whatever
+  // the device says (deposit-proof-late-or-not-due.md §3.3).
+  const refusedCode = depositRefused?.id === appt.id ? depositRefused.code : null;
+  const depositRefusal = depositRefusedForGood(refusedCode);
+  const now = instantForBooking(
+    appt.appointmentDate,
+    new Date(),
+    refusedCode === DEPOSIT_TIME_PASSED,
+  );
 
   // The detail's sections (appointment-detail-complete.md §2.2): the same
   // order as the app. Each is left out when it has nothing to show.
@@ -459,7 +493,13 @@ export function AppointmentDetailClient({ id }: { id: string }) {
             {deposit.sentence}
           </p>
         ) : null}
-        {deposit?.action === "send" && canAttachDeposit(appt, now) ? (
+        {depositRefusal ? (
+          // Refused for good: the sentence where the form stood, and no form
+          // again on this page, whatever the booking read again says.
+          <div className="mt-m">
+            <DepositRefused sentence={depositRefusal} takeFocus={focusRefusalOnce} />
+          </div>
+        ) : deposit?.action === "send" && canAttachDeposit(appt, now) ? (
           <div className="mt-m">
             <DepositProof
               appointmentId={appt.id}
@@ -468,6 +508,12 @@ export function AppointmentDetailClient({ id }: { id: string }) {
               number={appt.depositMobileMoneyNumber}
               currency={currency}
               onAttached={load}
+              onRefusedForGood={(code) => {
+                refusalFocused.current = false;
+                setDepositRefused({ id: appt.id, code });
+                // The booking as the server now holds it, under the sentence.
+                void load();
+              }}
             />
           </div>
         ) : null}

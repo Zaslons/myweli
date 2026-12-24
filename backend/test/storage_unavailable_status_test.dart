@@ -34,6 +34,13 @@ import '../routes/me/kyc.dart' as kyc_route;
 /// surfaces carry their own `switch`, so a code added to `responses.dart`
 /// alone reaches two of five and every existing test still passes. The last
 /// section is a source-level pin against exactly that.
+/// Every booking in this file is dated June 2030, and a proof is refused once
+/// its booking's time has come (docs/design/deposit-proof-late-or-not-due.md).
+/// So the service is given this instant instead of the wall clock: without
+/// it, every test here that sends a proof would turn red on 10 June 2030.
+/// The rule itself is tested in `deposit_late_or_not_due_test.dart`.
+DateTime _beforeTheBookings() => DateTime.utc(2030, 6);
+
 void main() {
   final tokens = TokenService(secret: 'test-secret');
 
@@ -123,6 +130,7 @@ void main() {
         MembershipService(InMemoryMembershipRepository(), providerAuth),
         _UnreachableStorage(),
         verifier: verifier(),
+        clock: _beforeTheBookings,
       );
       final res = await deposit_route.onRequest(
         ctx(

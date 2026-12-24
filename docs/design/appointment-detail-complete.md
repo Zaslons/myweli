@@ -282,7 +282,7 @@ The same order on both surfaces. The web keeps its one 672 px column (`max-w-2xl
   - « Aucun justificatif envoyé » says what MyWeli knows — no proof was attached — not that no money moved. It takes the approved cancel sentence's own words (« Vous n'avez envoyé aucun justificatif d'acompte… »).
 - **« Envoyer l'acompte » stops at the appointment's time.** After it, a deposit for a visit the salon never confirmed would be money sent for nothing.
   - On the web, `canAttachDeposit` gains the `isUpcoming` check.
-  - The server does not refuse a proof on a past pending booking (it refuses one on a booking that is not pending). Hiding the button is a courtesy over a rule the server does not hold, recorded in §6.
+  - *Changed 2026-12-23 (BACKLOG B12.15, [deposit-proof-late-or-not-due.md](deposit-proof-late-or-not-due.md)):* the server now holds this rule itself. It refuses a proof once the booking's time has come (`409 appointment_passed`) and where no deposit is due (`409 no_deposit_due`), and each surface then shows a closed state with the reason. Hiding the button stays the first line. When this was written the server refused only a booking that was not pending, and hiding the button was a courtesy over a rule it did not hold. In production from the server deploy that follows that work.
 - **« Voyez directement avec le salon : MyWeli ne détient aucun acompte. »** is a new sentence, built from the approved cancel sentences' last clause (« Voyez avec le salon pour le récupérer : MyWeli ne détient aucun acompte. », `cancellationNotice`). It promises no refund and does not say who cancelled.
 - **A booking the salon entered has no online deposit** (`depositAmount: 0`, `booking_service.dart:352-353`), so it never shows this block.
 - **One table, both suites:** the rows live in `docs/design/fixtures/deposit-state.json` and are read by a pure `depositState(appointment, now)` on each surface. That returns the label, sentence and action, so the screens draw what it returns.
@@ -405,7 +405,7 @@ providerPhotoUrl:  { type: string, nullable: true }   # the cover, imageUrls[0];
 - **A stopped salon's position reaches only its booking holders**, as its name, address and phone already do (Decision C). **Its photo reaches nobody** (§2.1).
 - **The photo URL is the public R2 object**, the same one the salon's page serves. The web accepts `https://` only, as the card does.
 - **The directions URL is built from two numbers**, never from text, so no free-text address reaches a map provider from the client.
-- **A late deposit proof** (§2.7): the client hides the button, and the server does not refuse a proof on a past pending booking. That is noted, not changed here. A server rule would be its own backend task, with its own refusal code.
+- **A late deposit proof** (§2.7): the client hides the button. *Changed 2026-12-23:* the server rule this point asked for is built, with its own refusal code, in [deposit-proof-late-or-not-due.md](deposit-proof-late-or-not-due.md) (BACKLOG B12.15). When this was written the server did not refuse a proof on a past pending booking.
 - **The salon booking that cannot open its detail** (§1) stays a 403. A2 does not widen who may read a booking.
 - **Nothing new is logged.** The app's `toJson` is called by the mock service only, which caches to `SharedPreferences` in development builds.
 

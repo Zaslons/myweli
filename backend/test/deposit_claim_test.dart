@@ -40,6 +40,13 @@ import 'http/observed.dart';
 /// the row went on claiming one was attached.
 ///
 /// Design: docs/design/backend-upload-claim-hardening.md §6.1.
+/// Every booking in this file is dated June 2030, and a proof is refused once
+/// its booking's time has come (docs/design/deposit-proof-late-or-not-due.md).
+/// So the service is given this instant instead of the wall clock: without
+/// it, every test here that sends a proof would turn red on 10 June 2030.
+/// The rule itself is tested in `deposit_late_or_not_due_test.dart`.
+DateTime _beforeTheBookings() => DateTime.utc(2030, 6);
+
 void main() {
   const uid = 'user_A';
   const other = 'user_B';
@@ -213,6 +220,7 @@ void main() {
         appts,
         MembershipService(InMemoryMembershipRepository(), providerAuth),
         store,
+        clock: _beforeTheBookings,
       );
     });
 

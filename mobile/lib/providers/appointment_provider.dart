@@ -7,6 +7,7 @@ import '../core/constants/failure_messages.dart';
 import '../core/di/dependency_injection.dart';
 import '../core/utils/app_clock.dart';
 import '../core/utils/client_booking_rule.dart';
+import '../core/utils/deposit_refusal.dart';
 import '../core/utils/salon_id.dart';
 import '../core/utils/submission_key.dart';
 import '../models/api_response.dart';
@@ -42,6 +43,8 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     _error = null;
     _errorCode = null;
     _listError = null;
+    _timePassedByServer.clear();
+    _depositsLeaving.clear();
     // The same form under the next account is another submission.
     _bookingKey.settle();
     notifyListeners();
@@ -71,6 +74,76 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
   /// (B9.8). It had no error state at all: a failed load said « Aucun
   /// rendez-vous ».
   String? _listError;
+
+  /// The bookings whose time the SERVER said has come, by refusing a deposit
+  /// proof with `appointment_passed`
+  /// (docs/design/deposit-proof-late-or-not-due.md §3.3), each with the time
+  /// it was refused for. Kept until the app is closed or the account changes,
+  /// and read by the booking's page ([timePassedByServer]): a phone whose
+  /// clock runs late would otherwise offer « Envoyer l’acompte » again after
+  /// each refusal.
+  final Map<String, DateTime> _timePassedByServer = {};
+
+  /// Whether the server said the time of booking [id] has come — the time it
+  /// was refused for, or an earlier one. The device's clock may still say
+  /// otherwise; the server's word wins (`instantForBooking`).
+  ///
+  /// **A booking moved to a later time is another time**, of which the server
+  /// said nothing: a salon can move a booking still waiting for its answer to
+  /// the next day, and that booking is ahead, with its deposit still to send.
+  bool timePassedByServer(String id, DateTime bookingTime) {
+    final refused = _timePassedByServer[id];
+    return refused != null && !bookingTime.isAfter(refused);
+  }
+
+  /// A booking as the server just answered it, **and as its page now holds
+  /// it**. Where the server's word is kept for it on a LATER time than this
+  /// one, the word is brought down to this one.
+  ///
+  /// The time kept at a refusal is the one held here then, and it can be out
+  /// of date: the salon had moved the booking from tomorrow to this morning,
+  /// the app had not read it since, and the server refused this morning's
+  /// time. Kept on tomorrow's, the word would cover a later move to this
+  /// evening, which the server never refused.
+  ///
+  /// Bringing the word down never makes a time read « past » that did not
+  /// before. It does not always land on the time the server refused: the
+  /// refusal does not carry that time, and a booking moved again before any
+  /// read succeeds is read at its newest time
+  /// (docs/design/deposit-proof-late-or-not-due.md §10).
+  ///
+  /// **Only from a read that replaces the booking its page shows**
+  /// ([loadAppointmentById], [_readAgainQuietly]). The list's read does not
+  /// replace it: brought down by that read, the word would sit under a page
+  /// still holding the later time, and give its button back on the time the
+  /// server had just refused — one upload and one refusal per press.
+  void _serverShows(Appointment booking) {
+    final kept = _timePassedByServer[booking.id];
+    if (kept != null && booking.appointmentDate.isBefore(kept)) {
+      _timePassedByServer[booking.id] = booking.appointmentDate;
+    }
+  }
+
+  /// How many deposit proofs are leaving for each booking, right now.
+  final Map<String, int> _depositsLeaving = {};
+
+  /// Whether a deposit proof is leaving for booking [id]: its page keeps
+  /// « Envoyer l’acompte » busy until that sending has ended.
+  ///
+  /// Not [isLoading]: that is one flag for every operation here, and the
+  /// first to end clears it. A page opened again while a capture was still
+  /// leaving read its booking, and the end of that read gave the button back
+  /// over a sending still out.
+  bool depositLeaving(String id) => (_depositsLeaving[id] ?? 0) > 0;
+
+  /// The booking held here under [id]: the open one first, the list's else.
+  Appointment? _held(String id) {
+    if (_selectedAppointment?.id == id) return _selectedAppointment;
+    for (final a in _appointments) {
+      if (a.id == id) return a;
+    }
+    return null;
+  }
 
   List<Appointment> get appointments => _appointments;
   Appointment? get selectedAppointment => _selectedAppointment;
@@ -221,14 +294,25 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
   }
 
   /// Pay-later: attach a deposit screenshot (already uploaded → [screenshotKey])
-  /// to an existing pending booking, then refresh it in the list.
-  Future<bool> submitDeposit({
+  /// to an existing pending booking, then refresh it in the list and on its
+  /// page.
+  ///
+  /// Answers HOW it ended, not only whether: a refusal carries the server's
+  /// code, because two of them are for good and the window closes on them
+  /// (docs/design/deposit-proof-late-or-not-due.md §3.3). The value is the
+  /// caller's; [error] and [errorCode] say the same, until the next operation.
+  Future<DepositSending> submitDeposit({
     required String appointmentId,
     required String screenshotKey,
   }) async {
     final account = _account;
+    _bookingTurn++;
     _isLoading = true;
+    _depositsLeaving[appointmentId] =
+        (_depositsLeaving[appointmentId] ?? 0) + 1;
     _error = null;
+    // The code of an earlier action — a refused booking's — is not this one's.
+    _errorCode = null;
     notifyListeners();
     ApiResponse<Appointment>? response;
     try {
@@ -240,19 +324,62 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
       response = null;
     }
     final sent = response != null && response.success && response.data != null;
-    if (account != _account) return sent;
+    final result = sent
+        ? const DepositSending.sent()
+        : DepositSending.notSent(code: response?.code);
+    // The account changed while it was out: that account's sendings were
+    // forgotten with the rest ([resetForAccountChange]), this one included.
+    if (account != _account) return result;
+    final stillLeaving = (_depositsLeaving[appointmentId] ?? 1) - 1;
+    if (stillLeaving > 0) {
+      _depositsLeaving[appointmentId] = stillLeaving;
+    } else {
+      _depositsLeaving.remove(appointmentId);
+    }
     if (sent) {
+      // Only what a proof changes is taken from the answer. The server answers
+      // the stored row, **without the salon's facts** a read adds (its name,
+      // address, numbers, status, time zone): laid whole over the booking held
+      // here, its page would name « Salon », lose « Appeler » and « Itinéraire
+      // », and take a stopped salon for a live one.
+      final proof = response.data!.depositScreenshotUrl;
       final i = _appointments.indexWhere((a) => a.id == appointmentId);
-      if (i != -1) _appointments[i] = response.data!;
+      if (i != -1) {
+        _appointments[i] = _appointments[i].copyWith(
+          depositScreenshotUrl: proof,
+        );
+      }
+      // Its page reads the selection, not the list: left as it was, the row
+      // kept « Acompte à envoyer » and its button over a proof just sent.
+      if (_selectedAppointment?.id == appointmentId) {
+        _selectedAppointment = _selectedAppointment?.copyWith(
+          depositScreenshotUrl: proof,
+        );
+      }
       _error = null;
     } else {
       _error = response == null
           ? kGenericErrorMessage
           : response.error ?? 'Erreur lors de l’envoi de l’acompte';
+      _errorCode = response?.code;
+      if (response?.code == kDepositTimePassedCode) {
+        // With the time it was refused for — the one held here, which the
+        // sending was offered on. Should the server hold a later one, the
+        // read below brings it and the next refusal records it; an earlier
+        // one, and the read brings the word down to it ([_serverShows]).
+        final held = _held(appointmentId);
+        if (held != null) {
+          _timePassedByServer[appointmentId] = held.appointmentDate;
+        }
+      }
+      // Refused, or answered by nobody — and then perhaps recorded all the
+      // same: the booking is read again behind the message, so that its page
+      // shows what is true (a salon that answered, a proof that did arrive).
+      unawaited(_readAgainQuietly(appointmentId));
     }
     _isLoading = false;
     notifyListeners();
-    return sent;
+    return result;
   }
 
   Future<void> loadAppointmentById(String id) async {
@@ -283,6 +410,7 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     // it when the account changed, even for the same id: a push of A's
     // replayed under B opens A's id (consumer-account-scope.md §9).
     if (_selectedId != id || account != _account) return;
+    if (found != null) _serverShows(found);
     _selectedAppointment = found;
     _error = error;
     _isLoading = false;
@@ -307,6 +435,7 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
       return;
     }
     if (booking == null || account != _account || turn != _bookingTurn) return;
+    _serverShows(booking);
     final index = _appointments.indexWhere((a) => a.id == id);
     if (index != -1) _appointments[index] = booking;
     if (_selectedAppointment?.id == id) _selectedAppointment = booking;

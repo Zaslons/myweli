@@ -340,7 +340,20 @@ const CONSUMER_PAST = {
   // by the detail route only (it is in no list), for the proof form, its
   // « Payer avec Wave » link (Wave handle below) and « Reporter » stepping back.
   appt9: { appointmentDate: tomorrowAt9, status: 'pending' },
+  // B12.15 (docs/design/deposit-proof-late-or-not-due.md): appt9's twins,
+  // whose proof this stub REFUSES for good — appt11 because the booking's time
+  // has come, appt12 because it no longer waits. Both stay served unchanged
+  // (pending, TOMORROW): what the page shows after reading the booking again
+  // is the refusal it kept, never something the booking says. Detail route
+  // only, like appt9, and stateless: a second run meets the same bookings.
+  appt11: { appointmentDate: tomorrowAt9, status: 'pending' },
+  appt12: { appointmentDate: tomorrowAt9, status: 'pending' },
 };
+
+/// The bookings with a deposit still to send (no proof), paid by Wave.
+const DEPOSIT_TO_SEND = new Set(['appt9', 'appt11', 'appt12']);
+/// What the stub answers their proof with, when it refuses it.
+const DEPOSIT_REFUSED = { appt11: 'appointment_passed', appt12: 'invalid_state' };
 
 // Consumer side (M5/M6) — appt1; cancel is stateful.
 const cancelled = new Set();
@@ -502,10 +515,10 @@ const consumerAppt = (id) => ({
           : 'confirmed'),
   totalPrice: 15000,
   // appt3: pending WITH an attached proof (1.3 « Voir ma capture »).
-  depositAmount: id === 'appt3' || id === 'appt9' ? 5000 : 0,
+  depositAmount: id === 'appt3' || DEPOSIT_TO_SEND.has(id) ? 5000 : 0,
   depositScreenshotUrl:
     id === 'appt3' ? 'https://cdn.stub/deposit/u1/proof.jpg' : null,
-  balanceDue: id === 'appt3' || id === 'appt9' ? 10000 : 15000,
+  balanceDue: id === 'appt3' || DEPOSIT_TO_SEND.has(id) ? 10000 : 15000,
   cancellationWindowHours: 24,
   ...salonFactsFor(
     id === 'appt4' ? 'p3' : id === 'appt5' ? 'p4' : 'p1',
@@ -513,7 +526,7 @@ const consumerAppt = (id) => ({
   ),
   // A2w: appt9's deposit is paid by Wave, so the proof form draws its
   // « Payer avec Wave » link for tap-targets to measure.
-  ...(id === 'appt9'
+  ...(DEPOSIT_TO_SEND.has(id)
     ? { depositMobileMoneyOperator: 'wave', depositMobileMoneyNumber: '+2250700000000' }
     : {}),
   // A2w: a LIVE salon with a long name and address, and no photo and no
@@ -2809,6 +2822,8 @@ createServer(async (req, res) => {
     if (sub === 'deposit' && req.method === 'POST') {
       const b = await readBody(req);
       if (!b.screenshotKey) return json(res, 400, { error: 'invalid_input' });
+      // B12.15: the two refusals for good, as the server answers them.
+      if (DEPOSIT_REFUSED[id]) return json(res, 409, { error: DEPOSIT_REFUSED[id] });
       return json(res, 200, {
         ...consumerAppt(id),
         depositScreenshotUrl: 'https://cdn.stub/deposit.jpg',

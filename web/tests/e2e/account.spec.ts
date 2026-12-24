@@ -1,4 +1,19 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+
+/// The words of a deposit proof refused for good, from the table the server,
+/// the app and the website's unit tests read too.
+const DEPOSIT_REFUSALS = (
+  JSON.parse(
+    readFileSync(
+      join(__dirname, '..', '..', '..', 'docs', 'design', 'fixtures', 'deposit-refusals.json'),
+      'utf8',
+    ),
+  ) as { rows: { code: string; closes: boolean; text: string | null }[] }
+).rows;
 
 test('unauthenticated /mon-compte redirects to /connexion', async ({ page }) => {
   await page.goto('/mon-compte');
@@ -519,6 +534,108 @@ test('A2w: the detail, section by section', async ({ page }) => {
   await expect(page.locator('main img')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Voir le salon' })).toHaveCount(0);
 });
+
+/// B12.15 (docs/design/deposit-proof-late-or-not-due.md §3.3): a proof the
+/// server refuses for good, in a real browser and through the site's own
+/// server — the unit tests fake the network at the page, so nothing else
+/// shows that the refusal's status and code reach the page as the API sent
+/// them. appt11 and appt12 are appt9's twins (stub-api.mjs): pending, a
+/// deposit to send, TOMORROW by any clock, served unchanged after the refusal.
+for (const [id, code, onTheTime] of [
+  ['appt11', 'appointment_passed', true],
+  ['appt12', 'invalid_state', false],
+] as const) {
+  test(`B12.15: a proof refused for good (${code}) — the sentence takes the form’s place and stays`, async ({
+    page,
+  }) => {
+    const row = DEPOSIT_REFUSALS.find((r) => r.code === code);
+    expect(row?.closes, 'the shared table names this code as one that closes').toBe(true);
+
+    await page.goto('/connexion');
+    await page.locator('input[type=email]').fill('awa@example.com');
+    await page.getByRole('button', { name: 'Continuer avec e-mail' }).click();
+    await page.locator('input[type=text]').fill('123456');
+    await page.getByRole('button', { name: 'Se connecter' }).click();
+    await expect(page).toHaveURL(/\/mon-compte/);
+
+    await page.goto(`/mon-compte/${id}`);
+    const pay = page.locator('section').filter({
+      has: page.getByRole('heading', { level: 2, name: 'Paiement' }),
+    });
+    const send = page.getByRole('button', { name: 'Envoyer la preuve' });
+    const move = page.getByRole('button', { name: 'Reporter', exact: true });
+    // The control: before the refusal the page offers the payment, the form
+    // and the move.
+    const wave = page.getByRole('link', { name: /Payer avec Wave/ });
+    await expect(pay.getByText('Acompte à envoyer')).toBeVisible();
+    await expect(wave).toBeVisible();
+    await expect(send).toBeVisible();
+    await expect(move).toBeVisible();
+
+    const refused = page.waitForResponse(
+      (r) => r.url().endsWith(`/api/appointments/${id}/deposit`) && r.request().method() === 'POST',
+    );
+    // Armed now, the page's first read being over: the next one is the read
+    // behind the refusal.
+    const readAgain = page.waitForResponse(
+      (r) => r.url().endsWith(`/api/appointments/${id}`) && r.request().method() === 'GET',
+    );
+    await page.setInputFiles('input[type=file]', {
+      name: 'preuve.jpg',
+      mimeType: 'image/jpeg',
+      buffer: Buffer.from('fake-image-bytes'),
+    });
+    await send.click();
+    // The site's own server passes the API's answer on as it came.
+    const answer = await refused;
+    expect(answer.status()).toBe(409);
+    expect(await answer.json()).toEqual({ error: code });
+    // The page reads the booking again behind the refusal.
+    expect((await readAgain).status()).toBe(200);
+
+    // The sentence where the form stood, with the focus on it…
+    const sentence = pay.getByText(row!.text!, { exact: true });
+    await expect(sentence).toBeVisible();
+    await expect(sentence.locator('xpath=..')).toBeFocused();
+    // …and nothing left to pay or send with.
+    await expect(send).toHaveCount(0);
+    await expect(page.locator('input[type=file]')).toHaveCount(0);
+    await expect(wave).toHaveCount(0);
+    await expect(page.getByText(/Vérifiez l’image/)).toHaveCount(0);
+    // The page stands under it, rebuilt by that read.
+    await expect(page.getByRole('heading', { level: 1, name: 'Beauté Divine' })).toBeVisible();
+
+    if (onTheTime) {
+      // The server's word on the time: the whole page follows it, though the
+      // booking is tomorrow by this browser's clock.
+      await expect(pay.getByText('Acompte à envoyer')).toHaveCount(0);
+      await expect(pay.getByText('Aucun justificatif envoyé')).toBeVisible();
+      await expect(move).toHaveCount(0);
+    } else {
+      // Not a word on the time: a booking ahead keeps its move.
+      await expect(move).toBeVisible();
+    }
+
+    // The closed state, as a screen reader and a low-vision reader meet it.
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes.length}`)).toEqual([]);
+
+    // On a narrow phone at twice the text size, the sentence wraps: its words
+    // stay inside its own box, and the page does not scroll sideways.
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%';
+    });
+    await expect(sentence).toBeVisible();
+    const cut = await sentence.evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(cut, 'the sentence runs out of its own box').toBeLessThanOrEqual(0);
+    const spill = await page.evaluate(() => {
+      const d = document.documentElement;
+      return d.scrollWidth - d.clientWidth;
+    });
+    expect(spill, 'the page scrolls sideways').toBeLessThanOrEqual(0);
+  });
+}
 
 test('a booking at a salon that stopped keeps working, and says why', async ({
   page,

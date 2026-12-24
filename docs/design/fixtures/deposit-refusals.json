@@ -1,0 +1,29 @@
+{
+  "about": "What a client reads when the server refuses a deposit proof for good, read by the THREE test suites: backend/test/deposit_late_or_not_due_test.dart (every code here is one POST /appointments/{id}/deposit answers, with this status), mobile/test/unit/deposit_refusals_test.dart and web/tests/deposit-refusals.test.tsx (each screen says exactly this text). One file, so the three cannot drift. docs/design/deposit-proof-late-or-not-due.md §3.3. One character is written as an escape, never typed: \\u00a0, the no-break space before a colon.",
+  "fields": {
+    "code": "the machine code in the server's { error } body",
+    "status": "the HTTP status the route answers with",
+    "closes": "true when the screen stops offering the payment and the sending, and says text; false when no screen reaches the code, which then falls to the screen's general sentence",
+    "text": "the whole sentence, exactly, or null"
+  },
+  "rows": [
+    {
+      "code": "appointment_passed",
+      "status": 409,
+      "closes": true,
+      "text": "L’heure du rendez-vous est passée\u00a0: il n’est plus possible d’envoyer un justificatif. Si vous avez déjà payé l’acompte, voyez directement avec le salon\u00a0: MyWeli ne détient aucun acompte."
+    },
+    {
+      "code": "invalid_state",
+      "status": 409,
+      "closes": true,
+      "text": "Ce rendez-vous n’est plus en attente\u00a0: il n’est plus possible d’envoyer un justificatif. Si vous avez déjà payé l’acompte, voyez directement avec le salon\u00a0: MyWeli ne détient aucun acompte."
+    },
+    {
+      "code": "no_deposit_due",
+      "status": 409,
+      "closes": false,
+      "text": null
+    }
+  ]
+}

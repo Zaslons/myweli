@@ -77,6 +77,11 @@ opens from the appointment.
 
 - capture sent: « Acompte envoyé · en attente de confirmation du salon » (today's);
 - later: « Réservation envoyée. Envoyez l'acompte depuis votre rendez-vous. »
+- *added 2026-12-23 ([deposit-proof-late-or-not-due.md](deposit-proof-late-or-not-due.md) §3.3):* her capture refused for
+  good, because the booking's time has come or the booking is no longer waiting:
+  the sheet itself says why, and « Mes rendez-vous » opens under no message. If
+  she had closed the sheet while her capture was leaving, the bar says that
+  refusal's sentence instead.
 
 The appointment already shows « Acompte à envoyer » and its button until the
 appointment's time.
@@ -133,7 +138,10 @@ Nothing added: one request to book, one to attach, as « plus tard » does today
 - **Amounts** are the server's, when they differ from the page's; a deposit of 0
   opens no sheet.
 - **After the sheet:** capture sent, « Plus tard », swiped away: three endings,
-  each lands on « Mes rendez-vous » with its sentence, and one booking.
+  each lands on « Mes rendez-vous » with its sentence, and one booking. *Since
+  2026-12-23 there is a fourth,* refused for good: no sentence when the sheet
+  said why, the refusal's sentence when it could not
+  ([deposit-proof-late-or-not-due.md](deposit-proof-late-or-not-due.md) §7).
 - **Account:** signed out, someone else signed in, page left while the booking
   is out.
 - **Layout:** the sheet at 360 × 640, 375 × 667 and 360 × 780, at 100, 130 and
@@ -177,7 +185,11 @@ case 2 of §1 as it was: money sent, no booking, nobody told.
    it: closed by hand while her capture is leaving, the sheet answers nothing,
    and the page would say « Envoyez l'acompte depuis votre rendez-vous » of a
    capture that then arrives. The page waits for the sending it was handed, and
-   says what it came to (consumer-account-scope.md §12.4).
+   says what it came to (consumer-account-scope.md §12.4). *Changed 2026-12-23
+   ([deposit-proof-late-or-not-due.md](deposit-proof-late-or-not-due.md) §13, point 2):* the wait
+   moved into `showDepositSheet`, which no longer takes `onAsked`. It answers
+   once the sending has ended, with one of four endings, and the booking's page
+   gets the same wait.
 3. **No sheet when the page knows no account to pay to.** A booking can come
    back with a deposit the page never showed: the salon began asking for one
    after the page loaded. The server refuses a deposit without an account, so
