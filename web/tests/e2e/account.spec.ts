@@ -620,17 +620,15 @@ for (const [id, code, onTheTime] of [
     const { violations } = await new AxeBuilder({ page }).analyze();
     expect(violations.map((v) => `${v.id}: ${v.nodes.length}`)).toEqual([]);
 
-    // On a narrow phone at twice the text size, the sentence wraps: its box
-    // stays inside the screen, and the page does not scroll sideways.
+    // On a narrow phone at twice the text size, the sentence wraps: its words
+    // stay inside its own box, and the page does not scroll sideways.
     await page.setViewportSize({ width: 320, height: 640 });
     await page.evaluate(() => {
       document.documentElement.style.fontSize = '200%';
     });
     await expect(sentence).toBeVisible();
-    const box = await sentence.boundingBox();
-    expect(box, 'the sentence has no box').not.toBeNull();
-    expect(box!.x, 'the sentence starts off the screen').toBeGreaterThanOrEqual(0);
-    expect(box!.x + box!.width, 'the sentence runs off the screen').toBeLessThanOrEqual(320);
+    const cut = await sentence.evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(cut, 'the sentence runs out of its own box').toBeLessThanOrEqual(0);
     const spill = await page.evaluate(() => {
       const d = document.documentElement;
       return d.scrollWidth - d.clientWidth;
