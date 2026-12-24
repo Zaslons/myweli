@@ -389,8 +389,9 @@ will be made for it.
   and showed the new time, at the cost of the salon's facts. What settles B12.17 settles this.
   **Settled on 2026-12-24** by B12.17 ([PR #1013](https://github.com/Zaslons/myweli/pull/1013),
   [booking-write-answers.md](booking-write-answers.md)): the app takes from that answer everything
-  the stored booking says, the time and the status too, and keeps the salon's facts it held. Its §10
-  has the one limit this leaves.
+  the stored booking says, the time and the status too, and keeps the salon's facts it held. Where
+  something replaced the booking while that answer was out (a move, a cancellation, a read), the
+  answer gives the proof only, as here. Its §10 has the limits this leaves.
 - **Known limit:** the app's word on the time is kept with the time the app held, not with the time
   the server refused: the refusal does not carry it (§13, point 9). Three things together leave a
   booking « past » at a time the server never refused: the app held a later time than the server,
@@ -441,7 +442,8 @@ unreadable date in §3.1; two more specs in §3.4; one more test and two citatio
    work, and lost them the same way. One limit follows, written in §10: a time the salon changed
    meanwhile shows at the next read.
    *(2026-12-24: replaced by B12.17's rule, [booking-write-answers.md](booking-write-answers.md) §4.1.
-   The proof's answer now gives everything the stored booking says, and the limit is settled.)*
+   The proof's answer now gives everything the stored booking says, and the limit is settled, where
+   nothing replaced the booking while that answer was out; where something did, the proof only.)*
 4. **The provider reads the booking again after every refused sending**, not only a refusal for good,
    and says nothing while it does: the road a failed cancellation or a failed move already takes. A
    read that fails changes nothing. So the page does not have to ask.
