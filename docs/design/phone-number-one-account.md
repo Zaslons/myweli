@@ -1,0 +1,782 @@
+# One phone number on two accounts: what is true, what a number does, and the rule to hold
+
+| | |
+|---|---|
+| **Module** | Cross-cutting foundation « identity & auth » ([MODULES.md](../MODULES.md)); `clients` for the two features that read a proven number. Backend (the account stores, one migration, the contract, the threat model); the admin console (one line on a client's page). **No change to the two apps or the website under the recommended answers.** |
+| **Status** | **Draft, waiting for the owner's answers (§0).** Written 2026-12-24 on the owner's remark of the same day: « I noticed that two different accounts can have the same phone number, and I guess it is wrong ». Read the same day by an independent reviewer told to refute it: no blocker, fifteen findings, each checked in the code and folded in (§13). Nothing is built. No production row was read. |
+| **Owner** | the project owner: the answers of §0, each merge, the counts-only read, the production deploy, the console deploy |
+| **Last updated** | 2026-12-24 |
+| **PRD ref / phase** | FR-AUTH-001, FR-AUTH-002 (sign-in by phone code, dormant since the auth overhaul) · FR-AUTH-004 (the profile) · FR-APPT-008 (a salon-entered booking shown to its client, matched on a proven number) · V1 |
+| **BACKLOG item** | Batch 22 (B22.1 to B22.4); follows decision 28 (B8.2, « nothing now ») and decision 31 (B8.5, the Pro phone sign-in removed) |
+| **ROADMAP entry** | [2026-12-24-phone-number-one-account-spec.md](../roadmap/entries/2026-12-24-phone-number-one-account-spec.md) |
+| **Skills checked** | myweli-dev-guardrails · myweli-backend-guardrails · myweli-verification-guardrails · [BACKEND.md](../BACKEND.md) §3, §7 · [SYSTEM.md](SYSTEM.md) §12, §13 for the console line |
+| **Related** | [auth-social-email.md](auth-social-email.md) §17 (the uniqueness dropped, on purpose) · [pro-auth-social.md](pro-auth-social.md) (the same for MyWeli Pro) · [product-questions-batch8.md](product-questions-batch8.md) §2.2, §2.5 (decisions 28 and 31) · [account-email-change.md](account-email-change.md) (B16.3: the same fault, for an e-mail address, repaired) · [client-phone-for-salon.md](client-phone-for-salon.md) (decision 297: the salon reads the number, marked not verified) · [appointment-auto-sync.md](appointment-auto-sync.md) · [clients-c1.md](clients-c1.md) (T49) · [admin-clients-page-erase.md](admin-clients-page-erase.md) (the console's Clients pages) · [auth-store-twins.md](auth-store-twins.md) (the two stores must agree) |
+| **Read at** | `main` `b8f9f490` (2026-12-24) |
+| **Governs (once approved)** | `backend/lib/src/auth/auth_repository.dart` and `backend/lib/src/db/postgres_auth_repository.dart` (`verifyOtp`, `_findOrCreateByPhone`, `updateUser`) · `backend/lib/src/db/migrations.dart` (`0056`) · `docs/api/openapi.yaml` (`/auth/otp/verify`, `/me`, the admin client's page) · `docs/BACKEND.md` §7 (T34, a new T92) · `backend/test/infra/service_files_test.dart` (the tripwires of §3.5) · `backend/lib/src/admin/admin_user_service.dart` and `mobile/lib/screens/admin/widgets/admin_client_card.dart` (§3.4) |
+
+**The marks.** **[O]** observed on 2026-12-24: read in the code at `b8f9f490` at the place named, or seen
+by the run or the request the line describes. **[I]** inferred from what was observed. **[U]** unverified:
+§11 says who can check it. Nothing here was seen on a phone, and no production row was read.
+
+**Size.** Under the recommended answers: one backend pull request of medium size (two store functions,
+one migration, the contract, tests on both stores), one counts-only read, one production deploy, then
+one small console pull request. Under answer 1 (b) it becomes a large piece of work on five surfaces
+(§3.6).
+
+---
+
+## 0. Questions for the owner
+
+### What is true today, in plain words
+
+1. **Yes, two accounts can hold the same phone number.** Two client accounts can. Two MyWeli Pro
+   accounts can. A client account and a Pro account always could. **[O]**
+2. **It was chosen, not an accident.** In July 2026 sign-in moved from a phone code to Google, Apple
+   and an e-mail code, because an SMS to Côte d'Ivoire cost about 0,49 $. From that day the number
+   stopped being the key to an account. It became a contact detail the person types, and the rule
+   « one number, one account » was removed on purpose for clients and for Pros. Decision 28
+   (October) confirmed it for Pros: « nothing now ». **[O]**
+3. **Nobody can prove a number today.** With SMS and WhatsApp off, the server has no way to check that
+   a typed number belongs to the person. Every number typed since July is stored as « not
+   verified ». **[O]**
+4. **A typed number opens nothing.** Nobody signs in with a number. And the server joins records by
+   number only for a number that was **proven**: a booking a salon entered by hand appears in the
+   client's app, and a salon's client file takes the number, only then. A typed number does neither.
+   So two accounts with the same typed number do not see each other's bookings, and neither can enter
+   the other. **[O]**
+5. **What a typed number does do today:** the salon reads it on that client's bookings, marked « non
+   vérifié » (decision 297); our console shows it, marked « Numéro non vérifié », and its Clients
+   search lists every account that carries it; the website suggests a Pro's account number when
+   they add a salon. **[O]**
+6. **One real fault was found, and it is closed today.** The old « sign in by phone code » still
+   exists on the server for clients, switched off. As written, a person who proves a number would be
+   signed into an account that had only **typed** that number, someone else's included. I ran it in a
+   test, on the store the tests use: it happens (§2.4). It cannot be reached in production today: the door answers « disabled »
+   (seen on the live server) and no message can be sent. The same fault on the Pro side was removed
+   in October (decision 31). **[O]**
+7. **How many accounts share a number in production is not known.** That needs a read of production,
+   which waits for your word (question 6). **[U]**
+
+### The questions
+
+1. **A typed number, not proven: may two accounts hold the same one?**
+   - **(a) Yes, as today.** *Recommended.*
+   - **(b) No: the server refuses a number that another account already holds.**
+
+   Why (a). Refusing a typed number does not protect anyone, because a typed number opens nothing
+   (fact 4). And it costs four things:
+   - **It tells strangers who has an account.** Anyone signed in could type any number and learn
+     from the refusal that this number is on MyWeli.
+   - **It lets someone block a number.** Whoever types a number first keeps it, and the real holder
+     cannot prove it is theirs while SMS is off. Our support would have to decide who is right with
+     no proof.
+   - **It refuses honest people.** One person who signed in with Google, then with Apple while
+     hiding their address from us (Apple offers it), has two accounts and one phone. A mother and a
+     daughter share a phone. Today both work.
+   - **It blocks the door.** The app and the website do not let a client in without a number. A
+     refused number means a person who cannot finish signing in, or who types a false number to get
+     through, which is worse for the salon than a shared one.
+
+   **What neither answer gives.** A salon counts a client's absences per account. A client with
+   absences who opens a second account starts at zero there, whatever number they type. Answer (b)
+   would not stop it: nothing checks that the number is theirs, so they would type another one. Only
+   proven numbers can, and that is for the day SMS returns (§7).
+
+   If you choose (b), §3.6 says what it takes: a refusal sentence in the app and on the website, a
+   limit on tries, and a rule for the accounts that already share a number.
+
+2. **A proven number belongs to one account.** The rule worth having is: once a number is **proven**
+   (by a code received on that phone), it is proven for one account only. *Recommended: yes, and
+   write it into the database now*, so that no future code can break it by mistake. It changes
+   nothing anyone can see today, since nothing can prove a number. It needs the read of question 6
+   before its deploy.
+
+3. **The old sign-in by phone code (clients), switched off today.**
+   - **(a) Repair its rule now, and keep it switched off.** *Recommended.* After the repair, proving
+     a number opens only the account that already holds that number **as proven**. An account that
+     only typed the number is never opened and never marked proven. If no account holds the number
+     as proven, a new account is created, as today.
+   - **(b) Remove it now**, as was done for Pros in October, and rebuild it the day SMS returns.
+     No door is left to open: on the server, on the website (two addresses that pass a phone code
+     on to the server and are closed only by the server's switch) and in the app (two screens no
+     button leads to).
+   - **(c) Leave it.** The switch stays the only protection.
+
+   **What (a) does not do: it does not make that sign-in ready to switch on.** Every client account
+   made since July holds its number as typed. Switched on after the repair, a client who signs in by
+   phone would get a new, empty account, not their own. Nobody is harmed, but it is not what a
+   client expects, and joining the two is a decision of §7. So under (a) it stays off until §7 is
+   decided, and a test turns red if someone switches it on before (question 7).
+
+   **Why (a) and not (b), when you chose removal for Pros.** A Pro's number never needed proving and
+   nothing on the Pro side reads a proven number. For clients two features do (fact 4), so the rule
+   « who holds this number as proven » must exist and be right whichever answer you give. (b) is
+   the cleaner end, and about three times the work now: the server, the contract, the website and
+   the app, and the server's tests, which create their test accounts through this sign-in (36 calls
+   in 13 test files **[O]**). It would be rebuilt later in any case.
+
+4. **MyWeli Pro accounts.** At sign-up the form asks « Téléphone du salon », « Le numéro que vos
+   clients appellent ». It becomes the first salon's number, which the owner edits later in « Profil
+   du salon ». A copy stays on the account; it cannot be edited (decision 28), and it is shown again
+   in one place only, as the suggested number when the Pro adds a salon on the website.
+   *Recommended: nothing changes, two Pro accounts may hold the same number.* Two associates give
+   the same salon line; one person may hold two Pro accounts. No Pro number is ever « proven », and
+   no Pro sign-in reads a number since October. It comes back with B8.2, the day SMS returns.
+
+5. **The admin console.** Today « Clients » → search by number lists every account carrying it, each
+   marked « Numéro non vérifié ». A client's page does not say that the number is also elsewhere.
+   *Recommended: one line under the number on a client's page, when it applies:*
+
+   > « Ce numéro figure aussi sur 1 autre compte client. » · « Ce numéro figure aussi sur 3 autres
+   > comptes clients. »
+
+   with a link « Voir ces comptes », which opens the Clients list searched on that number. It is for
+   our team only. It makes a shared number something the console says, instead of something one
+   notices. It also shows a banned person who came back under another address with the same number.
+   Its own small console pull request, after the server. *Not recommended now:* the same for Pro
+   accounts (a shared salon line is ordinary), and banning by number (anyone could get a number
+   banned by typing it).
+
+6. **The accounts that already share a number, and the read of production.** *Recommended: nothing
+   stored is changed*, whatever the other answers: no number is removed, no account is merged, no
+   one is written to. And **one counts-only read of production, on your word, before the server's
+   deploy** (§9.2): how many numbers are on more than one client account, the same for Pro accounts,
+   how many accounts hold a proven number, whether any number is proven on two accounts, and whether
+   the fault of fact 6 ever fired (a proven number on an account that was made with Google, Apple or
+   an e-mail code). The last two must be zero for question 2's rule to go in: the rule would
+   otherwise lock the wrong account in as a number's holder. I expect zero for both (§2.5) but have not
+   seen it. The read prints counts only: no number, no name, no address.
+
+7. **For the day SMS or WhatsApp returns: what must be decided first, and how it cannot be
+   forgotten.** Seven things are left for that day (§7). Among them: how a signed-in person proves
+   their number; what happens to the typed copies of a number once someone proves it; **whether
+   messages go only to proven numbers** (as written, a reminder would go to a typed number: a
+   stranger's phone, paid by us **[O]**); and the invented numbers of the demo salon, which have the
+   shape of real Ivorian numbers **[O]**. *Recommended: write them in the backlog, and make two
+   tests turn red the day someone switches phone sign-in or message sending back on*, each with a
+   message that points here. One of the two exists already for another reason; it gains this one.
+   A sentence in a document is not a reminder; a red test is.
+
+**If all seven are « as recommended »:** one server pull request (questions 2, 3, 7, and the count
+the console needs), the read, the deploy on your word, then the console's line (question 5). Nothing
+changes for a client or a salon. No new app build.
+
+---
+
+## 1. Goal & scope
+
+**Goal.** Say exactly what a phone number is on a MyWeli account today, decide the rule, and close
+the one path that would break it.
+
+**The rule proposed.** A number is contact data that a person types. Typed numbers may repeat. A
+number becomes a **key** only when proven, and a proven number is a key to **one** account. Nothing
+that trusts a number may read a typed one.
+
+**In scope.**
+- Client accounts (`users`) and Pro accounts (`provider_users`), separately.
+- The dormant client sign-in by phone code, on both stores (Postgres, and the in-memory twin the
+  tests run on).
+- The database rule for proven numbers.
+- What the admin console says about a shared number.
+- What is left for the day SMS or WhatsApp returns, and the tripwires.
+- The alternative, a refusal of typed duplicates, described so the choice is informed (§3.6).
+
+**Out of scope.**
+- Proving a number (« vérifier mon numéro »), and sign-in by phone: they need a message channel,
+  which waits for the company's registration (§7).
+- An editable Pro account number (B8.2).
+- The salon's own number: it belongs to the salon's page and may be anything the owner types.
+- Any change to stored numbers.
+- The two apps' unrouted phone screens and the website's two unused phone routes: they stay as they
+  are under 3 (a), and are listed in §2.6.
+
+---
+
+## 2. What is true today
+
+### 2.1 The two decisions that made it so
+
+| Fact | Where | Mark |
+|---|---|---|
+| `0022_auth_social_email` makes `users.phone_number` nullable, **drops `users_phone_number_key`**, adds `phone_verified` (default false) and marks every account existing that day as proven (« Existing accounts proved their number via SMS-OTP ») | `backend/lib/src/db/migrations.dart:503-543` | [O] |
+| `0023_provider_auth_social` **drops `provider_users_phone_number_key`**; the Pro number stays required, as « salon contact » | `migrations.dart:545-577` | [O] |
+| The spec of the day says it in words: « phone is contact data, not identity; two accounts may share a contact number » | [auth-social-email.md](auth-social-email.md) §17 | [O] |
+| Decision 28, B8.2: the Pro account phone, « nothing now », to be decided with phone sign-in's return | `docs/BACKLOG.md:138`, `:1172` | [O] |
+| Both tables keep an ordinary, non-unique index on the number | `migrations.dart:532-533`, `:566-567` | [O] |
+
+### 2.2 Client accounts: where a number is written
+
+| Path | What it does | Where | Mark |
+|---|---|---|---|
+| `PATCH /me` (the app's phone step and « Modifier le profil »; the website's phone step, `/mon-compte` and the booking form) | Checks the **format** only (`invalid_phone`). Stores it. A changed number becomes not proven. **Nothing compares it with another account.** | `backend/routes/me/index.dart:52-56`, `:109-114`; `postgres_auth_repository.dart:581-616` | [O] |
+| The same, seen: two accounts made by e-mail code store the same number, both not proven | a throwaway test on the in-memory store, §2.4, observation 1 | [O] |
+| The store-review client account | Signs in with a fixed fictional number, stored not proven | `postgres_auth_repository.dart:619-657` | [O] |
+| The sign-in by phone code (closed) | The only code that marks a number proven | `postgres_auth_repository.dart:692-720` | [O] |
+| No error code for « number already used » exists | grep of `phone_taken`, `phone_in_use`, `phone_exists` over the repository: nothing; `PATCH /me` documents one 409, `email_change_requires_code` | `docs/api/openapi.yaml:540-611` | [O] |
+
+The number is **required to get in**: the app blocks after sign-in until one is saved
+(`mobile/lib/screens/auth/login_screen.dart:118-126`, « Sans numéro, la connexion est annulée. »),
+the website does the same (`web/components/auth/LoginOptions.tsx:70-79`), and neither books without
+one (`mobile/lib/screens/booking/booking_confirmation_screen.dart:191-210`). **[O]**
+
+### 2.3 What reads a client's number
+
+| Reader | Proven only? | Where | Mark |
+|---|---|---|---|
+| The client's booking list also returns the bookings a salon entered by hand with that number (FR-APPT-008) | **Yes.** The number is passed only when `phoneVerified`; it is read from the account, never from the request | `backend/routes/appointments/index.dart:107-116`; `postgres_appointment_repository.dart:105-126` | [O] |
+| A booking made in the app or on the site never carries a number of its own, so that match reaches salon-entered bookings only | `booking_service.dart:315` (`clientPhone: null`), `:418` (the manual path) | [O] |
+| A salon's client file takes the number of a client who booked in the app, at that client's **first** booking there | **Yes.** And only when no walk-in's file at that salon already holds the number; no code merges the two files (the one-time fill of `0024` did, once). The file's number is a copy: it is cleared when the account is erased, and **not** when the account changes its number (§7, item 6) | `backend/lib/src/clients/clients_service.dart:460-487`, `:684-714`; `migrations.dart:633-665` | [O] |
+| The console's list of a client's ways in shows « phone » | **Yes** | `backend/lib/src/admin/admin_user_service.dart:418-423` | [O] |
+| The salon reads the number on a booking of its client, for 30 days after the appointment | **No**, by decision 297: it is shown, marked not verified, and never copied into a key | `clients_service.dart:566-598` | [O] |
+| The admin console: the Clients list, a client's page, and the list's search (« Nom ou téléphone… »), a substring match that returns every account carrying the text | **No**; each is marked « Numéro non vérifié » | `postgres_auth_repository.dart:816-860`; `mobile/lib/screens/admin/admin_users_screen.dart:211-212`; `mobile/lib/core/utils/client_labels.dart:15` | [O] |
+| The console's « Trouver par e-mail », « Bannir », « Effacer le compte » | By address or by account, **never by number** | `backend/routes/admin/users/lookup.dart`; `backend/routes/admin/users/[id]/` | [O] |
+| A booking's messages (confirmation, reminders by WhatsApp or SMS) | **No.** A salon-entered booking: the number the salon typed, which is the purpose. Any other booking: **the account's number, proven or not.** Off today: `MESSAGING_PROVIDER=disabled` | `backend/lib/src/messaging/booking_notifier.dart:158-166`; `infra/gcp/service.yaml:132-133` | [O] read, not run |
+| The objection to promotional messages (`messaging_opt_out`) | Kept by number, not by account, so it would cover every account carrying the number. **Nothing writes it today**: its one writer has no caller | `migrations.dart:405-411`; `backend/lib/src/messaging/messaging_service.dart:34-37`, `:98-99` | [O] |
+
+So for two client accounts with one **typed** number: neither sees the other's bookings, neither can
+enter the other, a salon's file takes neither number, and the console lists both. **[O]** for each
+line above; **[I]** for the sum.
+
+`docs/BACKEND.md` §7, row T34, says « everything phone-trusting keys on `phone_verified` ». The
+booking's messages do not (the table's line on messages). It is harmless while sending is off, and
+it is one of the seven things of §7.
+
+### 2.4 The dormant sign-in by phone code: the fault, observed
+
+**The code.** `POST /auth/otp/verify` → `verifyOtp` → `_findOrCreateByPhone`:
+
+```
+SELECT * FROM users WHERE phone_number = @p LIMIT 1
+→ found: if not proven, UPDATE … SET phone_verified = true; sign in as that account
+→ not found: create an account holding the number as proven
+```
+
+No `phone_verified` condition and no order (`postgres_auth_repository.dart:692-720`). The in-memory
+twin keeps one account per number in a map, the last writer (`auth_repository.dart:1043-1060`,
+`:937-957`). **[O]**
+
+**Seen, on the in-memory store** (a throwaway test, run on 2026-12-24, not committed; kept as
+`phone_probe_test.dart.txt` in the session's notes folder):
+
+| # | Setup | Result |
+|---|---|---|
+| 1 | A and B sign in by e-mail code; each saves the number X | both hold X, not proven |
+| 2 | A (e-mail account) types X. Someone proves X by code | **signed in as A**, with A's address; A's number now proven |
+| 3 | A then B type X. Someone proves X | signed in as **B**, the last to type it |
+| 4 | H proves X (an account by phone). B then types X. H proves X again | **signed in as B**, not as H; **B and H both hold X as proven** |
+
+Observation 4 is the worst case, in two ways. The person who really holds the phone lands in a
+stranger's account, and can no longer reach their own by phone. And the typist's account, where the
+typist is still signed in by e-mail, is now the proven holder of a number that is not theirs: the
+salon-entered bookings made for that number appear in the typist's app, and salons' client files
+attach the number to the typist (§2.3, lines 1 and 3). That is the leak T26 and T49 exist to
+prevent. It also answers one open point: **this is the only path that turns a number nobody proved
+into a proven one**, and so the only one by which two accounts come to hold the same number as
+proven. **[O]** No other code sets the flag to true from false: grep of `backend/lib`,
+`backend/routes` and `backend/tool`, and each writer of the `users` row read (`loginReserved` always
+writes false; `loginWithSocial`, `verifyEmailOtp`, `changeEmail`, `setStatus` and `deleteUser` do
+not touch the two columns; `0022` runs once).
+
+**One writer puts the flag back as it read it.** On Postgres, `updateUser` reads the account, then
+writes the number **and** the flag on every profile save, the ones that send no number included,
+from that earlier read (`postgres_auth_repository.dart:587-611`). Two consequences. Today: a save of
+the name that crosses a change of number puts the old number back. The same file describes this
+exact crossing for the photo, and corrected it for the photo only (`:605-608`). And with the rule of
+§3.3 in place and phone sign-in on: such a save could put back a proven number that another account
+has proved in between, which the database would refuse with an error 500. With the door closed it
+can only restore a pair the same account once held. **[O]** read, not run. §3.2 repairs it.
+
+**On Postgres** the rule is the same with one difference: which account a shared number opens is
+whatever row the database returns first, which nothing fixes. **[O]** read; **not run** on Postgres.
+
+**Why it cannot be reached in production today.** Two locks, each observed:
+- Both routes start with the switch: `AUTH_METHODS` without `phone` → `404 auth_method_disabled`
+  (`backend/routes/auth/otp/request.dart:17-19`, `verify.dart:14-16`). The serving revision
+  `myweli-api-00078-b64` has `AUTH_METHODS = google,apple,email` (read from the revision itself).
+  On the live server, a `POST` with an empty body answers `404 {"error":"auth_method_disabled"}` on
+  both routes; the controls answer differently (`400 invalid_email` on the e-mail route, which is
+  open; `404 Route not found` on a path that does not exist). **[O]**
+- `MESSAGING_PROVIDER = disabled` on the same revision: no code can be delivered, and the code is
+  echoed in the answer only where `ENV` is `dev`. **[O]**
+
+**What holds the first lock in place.** If `AUTH_METHODS` were unset, phone would be **on**: the
+default set includes it (`backend/lib/src/auth/auth_methods.dart:9-21`). A test pins that the
+production and staging files set it, to the same value
+(`backend/test/infra/service_files_test.dart:397-404`). Nothing pins that the value leaves `phone`
+out. **[O]**
+
+**Precedents.** The Pro twin of this fault was T80: removed in October (decision 31, pull request
+#685). The same shape for an **e-mail address** was B16.3: an address typed into a profile, never
+proven, yet every sign-in found an account by it. It was repaired, not removed
+([account-email-change.md](account-email-change.md)). **[O]**
+
+### 2.5 Can two accounts hold the same number as proven today?
+
+Not by any open path. **[I]**, from three observations: the accounts marked proven by `0022` held
+unique numbers that day (the constraint was still there when the migration started); nothing open
+writes `phone_verified = true` (§2.4); and a changed number always becomes not proven (§2.2).
+Whether production holds any proven number at all is **[U]**: the consumer app's audit of November
+says none can exist for an account made since July
+([consumer-app-release-audit.md](consumer-app-release-audit.md), FR-APPT-008), and the accounts made
+before were test accounts. The read of §9.2 settles it.
+
+### 2.6 MyWeli Pro accounts
+
+| Fact | Where | Mark |
+|---|---|---|
+| The number is asked once, at sign-up, as « Téléphone du salon », « Le numéro que vos clients appellent. » | `mobile/lib/screens/provider/android/pro_sign_up_screen.dart:705-717`; `web/components/pro/ProRegisterClient.tsx:195-203` | [O] |
+| `POST /auth/provider/register` checks its format only, and stores it on the account | `backend/routes/auth/provider/register.dart:40`, `:64-66`; `postgres_provider_auth_repository.dart:259-290` | [O] |
+| It becomes the first salon's number | `backend/lib/src/salon_provisioning_service.dart:150-155` | [O] |
+| After that the account's copy is not editable. It is the suggested number of « Ajouter un salon » on the website, appears in the data export, and is the owner's phone on the console's salon pages | `web/components/pro/AddSalonClient.tsx:77-79`; `backend/lib/src/access/salon_directory_service.dart:173`; `backend/lib/src/access/salon_owner_contacts.dart:28-34` | [O] |
+| **No code finds a Pro account by its number.** The Pro phone sign-in and its table are gone (T80, migration `0043`) | grep `WHERE … phone` in the Pro stores: nothing; `backend/test/contract/batch8_phone_signin_contract_test.dart` | [O] |
+| An account with no address (made before July) has its number written in the address column of its team rows, which are unique per salon | `backend/lib/src/access/membership_service.dart:38`; `backend/lib/src/salon_provisioning_service.dart:183`; `backend/lib/src/access/salon_directory_service.dart:215` | [O] |
+| There is no « proven » notion for a Pro number (no such column) | `migrations.dart:101-113`, `:545-577` | [O] |
+| A team member's account holds the empty text as its number, so many Pro accounts « share » that | `postgres_provider_auth_repository.dart:312-319` | [O] |
+
+**Leftovers of the client phone sign-in outside the server** **[O]**: two app screens no route
+leads to (`mobile/lib/screens/auth/phone_login_screen.dart`, `otp_verify_screen.dart`;
+`mobile/lib/core/router/app_router.dart:40-42` says they are kept for the day numbers are verified);
+and two website routes that no page calls (`web/app/api/auth/request-otp/route.ts`,
+`web/app/api/auth/verify/route.ts`; `web/lib/booking/client.ts:11-34`). Those two routes are public
+addresses all the same: each passes whatever it receives on to the server's phone route and, on
+success, sets the session. Only the server's switch closes them. One sentence in the app is
+out of date: `provider_exists` reads « Un compte existe déjà pour **ce numéro**. Connectez-vous. »
+in `mobile/lib/services/api/api_auth_service.dart:1107-1108`, while the two sign-up screens say
+« pour cette identité » (§10, found, not fixed here).
+
+---
+
+## 3. The design
+
+### 3.1 The rule (questions 1, 2 and 4)
+
+| | Typed, not proven | Proven |
+|---|---|---|
+| **Client account** | Any valid number. May repeat. Opens nothing, joins nothing. Shown to the salon and to our team as not verified. | One account per number, held by the database. The only key the booking list and a salon's client file read. |
+| **Pro account** | Any valid number. May repeat. Not a key to an account. | Does not exist. Decided with B8.2 (§7). |
+
+### 3.2 The sign-in by phone code, repaired and still closed (question 3 (a))
+
+After a correct code for the number X, in one transaction:
+
+1. **The account that holds X as proven** → signed in as that account. There is at most one (§3.3).
+2. **None** → a new account is created, holding X as proven, `auth_provider = 'phone'`. As today.
+3. **Accounts that hold X only typed** are not read, not signed into, not marked, not cleared. They
+   keep X as typed.
+4. **Two correct codes for X at the same instant** → the database refuses the second account
+   (`23505` on the index of §3.3); the transaction runs again, finds the first, and signs in as it.
+   Same account, never an error 500. `verifyOtp` runs again today for a deadlock only; it must ask
+   for the run-again on a refused duplicate too (`retriedTransaction(…, raced: true)`,
+   `backend/lib/src/db/transaction_retry.dart`).
+5. A banned holder is refused as today (`account_suspended`).
+
+**A profile save no longer writes the flag from an earlier read** (§2.4). `updateUser` touches the
+number only when one is sent, and the flag is worked out by the statement itself from the row it
+updates: not proven when the number changes, left as it is otherwise. No profile save can then put
+back a number, or a proven state, that the account no longer holds; and none can be refused by the
+index. In effect for a person: a changed number is not proven; the same number sent again keeps its
+state; a save without a number leaves both alone.
+
+**Both stores follow it.** In the in-memory twin the map « number → account » becomes « number → the
+account that **proved** it ». A typed number is not in it. Four places write that map today, each
+with whichever account it holds, its own or not: `updateUser` (`auth_repository.dart:949-954`),
+`loginReserved` (`:973`), `deleteUser` (`:993-996`) and `_addUser` (`:1063`, which also files the
+store-review account, whose number is never proven). All four change. Its one reader by number is
+`_findOrCreateByPhone` (`:1044`). **[O]**
+
+**What this does not design: it is safe, and not ready to switch on.** Every client account made
+since July holds its number as typed. A client who one day signs in by phone with that number gets
+a second, empty account (rule 2), and that new account then holds the number as proven. Joining the
+two is « prove my number » from inside the signed-in account, which is §7's first item. Until phone
+sign-in is switched on nobody meets this, and §3.5 is what keeps it off until §7 is decided.
+
+**The routes stay closed.** Nothing changes in `AUTH_METHODS`, in the two route files' gate, or in
+the contract's paths.
+
+### 3.3 The database rule (question 2)
+
+Migration `0056_users_phone_proven_unique`:
+
+```sql
+CREATE UNIQUE INDEX IF NOT EXISTS users_phone_proven_key
+  ON users (phone_number)
+  WHERE phone_verified AND phone_number IS NOT NULL
+```
+
+- It fails if production holds a number proven on two accounts: each migration is one transaction,
+  nothing catches its failure, and the server does not start (`migrations.dart:1691-1714`;
+  `backend/lib/src/dependencies.dart:1648`; `backend/main.dart:12`). **[O]** The new revision then
+  never serves, and the one before keeps the traffic. **[I]** Postgres's refusal names the duplicated
+  value, so that failure would also write a phone number into the start-up log. The read of §9.2
+  comes first so that this is known beforehand, not found at the deploy.
+- It holds whichever account is proven today as the number's holder. If the fault of §2.4 ever
+  fired in production, that could be the wrong account. The read's line 6 looks for exactly that.
+- The repaired lookup (`… WHERE phone_number = @p AND phone_verified`) reads this index.
+- Its rollback line, required by `backend/test/db/migration_reversibility_test.dart`:
+  `// rollback-safe:`, with the condition written in it. The one write an older image could be
+  refused is the faulty one of §2.4, on a route that configuration keeps closed; with phone sign-in
+  on, an older image must not be rolled back to.
+- **It is never dropped by hand.** A migration already recorded is not run again
+  (`migrations.dart:1697-1701`), so a dropped index would not come back and nothing would say so.
+  Rule 4 of §3.2 depends on it. Going back means serving the image before; the index stays.
+- No column is added. No row is changed.
+- `provider_users`: nothing.
+
+### 3.4 The console's line (question 5)
+
+**Server.** `GET /admin/users/{id}`: the `client` object gains `phoneAlsoOn`, the number of **other**
+client accounts whose number is exactly this one; `0` when the account has no number. One indexed
+count (`users_phone_number_idx`). Built key by key like the rest of that answer. Not in the list's
+rows (a count per row for a mark the search already gives).
+
+**Console**, under the number on a client's page
+(`mobile/lib/screens/admin/widgets/admin_client_card.dart`, `_phone`), below « Numéro non vérifié »
+when that line shows:
+
+| State | What shows |
+|---|---|
+| No number | « Pas de téléphone », as today; nothing more |
+| `phoneAlsoOn` is 0, or absent (a server before this one) | nothing more |
+| 1 | « Ce numéro figure aussi sur 1 autre compte client. » + « Voir ces comptes » |
+| n > 1 | « Ce numéro figure aussi sur n autres comptes clients. » + « Voir ces comptes » |
+
+« Voir ces comptes » opens « Clients », tab « Tous », with the search filled with the number: the
+existing search, which lists them. The words live in `ClientLabels`. The link is a text button of at
+least 48 px in height with its own label for screen readers; the line wraps at 200 % text; no colour
+carries the meaning ([SYSTEM.md](SYSTEM.md) §13). Loading, failure and « not found » are the page's
+own states: the count comes in the page's answer.
+
+**Privacy.** The search puts its text in the request's address, which the host's log keeps for 30
+days; the policy already says so for the console's search (decision 296, P1). The link adds nothing
+new to that: it is the search a team member would type.
+
+### 3.5 The tripwires (question 7)
+
+In `backend/test/infra/service_files_test.dart`, on the production and the staging service files:
+
+1. **New:** `AUTH_METHODS` does not contain `phone`. Today the test there asks only that it is set,
+   and equal in both files (`:397-404`).
+2. **Already there, for another reason:** `MESSAGING_PROVIDER` is `disabled` (`:385-395`, « SMS is
+   explicitly disabled in both »; its message speaks of a failure at start-up). It gains a second
+   message.
+
+Each fails with a message that names this spec's §7 and says: decide these seven things, then
+change this test in the same pull request. They are meant to be edited by the pull request that
+brings SMS back. The event that turns them red is « someone switches the channel on »: with §7
+undecided that is a defect, and with §7 decided the same pull request edits the test, in view of a
+reviewer.
+
+**What they cannot see:** a setting changed by hand on the cloud service, outside the files. The
+daily production check is where that would be caught; adding the phone route's `404` to it is listed
+in §10.
+
+### 3.6 The alternative: refusing a typed number already on another account (question 1 (b))
+
+Not recommended. Described so that the choice is made on the facts.
+
+- **Server.** `PATCH /me` answers `409 phone_taken` when another client account holds the number.
+  Held by a unique index on every number, proven or not, so that two saves at once cannot both pass.
+  A limit of tries per account per day, since each try is a question « does this number have an
+  account? ».
+- **What the person reads**, under the field, in the app's phone step and « Modifier le profil »,
+  and on the website's phone step, `/mon-compte` and the booking form:
+
+  > « Ce numéro est déjà enregistré sur un autre compte. Utilisez un autre numéro, ou écrivez-nous :
+  > support@myweli.com. »
+
+- **Privacy.** That sentence confirms to anyone that the number has a MyWeli account. There is no
+  wording that refuses without saying so. Accepting it is part of choosing (b).
+- **Support.** « Écrivez-nous » means our team decides whose number it is, with no proof from either
+  side. It needs a written rule (which evidence, who decides, what is logged).
+- **The accounts that already share a number.** The index cannot be created while duplicates exist.
+  One of three: every duplicate cleared except the oldest account's; every duplicate cleared for
+  all, and each person asked again at their next sign-in; or the rule applied to new saves only,
+  with a second column to exempt the old ones. Each changes stored data or adds a permanent
+  exception.
+- **Where it lands.** Server (`backend/routes/me/index.dart`, both stores, a migration);
+  `docs/api/openapi.yaml`; the app (`login_screen.dart`, `edit_profile_screen.dart`,
+  `api_auth_service.dart`, the mock); the website (`LoginOptions.tsx`, `AccountClient.tsx`,
+  `BookingFlow.tsx`); and the words in one shared file read by tests on the three sides, as
+  `docs/design/fixtures/deposit-refusals.json` is. Today no screen handles a 409 on the number: each
+  would show its general failure sentence. **[O]**
+- **Pros.** The same on `POST /auth/provider/register` would refuse a salon's sign-up because an
+  associate gave the salon's line first. Not proposed under any answer.
+
+---
+
+## 4. API & contract
+
+Under the recommended answers:
+
+| Route | Change |
+|---|---|
+| `POST /auth/otp/verify` | Behaviour of §3.2. Same request, same answers, same codes. Its description says which account a proven number opens. Still `404 auth_method_disabled` |
+| `PATCH /me` | No change in behaviour. The description of `phone` says: typed, not proven, may be on another account, opens nothing |
+| `GET /admin/users/{id}` | `client.phoneAlsoOn` (integer ≥ 0) in the schema of the client's page |
+| Everything on the Pro side | No change |
+
+**No new error code. No new sentence in the apps or on the website.** `web/lib/api/schema.ts` is
+regenerated from the contract (the admin schema only).
+
+---
+
+## 5. Data model
+
+- `0056_users_phone_proven_unique` (§3.3). One partial unique index. No column, no backfill, no
+  change to a row.
+- Nothing stored is changed (question 6).
+- `provider_users`, `salon_clients`, `appointments`, `messaging_opt_out`: untouched.
+
+---
+
+## 6. Architecture & patterns
+
+Routes stay thin; the rule lives in the two stores behind `AuthRepository`, as `verifyOtp`'s
+find-or-create does today and as `loginWithSocial`'s rules do. One contract test file states the
+rule once and runs on both stores, as `account_email_contract.dart` does for addresses. The console
+follows `models → service → provider → screen`: the field on the client model, the sentence in
+`ClientLabels`, the line in the card.
+
+---
+
+## 7. Left for the day SMS or WhatsApp returns
+
+Nothing here is built now. Each is a decision for that day's spec, and the tripwires of §3.5 are what
+bring the reader here.
+
+1. **Proving a number from inside an account** (« vérifier mon numéro »). It is how the accounts of
+   today, which all hold a typed number, get a proven one. When the number is already proven on
+   another account, a refusal is needed, with its code and its sentence. Saying so reveals nothing
+   improper there: the person has just received the code on that phone.
+2. **The typed copies of a number someone has just proven.** Cleared from the other accounts, as an
+   address is (B16.3, `_takeUnproven`), or kept as typed. Clearing sends those people back to the
+   phone step at their next sign-in.
+3. **A number the operator gave to someone else.** The new holder proves it while the old account
+   still holds it as proven. Who keeps it, and what the old account is told. T26 lists this as an
+   accepted residual today.
+4. **Messages only to proven numbers?** As written, the confirmation and the reminders of a booking
+   made in the app or on the site go to the account's number whether proven or not (§2.3). Switched
+   on like that, a client who typed a wrong or a borrowed number sends our paid messages, with a
+   salon's name and an appointment's time, to a stranger.
+5. **Sign-in by phone at all**, for clients and for Pros (B8.2, decision 31: « rebuilt on purpose,
+   with the identity decided »). For clients it needs item 1 first: without it, a client of today
+   who signs in by phone gets a second, empty account (§3.2). And **an account whose only way in is
+   its phone must not change its number unproven**: `PATCH /me` lets any account change or clear its
+   number, and under §3.2 such an account could then be opened by no sign-in. An address has this
+   guard (`emailIsOnlySignIn`); a number has none. **[O]**
+6. **A salon's client file keeps a number the account no longer holds.** The file copies a proven
+   number at the client's first booking and is not told when the account changes it (§2.3). It then
+   goes on taking the salon-entered bookings made for that number. So « one proven number, one
+   account » will hold for accounts (§3.3) and not yet for the files. **[O]**
+7. **The demo salon's invented numbers.** Each weekly reset writes salon-entered bookings into
+   production with seven numbers shaped like real Ivorian ones, `+225 07 00 00 01 01` to `07`, two
+   of them on bookings to come (`backend/lib/src/demo/demo_reset_service.dart:396-409`, `:458-593`).
+   Nothing reserves them, unlike the store-review account's number, which is fictional by
+   construction. With sending on, the reminders of those two bookings would go to those numbers;
+   with proving on, whoever proves one would see the demo salon's bookings in their app. **[O]**
+
+## 8. Security & authz
+
+- **Threat-model delta** ([BACKEND.md](../BACKEND.md) §7), in the server pull request:
+  - **T92 (new)**: the client sign-in by phone code adopted an account that had only typed the
+    number (S, I, E). Mitigation: §3.2 and §3.3, on both stores; the routes still closed.
+  - **T34**: its last sentence corrected. « Everything phone-trusting keys on `phone_verified` » is
+    true of the booking list and of the client files, not of the booking's messages (§7, item 4).
+  - **T26, T49**: a line each, naming the index as what holds « one proven number, one account »
+    for accounts, and saying that a salon's client file can still carry a number its account has
+    left (§7, item 6).
+- **No new surface, no new input.** `phoneAlsoOn` is behind the `/admin` gate, a count, never a list.
+- **Enumeration.** Under (a) no answer of the server depends on whether another account holds a
+  number, for anyone outside the console. That is the property question 1 keeps.
+- **Nothing sensitive logged.** The two store functions log nothing; the tests use invented numbers.
+
+---
+
+## 9. Testing, the read, and the rollout
+
+### 9.1 Tests (each new guard seen failing on purpose, on committed work, listed in the commit)
+
+**The rule, once, on both stores** (`backend/test/auth/phone_proven_contract.dart`, run by the
+in-memory suite and by `backend/test/db/`):
+
+| Test | The break that must turn it red |
+|---|---|
+| A typed number is never opened: A types X; a correct code for X signs in as a **new** account; A is not proven, not signed in | restore the lookup without the proven condition |
+| The proven holder is opened: H proves X; B types X; a correct code for X signs in as **H**; B stays not proven | the same break; and, in memory, restore « last writer wins » |
+| Never two proven holders: after any order of « type » and « prove », at most one account holds X as proven | drop the index (Postgres); drop the map's rule (memory) |
+| Two correct codes at once: one account, no error 500 (a forced race, as in `postgres_repositories_test.dart`) | remove the run-again |
+| A changed number is not proven; the same number sent again keeps its state; a save without a number leaves the number and its state alone | make `updateUser` keep the flag on a change |
+| A profile save that crosses a change of number does not put the old number, or its proven state, back; and is never an error 500 (a forced crossing on Postgres) | restore the write of the number and the flag from the earlier read |
+| B changing its number does not disturb H's proven entry (the in-memory twin) | restore the unconditional removal |
+| Two accounts may store the same typed number (the control for question 1 (a)) | add a refusal |
+| The migration refuses a second proven holder inserted by hand | weaken the index's condition |
+
+**Existing tests** that create accounts through `verifyOtp` (36 calls, 13 files) keep working where
+they prove a number nobody typed. Those that rely on adoption (type, then prove, to obtain a proven
+account) are rewritten to prove first. Two are known: `backend/test/auth/admin_clients_auth_contract.dart`
+(`withCodes`, `:283-296`) and `backend/test/db/postgres_admin_clients_auth_test.dart` (`:609-632`).
+Each such change is named in the pull request.
+
+**The tripwires** (§3.5): each message seen red by editing a copy of the service file.
+
+**The contract**: the admin client's page schema carries `phoneAlsoOn`.
+
+**The console**: a widget test for the four states of §3.4, the link's target, 200 % text; goldens
+regenerated on Linux if the card's image changes, each changed image looked at.
+
+**Cross-suite guards to run before pushing**: the tests in `mobile/test` that read `../backend`
+sources, and `web/tests/store-linked-pages.test.tsx`, which reads `mobile/lib`.
+
+**What the tests cannot see:** production's rows (§9.2), and a setting changed by hand (§3.5).
+
+### 9.2 The counts-only read, before the deploy (question 6)
+
+On the owner's word. One read-only transaction, opened and rolled back, with a write attempted first
+that must be refused (the pattern of the read of decision 287). Counts only; line 6 prints, beside
+each count, one of five fixed words and nothing of a person:
+
+```sql
+BEGIN READ ONLY;
+-- 1. client accounts: all | with a number | holding it as proven
+SELECT count(*), count(phone_number), count(*) FILTER (WHERE phone_verified) FROM users;
+-- 2. numbers on more than one client account: numbers | accounts concerned | the largest group
+SELECT count(*), coalesce(sum(n), 0), coalesce(max(n), 0)
+  FROM (SELECT count(*) AS n FROM users WHERE phone_number IS NOT NULL
+         GROUP BY phone_number HAVING count(*) > 1) s;
+-- 3. THE CONDITION OF 0056: numbers proven on more than one account. Must be 0.
+SELECT count(*)
+  FROM (SELECT 1 FROM users WHERE phone_verified AND phone_number IS NOT NULL
+         GROUP BY phone_number HAVING count(*) > 1) s;
+-- 4. proven with no number. Expected 0.
+SELECT count(*) FROM users WHERE phone_verified AND phone_number IS NULL;
+-- 5. Pro accounts, the empty number of team members left out: numbers | accounts | largest group
+SELECT count(*), coalesce(sum(n), 0), coalesce(max(n), 0)
+  FROM (SELECT count(*) AS n FROM provider_users WHERE phone_number <> ''
+         GROUP BY phone_number HAVING count(*) > 1) s;
+-- 6. THE FAULT'S TRACE: accounts holding a proven number, by the way they were made. Any row
+--    other than 'phone' or '(none)' must be absent.
+SELECT coalesce(auth_provider, '(none)'), count(*)
+  FROM users WHERE phone_verified GROUP BY 1 ORDER BY 1;
+ROLLBACK;
+```
+
+- **Lines 3 and 6 are the gate.** Line 3 at zero, and line 6 showing no account made by `google`,
+  `apple` or `email` → the migration goes in as written. Otherwise the deploy does not happen; the
+  finding comes back to the owner with a proposal, and nothing is changed meanwhile.
+- **Why line 6.** The way an account was made is written once, at its creation, and never changed
+  afterwards, except for the store-review account, whose number is always written not proven
+  (`postgres_auth_repository.dart:176`, `:282`, `:639-645`, `:714`). **[O]** An account made by
+  Google, Apple or an e-mail code can hold a proven number only if the fault of §2.4 marked it.
+  Line 3 alone would not see that: the fault most often leaves one proven holder, the wrong one.
+- **Line 1's third count above zero** is not a fault: those are accounts from before July 2026, or
+  made by phone on a server where the door was open. They are the only accounts the two features of
+  §2.3 work for today. Nothing is done to them.
+- **Lines 2 and 5** answer the owner's remark with a number. They change nothing in the build.
+- The two store-review accounts are in these counts; their numbers are fictional.
+
+### 9.3 The order
+
+1. This spec, merged on the owner's word.
+2. The server pull request (§3.2, §3.3, §3.5, the count of §3.4, the contract, the threat model).
+3. The read of §9.2, on the owner's word; its counts written into this spec.
+4. The production deploy, on the owner's word and the reviewer's approval. Read back: the migration
+   in the boot log, `/health`, the two phone routes still `404 auth_method_disabled` with their
+   controls, no error in the first hour.
+5. The console pull request (§3.4), then the console's deploy, on the owner's word.
+6. A records pull request: this spec's status, the roadmap entry green.
+
+**Rollback.** Serve the image before; the index stays (§3.3). That image runs against it unchanged
+while phone sign-in is closed: nothing it can then write is refused.
+
+**No app build is needed**, and nothing changes on myweli.com.
+
+---
+
+## 10. Found while reading, not changed here
+
+1. **A booking's messages would go to a number nobody proved** (§2.3, §7 item 4). Dormant while
+   sending is off. Guarded by the second tripwire, which exists already and gains this reason.
+2. **T34 says more than the code does** (§2.3). Corrected in the server pull request (§8).
+3. **« Un compte existe déjà pour ce numéro. »** in the app's general table of sign-in sentences
+   (`api_auth_service.dart:1107-1108`): out of date since identity stopped being the number. The two
+   sign-up screens have their own correct sentence, so it shows only where a screen falls back to
+   the table. A one-line fix for the next app pull request that touches the file.
+4. **The daily production check does not ask the phone routes.** A `POST` on `/auth/otp/request`
+   expecting `404 auth_method_disabled` would catch a setting changed by hand (§3.5). Small; its own
+   step (B22.4).
+5. **The two unrouted app screens and the two website routes** of the phone sign-in (§2.6): the
+   routes are public addresses closed only by the server's switch. Once §3.2 is in, what they call
+   is repaired. They wait for §7, or go under answer 3 (b).
+6. **Deleting an account deletes any pending phone code for its number**
+   (`postgres_auth_repository.dart:673-678`), another holder's included. Harmless: the path is
+   closed, and a code can be asked again.
+7. **A save of the name that crosses a change of number puts the old number back**, today, on
+   Postgres (§2.4). Rare: it needs two saves of one account within the same instant. Repaired in the
+   server pull request, because the same statement is the one §3.2 changes.
+8. **A salon's client file keeps a number its account has left** (§7, item 6), and **the demo
+   salon's numbers are shaped like real ones** (§7, item 7). Both dormant; both written in the
+   backlog for the day SMS returns.
+
+---
+
+## 11. Unverified, and who can check
+
+| What | Who, how |
+|---|---|
+| How many accounts share a number in production; whether any number is proven twice; whether any is proven at all | The read of §9.2, on the owner's word |
+| The fault of §2.4 on Postgres (which account a shared number opens there) | The server pull request: the contract tests run on Postgres in CI |
+| Where the owner saw two accounts with one number (the console's Clients list is the likely place: it is the only screen that shows two accounts side by side) | The owner |
+| That the console's « Clients » search by a full number returns exactly the accounts of §3.4's count on real data | Seen at the console's deploy, on the owner's own accounts |
+
+---
+
+## 12. Definition of done
+
+- [ ] The owner's seven answers recorded here and in the backlog.
+- [ ] Server: `dart format`, `dart analyze --fatal-infos --fatal-warnings` at 0, the suite green on
+      both stores; every guard of §9.1 seen red, each listed in the commit message.
+- [ ] Contract, threat model and this spec updated in the same pull request as the code.
+- [ ] The read of §9.2 done and written down before the deploy; line 3 at zero.
+- [ ] Deployed and read back (§9.3, step 4).
+- [ ] Console: `flutter analyze` at 0, tests green, changed goldens looked at; deployed on the
+      owner's word.
+- [ ] Feature branches and pull requests; no push to `main`; authored as the owner.
+
+---
+
+## 13. The independent review (2026-12-24)
+
+One reviewer, told to refute this spec and not to agree with it, read it against the code at
+`b8f9f490` before the pull request was opened. Read-only: it ran no test and contacted no service.
+**No blocker; seven points to fix and eight small ones.** Each was then read in the code by the
+author before being taken. All fifteen are folded in:
+
+| # | What the review found | Where it went |
+|---|---|---|
+| 1 | The read's gate could not see a number proven on the **wrong** account, which the index would then hold in place | §9.2, line 6; §3.3; question 6 |
+| 2 | « No other code writes the proven flag » was false as written: a profile save writes it back from an earlier read, and could collide with the index | §2.4; §3.2 (the save repaired); §9.1 (its test); §10, item 7 |
+| 3 | Question 3 hid what the repair leaves: safe, not ready to switch on; and an account whose only way in is its phone could lock itself out by changing its number | question 3; §3.2; §7, items 1 and 5 |
+| 4 | A salon-entered booking's messages go to the number the salon typed; the demo salon writes numbers shaped like real ones; and the second tripwire exists already | §2.3; §7, item 7; §3.5; question 7 |
+| 5 | A salon's client file is not merged by live code, and keeps a number its account has left | §2.3; §7, item 6; §8 |
+| 6 | « The index can be dropped by hand » would lose the rule silently; no rollback marker was chosen; a failed build would print a number in the log | §3.3; §9.3 |
+| 7 | The in-memory twin writes its map in four places, not two | §3.2 |
+| 8 | The run-again on a refused duplicate must be asked for; it is not there today | §3.2, rule 4 |
+| 9 | A Pro number is written in the team rows of an account with no address | §2.6; §3.1 |
+| 10 | The website's two phone routes are public addresses, not unreachable | §2.6; §10, item 5; question 3 |
+| 11 | The console says « Pas de téléphone », not « — » | §3.4 |
+| 12 | Google and Apple give two accounts only when the addresses differ | question 1 |
+| 13 | A salon counts absences per account: a second account starts at zero | question 1 |
+| 14 | A Pro's account number **is** shown again, as the suggested number of « Ajouter un salon » | fact 5; question 4; §2.6 |
+| 15 | Nothing writes the objection to promotional messages; the console's « phone » way in reads the proven flag | §2.3 |
+
+**What the review confirmed** by reading: the two migrations and their order; that `PATCH /me` and
+the Pro sign-up compare a number with no other account, on both stores; that the booking list's
+match uses a proven number only and reaches salon-entered bookings only; that nothing between a
+booking's message and the sender reads the proven flag; the two stores' sign-in by phone as §2.4
+describes it, and that the four observations follow from the in-memory code; every line of §2.6;
+the count of 36 calls in 13 test files; that a failing migration stops the server's start and
+leaves no half-built index.
+
+**What it could not check**, like the author: production's rows, and the live server's answers
+(§2.4), which only the author's two requests saw.
+
