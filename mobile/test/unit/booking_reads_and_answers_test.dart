@@ -10,6 +10,7 @@ import 'package:myweli/core/utils/salon_id.dart';
 import 'package:myweli/models/api_response.dart';
 import 'package:myweli/models/appointment.dart';
 import 'package:myweli/providers/appointment_provider.dart';
+import 'package:myweli/services/api/api_errors.dart';
 import 'package:myweli/services/interfaces/appointment_service_interface.dart';
 
 import '../support/write_answer.dart';
@@ -2079,6 +2080,74 @@ void main() {
       expect(reads, 2);
       expect(p.selectedAppointment, isNull);
     });
+  });
+
+  group('nobody answers, as the app’s own service says it: an answer with '
+      'the code « network », where the tests above throw', () {
+    test('a cancellation the service answers « network », recorded late: '
+        'the read behind it is asked and laid, as when it threw', () async {
+      final p = await opened();
+      onCancel = () async => networkError();
+      final quiet = theNextReadIsSlow();
+      expect(await p.cancelAppointment('a1'), isFalse);
+      await settled();
+      expect(p.error, networkError<void>().error, reason: 'its sentence');
+      expect(p.selectedAppointment!.status, AppointmentStatus.pending);
+
+      server.cancel();
+      quiet.complete(server.read());
+      await settled();
+      expect(p.selectedAppointment!.status, AppointmentStatus.cancelled);
+      expect(p.selectedAppointment, server.holds);
+      expect(p.appointments.single, server.holds);
+    });
+
+    test('the read behind an accepted move is answered « network »: the '
+        'answer stays, nothing is said, nothing is busy', () async {
+      final p = await opened();
+      var reads = 0;
+      onRead = () async {
+        reads++;
+        return networkError();
+      };
+      expect(
+        await p.rescheduleAppointment(id: 'a1', newDateTime: thisEvening),
+        isTrue,
+      );
+      await settled();
+      expect(reads, 1, reason: 'the scenario: the read behind the move');
+      expect(p.selectedAppointment!.appointmentDate, thisEvening);
+      expect(p.appointments.single.appointmentDate, thisEvening);
+      expect(p.error, isNull);
+      expect(p.isLoading, isFalse);
+      expect(p.writeLeaving('a1'), isFalse);
+    });
+
+    test(
+      'a read of the page crossed an accepted move, and the read asked '
+      'after it is answered « network »: her move stays on the page',
+      () async {
+        final p = await opened();
+        final read = Completer<ApiResponse<Appointment>>();
+        var reads = 0;
+        onRead = () async => ++reads == 1 ? read.future : networkError();
+        final opening = p.loadAppointmentById('a1');
+        final servedBefore = server.read();
+        expect(
+          await p.rescheduleAppointment(id: 'a1', newDateTime: thisEvening),
+          isTrue,
+        );
+        await settled();
+
+        read.complete(servedBefore);
+        await opening;
+        await settled();
+        expect(reads, 3, reason: 'the page, behind the move, after the page');
+        expect(p.selectedAppointment!.appointmentDate, thisEvening);
+        expect(p.selectedAppointment, server.holds);
+        expect(p.error, isNull);
+      },
+    );
   });
 
   group('controls: the same store, with nothing crossing', () {

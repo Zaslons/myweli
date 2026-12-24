@@ -558,10 +558,12 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
           : response.error ?? 'Erreur lors de l’envoi de l’acompte';
       _errorCode = response?.code;
       if (response?.code == kDepositTimePassedCode) {
-        // With the time it was refused for — the one held here, which the
-        // sending was offered on. Should the server hold a later one, the
-        // read below brings it and the next refusal records it; an earlier
-        // one, and the read brings the word down to it ([_serverShows]).
+        // With the time held here when the refusal comes back: the one the
+        // sending was offered on, unless a read was laid while it was out.
+        // It is not always the time the server refused. Should the server
+        // hold a later one, the read below brings it and the next refusal
+        // records it; an earlier one, and the read brings the word down to
+        // it ([_serverShows]).
         final held = _held(appointmentId);
         if (held != null) {
           _timePassedByServer[appointmentId] = held.appointmentDate;
