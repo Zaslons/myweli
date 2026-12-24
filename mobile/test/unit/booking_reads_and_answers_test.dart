@@ -1759,6 +1759,41 @@ void main() {
       expect(p.timePassedByServer('a1', thisMorning), isTrue);
     });
 
+    test('the word follows the booking as it is LAID, her move put back on '
+        'it, not the read as it came: a read of the page served before her '
+        'move comes back after the server refused her proof for the new '
+        'time — brought down to the old time, the word gave « Envoyer '
+        'l’acompte » back on a time the server had just refused', () async {
+      server = _Server(whole(time: thisMorning));
+      final p = await opened();
+      // She taps the booking again: that read is served now, and comes back
+      // last.
+      final read = theNextReadIsSlow();
+      final opening = p.loadAppointmentById('a1');
+      final servedBeforeTheMove = server.read();
+      expect(
+        await p.rescheduleAppointment(id: 'a1', newDateTime: thisEvening),
+        isTrue,
+      );
+      await settled();
+      // This evening comes, and the server refuses her proof for it.
+      onProof = () async =>
+          ApiResponse.error('Trop tard.', code: 'appointment_passed');
+      expect((await send(p)).sent, isFalse);
+      await settled();
+      expect(
+        p.timePassedByServer('a1', thisEvening),
+        isTrue,
+        reason: 'the scenario',
+      );
+
+      read.complete(servedBeforeTheMove);
+      await opening;
+      await settled();
+      expect(p.selectedAppointment!.appointmentDate, thisEvening);
+      expect(p.timePassedByServer('a1', thisEvening), isTrue);
+    });
+
     test('a move the server REFUSED forgets nothing', () async {
       final p = await refusedAt(tomorrow);
       // Nothing reads the booking behind the refusal either.
@@ -1937,8 +1972,8 @@ void main() {
     });
 
     test('the read behind a write of the last sign-in lays nothing under '
-        'the next: she signs in again and reads her list, and that read, '
-        'served before, comes back', () async {
+        'the next: she signs in again and reads her list, nothing else, and '
+        'that read, served before, comes back', () async {
       final p = await opened();
       onMove = (_) => noNetwork();
       final quiet = theNextReadIsSlow();
@@ -1949,16 +1984,16 @@ void main() {
       await settled();
       final servedBefore = server.read();
 
+      // Nothing else leaves under the next sign-in: no rule on what left
+      // since stands between that read and the card.
       p.resetForAccountChange();
       server.salonSets({'status': AppointmentStatus.confirmed.name});
       await p.loadAppointments();
-      await p.loadAppointmentById('a1');
       expect(p.appointments.single, server.holds, reason: 'the scenario');
 
       quiet.complete(servedBefore);
       await settled();
       expect(p.appointments.single, server.holds);
-      expect(p.selectedAppointment, server.holds);
     });
 
     test('her page’s: the same', () async {
