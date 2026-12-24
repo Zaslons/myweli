@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -12,6 +13,7 @@ import '../../core/di/dependency_injection.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/colors.dart';
 import '../../core/theme/text_styles.dart';
+import '../../core/utils/deposit_refusal.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/mobile_money.dart';
 import '../../core/utils/pop_own_route.dart';
@@ -33,8 +35,20 @@ const kDepositJustBooked =
 /// Opens the deposit sheet for a booking that EXISTS
 /// (docs/design/client-book-then-deposit.md): the deposit is paid **directly
 /// to the salon** (Wave deep link or copy-number) — MyWeli holds nothing — and
-/// « Envoyer l’acompte » attaches the capture to [appointmentId]. Returns true
-/// once it is attached.
+/// « Envoyer l’acompte » attaches the capture to [appointmentId].
+///
+/// Answers how it ended ([DepositEnd]) once nothing of it is still out, and
+/// **whichever way it was closed** — its buttons, the scrim, a drag, the
+/// system's back:
+///
+/// - sent;
+/// - not sent, and still to send;
+/// - refused for good, said by the window: once the server answers that the
+///   booking's time has come, or that it is no longer waiting, the window
+///   stops offering the payment and the sending and says why
+///   (docs/design/deposit-proof-late-or-not-due.md §3.3);
+/// - refused for good after she closed the window with her capture still
+///   leaving: the page that opened it says why.
 ///
 /// **The booking comes first, always** (decision 416). This sheet used to make
 /// it, on « J’ai payé l’acompte »: a time taken while she paid, or the app left
@@ -43,9 +57,11 @@ const kDepositJustBooked =
 /// - [justBooked]: opened by « Confirmer » as the booking is made — it says so
 ///   first, and offers « Plus tard » (the appointment keeps « Envoyer
 ///   l’acompte » until its time).
-/// - [onAsked] is handed each sending as it leaves: the sheet can be closed by
-///   hand while one is out, and the capture is still being sent.
-Future<bool?> showDepositSheet(
+///
+/// **A capture still leaving is waited for here**, after the window is gone:
+/// it is being sent, and the caller is told what it came to. Every page that
+/// opens the window gets that, not only the one that remembered to ask.
+Future<DepositEnd> showDepositSheet(
   BuildContext context, {
   required String appointmentId,
   required double depositAmount,
@@ -56,9 +72,12 @@ Future<bool?> showDepositSheet(
   String? depositNumber,
   String? currency,
   bool justBooked = false,
-  void Function(Future<bool> sending)? onAsked,
-}) {
-  return showModalBottomSheet<bool>(
+}) async {
+  // The sending still out, if any; and whether the window showed its closed
+  // state. Both are read when the window is gone, however it went.
+  Future<DepositSending>? out;
+  var saidWhy = false;
+  final sent = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     // It can be as tall as the screen at 200 % text: never under the clock.
@@ -74,9 +93,29 @@ Future<bool?> showDepositSheet(
       depositNumber: depositNumber,
       currency: currency,
       justBooked: justBooked,
-      onAsked: onAsked,
+      onAsked: (sending) {
+        out = sending;
+        unawaited(
+          sending.whenComplete(() {
+            if (identical(out, sending)) out = null;
+          }),
+        );
+      },
+      onClosedForGood: () => saidWhy = true,
     ),
   );
+  if (sent == true) return const DepositEnd.sent();
+  if (saidWhy) return const DepositEnd.closed();
+  // Closed by hand with her capture still out: it is being sent, and is
+  // waited for — the page that opened this stays busy until it knows.
+  final sending = out;
+  if (sending == null) return const DepositEnd.notSent();
+  final result = await sending;
+  if (result.sent) return const DepositEnd.sent();
+  final refusal = result.closedFor;
+  return refusal == null
+      ? const DepositEnd.notSent()
+      : DepositEnd.refused(refusal);
 }
 
 class _DepositPaymentSheet extends StatefulWidget {
@@ -98,7 +137,13 @@ class _DepositPaymentSheet extends StatefulWidget {
 
   /// Opened as the booking was made: it says so, and offers « Plus tard ».
   final bool justBooked;
-  final void Function(Future<bool> sending)? onAsked;
+
+  /// Handed each sending as it leaves: the sheet can be closed by hand while
+  /// one is out, and the capture is still being sent.
+  final void Function(Future<DepositSending> sending)? onAsked;
+
+  /// Called when the sheet shows its closed state: the window said why.
+  final VoidCallback? onClosedForGood;
 
   const _DepositPaymentSheet({
     required this.appointmentId,
@@ -111,6 +156,7 @@ class _DepositPaymentSheet extends StatefulWidget {
     this.currency,
     this.justBooked = false,
     this.onAsked,
+    this.onClosedForGood,
   });
 
   @override
@@ -142,6 +188,13 @@ class _DepositPaymentSheetState extends State<_DepositPaymentSheet>
   bool _uploading = false;
   bool _sending = false;
   String? _error;
+
+  /// The server refused her capture **for good**, and this is why: from then
+  /// on the sheet offers no payment and no sending — neither can lead
+  /// anywhere — and holds only this sentence and « Fermer »
+  /// (docs/design/deposit-proof-late-or-not-due.md §3.3). No « Réessayer »:
+  /// a retry is for a failure that retrying can fix (SYSTEM.md §12).
+  String? _closedFor;
 
   bool get _hasHandle => (widget.depositNumber ?? '').trim().isNotEmpty;
 
@@ -222,16 +275,26 @@ class _DepositPaymentSheetState extends State<_DepositPaymentSheet>
       screenshotKey: _screenshotKey!,
     );
     widget.onAsked?.call(sending);
-    final ok = await sending;
+    final result = await sending;
     if (!mounted) return;
-    if (ok) {
+    if (result.sent) {
       closeOwnSheet(context, true);
-    } else {
-      setState(() {
-        _sending = false;
-        _error = provider.error ?? 'Erreur lors de l’envoi de l’acompte';
-      });
+      return;
     }
+    // The server's code decides, never the phone's clock: a phone that runs
+    // early would close a sheet that could still send.
+    final closedFor = result.closedFor;
+    setState(() {
+      _sending = false;
+      if (closedFor == null) {
+        // Every other failure: the sheet stays as it is, for another try.
+        _error = provider.error ?? 'Erreur lors de l’envoi de l’acompte';
+      } else {
+        _closedFor = closedFor;
+        _feedback = null;
+      }
+    });
+    if (closedFor != null) widget.onClosedForGood?.call();
   }
 
   @override
@@ -288,7 +351,9 @@ class _DepositPaymentSheetState extends State<_DepositPaymentSheet>
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: _body(context),
+                  children: _closedFor != null
+                      ? _closedBody(context)
+                      : _body(context),
                 ),
               ),
             ),
@@ -297,6 +362,21 @@ class _DepositPaymentSheetState extends State<_DepositPaymentSheet>
       ),
     );
   }
+
+  /// Refused for good: the sentence, and the way out. Nothing that pays or
+  /// sends, and none of the open sheet's other lines — « Créneau réservé. Il
+  /// reste l’acompte à régler au salon. » would be false on a booking that
+  /// was cancelled meanwhile.
+  List<Widget> _closedBody(BuildContext context) => [
+    // A live region: it takes the place of everything she was looking at.
+    InlineFeedback(_closedFor),
+    const SizedBox(height: AppTheme.spacingM),
+    AppButton(
+      text: 'Fermer',
+      type: AppButtonType.text,
+      onPressed: () => closeOwnSheet(context),
+    ),
+  ];
 
   List<Widget> _body(BuildContext context) => [
     // First, and before any payment is offered: the time is hers.

@@ -14,6 +14,7 @@ import '../../core/theme/text_styles.dart';
 import '../../core/utils/booking_duration.dart';
 import '../../core/utils/booking_error_cta.dart';
 import '../../core/utils/deposit.dart';
+import '../../core/utils/deposit_refusal.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/salon_id.dart';
 import '../../core/utils/salon_time.dart';
@@ -231,13 +232,14 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
       _fireBookingConfirmation(deposit);
     }
 
-    var proofSent = false;
+    // Not asked, or « Plus tard »: the deposit is owed.
+    var proof = const DepositEnd.notSent();
     if (made && mounted) {
       // Her session may have ended meanwhile: the sign-in over this page is
       // not taken from under her.
       await SignInGate.whenClosed();
       if (deposit > 0) {
-        proofSent = await _askForDeposit(booked, salon, auth, asked);
+        proof = await _askForDeposit(booked, salon, auth, asked);
       }
       // After the deposit, never over it.
       if (mounted && !auth.someoneElseSince(asked)) await _maybeAskPush();
@@ -251,16 +253,24 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
     }
 
     if (made) {
+      // The server refused her capture for good and the sheet said why
+      // (docs/design/deposit-proof-late-or-not-due.md §3.3): nothing more is
+      // said. « Envoyez l’acompte depuis votre rendez-vous. » would be false,
+      // and she has just read the reason.
+      if (proof.saidWhy) return;
+      // Refused for good after she had closed the sheet, her capture still
+      // leaving: no sheet is left to say why, so this bar does.
+      final refusal = proof.refusal;
       AppSnackBar.showOn(
         messenger,
         deposit <= 0
             ? 'Réservation envoyée · en attente de confirmation du salon'
-            : proofSent
+            : proof.sent
             ? 'Acompte envoyé · en attente de confirmation du salon'
             // « Plus tard », the sheet closed, or never opened (she is
             // elsewhere by now): the booking is made, the deposit is owed.
-            : kBookedDepositOwed,
-        kind: SnackKind.success,
+            : refusal ?? kBookedDepositOwed,
+        kind: refusal != null ? SnackKind.error : SnackKind.success,
       );
       return;
     }
@@ -296,7 +306,8 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
 
   /// The deposit, once the booking is made
   /// (docs/design/client-book-then-deposit.md §2): over this page only, and
-  /// for the person who booked. True once her capture is with the salon.
+  /// for the person who booked. Answers how it ended ([DepositEnd]): sent,
+  /// still owed, or refused for good — said by the sheet, or still to say.
   ///
   /// Not asked — she is told to send it from her appointment — when the page
   /// is no longer hers, or no longer in front, or her session ended and she
@@ -304,21 +315,23 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
   /// knows no account to pay to: the server refuses a deposit without one
   /// (`_validateDepositPolicy`), so the salon began asking for it after this
   /// page loaded, and her appointment has the account this page does not.
-  Future<bool> _askForDeposit(
+  Future<DepositEnd> _askForDeposit(
     Appointment booked,
     models.Provider? salon,
     AuthProvider auth,
     int asked,
   ) async {
+    const owed = DepositEnd.notSent();
     if (!mounted || auth.someoneElseSince(asked) || !auth.isAuthenticated) {
-      return false;
+      return owed;
     }
-    if (!(ModalRoute.isCurrentOf(context) ?? true)) return false;
+    if (!(ModalRoute.isCurrentOf(context) ?? true)) return owed;
     final number =
         booked.depositMobileMoneyNumber ?? salon?.depositMobileMoneyNumber;
-    if (number == null || number.trim().isEmpty) return false;
-    Future<bool>? out;
-    final sent = await showDepositSheet(
+    if (number == null || number.trim().isEmpty) return owed;
+    // A capture still leaving when she closes the sheet by hand is waited for
+    // in there: the button stays busy, and she is told what it came to.
+    return showDepositSheet(
       context,
       appointmentId: booked.id,
       // The server's own figures, on the booking it made.
@@ -333,20 +346,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
       depositNumber: number,
       currency: booked.currency ?? salon?.currency,
       justBooked: true,
-      onAsked: (sending) {
-        out = sending;
-        unawaited(
-          sending.whenComplete(() {
-            if (identical(out, sending)) out = null;
-          }),
-        );
-      },
     );
-    if (sent == true) return true;
-    // Closed by hand with her capture still out: it is being sent, and is
-    // waited for here — the button stays busy, and she is told what it came to.
-    final sending = out;
-    return sending != null && await sending;
   }
 
   bool _hasNumber(AuthProvider auth) =>

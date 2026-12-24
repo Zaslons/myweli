@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:myweli/core/constants/failure_messages.dart';
+import 'package:myweli/core/utils/deposit_refusal.dart';
 import 'package:myweli/core/utils/salon_id.dart';
 import 'package:myweli/models/api_response.dart';
 import 'package:myweli/models/appointment.dart';
@@ -301,6 +303,34 @@ void main() {
       expect(res.data!.depositScreenshotUrl, 'deposit/u1/x.jpg');
     },
   );
+
+  // docs/design/deposit-proof-late-or-not-due.md §3.3 — the server's refusals
+  // of a proof reach the app with their CODE: the deposit sheet reads it to
+  // know a second sending cannot succeed.
+  for (final (code, words) in <(String, String)>[
+    ('appointment_passed', kDepositRefusedForGood['appointment_passed']!),
+    // The sheet has its own sentence for this one; any other caller reads
+    // the service's.
+    ('invalid_state', 'Cette action n’est plus possible.'),
+    // No screen reaches it: the general sentence.
+    ('no_deposit_due', kGenericErrorMessage),
+  ]) {
+    test('submitDeposit refused 409 $code → the code, and its words', () async {
+      final client = MockClient(
+        (req) async => http.Response(jsonEncode({'error': code}), 409),
+      );
+      final service = await _authed(client);
+
+      final res = await service.submitDeposit(
+        appointmentId: 'a1',
+        screenshotKey: 'deposit/u1/x.jpg',
+      );
+
+      expect(res.success, isFalse);
+      expect(res.code, code);
+      expect(res.error, words);
+    });
+  }
 
   test('depositScreenshotUrl GETs the signed view URL', () async {
     final client = MockClient((req) async {

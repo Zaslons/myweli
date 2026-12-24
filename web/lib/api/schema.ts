@@ -4925,6 +4925,8 @@ export interface paths {
          * Attach a deposit-payment screenshot (B-deposit)
          * @description Consumer-only, and only the caller's **own** booking while it is still `pending` (pay-later: book now, pay the salon directly via Mobile Money, attach proof afterward — booking can also include the key inline). The `screenshotKey` must be one the caller just uploaded via `POST /uploads/sign?purpose=deposit` (validated under the caller's own `deposit/{userId}/` prefix). Myweli holds no funds; the salon confirms receipt by **accepting** the booking. The screenshot is private — view it via `GET /appointments/{id}/deposit-screenshot`.
          *
+         *     **Two rules the server holds itself**, which the app and the website already follow when they decide whether to offer the proof (docs/design/deposit-proof-late-or-not-due.md): a proof is refused once the booking's time has come — `appointment_passed`, by the server's own clock, and exactly at the time counts as past — and on a booking that asks for no deposit — `no_deposit_due`. Both are `409`, like `invalid_state`, and none of the three is worth sending again. A lost answer is the exception that is not one: the **same** key sent again is answered `200` even after the booking's time, because that proof was sent. Nothing is stored and nobody is notified on a refusal.
+         *
          *     The object is **size-verified at claim time** — R2 does not enforce the size signed at upload time, so this is where the cap holds (threat model T61). Errors: `upload_too_large` (400, and the object is deleted), `upload_not_found` (400, no object behind the key), `storage_unavailable` (**503**, the check could not run — the claim is deliberately refused rather than accepted, and the identical request is worth re-sending; `Retry-After` says when). The first two are the caller's to fix; the third is ours, which is why it no longer shares their status.
          *
          *     This block previously documented 502 while the code answered 400 — the contract and the implementation disagreed, and neither matched the other doc. All three now say 503.
@@ -4960,7 +4962,7 @@ export interface paths {
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
-                /** @description Not in a state that accepts a deposit (not `pending`) */
+                /** @description The booking cannot take a proof, and sending again cannot succeed. `error` is one of: `invalid_state` (the booking is not `pending`), `no_deposit_due` (it asks for no deposit), `appointment_passed` (its time has come). */
                 409: {
                     headers: {
                         [name: string]: unknown;

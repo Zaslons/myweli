@@ -13,6 +13,10 @@ import 'package:myweli_backend/src/responses.dart';
 /// deposit-payment screenshot on their own pending booking (pay-later). Body:
 /// `{ "screenshotKey": "deposit/{userId}/…" }` (uploaded via
 /// `POST /uploads/sign?purpose=deposit`). Design: docs/design/consumer-deposit.md.
+///
+/// Refused with `409` once the booking's time has come (`appointment_passed`)
+/// and where it asks for no deposit (`no_deposit_due`):
+/// docs/design/deposit-proof-late-or-not-due.md.
 Future<Response> onRequest(RequestContext context, String id) async {
   final principal = principalOf(context);
   if (principal == null) {
@@ -68,6 +72,14 @@ Future<Response> onRequest(RequestContext context, String id) async {
       return jsonError(HttpStatus.forbidden, 'forbidden');
     case 'invalid_state':
       return jsonError(HttpStatus.conflict, 'invalid_state');
+    // The two refusals for good that the screens name or never reach
+    // (docs/design/deposit-proof-late-or-not-due.md §3.1): the booking is
+    // fine, it simply cannot take a proof any more — a conflict, like the
+    // status above, and never worth a retry.
+    case 'no_deposit_due':
+      return jsonError(HttpStatus.conflict, 'no_deposit_due');
+    case 'appointment_passed':
+      return jsonError(HttpStatus.conflict, 'appointment_passed');
     // Ours, not the caller's — and the only one here worth retrying.
     case 'storage_unavailable':
       return storageUnavailable();

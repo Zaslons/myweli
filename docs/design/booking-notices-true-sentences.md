@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Built on 2026-12-23**, in the same pull request as this spec ([PR #1008](https://github.com/Zaslons/myweli/pull/1008)), after the owner's « Approve as recommended » on the five questions of §0 the same day. **Not merged and not deployed:** each waits for the owner's word. §13 says where the build differs from the text below, §14 what is left open |
+| **Status** | **Built on 2026-12-23**, in the same pull request as this spec ([PR #1008](https://github.com/Zaslons/myweli/pull/1008)), after the owner's « Approve as recommended » on the five questions of §0 the same day. **Merged on 2026-12-23 at 19:24 UTC** (`0ff91275`, « Merge 1008 ») **and deployed at 20:08 UTC** (« Deploy it now », then « Yes, approve it »: revision `myweli-api-00077-p55`, image tag `0ff9127`). Seen after the deploy: the image served is the one built from the merge, it holds migration 0055 and the new texts where the previous image holds neither, and nothing failed. **Not seen:** that migration 0055 changed any stored notice (the server writes no log line for a migration; it serves only once every migration has run, and it serves), how many notices it changed, and any of the texts on a phone. §13 says where the build differs from the text below, §14 what is left open |
 | **Owner** | the project owner: the answers of §0, the merge, the production deploy |
 | **Last updated** | 2026-12-23 |
 | **PRD ref / phase** | FR-NOTIF-001, FR-NOTIF-002 · V1 |
@@ -318,7 +318,9 @@ purpose.
 ## 14. Left open
 
 - **A proof attached after the booking's time, or where no deposit is due** (BACKLOG B12.15, found by
-  the review). The server accepts a proof on any `pending` booking
+  the review). **Closed on 2026-12-23: approved and built in [PR #1011](https://github.com/Zaslons/myweli/pull/1011),**
+  per [deposit-proof-late-or-not-due.md](deposit-proof-late-or-not-due.md): the service refuses both. It holds in production
+  from the server deploy that follows the merge. What stood when this was written: the server accepted a proof on any `pending` booking
   (`backend/lib/src/deposit_service.dart:63-65`): it looks neither at the time nor at the deposit
   due. The app offers the button only before the booking's time and only when a deposit is due
   (`deposit_state.dart:47-66`), so this needs a sheet left open or a direct call. The notice would

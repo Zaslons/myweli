@@ -23,6 +23,13 @@ class _MockNotifier extends Mock implements BookingNotifier {}
 
 class _MockSalonNotifier extends Mock implements SalonNotifier {}
 
+/// Every booking in this file is dated June 2030, and a proof is refused once
+/// its booking's time has come (docs/design/deposit-proof-late-or-not-due.md).
+/// So the service is given this instant instead of the wall clock: without
+/// it, every test here that sends a proof would turn red on 10 June 2030.
+/// The rule itself is tested in `deposit_late_or_not_due_test.dart`.
+DateTime _beforeTheBookings() => DateTime.utc(2030, 6);
+
 void main() {
   setUpAll(() {
     registerFallbackValue(MessageTemplate.bookingConfirmed);
@@ -46,6 +53,7 @@ void main() {
     appts,
     MembershipService(InMemoryMembershipRepository(), providerAuth),
     store,
+    clock: _beforeTheBookings,
   );
 
   Future<void> seed(
@@ -79,6 +87,7 @@ void main() {
       appts,
       MembershipService(InMemoryMembershipRepository(), providerAuth),
       FakeStorageService(),
+      clock: _beforeTheBookings,
     );
     final p1 = await providerAuth.register(
       email: 'reg8@test.pro',
@@ -296,6 +305,7 @@ void main() {
         appts,
         MembershipService(InMemoryMembershipRepository(), providerAuth),
         store,
+        clock: _beforeTheBookings,
       );
       await seed('a-big', userId: 'user1');
       final r = await svc.submit(
@@ -485,6 +495,7 @@ void main() {
         appts,
         MembershipService(InMemoryMembershipRepository(), providerAuth),
         store,
+        clock: _beforeTheBookings,
       );
       await seed('a-ghost', userId: 'user1');
       final r = await svc.submit(
