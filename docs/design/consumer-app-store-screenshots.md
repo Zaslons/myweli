@@ -2,18 +2,18 @@
 
 | | |
 |---|---|
-| **Status** | **Approved by the owner on 2026-12-23**: « Approve as recommended », on the five questions of §0 (decisions 417–421). The answer was given in the session that started this one, and relayed here. It was not a word to merge, to build or to shoot. **The tool's code and its guards were built on 2026-12-23**, on the owner's « Build the code PR » (§14 step 2; §18 says where the build differs from this spec). The spec's own PR (#1007) was merged on 2026-12-23 at 19:58 UTC, on the owner's « Merge both » (`539c3558`), and the code PR (#1010) at 20:49 UTC on the same word (`d07ffeb9`). **The route changed on 2026-12-24:** the owner said « I think we can use the not real salons ». §19 writes up that route (R3: six salons invented for the shoot, on a server on this Mac) and asks seven questions (decisions 423–429); **§19 was approved the same day** (« yes approved »): decisions 423, 424 and 426 to 429 as recommended. On the photos (decision 425) the owner prefers free-to-use pictures from the internet to generated ones and pointed to the earlier sample salons' pictures; §19.5 says what those four files are. On the owner's « search if we have more pictures », this Mac was searched the same day: five free-licence photographs from Unsplash are in Downloads, each with its page (§19.5). The question is asked again on that footing. Nothing of it is built, downloaded, copied or shot. Still true: no screenshot of the app was taken, nothing was uploaded, no console was opened, nobody signed in |
+| **Status** | **Approved by the owner on 2026-12-23**: « Approve as recommended », on the five questions of §0 (decisions 417–421). The answer was given in the session that started this one, and relayed here. It was not a word to merge, to build or to shoot. **The tool's code and its guards were built on 2026-12-23**, on the owner's « Build the code PR » (§14 step 2; §18 says where the build differs from this spec). The spec's own PR (#1007) was merged on 2026-12-23 at 19:58 UTC, on the owner's « Merge both » (`539c3558`), and the code PR (#1010) at 20:49 UTC on the same word (`d07ffeb9`). **The route changed on 2026-12-24:** the owner said « I think we can use the not real salons ». §19 writes up that route (R3: six salons invented for the shoot, on a server on this Mac) and asks seven questions (decisions 423–429); **§19 was approved the same day** (« yes approved »): decisions 423, 424 and 426 to 429 as recommended. On the photos (decision 425) the owner prefers free-to-use pictures from the internet to generated ones and pointed to the earlier sample salons' pictures; §19.5 says what those four files are. On the owner's « search if we have more pictures », this Mac was searched the same day: five free-licence photographs from Unsplash are in Downloads, each with its page (§19.5). The question was asked again on that footing and **answered the same day: « Go ahead »** (decision 425): the five photographs are the pictures of four salons, and were copied into the shoot's folder. For the two covers still missing the owner then offered: « if you want we can also generate more pictures on chat gpt, you just give me the prompts and I generate them »; a short list of free-licence photographs and two prompts were given to them (§19.5). **The owner picked the free photographs the same day** (« Use the free photos », then « Download both »): the two first choices were downloaded with Unsplash's own button, looked at at full size and recorded as the covers of the nail salon and of the massage studio (§19.5). **The tool that fills the local server was built the same day**, on that « Go ahead », and tried on a development server on this Mac (§19.10, PR #1015). §19's own PR (#1014) was merged on 2026-12-24 at 18:06 UTC, on the owner's « Merge 1014 » (`952a7f3a`). Still true: no screenshot of the app was taken, the app was not built or run, no file was downloaded but those two photographs, nothing was uploaded, no console was opened, and nobody signed in anywhere but on that local server, with addresses that exist only in its database |
 | **Owner** | the project owner: the answers of §0, each production write of the shoot, the review account's code, the sign-off on the overview, every upload |
 | **Last updated** | 2026-12-24 |
 | **App** | « MyWeli », `com.myweli.app`, iPhone only (decision 162), French only |
 | **PRD ref / phase** | Store release of the V1 client app · V1 |
-| **BACKLOG item** | B0.10 · [consumer-app-release-audit.md](consumer-app-release-audit.md) §7 row B4 · decisions 417–421 (answered 2026-12-23) · decisions 423–429 (asked 2026-12-24: six answered, the photos of 425 asked again) · waits on decision 164 (open) |
-| **ROADMAP entry** | [2026-12-23-consumer-app-store-screenshots-spec.md](../roadmap/entries/2026-12-23-consumer-app-store-screenshots-spec.md) |
+| **BACKLOG item** | B0.10 · [consumer-app-release-audit.md](consumer-app-release-audit.md) §7 row B4 · decisions 417–421 (answered 2026-12-23) · decisions 423–429 (asked and answered 2026-12-24; of 425, the last two covers were picked the same day) · waits on decision 164 (open) |
+| **ROADMAP entry** | [2026-12-23-consumer-app-store-screenshots-spec.md](../roadmap/entries/2026-12-23-consumer-app-store-screenshots-spec.md) · the tool of route R3: [2026-12-24-consumer-app-store-screenshots-shoot-tool.md](../roadmap/entries/2026-12-24-consumer-app-store-screenshots-shoot-tool.md) |
 | **Skills checked** | myweli-dev-guardrails · myweli-verification-guardrails |
 | **Model** | [pro-app-store-screenshots.md](pro-app-store-screenshots.md) (Pro's set) · [pro-screenshot-shoot-fixes.md](pro-screenshot-shoot-fixes.md) (what that shoot found) |
 | **Related** | [app-store-forms-client.md](app-store-forms-client.md) §0 item 3, §2, §6, §8 · [consumer-store-packet.md](consumer-store-packet.md) · [client-review-account.md](client-review-account.md) · [client-book-then-deposit.md](client-book-then-deposit.md) (decision 416) · [SYSTEM.md](SYSTEM.md) §1, §3, §17 |
 | **Read at** | `main` `c10966f6`, which is also the tag `store/ios/consumer/978` [O: `git ls-remote --tags origin`]. By `tool/release_build.sh`'s rule a tag of that name records an upload the store accepted [I]; that build 978 is on TestFlight was not seen from here [U] |
-| **Governs** | `tool/app_store_screenshots/compose.py` (one parameter, §9) · `tool/app_store_screenshots/screens-client.json` · `tool/app_store_screenshots/check_frames.py` and `swift/ReadText.swift` · `tool/app_store_screenshots/tests/` · `mobile/test/infra/app_store_screenshots_client_test.dart` (§11, §18) |
+| **Governs** | `tool/app_store_screenshots/compose.py` (one parameter, §9) · `tool/app_store_screenshots/screens-client.json` · `tool/app_store_screenshots/check_frames.py` and `swift/ReadText.swift` · `tool/app_store_screenshots/tests/` · `mobile/test/infra/app_store_screenshots_client_test.dart` (§11, §18) · `tool/app_store_screenshots/shoot/` (`salons.json`, `photos.json`, `seed.py`; §19.10) |
 
 **How to read the marks.** Every statement of fact carries one:
 
@@ -29,7 +29,7 @@
 
 ## 0. Questions for the owner
 
-### Asked on 2026-12-24: the route changes to invented salons (§19) — six answered, the photos asked again
+### Asked on 2026-12-24: the route changes to invented salons (§19) — all seven answered; the last two covers picked the same day
 
 On 2026-12-24 the owner said: « I think we can use the not real salons ». §19 writes that route up. It
 asked for the owner's yes before anything is made, as §4.2 requires, with seven questions.
@@ -42,8 +42,8 @@ asked for the owner's yes before anything is made, as §4.2 requires, with seven
   internet to generated ones, and points to the pictures of the earlier sample salons. Those were looked
   at the same day (§19.5): they cannot be the set's pictures. The owner then said: « the one that is a
   screenshot, is a screenshot you took before from our own app , and search if we have more pictures ».
-  The search found five free-licence photographs on this Mac (§19.5). The question is asked again
-  below, with the owner's idea as the recommendation.
+  The search found five free-licence photographs on this Mac (§19.5). The question was asked again
+  below, with the owner's idea as the recommendation, and **answered the same day: « Go ahead »**.
 - This is a sign-off on §19. Each step after it still waits for its own word, as the owner was told
   when the questions were asked: the build of §19.8, the pictures, the dry run, the shoot.
 
@@ -55,7 +55,7 @@ asked for the owner's yes before anything is made, as §4.2 requires, with seven
    approve the table, and strike any name you know as a real business in Abidjan.* One web search for
    each name found none; a search does not see a salon that lives only on social networks. ✅ **Approved,
    with no name struck.**
-3. **The photos** (decision 425; §19.5) — **open, asked again after the owner's answers.** Six pictures
+3. **The photos** (decision 425; §19.5) — **asked again after the owner's answers; answered below.** Six pictures
    are in frame, one cover for each salon, not eighteen. On the owner's « search if we have more
    pictures », this Mac was searched: five photographs downloaded from Unsplash are in Downloads, and
    each one's page says « Free to use under the Unsplash License » (§19.5). *Recommended: those five as
@@ -63,7 +63,17 @@ asked for the owner's yes before anything is made, as §4.2 requires, with seven
    The assistant brings a short list; the owner picks; each file is downloaded on the owner's yes.* It
    costs nothing. The four files of the earlier sample salons are left aside: none has a recorded
    source, and one has a phone screen's buttons on it. The other way: generated pictures, as first
-   recommended.
+   recommended. ✅ **Answered (2026-12-24): « Go ahead »**, to the question « Go ahead with these five
+   pictures? ». What those words covered was written to the owner with the question: the five are
+   copied from Downloads into the shoot's folder; a short list comes for the two missing covers; the
+   tool of §19.8 is built, as its own PR; the download of the two picks, the dry run and the shoot each
+   still wait. The same hour the owner added: « if you want we can also generate more pictures on chat
+   gpt, you just give me the prompts and I generate them ». **What was left was a pick, not a question:**
+   for the nail salon and for the massage studio, a free-licence photograph of the short list or a
+   picture the owner generates from the prompt given (§19.5). **Picked the same day:** « Use the free
+   photos », then « Download both »; the two first choices are downloaded and recorded (§19.5). The
+   twelve plain images were in the
+   recommendation and not in the question: §19.5 says so, and the owner is told.
 4. **Ratings and reviews** (decision 426; §19.4). *Recommended: none invented. Every salon shows
    « Nouveau », as a new salon does in production.* ✅ **Approved.**
 5. **A deposit frame, now that an invented salon could ask for a deposit?** (decision 427; §8.)
@@ -650,6 +660,8 @@ What each of these cannot see, and what covers it:
   2026-12-23 and its misses. It never replaces looking at the picture.
 - **G3, G4, G5 and G6 run only when someone runs them.** They are steps of §10, numbered, so a shoot
   cannot be called done without them; the record of the shoot holds their output.
+- **For route R3, G1, G3 and G4 gained rules** on 2026-12-24: the six salons, the tool that writes
+  them, and the salon a frame is taken on. §19.10 lists them, with what each cannot see.
 - **Nothing** can check from the repository that a salon agreed. The record holds the date of each yes.
 
 ---
@@ -699,9 +711,12 @@ What each of these cannot see, and what covers it:
    and rebased onto `main` after that merge. **Merged on 2026-12-23 at 20:49 UTC** on the same
    « Merge both » (`d07ffeb9`), 13 checks of 13 green on its head `4bcac2a8`.
 3. **Route R3, asked for on 2026-12-24** (§19): this section, approved the same day except the
-   photos' source. Then, each on the owner's word: one PR with the six salons, the photos' manifest,
-   the seeding tool and its guards (§19.8); the six pictures; a dry run; the shoot. None of it touches
-   production.
+   photos' source, answered later that day (« Go ahead »). Then, each on the owner's word: one PR with
+   the six salons, the photos' manifest, the seeding tool and its guards (§19.8) — **built on
+   2026-12-24** on that « Go ahead », as PR #1015 (§19.10). This section's own PR (#1014) was merged
+   that day at 18:06 UTC, on the owner's « Merge 1014 » (`952a7f3a`), 12 checks of 12 green on its head
+   `2e66464b`;
+   the last two covers, picked and recorded the same day (§19.5); a dry run; the shoot. None of it touches production.
 4. **Route R1, for a later version's set, on the owner's word:** the dry look, then the shoot, when
    §10.1 holds.
 5. **V1 only.** No screen behind a flag is shown; the home « stories » stay off.
@@ -769,10 +784,12 @@ Each was read in the code at `c10966f6`; none was seen on a device.
 
 ## 17. Open questions
 
-One: decision 425, the photos, asked again on 2026-12-24 (§0, §19.5). The six other questions of that
-day (decisions 423, 424, 426 to 429) and the five of 2026-12-23 are answered. Decision 164 (how many salons, and where,
-before the app is submitted) is still open and is not this spec's. §12 lists what only the shoot can
-settle.
+No question of this spec is open. The seven of 2026-12-24 (decisions 423 to 429) and the five of
+2026-12-23 are answered. One thing waits for the owner and is not a question: **the wording of
+decision 429's sentence** (§19.7), shown to them and not yet approved. The two covers that were still
+to pick were picked on 2026-12-24 (§19.5). One point of that pick was shown to the owner the same hour:
+a printed leaf on the bottle of the nail photograph; the dry run looks at it at the cover's size. Decision 164 (how many salons, and where, before the app is submitted) is
+still open and is not this spec's. §12 and §19.9 list what only the dry run and the shoot can settle.
 
 ---
 
@@ -890,13 +907,15 @@ mutation run are by hand: no workflow runs the Python tools [O], and G4 needs ma
 
 ---
 
-## 19. Route R3: salons invented for the shoot (decision 423 — approved by the owner on 2026-12-24; the photos of 19.5 asked again)
+## 19. Route R3: salons invented for the shoot (decision 423 — approved by the owner on 2026-12-24; the photos of 19.5 answered the same day, the last two covers picked that day too)
 
 **What changed.** On 2026-12-24 the owner said: « I think we can use the not real salons ». That is
 route R3 of §4 for the first set, in place of R1. §4.2 asks that R3 gets its own section and the owner's
 yes on it **before anything is made**: the salons, the source and licence of each photo, the name check.
 This is that section. **The owner approved it the same day** (« yes approved »), except the photos'
-source (19.5). Nothing in it is built, downloaded or shot.
+source (19.5), which they answered later that day (« Go ahead »). The tool of 19.8 was then built and
+tried (19.10), and the last two covers were picked, downloaded and recorded (19.5). The app was not
+built or run, and nothing was shot.
 
 It is R3 and not R2. The app's sample salons as they are stay refused (§4.2): their photos have no
 recorded origin, and one is a screenshot of another app.
@@ -978,7 +997,7 @@ if the commune pill filters [U: its default was not seen on a device].
 - **No « Vérifié » badge:** none of the six goes through the identity check.
 - **No deposit:** none of the six asks for one (decision 427, approved 2026-12-24).
 
-### 19.5 The photos (decision 425 — open; asked again on 2026-12-24)
+### 19.5 The photos (decision 425 — answered on 2026-12-24: « Go ahead »; the last two covers picked the same day)
 
 **How many are in frame: six.** Every screen of the set draws a salon's first photo, its cover: the
 cards of « Accueil » (`m/widgets/provider/provider_card.dart:193-195`), the top of the salon's page
@@ -1080,6 +1099,98 @@ on the owner's yes. On the owner's yes too, the five are copied from Downloads i
 until then nothing is moved. The licence page is read again that day. (a), the first recommendation,
 stays the other way.
 
+**Answered on 2026-12-24.** Asked « Go ahead with these five pictures? », the owner answered:
+« Go ahead ». What those words covered was written to them with the question: the five are copied
+from Downloads into the shoot's folder; a short list comes for the two missing covers; the tool of
+19.8 is built, as its own PR; the download of the two picks, the dry run and the shoot each still
+wait.
+
+- **The five were copied the same day** into the marketing folder, `02 Store visuals (App Store &
+  Play)/App Store - Client/Shoot photos (invented salons)/`. Each copy was compared with its original
+  byte for byte; the originals stay in Downloads [O]. A note of where each comes from is beside them.
+  Five rows were added to that folder's index, and a copy of the index as it was is kept beside it
+  [O]. The index's own note of how many files the folder holds was not brought up to date.
+- **What is recorded of each** is `tool/app_store_screenshots/shoot/photos.json`: the file's name, its
+  SHA-256, its size, the author, the page, the licence line the page showed and the day it was read,
+  where the file was found, what it shows, and the salon it is the cover of. Four are covers; the
+  fifth (Giorgio Trovato's) is the spare, and is given to no salon.
+- **Where the file was found, and no more.** Each is in Downloads under the name Unsplash gives a
+  download, with a file date of 2026-08-26 or 2026-10-19 [O]. Who downloaded it, and from which page,
+  is not recorded anywhere. That each file is the photograph of the page named rests on its name, which
+  carries the page's id [I]; the checksum says only that the file has not changed since.
+- **The twelve plain images were not named in that question.** They are « Proposed » above, and the
+  recommendation the question rested on names them (BACKLOG, decision 425); the owner's two words do
+  not. The tool makes them: one flat colour, `#E8E2DA`, 1600 × 1200, recorded in the manifest. They
+  are never in frame. The owner is told with this change; a « no » costs one entry of the manifest and
+  another source for twelve files.
+- **The owner's offer, the same hour:** « if you want we can also generate more pictures on chat gpt,
+  you just give me the prompts and I generate them ». So source (a) is open again for the two covers
+  that are missing, with the owner making the pictures. The manifest takes either kind: a photograph
+  with its author, its page, the licence line and the day it was read; or a generated picture with the
+  tool, the whole prompt and the day it was made. Without one or the other the tool has no source for
+  the file and stops (19.10).
+
+**The two covers that were still to pick** (Onglerie Zaïa, Studio Yafa), as put to the owner: for
+each, a free-licence photograph or a picture the owner generates. The pick is further down (« Picked on
+2026-12-24 »).
+
+| Salon | Free-licence photograph, first choice | Second | Or generated |
+|---|---|---|---|
+| **Onglerie Zaïa** | `unsplash.com/photos/DzMmp0uewcg`, Iwaria Inc., 2022-06-20: two dark-skinned hands, one painting the other's nails with a pale polish, on white; no face; the bottle in hand shows no brand at the page's size [I] | `unsplash.com/photos/GV6HYWXhmvE`, Roman Derrick Okello, 2023-03-02: a dark-skinned hand with pale pink nails resting on blue jeans; no face, no brand | the first prompt below |
+| **Studio Yafa** | `unsplash.com/photos/SMwCQZWayj0`, engin akyurt, 2020-09-17: a therapist's dark-skinned hands placing black stones on a client's back, white orchids beside; no face. The client's skin is fair | `unsplash.com/photos/oAvwAKFiU7Q`, Jakub Klucký, 2025-04-22: an empty treatment room, a table with white linen, white shelves; nobody; small objects on the shelves, none readable at the page's size [I] | the second prompt below |
+
+- Each of the four pages was opened by hand on 2026-12-24: the author, the date and the line « Free to
+  use under the Unsplash License » are as written here [O]. Eight more were read by a subagent of this
+  session and are in the session's hand-over note, not here.
+- **Not checked at that point:** each picture at its full size, for a small brand or a printed word.
+  That is done the day a file is downloaded, before it is kept: for the two picked, see « Picked on
+  2026-12-24 » below. Whether the people whose hands or back are shown agreed
+  to the photograph: the licence does not say [U].
+- **The two prompts**, as given to the owner. If a picture made with one is kept, the manifest records
+  the prompt that made it, word for word, the tool's name and the day.
+
+  > *Onglerie Zaïa.* Photograph, landscape 3:2, of a manicure in a small, bright nail salon in Abidjan. Close view of two pairs of hands on a clean, pale table: a nail technician with dark brown skin paints the nails of a client with dark brown skin in a soft nude-pink polish. Behind them, softly out of focus, a few plain polish bottles with no label and a small white towel. Natural daylight from a window, warm neutral colours (cream, sand, soft terracotta). Realistic documentary style, natural skin texture, shallow depth of field. No face in the picture. No text, no letters, no logo, no brand name, no label on any bottle, no watermark, no phone, no screen. The hands are in the centre, with free space around them, so that the picture can be cropped to a wide strip or to a square.
+
+  > *Studio Yafa.* Photograph, landscape 3:2, of a calm massage room in a small wellness studio in Abidjan. A massage table with folded cream towels, a small wooden side table with a plain bowl and two smooth dark stones, a green plant, a woven wall hanging, soft daylight through a linen curtain. Warm neutral colours (cream, sand, wood, soft terracotta). Nobody in the room. Realistic interior photograph, natural light, eye level, slightly wide lens. No people, no face. No text, no letters, no logo, no brand name, no label on any bottle, no watermark, no screen. The table is in the centre, with free space around it, so that the picture can be cropped to a wide strip or to a square.
+
+- **What to look at before a generated picture is kept:** every hand (five fingers, nails where nails
+  are), and any shape that reads as letters. What the generator's terms say about using its pictures
+  in a store listing was not read [U]; the owner makes them on their own account.
+
+**Picked on 2026-12-24.** Asked « Which do you want for the two missing covers? », the owner answered:
+« Use the free photos ». Asked « Download the two first-choice photographs from Unsplash into the
+shoot's folder? », with the two file names, their pages, and the note that their sizes were not known
+before the download, the owner answered: « Download both ».
+
+- **The two files.** `iwaria-inc-DzMmp0uewcg-unsplash.jpg` (Iwaria Inc., 5568 × 3712, 1,821,920 bytes)
+  is the cover of Onglerie Zaïa. `engin-akyurt-SMwCQZWayj0-unsplash.jpg` (engin akyurt, 5622 × 3748,
+  4,105,022 bytes) is the cover of Studio Yafa. Each one's page was read again at the download and says
+  « Free to use under the Unsplash License » [O]. Their checksums are in the manifest. Copies are in
+  the shoot's folder, with the note of where each comes from and two rows in that folder's index [O].
+- **How they were downloaded.** Unsplash's download address answers a script with a page that checks
+  the browser (« Checking your browser before accessing unsplash.com »), and not with the photograph
+  [O]. That check was not worked around: the two small pages it sent were deleted, and each photograph
+  was downloaded with the site's own « Download free » button, in the browser on this Mac. They arrived
+  in Downloads under the names Unsplash gives, and were copied from there; the originals stay in
+  Downloads [O].
+- **Looked at, at full size, before being kept** [O]:
+  - *The nail photograph.* No face. The bottle in hand carries a printed black leaf and, under it, the
+    tops of a few letters that the thumb hides: no word reads, and whose mark it is is not known [U].
+    The other nails wear an older olive polish, and flakes of it lie on the table: at full size the
+    picture is less neat than at the page's. The owner was shown the picture, and the bottle at full
+    size, the same hour. It is kept as the cover on the footing of Institut Kéwa's: looked at at the
+    cover's size during the dry run; if the leaf reads as a brand there, or if the owner prefers, the
+    second choice of the table above takes its place.
+  - *The massage photograph.* No brand and no printed word: the therapist's shirt is plain, and so is
+    the linen. No face: the client's head is turned away, under a white flower. The client's skin is
+    fair, as said to the owner before the pick.
+- **What it changes.** Every salon has its cover, and the manifest names none as missing.
+  `seed.py check` says « 6 salons and 7 pictures: nothing to say »; `seed.py photos` took the seven
+  real files, each compared with its recorded bytes, and made the twelve plain images [O]. The seventh
+  picture is the spare. Nothing was served to an app: that is the dry run's.
+- **Still not checked** [U]: whether the people whose hands or back are shown agreed to the
+  photograph. The licence does not say.
+
 **The record, whatever the source.** A manifest in the repository names every file with its SHA-256, its
 source, the date, and either the tool and the full prompt, or the author, the page's address, the
 licence and the day its page was read. The twelve plain images are named in it as made on this Mac.
@@ -1098,15 +1209,26 @@ Each step is local. The only ones that reach outside this Mac are named at the e
 1. **A database of its own:** Postgres in Docker on its own port, as the README's local recipe does
    (`backend/README.md`, « Running the funnel e2e locally ») [O]. Ports are checked free first: other
    sessions share this Mac.
-2. **The server in development mode,** with a local admin and none of production's keys. In that mode
-   e-mail, SMS and push only write to the log (`be/dependencies.dart:505-516`, `:1335`, `:1405`) [O]:
-   nothing is sent to anyone.
+2. **The server in development mode, listening on this Mac only,** with a local admin and none of
+   production's keys. In that mode e-mail, SMS and push only write to the log
+   (`be/dependencies.dart:505-516`, `:1335`, `:1405`) [O]: nothing is sent to anyone.
+   **Found on 2026-12-24, when the tool was tried:** built as the README says (`dart_frog build`), the
+   server listens on every network interface (`backend/build/bin/server.dart`,
+   `InternetAddress.anyIPv6`; seen with `lsof`: `*:8911`) [O], and that generated file reads no setting
+   for it [O]. A development server returns the sign-in code to whoever asks for one, so any device on
+   the same network could have signed in as any salon's owner or any client; the admin has a password.
+   A server stood that way for about two minutes that day, holding the four sample salons and nothing
+   else; nothing was written to it [O]. So, before the server is started, that one line of the
+   generated, git-ignored file is changed to `InternetAddress.loopbackIPv4`. The server's source is not
+   touched. And the seeding tool refuses a server that answers on any of this Mac's network addresses,
+   however it was started (19.10).
 3. **The four seeded salons are hidden first.** A development server inserts « Beauté Divine »,
    « Élégance Coiffure », « Barber King » and « Nails & Co », with invented ratings, into an empty
    database (`be/dependencies.dart:1660-1668`, `be/db/migrations.dart:1774-1790`) [O]. They are suspended
    through the admin route (`backend/routes/admin/providers/[id]/suspend.dart`), which takes them out of
    the list (`be/db/postgres_providers_repository.dart:107`) [O]. All four are already in the frame
-   reader's list.
+   reader's list. The tool knows them by their ids, `provider1` to `provider4`; a salon in the list
+   that is neither one of those nor one of the six stops it before anyone signs in.
 4. **The six salons are created by a seeding tool** (19.8), through the routes a salon and an admin use:
    register, profile and pin, services, photos, opening hours, publish, then the admin's approval. The
    tool refuses any address that is not this Mac's, and refuses a server that does not say it is in
@@ -1131,7 +1253,8 @@ Each step is local. The only ones that reach outside this Mac are named at the e
 10. **Two bookings, made in the app:** one at Maison Nala, one at Onglerie Zaïa, both on a later weekday
     at 9:00 or after. The notifications sheet is answered « Plus tard ». Maison Nala's is accepted with
     the salon's own session (`backend/routes/appointments/[id]/accept.dart`); MyWeli Pro is not needed,
-    since it is not in frame.
+    since it is not in frame. The tool does it, `seed.py accept --salon maison-nala`, and only when
+    exactly one booking waits there.
 11. **Frames 04 and 05,** then §10.4 step 10 for every capture, and §10.5 as written.
 12. **After:** the server and the file server are stopped. The local database is removed on the owner's
     yes; it holds nothing but the shoot.
@@ -1155,11 +1278,21 @@ Each step is local. The only ones that reach outside this Mac are named at the e
 - **The reviewer.** They open the app and find production's list, not these six. *Approved on 2026-12-24
   (decision 429):* one sentence in the review notes saying that the screenshots show demonstration
   salons. It costs nothing and removes the surprise. No Apple text read on 2026-12-23 requires it [O].
+  *Wording proposed to the owner on 2026-12-24, not yet approved and not written into the forms:* a
+  block « SCREENSHOTS » in the notes, « The screenshots on the store page show demonstration salons
+  made for them. The salons you will find in the app are real. » The second sentence is true only
+  once public salons exist, which the submission waits for anyway (decision 164). The notes weigh
+  2 845 bytes of 4 000 today; the block adds about 150, and the test that pins the notes changes with
+  it.
 - **What R3 does not answer:** whether a store page whose images show six salons, for an app that opens
   on one, reads as fair to the person who installs it. That is the owner's call, and it is the reason
   R1 stays the plan for a later version.
 
 ### 19.8 What is built next, on the owner's word, in one PR
+
+**Built on 2026-12-24,** on the owner's « Go ahead » (19.10 says what, and where it differs from the
+list below). One line of it is not built: the sentence of decision 429, whose wording waits for the
+owner (19.7).
 
 Nothing in the app and nothing in the server changes.
 
@@ -1180,7 +1313,16 @@ Then, each on the owner's word: the six pictures, a dry run of the whole procedu
 
 ### 19.9 Not verified until it is tried
 
-- That the app draws photos served by this Mac, and how a card looks without a logo [U].
+- **Settled by the try of 2026-12-24** (19.10), on the server's side only: the routes take the six
+  salons as the file writes them; with the four sample salons hidden the list is exactly the six, in
+  the file's order; a salon made this way carries no rating, no review, no badge and no deposit; a
+  Monday at Maison Nala has seventeen slots, from 9:00 to 17:00, and a Sunday none [O].
+- That the app draws photos served by this Mac, and how a card looks without a logo [U]. The app's
+  `Info.plist` has no exception for plain http [O]; whether a debug build needs one for a picture at
+  `http://127.0.0.1` was not seen. If it does, that is put to the owner: the app is not changed for a
+  shoot without their word.
+- How each cover is cut by the app, and whether a small label on Institut Kéwa's picture can be read
+  at the cover's size [U].
 - The commune pill's default on « Accueil », and what « Près de vous » holds with it [U].
 - Whether « Spécialiste » shows on « Réserver » for a salon with two team members and no photo as §5.1
   describes [U].
@@ -1191,3 +1333,159 @@ Then, each on the owner's word: the six pictures, a dry run of the whole procedu
 - That a development server on this Mac, a debug build and the store build show the same screens for
   the same data [I]. The store build was tried on an iPhone; the shoot is on the simulator, as §10.3
   already accepts.
+
+### 19.10 As built (2026-12-24): the tool, what it refuses, and what the try showed
+
+Built on the owner's « Go ahead » (19.5). Where this section and 19.8 disagree, this one is the later.
+No screenshot of the app was taken to build it, and the app was not built or run.
+
+**What was built**, all under `tool/app_store_screenshots/`:
+
+- `shoot/salons.json`: the six salons, in the order of « Accueil ». Names, chips, communes, services
+  and prices are 19.3's table, word for word. The rest is « invented and plain », as 19.3 says: one
+  sentence of description, a quarter for an address, a pin, a duration for each service, the six
+  numbers, an owner's address in `@shoot.myweli.test`.
+  - *The pins.* Each was looked up on OpenStreetMap on 2026-12-24. Five fall in the quarter their
+    address names; Barbier Mivo's falls on a boulevard of Le Plateau, where that map names no quarter
+    [O]. None was seen on the app's map.
+  - *The durations.* Maison Nala's five are the ones read on MyWeli Pro's store images. 19.3's table
+    gives two more, for the massages. The others are invented. In the file « Massage relaxant
+    60 min » is the service « Massage relaxant », lasting 60 minutes: the server keeps a duration
+    apart from the name, and a screen that prints both would say it twice [I].
+- `shoot/photos.json`: the manifest of 19.5. Seven photographs since the pick of 2026-12-24 (five
+  when the tool was built, with the two salons then without a cover named in it), and the one plain
+  image.
+- `shoot/seed.py`: `check` (the two files, offline), `photos` (check the pictures and make the plain
+  images in a folder of their own), `serve` (that folder, to this Mac only), `seed` (hide the four
+  sample salons and write the six), `accept` (the one booking that waits at a salon). The local admin
+  is read from the environment, never from the command line. No code and no token is printed.
+- `screens-client.json` names the salon of frames 02 and 05, and `check_frames.py` asks for it.
+- **Not built:** the sentence of decision 429 (19.7).
+
+**It could not run until the last two covers were picked, on purpose.** With a cover missing,
+`seed.py check` ends with one sentence for each salon without one, and no other command does anything
+[O]; a test holds that, on a copy. Since the pick of 2026-12-24 (19.5) the committed files pass:
+« 6 salons and 7 pictures: nothing to say » [O], and a test holds that too.
+
+**What the tool refuses.** Each line has a test in `tests/test_seed.py`.
+
+- An address that is not this Mac's own: only `127.0.0.1`, `::1` and `localhost` are taken, in plain
+  `http`, with a port, without a user name, a path or a query; and `localhost` only if it leads to
+  this Mac. A proxy named in the environment is not used. A redirect is not followed.
+- A server that does not answer « dev » on `/health`, or that returns no sign-in code. Production's
+  own `/health` says « prod » [O: its public page, read on 2026-12-24]. That production returns no
+  code is read in the server's code and was not tried [I]. Staging was not asked.
+- A server, or a pictures' server, that also answers on one of this Mac's network addresses (19.6
+  step 2). An answer counts only if it is that server's own: on this Mac a network tool accepts every
+  connection made to its own address and then says nothing, so a bare connection proves nothing [O].
+- A picture that is not in the manifest, or whose bytes are not the recorded ones. The eighteen are
+  fetched from the address the salons will carry and compared before anything is written. A plain
+  image is checked by its size and its one colour, whatever wrote the file.
+- A database that holds a live salon it does not know. Only the server's own four sample salons are
+  hidden, by their ids.
+- A salon already there with other services or another team than the file's. Run a second time, the
+  tool adds nothing.
+- At the end it reads the list back as the app will: exactly the six, in the file's order, each with
+  its cover first, no rating, no review, no badge, no deposit. Anything else ends the run in red.
+- `accept` accepts only when exactly one booking waits at that salon, and never creates a salon.
+
+**The try, on a real development server on this Mac (2026-12-24)** [O, all of it]:
+
+- *How.* A Postgres 16 made for the try, in Docker, kept in memory, on `127.0.0.1:5544`. The server
+  built from this checkout and started with seven settings and none of production's: the database's
+  address, a signing secret made for the try, `ENV=dev`, a port, the sign-in methods, a local admin
+  and its password, both made for the try and never printed. It listened on `127.0.0.1:8911` (19.6
+  step 2). The pictures were served by `seed.py serve` on `127.0.0.1:8912`. As the committed files
+  lacked two covers that day, the try used a copy of the two files with a stand-in picture for those
+  two salons; the copies were outside the repository. The try was not run again with the two real
+  covers: the next run against a server is the dry run's.
+- *First run.* Eighteen pictures fetched and compared; the four sample salons hidden; six salons
+  created and live; the list read back. Exit 0.
+- *Read apart from the tool,* `GET /providers`: six salons, in the order Maison Nala, Atelier Tilé,
+  Barbier Mivo, Onglerie Zaïa, Institut Kéwa, Studio Yafa; the categories salon, salon, barber, nails,
+  spa, massage; each commune right; the first three featured; rating 0 with 0 reviews; not verified;
+  no deposit; services, prices and durations as the file; Maison Nala's team « Aminata » and
+  « Ismaël »; hours Monday to Saturday, 9:00 to 18:00. `GET /availability` at Maison Nala: seventeen
+  slots on a Monday, 9:00 to 17:00, none on a Sunday.
+- *Second run.* Each salon « found », the counts unchanged. Exit 0.
+- *Refusals, each tried against that server, each exit 1.* Six addresses that are not this Mac's own
+  (a home network's, production's, production's name behind a local-looking prefix, a name that
+  begins with « localhost », an address with a path, `0.0.0.0`), for the server and for the pictures.
+  One byte changed in a served picture, then put back: red, then green. The pictures served on every
+  interface. A second server started as the README says, on every interface: refused by `seed` and by
+  `accept`. A live salon the file does not know: the list's hash was the same before and after. A
+  wrong admin password. A service's price changed in the file.
+- *`accept`.* With no booking: refused. With one, made as a client whose address exists only in that
+  database: « confirmed ». Asked again: refused.
+- *Nothing left this Mac.* For each approval the server's log says the push was not delivered, the
+  in-app line was written, and the e-mail failed for want of a route.
+- *After.* The two servers stopped, the database's container gone, their ports closed. Another
+  session's database on this Mac was not touched.
+- *What the try was not:* the app was not built or run, no screen was seen, no real cover was used
+  for the two salons that have none, and production was not read or written.
+
+**Where it differs from 19.8.**
+
+- *One line is missing:* decision 429's sentence.
+- *G1 does more than listed.* The six salons are compared with 19.3's table word for word: names,
+  chips, communes, Maison Nala's address, services, prices, the two durations, the six numbers, the
+  team. Each kind of salon is one the server registers, and its chip is the one the app draws for the
+  category the server gives it. No salon carries a field the file has no place for. Each cover is a
+  recorded picture, and the salons without one are the two the manifest names. The tool's own
+  constants are read against the server's source: the sample salons' ids, the go-live numbers, the
+  communes, the three local names, the one address it listens on; and each route it calls still has
+  its file, which names the verb.
+- *G3 does more than listed:* the refusals above, of which 19.8 named three.
+- *G3's tests speak to a stand-in,* written to answer as the real server did during the try. They
+  prove the tool, not the server. A route the server moves is seen by G1 and by the next dry run.
+- *A net under every test of the tool:* a connection to anything but this Mac fails the test. The
+  mutation run breaks each refusal in turn, and one of the addresses tried is production's.
+- *`accept`* was not in 19.8; it is step 10 of 19.6.
+
+**Each guard, seen red.**
+
+`python3 tool/app_store_screenshots/tests/mutations.py` (§18.4) gained two groups, `seed` and `salons`,
+and three faults in its group `check`. Every refusal of `seed.py` is counted and silenced in turn, as
+the composer's are: one added there without a test is an error.
+
+- **Run on `33bf22af`,** the commit that holds the tool: **227 of 227 mutations watched red**, the
+  working tree clean after it [O]. 80 are the earlier ones (§18.4). 147 are new: the 32 refusals of
+  `seed.py`, 73 named faults in the tool, 3 in the frame reader's new rule, and 39 in G1's new group,
+  with the other end of each comparison: 19.3's table, the server's source, the app's chips, the
+  manifest.
+- **A run in which nothing stays green deserves a second look,** so fifteen of the new faults were
+  run again, one by one, to read why the test failed [O]. Each failed where the fault is: the proxy's
+  answer came back in place of the server's; the sign-in code was found in what was printed; the
+  route's file was not found; the list came back empty where one sentence was due. Two end in an error
+  and not in a failed assertion, and that is the fault showing too: an address of every interface is
+  stopped by the tests' own net, and « any answer counts » ends the test at the tool's own refusal.
+- **One guard no text mutation reaches,** tried by hand: a picture file put in `shoot/` turns G1 red,
+  and green again once it is removed [O].
+- **Run again on `af1cfee0`,** the head that first held this section: 227 of 227 again, the tree clean
+  after it [O].
+- **Run on `3003fdad`,** after the last two covers were recorded (19.5): **230 of 230 mutations
+  watched red**, the tree clean after it [O]. Three faults came with the pick: a salon loses its cover
+  and the manifest does not name it; the manifest names as missing a cover that is there; the manifest
+  no longer gives the nail photograph to its salon. Three were changed with it: the count of licence
+  lines, the salon that takes the spare, and the test that watches « a salon without a cover is not
+  said so », which now works on a copy. Those six were run again one by one, and each failed for its
+  own reason [O].
+
+**Not watched, said plainly:** the order of the checks before the first write (below), and what §18.4
+already lists.
+
+**Where each runs.** G1 in CI, with the mobile suite. G3, G4 and the mutation run by hand, as §18.5
+says of the rest of the tool: no workflow runs the Python tools.
+
+**What none of it can see, said plainly.**
+
+- Whether a name is a real business; whether a photograph's page still says what the manifest
+  records; whether the people in a photograph agreed.
+- What the app draws. A green run says what the server holds.
+- A salon that is in the database and not in the list: a draft, or one that is suspended. The tool
+  reads the list the app reads.
+- A live salon that carries one of the six names and belongs to someone else. The tool would create
+  its own beside it, and the read-back at the end would refuse the list, after the writing. On a
+  database made for the shoot there is none.
+- The order of the checks before the first write. A test asserts that nothing was written when a
+  check fails; no mutation moves a block of code.
