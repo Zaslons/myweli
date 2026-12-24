@@ -323,7 +323,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Verify a code and issue tokens (B2) */
+        /**
+         * Verify a code and issue tokens (B2 — dormant at launch)
+         * @description Dormant, like `/auth/otp/request`: 404 `auth_method_disabled` unless `AUTH_METHODS` includes `phone`. **Which account a proven number opens** (decisions 431 and 432, docs/design/phone-number-one-account.md §3.2): the account that holds the number **as proven** (`phoneVerified`), of which there is at most one; with none, a new account is created, holding it as proven. An account that only typed the number (`PATCH /me`) is never signed into and never marked proven: a typed number may be on several accounts and opens none. Two correct codes for one number at the same instant give the same account, never a 500. Not ready to be switched on: an account of today holds its number as typed, so its holder would get a second, empty account (the same document, §7).
+         */
         post: {
             parameters: {
                 query?: never;
@@ -778,7 +781,7 @@ export interface paths {
                         email?: string;
                         /** @description Either a URL just returned by `POST /uploads/sign` (still under `pending/`) — which the server PROMOTES, storing and returning the promoted URL — or **exactly** the avatar currently stored, which passes through unchanged so an edit that only renames still works. Anything else → 400 `invalid_input`. Uploads that are never promoted are deleted by the `pending/` lifecycle rule (T61). Re-sending the `pending/` URL of the avatar already promoted is the same photo: it is accepted as the stored URL (docs/design/upload-resave-stale-pending.md). **A replaced photo's file is deleted** once the new value is stored — a new photo, or `''` which clears it — so its old URL stops serving (B2, decision 292, docs/design/consumer-privacy-truth.md §3.2). Best effort, own prefix only; never a Google picture URL. */
                         avatarUrl?: string;
-                        /** @description Contact phone (E.164, no separators; a +225 number has exactly 10 digits after the code — anything else → 400 `invalid_phone`). Empty string clears it. Setting a new value resets phoneVerified (verified later via SMS). */
+                        /** @description Contact phone (E.164, no separators; a +225 number has exactly 10 digits after the code — anything else → 400 `invalid_phone`). Empty string clears it. A number that differs from the stored one is stored **typed, not proven** (`phoneVerified` false); the same number sent again keeps its state. **A typed number may also be on another account** (decision 430, docs/design/phone-number-one-account.md): nothing is refused for that, and no answer of this route depends on it. A typed number opens nothing and joins nothing: only a proven one does, and a proven number is on one account. */
                         phone?: string;
                     };
                 };
@@ -8197,6 +8200,8 @@ export interface components {
         };
         /** @description A client's page (docs/design/admin-clients-page-erase.md §3.3). */
         AdminClientDetail: components["schemas"]["AdminClientRow"] & {
+            /** @description How many OTHER client accounts hold exactly this account's `phoneNumber`, typed or proven; 0 when it has none. A number is a contact detail a person types, so two accounts may hold the same one (decisions 430 and 434, docs/design/phone-number-one-account.md §3.4). A count, never the accounts: the list's `q` on that number returns them. Not in the list's rows. */
+            phoneAlsoOn: number;
             bookings: components["schemas"]["AdminClientBookings"];
             /** @description Over all the client's bookings, not only those shown. Oldest first. */
             openDisputes: components["schemas"]["AdminOpenDispute"][];

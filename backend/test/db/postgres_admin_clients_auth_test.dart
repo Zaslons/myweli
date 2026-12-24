@@ -608,28 +608,44 @@ void main() {
     // real one cannot be stopped between the account and that code.
     test('the phone sign-in waits on the account while the erase goes for its '
         'code: the sign-in is run again, no 500', () async {
-      final c = await client();
-      final code = (await repo.requestOtp(c.phone)).devCode!;
+      // The account that PROVED the number: the only one a phone code opens
+      // (docs/design/phone-number-one-account.md §3.2). `client()` types its
+      // number, and a typed number's account is not read by the sign-in, so
+      // that account would not be waited on at all.
+      final phone =
+          '+22501${((run + seq++) % 100000000).toString().padLeft(8, '0')}';
+      final id = (await repo.verifyOtp(
+        phone,
+        (await repo.requestOtp(phone)).devCode!,
+      )).user!.id;
+      final code = (await repo.requestOtp(phone)).devCode!;
       final held = await holding(
         (tx) => sql(tx, 'SELECT 1 FROM users WHERE id = @id FOR UPDATE', {
-          'id': c.id,
+          'id': id,
         }),
         then: (tx) async {
           await sql(tx, 'DELETE FROM otp_codes WHERE phone_number = @p', {
-            'p': c.phone,
+            'p': phone,
           });
-          await sql(tx, 'DELETE FROM users WHERE id = @id', {'id': c.id});
+          await sql(tx, 'DELETE FROM users WHERE id = @id', {'id': id});
         },
       );
-      final signIn = repo.verifyOtp(c.phone, code);
-      // The code proves the number: the account's row is written first.
-      await blockedOn('UPDATE users SET phone_verified%');
+      final signIn = repo.verifyOtp(phone, code);
+      // The sign-in holds the code's row and writes the account's session,
+      // whose foreign key waits on the account's row.
+      await blockedOn('INSERT INTO refresh_tokens%');
       held.release.complete();
-      final (_, erased) = await (
+      final (r, erased) = await (
         no500(signIn, 'the sign-in'),
         committed(held.done),
       ).wait;
-      if (erased) expect(await repo.userById(c.id), isNull);
+      if (erased) {
+        expect(await repo.userById(id), isNull);
+        // Run again, it found no code, or no holder and made a new account:
+        // never a session of the erased one.
+        if (r.ok) expect(r.user!.id, isNot(id));
+        expect(await sessionsOf(id), 0);
+      }
     });
   });
 

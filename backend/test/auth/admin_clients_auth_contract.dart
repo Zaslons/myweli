@@ -323,7 +323,12 @@ void adminClientsAuthContract({
       expect(await linesOf(a.id), isEmpty);
       expect(await repo().userById(a.id), isNotNull);
       expect((await repo().verifyEmailOtp(a.email, a.mail)).user?.id, a.id);
-      expect((await repo().verifyOtp(a.phone, a.sms)).user?.id, a.id);
+      // The phone code is there too: it is accepted. It opens a NEW account,
+      // not this one, which only typed the number (decision 432, threat model
+      // T92; docs/design/phone-number-one-account.md §3.2).
+      final bySms = await repo().verifyOtp(a.phone, a.sms);
+      expect(bySms.ok, isTrue, reason: 'the code was kept: ${bySms.error}');
+      expect(bySms.user?.id, isNot(a.id));
     });
   });
 }

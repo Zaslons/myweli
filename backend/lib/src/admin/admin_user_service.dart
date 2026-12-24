@@ -89,9 +89,10 @@ class AdminUserService {
     );
   }
 
-  /// A client's page. Nine reads at most, whatever the number of bookings
-  /// (§7), and one instant for all of them: a booking whose hour passes in
-  /// between is in one section, not in both or neither.
+  /// A client's page. Ten reads at most, whatever the number of bookings
+  /// (§7) — nine, and one more for an account that holds a number — and one
+  /// instant for all of them: a booking whose hour passes in between is in
+  /// one section, not in both or neither.
   Future<AdminResult> detail(String id) async {
     final user = await _auth.userById(id);
     if (user == null) return _refused('not_found');
@@ -130,11 +131,22 @@ class AdminUserService {
         for (final d in open) d.providerId,
       }),
     ).wait;
+    // Decision 434 (docs/design/phone-number-one-account.md §3.4): a number
+    // is a contact detail a person types, so two accounts may hold the same
+    // one (decision 430), and the page says so instead of leaving it to be
+    // noticed. A count of the OTHER accounts, never who they are: the Clients
+    // search by that number lists them. On its own, after the pairs above:
+    // never three reads at once.
+    final number = user.phoneNumber;
+    final phoneAlsoOn = number == null
+        ? 0
+        : await _auth.othersWithPhone(number, except: id);
     return (
       ok: true,
       error: null,
       data: {
         ..._row(user),
+        'phoneAlsoOn': phoneAlsoOn,
         'bookings': {
           'upcoming': adminBookingSection(
             _bookings(upcoming, salons, marks),
