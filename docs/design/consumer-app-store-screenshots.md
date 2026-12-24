@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Approved by the owner on 2026-12-23**: « Approve as recommended », on the five questions of §0 (decisions 417–421). The answer was given in the session that started this one, and relayed here. It was not a word to merge, to build or to shoot. **The tool's code and its guards were built on 2026-12-23**, on the owner's « Build the code PR » (§14 step 2; §18 says where the build differs from this spec). The spec's own PR (#1007) was merged on 2026-12-23 at 19:58 UTC, on the owner's « Merge both » (`539c3558`), and the code PR (#1010) at 20:49 UTC on the same word (`d07ffeb9`). Still true: no screenshot of the app was taken, nothing was uploaded, no console was opened, nobody signed in |
+| **Status** | **Approved by the owner on 2026-12-23**: « Approve as recommended », on the five questions of §0 (decisions 417–421). The answer was given in the session that started this one, and relayed here. It was not a word to merge, to build or to shoot. **The tool's code and its guards were built on 2026-12-23**, on the owner's « Build the code PR » (§14 step 2; §18 says where the build differs from this spec). The spec's own PR (#1007) was merged on 2026-12-23 at 19:58 UTC, on the owner's « Merge both » (`539c3558`), and the code PR (#1010) at 20:49 UTC on the same word (`d07ffeb9`). **The route changed on 2026-12-24:** the owner said « I think we can use the not real salons ». §19 writes up that route (R3: six salons invented for the shoot, on a server on this Mac) and asks seven questions (decisions 423–429); it awaits the owner's yes, and nothing of it is built, generated or shot. Still true: no screenshot of the app was taken, nothing was uploaded, no console was opened, nobody signed in |
 | **Owner** | the project owner: the answers of §0, each production write of the shoot, the review account's code, the sign-off on the overview, every upload |
 | **Last updated** | 2026-12-23 |
 | **App** | « MyWeli », `com.myweli.app`, iPhone only (decision 162), French only |
@@ -27,7 +27,37 @@
 
 ---
 
-## 0. Questions for the owner — answered on 2026-12-23
+## 0. Questions for the owner
+
+### Asked on 2026-12-24: the route changes to invented salons (§19) — open
+
+On 2026-12-24 the owner said: « I think we can use the not real salons ». §19 writes that route up. It
+asks for the owner's yes before anything is made, as §4.2 requires. Seven questions, each with one
+recommendation:
+
+1. **The route** (decision 423; §19.1). The first set is shot on a server on this Mac, with six salons
+   invented for the shoot, and nothing written in production. *Recommended: yes, as you said; the real
+   salons of decision 417 stay the plan for a later version's set.* What it costs: the images show
+   salons nobody can book, and the submission still waits for public salons.
+2. **The six salons** (decision 424; §19.3): their names, communes, services and prices. *Recommended:
+   approve the table, and strike any name you know as a real business in Abidjan.* One web search for
+   each name found none; a search does not see a salon that lives only on social networks.
+3. **The photos** (decision 425; §19.5): eighteen are needed. *Recommended: made for the shoot by an
+   image generator, with no recognisable face, each file recorded with its prompt and date.* It spends
+   credits on your account: the quote comes first, and waits for your yes. The other way: photographs
+   you hold the rights to.
+4. **Ratings and reviews** (decision 426; §19.4). *Recommended: none invented. Every salon shows
+   « Nouveau », as a new salon does in production.*
+5. **A deposit frame, now that an invented salon could ask for a deposit?** (decision 427; §8.)
+   *Recommended: no. The six approved frames first; the « Acompte » lines of the page « Confirmer » can
+   be added the same way later.*
+6. **The map** (decision 428; §19.6). Frame 06 needs MyWeli's map key, read from the production
+   project's secrets into the build command and never printed, as for MyWeli Pro's shoot. *Recommended:
+   yes, on the day, on your word. Without it the set is frames 01 to 05.*
+7. **One sentence in the review notes** (decision 429; §19.7) saying that the screenshots show
+   demonstration salons. *Recommended: yes.*
+
+### Asked on 2026-12-23 — answered
 
 **All five are answered: « Approve as recommended »** (the owner, 2026-12-23, after reading the five
 questions and their recommendations; said in the session that started this one, and relayed here). Each
@@ -195,7 +225,9 @@ account [O]:
   as a use (`app_config.dart:35-42`).
 - **The server's development seed.** A server started with no `ENV` seeds four other invented salons
   (`be/providers_repository.dart:721`), and only there: its own guard calls them « fictional salons with
-  invented ratings » (`be/db/migrations.dart:1717-1718`).
+  invented ratings » (`be/db/migrations.dart:1774-1783`; the lines moved since 2026-12-23). It writes
+  them into an empty Postgres database too, not only in memory (`be/dependencies.dart:1660-1668`) [O,
+  read 2026-12-24].
 - **« Maison Nala »,** the demo salon Pro's set was shot on. A client can never see it: the list leaves
   drafts out (`be/db/postgres_providers_repository.dart:107`), its page answers 404
   (`backend/routes/providers/[id]/index.dart:34-36`), a booking there is refused
@@ -205,7 +237,7 @@ account [O]:
 
 ---
 
-## 4. The first question: what to photograph (decision 417 — answered: R1)
+## 4. The first question: what to photograph (decision 417 — answered: R1; the owner asked for R3 on 2026-12-24, §19)
 
 **This spec did not decide. The owner did, on 2026-12-23: R1,** as §4.2 recommended, with its fallback.
 The routes as they were laid out: four exist; a fifth is closed.
@@ -288,6 +320,9 @@ never a catalogue. It still shows salons nobody can book.
 
 If it comes to R3, it gets its own short section here before anything is made, and the owner's yes on
 it: the salons, the source and licence of each photo, the name check.
+
+**2026-12-24: it came to R3,** on the owner's own word and for none of the three reasons above. §19 is
+that section.
 
 ---
 
@@ -643,8 +678,13 @@ What each of these cannot see, and what covers it:
    2026-12-23** on the owner's « Build the code PR » (§18), as PR #1010. It was stacked on the spec's PR
    and rebased onto `main` after that merge. **Merged on 2026-12-23 at 20:49 UTC** on the same
    « Merge both » (`d07ffeb9`), 13 checks of 13 green on its head `4bcac2a8`.
-3. **Later, on the owner's word:** the dry look, then the shoot, when §10.1 holds.
-4. **V1 only.** No screen behind a flag is shown; the home « stories » stay off.
+3. **Route R3, asked for on 2026-12-24** (§19): this section, then the owner's yes on its seven
+   questions; then one PR with the six salons, the photos' manifest, the seeding tool and its guards
+   (§19.8); then the photos, a dry run and the shoot, each on the owner's word. None of it touches
+   production.
+4. **Route R1, for a later version's set, on the owner's word:** the dry look, then the shoot, when
+   §10.1 holds.
+5. **V1 only.** No screen behind a flag is shown; the home « stories » stay off.
 
 ---
 
@@ -709,7 +749,8 @@ Each was read in the code at `c10966f6`; none was seen on a device.
 
 ## 17. Open questions
 
-None in this spec: the five of §0 were answered on 2026-12-23. Decision 164 (how many salons, and where,
+Seven, asked on 2026-12-24 with route R3: decisions 423 to 429, in §0. The five of 2026-12-23 are
+answered. Decision 164 (how many salons, and where,
 before the app is submitted) is still open and is not this spec's. §12 lists what only the shoot can
 settle.
 
@@ -826,3 +867,217 @@ that is not a Mac, the reader's tests are skipped and say so.
 G1 runs in CI with the mobile suite (`flutter test`, `.github/workflows/ci.yml`) [O]. G3, G4 and the
 mutation run are by hand: no workflow runs the Python tools [O], and G4 needs macOS. They are steps of
 §10.5; until the shoot, nothing runs them on its own.
+
+---
+
+## 19. Route R3: salons invented for the shoot (decision 423 — asked for by the owner on 2026-12-24; this section awaits the yes)
+
+**What changed.** On 2026-12-24 the owner said: « I think we can use the not real salons ». That is
+route R3 of §4 for the first set, in place of R1. §4.2 asks that R3 gets its own section and the owner's
+yes on it **before anything is made**: the salons, the source and licence of each photo, the name check.
+This is that section. Nothing in it is built, generated or shot.
+
+It is R3 and not R2. The app's sample salons as they are stay refused (§4.2): their photos have no
+recorded origin, and one is a screenshot of another app.
+
+### 19.1 What R3 is, and what it does not do
+
+- A copy of MyWeli's server runs on this Mac, in its development mode, with a database of its own. Six
+  salons invented for the shoot are created in it through the same routes a salon uses. The client app,
+  built from the commit of the build to be submitted, talks to that server.
+- **Nothing is written in production:** no salon, no account, no booking. No salon is asked for
+  anything, and nobody is told anything.
+- **It makes the images ready earlier. It does not make the app ready to submit:** the submission still
+  waits for public salons (decisions 51 and 164) and for one salon's yes to the review (decision 302).
+- **What it costs, said once** (§4.1, R3): the images show salons nobody can book. The person who
+  installs the app finds production's real list, one salon when it was read on 2026-12-23. 19.7 says how
+  the set stays honest about that.
+- R1 is not dropped. When public salons exist and agree, a later version's set can be shot as §10 says.
+
+### 19.2 What stays as approved, and what changes
+
+| | Under R3 |
+|---|---|
+| The six frames, their order, their paths and states (§5.1), their captions (decision 419, §6), the frame, both sizes, the file names | unchanged |
+| No phone number in any frame; no real client's review (decision 420) | unchanged. There is no real person at all: 19.3 and 19.4 |
+| No deposit frame in the first set (decision 418) | unchanged, unless question 427 says otherwise |
+| Everything of §7 | unchanged. The sample and seeded salons stay forbidden: the local server holds four of them at its first start (19.6 step 3) |
+| The floors of §5.2 | met by construction: six salons with a cover photo, six pins |
+| The salon's yes (§10.2) | not needed: no real salon is in frame |
+| The build (§10.3) | the same commit rule; the server's address is this Mac's |
+| Who signs in (§10.4 step 6) | the assistant, with an account that exists only in the local database (19.6 step 7). The review account is not used, and its code is still never read or typed |
+| The bookings and their cancellation (§10.4 steps 7 and 9) | local. No salon is warned, because none exists |
+| Composing, the frame reader, the checksums, the owner's sign-off on the overview, the upload on the owner's yes and its read-back (§10.5) | unchanged |
+
+### 19.3 The six salons (question 424)
+
+One for each chip of « Accueil », and three in one commune so that « Près de vous » is not a single card
+if the commune pill filters [U: its default was not seen on a device].
+
+| # | Name | Chip | Commune | Services, with the prices proposed (FCFA) | In the set |
+|---|---|---|---|---|---|
+| 1 | **Maison Nala** | Coiffure | Marcory (« Zone 4, Marcory ») | Coupe femme 10 000 · Coupe homme 3 000 · Brushing 5 000 · Tresses 15 000–25 000 · Soin Capillaire 8 000 | first card of 01; frames 02, 03 and 05; the « Confirmé » booking of 04 |
+| 2 | **Atelier Tilé** | Coiffure | Cocody | Tresses 12 000–30 000 · Tissage 10 000 · Coiffure enfant 5 000 | 01, 06 |
+| 3 | **Barbier Mivo** | Barbier | Plateau | Coupe homme 3 000 · Barbe 2 000 · Coupe + barbe 4 500 | 01, 06 |
+| 4 | **Onglerie Zaïa** | Onglerie | Treichville | Manucure 5 000 · Vernis semi-permanent 8 000 · Pédicure 7 000 | the « En attente » booking of 04; 06 |
+| 5 | **Institut Kéwa** | Spa | Cocody | Soin du visage 15 000 · Gommage corps 12 000 · Épilation jambes 8 000 | 01 (« Près de vous »), 06 |
+| 6 | **Studio Yafa** | Massage | Cocody | Massage relaxant 60 min 20 000 · Massage du dos 30 min 12 000 · Massage aux pierres chaudes 25 000 | 06 |
+
+- **« Maison Nala » is the invented salon of MyWeli Pro's set,** with the address and the five services
+  that set already shows ([pro-app-store-screenshots.md](pro-app-store-screenshots.md) §6a) [O]. The two
+  apps then tell one story. Its Tresses price is the one Pro's set shows; its four other prices are
+  proposed here, because the demo salon's own were not read (it is in production, behind a session) [U].
+  The production demo salon itself is not touched or read: this is a second, local salon of the same
+  name.
+- **The name check.** One web search for each of the six names with « Abidjan », on 2026-12-24: no
+  business of that name was found [O]. A search of that kind does not see a salon that lives only on
+  Facebook, Instagram or Maps [U]. The owner knows the city: question 424 asks them to strike any name
+  that is a real business. No trademark register was searched [U].
+- **Every other detail is invented and plain:** a description of one sentence, opening hours from
+  Monday to Saturday, 9:00 to 18:00, a pin inside the commune, an address that names a quarter and no
+  street number.
+- **Phone numbers.** The server asks every salon for one (`backend/routes/auth/provider/register.dart`)
+  and only checks its length, ten digits after « +225 » (`be/validators.dart:7-22`) [O]. The six are
+  `+225 00 00 00 01 01` to `06`. Ivorian mobile numbers begin with 01, 05 or 07 and fixed lines with 21,
+  25 or 27, so a number beginning with 00 should belong to nobody [I: the regulator's numbering plan was
+  not read]. None is ever in frame (frame 02 stops above « Contact »; the frame reader reports any phone
+  number), and « Appeler » is never tapped.
+- **The team.** Maison Nala gets two team members, first names « Aminata » and « Ismaël », without a
+  photo, so that « Spécialiste » exists on frame 03, which stays on « Pas de préférence ». They are
+  invented too, so nothing is at stake if a frame shows one. The five other salons get none; the server
+  does not ask for a team (`be/salon_provisioning_service.dart:188-224`) [O].
+
+### 19.4 What is not invented (question 426)
+
+- **No rating and no review.** Every salon shows « Nouveau », and its page « Pas encore d’avis. », as a
+  new salon does in production. An invented « 4,8 (89 avis) » is the thing §4.1 called a false offer,
+  and it is what the four seeded salons carry.
+- **No « Vérifié » badge:** none of the six goes through the identity check.
+- **No deposit:** none of the six asks for one (question 427).
+
+### 19.5 The photos (question 425)
+
+**How many.** The server publishes a salon only with three photos or more
+(`be/salon_provisioning_service.dart:188-224`) [O]: eighteen in all, the first of each being its cover.
+No team photo, no before/after pair. Maison Nala's logo exists and was drawn for the demo
+(`docs/design/assets/demo-salon/maison-nala-logo.png`) [O]; the five others have none.
+
+**Where they can come from.**
+
+| Source | For | Against |
+|---|---|---|
+| **(a) Made for the shoot by an image generator,** with no recognisable face: interiors, hands, hair seen from behind, tools | no real person, place or business; the origin of each file is known and can be written down the day it is made; ready in a day | they are not photographs of anything; a generated picture can look generated, so each is looked at before it is kept; the generator's terms on commercial use were not read [U]; it spends credits on the owner's account |
+| (b) Photographs the owner holds the rights to: their own, or a photographer's, with a written licence | the most natural pictures | slower; any person in them is real and must agree (2.3.9) |
+| (c) Free-licence stock | quick | a stock licence does not come with the consent of the people in the picture, and the same picture can be on another salon's page tomorrow |
+| Maison Nala's present photos | already on Pro's set | « found online »; the licence is the owner's statement and the source of each is still owed ([pro-app-store-screenshots.md](pro-app-store-screenshots.md) §6, « Photos ») [O]. Reused here only if the owner gives each source |
+
+*Recommended: (a).*
+
+**The record, whatever the source.** A manifest in the repository names every file with its SHA-256, its
+source, the date, and either the tool and the full prompt, or the author, the licence and its address.
+The files themselves stay out of the repository, in the marketing folder. The seeding tool refuses a
+photo whose checksum is not in the manifest.
+
+**How they reach the app.** With no storage configured, the development server accepts any address for
+a photo (`be/storage/storage_service.dart:143-157`) [O], and nothing can be uploaded to it. A file server
+on this Mac, bound to this Mac only, serves the folder, and each salon's photos are given by address.
+That the app draws them like any other photo is [I] until seen.
+
+### 19.6 The local server, the build and the shoot
+
+Each step is local. The only ones that reach outside this Mac are named at the end.
+
+1. **A database of its own:** Postgres in Docker on its own port, as the README's local recipe does
+   (`backend/README.md`, « Running the funnel e2e locally ») [O]. Ports are checked free first: other
+   sessions share this Mac.
+2. **The server in development mode,** with a local admin and none of production's keys. In that mode
+   e-mail, SMS and push only write to the log (`be/dependencies.dart:505-516`, `:1335`, `:1405`) [O]:
+   nothing is sent to anyone.
+3. **The four seeded salons are hidden first.** A development server inserts « Beauté Divine »,
+   « Élégance Coiffure », « Barber King » and « Nails & Co », with invented ratings, into an empty
+   database (`be/dependencies.dart:1660-1668`, `be/db/migrations.dart:1774-1790`) [O]. They are suspended
+   through the admin route (`backend/routes/admin/providers/[id]/suspend.dart`), which takes them out of
+   the list (`be/db/postgres_providers_repository.dart:107`) [O]. All four are already in the frame
+   reader's list.
+4. **The six salons are created by a seeding tool** (19.8), through the routes a salon and an admin use:
+   register, profile and pin, services, photos, opening hours, publish, then the admin's approval. The
+   tool refuses any address that is not this Mac's, and refuses a server that does not say it is in
+   development mode.
+5. **The order of « Accueil ».** The list is sorted on « featured », then rating, then id
+   (`be/db/postgres_providers_repository.dart:68`) [O]. With no rating, the three first are set with the
+   admin's « feature » route (`backend/routes/admin/providers/[id]/feature.dart`): Maison Nala, Atelier
+   Tilé, Barbier Mivo.
+6. **The build:** a debug build of the client app from the commit of the build to be submitted (§10.1
+   step 3), with `USE_API_BACKEND=true`, the local server's address as `API_BASE_URL`, and
+   `CARTO_BASEMAPS_KEY` (question 428), each written out on the command line. A debug build does not
+   show « BUILD MISCONFIGURED » for a local address (`m/core/config/app_config.dart:57-67`), and the
+   « debug » ribbon is off (`m/main.dart:205`) [O].
+7. **Prove where the app reads.** The names on « Accueil » are the six, and `GET /providers` on the local
+   server returns exactly those six. The control: the local server is stopped, and « Accueil » shows its
+   error state; started again, the six come back. This replaces §10.3 step 3.
+8. **Frames 01, 02, 03 and 06, signed out,** as §10.4 step 5.
+9. **The assistant signs in** with an e-mail address that exists only in the local database, in the
+   `.test` domain. In development mode the server returns the code and the sign-in screen prints it,
+   « Code (dev) : … » (`be/boot_config.dart:246`, `m/screens/auth/login_screen.dart:490-493`) [O]. No
+   capture is taken on that screen; the frame reader refuses « Code (dev) » and « Bienvenue ».
+10. **Two bookings, made in the app:** one at Maison Nala, one at Onglerie Zaïa, both on a later weekday
+    at 9:00 or after. The notifications sheet is answered « Plus tard ». Maison Nala's is accepted with
+    the salon's own session (`backend/routes/appointments/[id]/accept.dart`); MyWeli Pro is not needed,
+    since it is not in frame.
+11. **Frames 04 and 05,** then §10.4 step 10 for every capture, and §10.5 as written.
+12. **After:** the server and the file server are stopped. The local database is removed on the owner's
+    yes; it holds nothing but the shoot.
+
+**What still leaves this Mac during the shoot.**
+
+- The map's tiles come from CARTO, with MyWeli's key (question 428). Without it frame 06 reads « API KEY
+  REQUIRED ».
+- With `USE_API_BACKEND=true` the app starts Firebase with the real project's settings
+  (`m/core/push/firebase_bootstrap.dart:24-31`) [O]. « Plus tard » means no push token is asked for [I].
+  Nothing of it reaches MyWeli's server or database.
+- The legal links open `myweli.com`. None is tapped.
+
+### 19.7 Against Guideline 2.3, again
+
+- **2.3.1.** The captions claim features and never a catalogue (§6). No rating, review or badge is
+  invented (19.4). Six salons, one for each chip, is the smallest set that fills the screens; it is not
+  a claim about how many salons MyWeli has [I].
+- **2.3.9.** Apple asks for fictional account data in screenshots. Here the salons are fictional too,
+  and no real person or business is shown.
+- **The reviewer.** They open the app and find production's list, not these six. *Recommended (question
+  429):* one sentence in the review notes saying that the screenshots show demonstration salons. It
+  costs nothing and removes the surprise. No Apple text read on 2026-12-23 requires it [O].
+- **What R3 does not answer:** whether a store page whose images show six salons, for an app that opens
+  on one, reads as fair to the person who installs it. That is the owner's call, and it is the reason
+  R1 stays the plan for a later version.
+
+### 19.8 What is built after the yes, in one PR
+
+Nothing in the app and nothing in the server changes.
+
+- `tool/app_store_screenshots/shoot/salons.json`: the six salons, as approved.
+- `tool/app_store_screenshots/shoot/photos.json`: the manifest of 19.5.
+- `tool/app_store_screenshots/shoot/seed.py`: the seeding tool of 19.6, with its tests.
+- `screens-client.json`: the salon's name on each frame that shows one (« Maison Nala » on 02 and 05).
+- **Guards, each to be seen red before it counts** (§11's rule):
+  - G1, in CI: none of the six names is on the forbidden list; each salon has what the server's go-live
+    gate asks; each commune is one the server knows; each phone number is one of the six of 19.3.
+  - G3, by hand: the seeding tool refuses an address that is not this Mac's, a server that is not in
+    development mode, and a photo that is not in the manifest.
+  - G4, by hand: the frame reader also requires the expected salon's name on the frames that show one.
+
+Then, each on the owner's word: the photos, a dry run of the whole procedure, the shoot.
+
+### 19.9 Not verified until it is tried
+
+- That the app draws photos served by this Mac, and how a card looks without a logo [U].
+- The commune pill's default on « Accueil », and what « Près de vous » holds with it [U].
+- Whether « Spécialiste » shows on « Réserver » for a salon with two team members and no photo as §5.1
+  describes [U].
+- **The line « Heures affichées : heure du salon (…) »** (§7). It shows when the phone's clock is not
+  Abidjan's, and the simulator takes this Mac's clock. It was already on §10.1's list for the dry look.
+  If it shows, the ways out are a time zone given to the app's process, or this Mac's time zone set to
+  Abidjan for the hour of the shoot, on the owner's yes [U].
+- That a development server on this Mac, a debug build and the store build show the same screens for
+  the same data [I]. The store build was tried on an iPhone; the shoot is on the simulator, as §10.3
+  already accepts.
