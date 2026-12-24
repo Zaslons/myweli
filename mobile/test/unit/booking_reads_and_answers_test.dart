@@ -1599,6 +1599,75 @@ void main() {
       expect(p.appointments.single, server.holds);
     });
 
+    test('the read asked after a read that crossed is held to the same: '
+        'served before the salon confirmed and answered after the list was '
+        'read again, it leaves the card alone', () async {
+      final p = await opened();
+      var reads = 0;
+      final first = Completer<ApiResponse<Appointment>>();
+      final after = Completer<ApiResponse<Appointment>>();
+      onRead = () {
+        reads++;
+        // 1: the page's read. 2: the read behind the proof: nobody.
+        // 3: the read asked once the page's is back.
+        if (reads == 1) return first.future;
+        if (reads == 2) return noNetwork();
+        return after.future;
+      };
+      final opening = p.loadAppointmentById('a1');
+      final servedBefore = server.read();
+      expect((await send(p)).sent, isTrue);
+      await settled();
+      first.complete(servedBefore);
+      await opening;
+      await settled();
+      expect(reads, 3, reason: 'the scenario: the read asked after is out');
+      // It is served; the salon confirms; the list is read again.
+      final servedAfter = server.read();
+      server.salonSets({'status': AppointmentStatus.confirmed.name});
+      await p.loadAppointments();
+      expect(p.appointments.single, server.holds, reason: 'the scenario');
+
+      after.complete(servedAfter);
+      await settled();
+      expect(p.appointments.single.status, AppointmentStatus.confirmed);
+      expect(p.appointments.single, server.holds);
+    });
+
+    test('the read behind a write that FAILED is laid on her page whatever '
+        'was laid there since, as it always was: a move nobody answered, '
+        'recorded late, after a read of the page asked before it was '
+        'served and laid — kept off the page, that read left the booking '
+        'at its old time', () async {
+      final p = await opened();
+      var reads = 0;
+      final pageRead = Completer<ApiResponse<Appointment>>();
+      final quiet = Completer<ApiResponse<Appointment>>();
+      onRead = () {
+        reads++;
+        // 1: the page's read. 2: the read behind the failed move.
+        return reads == 1 ? pageRead.future : quiet.future;
+      };
+      // She taps the booking again, then moves it: nobody answers the move.
+      final opening = p.loadAppointmentById('a1');
+      onMove = (_) => noNetwork();
+      expect(
+        await p.rescheduleAppointment(id: 'a1', newDateTime: thisEvening),
+        isFalse,
+      );
+      await settled();
+      expect(reads, 2, reason: 'the scenario: the read behind the failure');
+      // The page's read is served, and back; the move is recorded after it.
+      pageRead.complete(server.read());
+      await opening;
+      expect(p.selectedAppointment!.appointmentDate, tomorrow);
+      server.move(thisEvening);
+      quiet.complete(server.read());
+      await settled();
+      expect(p.selectedAppointment!.appointmentDate, thisEvening);
+      expect(p.selectedAppointment, server.holds);
+    });
+
     test('the read behind a write that FAILED is laid on the card whatever '
         'was laid since, as it always was: a cancellation nobody answered, '
         'recorded late, after the list was read again — kept off the card, '
