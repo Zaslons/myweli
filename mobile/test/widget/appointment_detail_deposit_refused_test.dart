@@ -439,6 +439,10 @@ void main() {
     expect(sheet, findsNothing);
     expect(server.sent, hasLength(1));
 
+    // The read behind the proof reaches nobody: what the new page then shows
+    // is the proof's ANSWER. Answered, that read repainted the page, and the
+    // lines below passed with the answer not taken.
+    server.readsReachNobody = true;
     server.gate!.complete();
     await settleMocks(tester, rounds: 3);
     expect(server.sent, hasLength(1));

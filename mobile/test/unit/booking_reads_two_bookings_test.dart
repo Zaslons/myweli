@@ -305,6 +305,35 @@ void main() {
     expect(p.appointments.firstWhere((a) => a.id == 'a1'), server.holds('a1'));
   });
 
+  test('a page she LEFT while its read was out: a write accepted for its '
+      'booking meanwhile does not have that read asked again', () async {
+    final p = AppointmentProvider();
+    await p.loadAppointments();
+    var readsOfA1 = 0;
+    final first = Completer<ApiResponse<Appointment>>();
+    onRead['a1'] = () {
+      readsOfA1++;
+      return readsOfA1 == 1 ? first.future : Future.value(server.read('a1'));
+    };
+    final opening = p.loadAppointmentById('a1');
+    final servedBefore = server.read('a1');
+
+    // She goes back and opens a2; a proof for a1 is accepted meanwhile.
+    await p.loadAppointmentById('a2');
+    expect(
+      (await p.submitDeposit(appointmentId: 'a1', screenshotKey: 'k')).sent,
+      isTrue,
+    );
+    await settled();
+    expect(readsOfA1, 2, reason: 'the scenario: the read behind the proof');
+
+    first.complete(servedBefore);
+    await opening;
+    await settled();
+    expect(readsOfA1, 2);
+    expect(p.selectedAppointment, server.holds('a2'));
+  });
+
   test('the LIST’s read is asked again whichever booking the accepted write '
       'was about: it holds them all', () async {
     final p = AppointmentProvider();

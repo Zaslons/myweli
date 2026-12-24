@@ -42,10 +42,12 @@ class _Service extends Mock implements AppointmentServiceInterface {}
 /// here** (docs/design/booking-reads-and-answers.md §3): only the reads a test
 /// makes are answered. These tests hold what an answer gives AT THE MOMENT IT
 /// IS TAKEN, which is what the page shows until that read is back, and for
-/// good when it fails. Answered, that read would put the booking right before
-/// any test looked, and a late answer that gave back an old specialist would
-/// pass. What that read brings is held by
-/// `booking_reads_and_answers_test.dart`.
+/// good when it fails. Answered by this double, which holds what each test
+/// says the server holds, that read would put the booking right for every
+/// test that looks after it is laid. The tests that look in the very turn
+/// the write returns were not hidden by it (tried on 2026-12-24): an
+/// accident of ordering, which one `await` more would end. What that read
+/// brings is held by `booking_reads_and_answers_test.dart`.
 ///
 /// **How « only what its write changed » is held.** An answer that comes
 /// after something else is, in these tests, another row in every field a

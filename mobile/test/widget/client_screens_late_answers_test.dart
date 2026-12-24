@@ -155,8 +155,13 @@ class _Appointments extends MockAppointmentService {
       ? _held.answer([MockData.appointments.first])
       : Future.value(ApiResponse.success(const []));
 
+  /// Whether the reads from here on reach nobody: what a page then shows
+  /// after a write is what the write's ANSWER gave the store.
+  var readsReachNobody = false;
+
   @override
   Future<ApiResponse<Appointment>> getAppointmentById(String id) async {
+    if (readsReachNobody) throw const SocketException('no network');
     final held = MockData.appointments.firstWhere((a) => a.id == id);
     return ApiResponse.success(
       cancelled.contains(id)
@@ -444,6 +449,7 @@ void main() {
     _held.reset();
     appointments
       ..cancelled.clear()
+      ..readsReachNobody = false
       ..holdList = false
       ..bookingKeys.clear()
       ..bookingNotes.clear()
@@ -1439,6 +1445,11 @@ void main() {
     await pages[0].ask(tester);
     unawaited(router.push('/elsewhere'));
     await settleMocks(tester, rounds: 2);
+    // The read the store makes behind the cancellation reaches nobody: it is
+    // the cancellation's own answer that marks the page under the other one.
+    // Answered « annulé », that read repainted the page, and this passed
+    // with the page left unmarked.
+    appointments.readsReachNobody = true;
     await answerNow(tester);
     router.pop();
     await settleMocks(tester, rounds: 2);

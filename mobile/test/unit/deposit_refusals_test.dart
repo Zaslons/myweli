@@ -271,9 +271,13 @@ void main() {
     /// (docs/design/booking-reads-and-answers.md §3), and these tests hold
     /// what the ANSWER gives: what the page shows until that read is back,
     /// and for good when it fails. Answered by a double that still holds the
-    /// booking as it was before the proof, that read would undo the answer;
-    /// answered by one that holds it whole, it would bring the salon back
-    /// whatever the answer had done to it.
+    /// booking as it was before the proof, that read would undo the answer
+    /// for every test that looks after it is laid.
+    ///
+    /// The tests that look in the very turn the sending returns were not
+    /// hidden by an answered read (tried on 2026-12-24): an accident of
+    /// ordering, which one `await` more would end. Unanswered, nothing
+    /// depends on it.
     void sendingAnswers(FutureOr<ApiResponse<Appointment>> Function() answer) {
       when(
         () => service.submitDeposit(

@@ -98,8 +98,12 @@ void main() {
   /// **The read the store makes behind an accepted move reaches nobody**
   /// (docs/design/booking-reads-and-answers.md §3). What these tests hold is
   /// what the ANSWER gives, which the page shows until that read is back and
-  /// for good when it fails. Answered, that read would bring the salon back
-  /// whatever the answer had done to it.
+  /// for good when it fails.
+  ///
+  /// As these tests run today, they look in the very turn the move returns,
+  /// before an answered read could be laid: answered, it did not hide a
+  /// broken answer (tried on 2026-12-24). That is an accident of ordering,
+  /// which one `await` more would end. Unanswered, nothing depends on it.
   Future<AppointmentProvider> moved() async {
     final store = AppointmentProvider();
     await store.loadAppointments();

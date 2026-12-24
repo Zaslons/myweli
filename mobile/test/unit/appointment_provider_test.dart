@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -313,11 +314,21 @@ void main() {
     ).thenAnswer((_) async => ApiResponse.success(confirmed()));
     final provider = AppointmentProvider();
     await provider.loadAppointmentById('a1');
+    // The store reads a booking again behind an accepted cancellation
+    // (booking-reads-and-answers.md §3). Here that read reaches nobody: what
+    // is held is what the ANSWER gives. Answered « confirmé », as this double
+    // did, it said what no server holds after a cancellation, and this test
+    // passed only because it looked before that answer was laid.
+    when(
+      () => appointments.getAppointmentById(any()),
+    ).thenThrow(const SocketException('no network'));
 
     await provider.cancelAppointment('another');
+    await pumpEventQueue();
     expect(provider.selectedAppointment?.status, AppointmentStatus.confirmed);
 
     await provider.cancelAppointment('a1');
+    await pumpEventQueue();
     expect(provider.selectedAppointment?.status, AppointmentStatus.cancelled);
   });
 
@@ -390,16 +401,24 @@ void main() {
     // page with something newer than what that read was asked for.
     final moved = DateTime(2024, 6, 25, 11);
     //
-    // `status` and `date` are what the server holds once the act is done, and
-    // what every read made after it answers: the store reads the booking
-    // again behind an accepted write (booking-reads-and-answers.md §3), and a
-    // server that had just cancelled a booking does not answer it otherwise.
-    for (final (what, act, status, date) in [
+    // `status` and `date` are what the page must hold once the act is done.
+    // After a write that works, the store reads the booking again
+    // (booking-reads-and-answers.md §3): here that read reaches nobody
+    // (`aWrite`), so that what is held comes from the write's ANSWER.
+    // Answered with the finished booking, it repainted a page the answer had
+    // not marked, and these passed with the answer not taken.
+    //
+    // These three bring the late read back AFTER the act is answered. What
+    // drops it then is the turn moved by the act's own read; the turn moved
+    // when a write LEAVES shows only while that write is out, and
+    // `booking_reads_and_answers_test.dart` holds that.
+    for (final (what, act, status, date, aWrite) in [
       (
         'a second « Annuler » that works',
         (AppointmentProvider p) => p.cancelAppointment('a1'),
         AppointmentStatus.cancelled,
         DateTime(2024, 6, 24, 10),
+        true,
       ),
       (
         'a second « Reporter » that works',
@@ -407,12 +426,14 @@ void main() {
             p.rescheduleAppointment(id: 'a1', newDateTime: moved),
         AppointmentStatus.confirmed,
         moved,
+        true,
       ),
       (
         'the page read again',
         (AppointmentProvider p) => p.loadAppointmentById('a1'),
         AppointmentStatus.completed,
         DateTime(2024, 6, 24, 10),
+        false,
       ),
     ]) {
       test('$what is not undone by the first press’s late read', () async {
@@ -436,16 +457,22 @@ void main() {
           (_) async =>
               ApiResponse.success(confirmed().copyWith(appointmentDate: moved)),
         );
-        when(() => appointments.getAppointmentById('a1')).thenAnswer(
-          (_) async => ApiResponse.success(
+        when(() => appointments.getAppointmentById('a1')).thenAnswer((_) async {
+          if (aWrite) throw const SocketException('no network');
+          return ApiResponse.success(
             confirmed().copyWith(status: status, appointmentDate: date),
-          ),
-        );
+          );
+        });
         await act(provider);
         await pumpEventQueue();
         expect(
           provider.selectedAppointment?.status,
           status,
+          reason: 'scenario',
+        );
+        expect(
+          provider.selectedAppointment?.appointmentDate,
+          date,
           reason: 'scenario',
         );
 
