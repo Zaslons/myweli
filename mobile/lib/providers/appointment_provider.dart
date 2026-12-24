@@ -112,11 +112,12 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
   /// read succeeds is read at its newest time
   /// (docs/design/deposit-proof-late-or-not-due.md §10).
   ///
-  /// **Only from a read that replaces the booking its page shows**
-  /// ([loadAppointmentById], [_readAgainQuietly]). The list's read does not
-  /// replace it: brought down by that read, the word would sit under a page
-  /// still holding the later time, and give its button back on the time the
-  /// server had just refused — one upload and one refusal per press.
+  /// **Only from what replaces the booking its page shows**: a read
+  /// ([loadAppointmentById], [_readAgainQuietly]) or a write's answer
+  /// ([_takeAnswer]). The list's read does not replace it: brought down by
+  /// that read, the word would sit under a page still holding the later time,
+  /// and give its button back on the time the server had just refused — one
+  /// upload and one refusal per press.
   void _serverShows(Appointment booking) {
     final kept = _timePassedByServer[booking.id];
     if (kept != null && booking.appointmentDate.isBefore(kept)) {
@@ -143,6 +144,72 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
       if (a.id == id) return a;
     }
     return null;
+  }
+
+  /// What the list and the booking's page hold of booking [id], right now.
+  /// Taken when a write LEAVES; when its answer comes, [_takeAnswer] compares
+  /// it with what each place holds then.
+  ({Appointment? listed, Appointment? open}) _holding(String id) => (
+    listed: _appointments.where((a) => a.id == id).firstOrNull,
+    open: _selectedAppointment?.id == id ? _selectedAppointment : null,
+  );
+
+  /// A write about booking [id] — a move, a deposit proof — was answered with
+  /// [answer]: it is taken for what it says, in the list and under the
+  /// booking's page (docs/design/booking-write-answers.md §4.1).
+  ///
+  /// **The server answers a write with the stored row, WITHOUT the salon's
+  /// facts** a read adds: its name, address, numbers, status, time zone,
+  /// deposit account, services' names. Laid as it came over the booking held
+  /// here, a move left a page that named « Salon », had lost « Appeler » and
+  /// « Itinéraire », showed the hour on Abidjan's clock and opened the deposit
+  /// on no account to pay (BACKLOG B12.17). So each fact the answer does not
+  /// say stays as held ([Appointment.completedFrom]).
+  ///
+  /// **Each place keeps its own.** The list's booking and the page's are each
+  /// completed from what that place held: the page's was read alone, and can
+  /// be the newer of the two.
+  ///
+  /// **An answer that comes after something else gives only what its write
+  /// changed.** A place that still holds the very booking it held when the
+  /// write left ([leftWith]) has heard nothing since: the answer is taken
+  /// whole. A place whose booking was replaced meanwhile — read again, moved,
+  /// cancelled — holds something of which this answer may be the older: only
+  /// what this write changed is taken ([itsOwn]), over what is held now. A
+  /// proof whose answer was slow, taken whole, put a booking the client had
+  /// moved since back at its old time, and one she had cancelled back to « en
+  /// attente ».
+  ///
+  /// **Two things this does not do**
+  /// (docs/design/booking-write-answers.md §10). The stored booking carries
+  /// no stamp that says which of two answers is the newer, so:
+  /// - what the write changed is taken even where a read brought a newer one
+  ///   since: a move's late answer sets its time over a time the salon
+  ///   changed meanwhile, as before this work;
+  /// - a place replaced by an OLDER read while the write was out takes that
+  ///   one thing only, and shows the rest of the answer at its next read.
+  void _takeAnswer(
+    String id,
+    Appointment answer, {
+    required ({Appointment? listed, Appointment? open}) leftWith,
+    required Appointment Function(Appointment held) itsOwn,
+  }) {
+    Appointment taken(Appointment held, Appointment? before) =>
+        identical(held, before) ? answer.completedFrom(held) : itsOwn(held);
+
+    final index = _appointments.indexWhere((a) => a.id == id);
+    if (index != -1) {
+      _appointments[index] = taken(_appointments[index], leftWith.listed);
+    }
+    final open = _selectedAppointment;
+    if (open != null && open.id == id) {
+      final shown = taken(open, leftWith.open);
+      // The time its page now holds came from the server, by this answer
+      // or by the read that replaced the booking: its word, kept on a later
+      // one, comes down to it, as after a read.
+      _serverShows(shown);
+      _selectedAppointment = shown;
+    }
   }
 
   List<Appointment> get appointments => _appointments;
@@ -306,6 +373,7 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     required String screenshotKey,
   }) async {
     final account = _account;
+    final leftWith = _holding(appointmentId);
     _bookingTurn++;
     _isLoading = true;
     _depositsLeaving[appointmentId] =
@@ -337,25 +405,24 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
       _depositsLeaving.remove(appointmentId);
     }
     if (sent) {
-      // Only what a proof changes is taken from the answer. The server answers
-      // the stored row, **without the salon's facts** a read adds (its name,
-      // address, numbers, status, time zone): laid whole over the booking held
-      // here, its page would name « Salon », lose « Appeler » and « Itinéraire
-      // », and take a stopped salon for a live one.
-      final proof = response.data!.depositScreenshotUrl;
-      final i = _appointments.indexWhere((a) => a.id == appointmentId);
-      if (i != -1) {
-        _appointments[i] = _appointments[i].copyWith(
-          depositScreenshotUrl: proof,
-        );
-      }
-      // Its page reads the selection, not the list: left as it was, the row
+      // The proof, and with it whatever else the stored booking says now: a
+      // time the salon changed since the last read shows at once, where
+      // nothing replaced the booking while this answer was out. Where
+      // something did, the proof alone is taken ([_takeAnswer]). The salon's
+      // facts, which this answer does not carry, stay as held: laid whole, it
+      // would name « Salon », lose « Appeler » and « Itinéraire », and take a
+      // stopped salon for a live one.
+      //
+      // The page reads the selection, not the list: left as it was, its row
       // kept « Acompte à envoyer » and its button over a proof just sent.
-      if (_selectedAppointment?.id == appointmentId) {
-        _selectedAppointment = _selectedAppointment?.copyWith(
-          depositScreenshotUrl: proof,
-        );
-      }
+      final answer = response.data!;
+      _takeAnswer(
+        appointmentId,
+        answer,
+        leftWith: leftWith,
+        itsOwn: (held) =>
+            held.copyWith(depositScreenshotUrl: answer.depositScreenshotUrl),
+      );
       _error = null;
     } else {
       _error = response == null
@@ -483,11 +550,14 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     return cancelled;
   }
 
+  /// « Reporter »: the booking moves to [newDateTime], and the list and its
+  /// page show it there, **with the salon they showed before** ([_takeAnswer]).
   Future<bool> rescheduleAppointment({
     required String id,
     required DateTime newDateTime,
   }) async {
     final account = _account;
+    final leftWith = _holding(id);
     _bookingTurn++;
     _isLoading = true;
     _error = null;
@@ -505,14 +575,14 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     final moved = response != null && response.success && response.data != null;
     if (account != _account) return moved;
     if (moved) {
-      final updated = response.data!;
-      final index = _appointments.indexWhere((a) => a.id == id);
-      if (index != -1) {
-        _appointments[index] = updated;
-      }
-      if (_selectedAppointment?.id == id) {
-        _selectedAppointment = updated;
-      }
+      final answer = response.data!;
+      _takeAnswer(
+        id,
+        answer,
+        leftWith: leftWith,
+        itsOwn: (held) =>
+            held.copyWith(appointmentDate: answer.appointmentDate),
+      );
       _error = null;
     } else {
       _error = response == null
