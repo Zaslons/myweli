@@ -20,8 +20,11 @@ le §10 dit qui peut le vérifier.
 1. **Des salons publics** (décision 164), et l'accord de l'un d'eux pour la revue (décision 302).
 2. **Le build client signé**, lu avec le §9, puis essayé sur un iPhone.
 3. **Les captures d'écran** (lot B4) : iPhone seulement, aucune d'iPad. Leur plan est écrit et approuvé (2026-12-23,
-   décisions 417 à 421) : [consumer-app-store-screenshots.md](consumer-app-store-screenshots.md). Elles montreront de
-   vrais salons publics, chacun avec son accord écrit : elles attendent donc le point 1. Aucune capture n'est prise.
+   décisions 417 à 421) : [consumer-app-store-screenshots.md](consumer-app-store-screenshots.md). Elles devaient montrer de
+   vrais salons publics, chacun avec son accord écrit, et attendre le point 1. Le 2026-12-24 le propriétaire a demandé
+   des salons inventés pour le premier jeu : cette voie est le §19 du plan, approuvée le même jour (décisions 423 à 429),
+   la source des photos comprise (décision 425, « Go ahead ») ; les deux dernières couvertures sont choisies le même jour. L'outil qui remplit
+   le serveur local est construit et essayé sur ce Mac (§19.10 du plan). Aucune capture n'est prise.
 4. **La politique de confidentialité en ligne** avec la phrase sur la commune trouvée par « Près de moi »
    (décision 300), **avant** de saisir l'étiquette du §5.
 
