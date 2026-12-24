@@ -1,0 +1,32 @@
+{
+  "about": "What a client's READ of a booking answers and a client's WRITE does not, read by TWO test suites. backend/test/appointments/write_answers_test.dart holds this list to the server: it calls the real routes (GET /appointments and GET /appointments/{id} answer every field here; the move, the cancellation and the deposit proof answer none), reads the keys the enrichment's source writes, and reads the contract's marks. mobile/test/unit/reschedule_answer_test.dart holds the app's doubles to the same list, and mobile/test/unit/appointment_write_answer_test.dart fails when Appointment.completedFrom does not keep one of them. One file, so that a change on one side has to be made here, where the other side's tests read it. What the server's test does not see is written at its head. docs/design/booking-write-answers.md §2.1.",
+  "fields": {
+    "facts": "the fields a read adds to the stored booking, and that a write's answer never carries",
+    "storedAndBackfilled": "fields the stored booking carries, which a read fills in only where the stored one is empty: a write answers the stored value, empty or not"
+  },
+  "facts": [
+    "artistName",
+    "depositMobileMoneyNumber",
+    "depositMobileMoneyOperator",
+    "providerAddress",
+    "providerBookingHorizonDays",
+    "providerCity",
+    "providerCommune",
+    "providerCountryCode",
+    "providerCurrency",
+    "providerLatitude",
+    "providerLongitude",
+    "providerMinimumNoticeMinutes",
+    "providerName",
+    "providerPhone",
+    "providerPhotoUrl",
+    "providerSlug",
+    "providerStatus",
+    "providerTimezone",
+    "providerWhatsapp",
+    "serviceNames"
+  ],
+  "storedAndBackfilled": [
+    "durationMinutes"
+  ]
+}

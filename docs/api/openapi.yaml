@@ -3622,7 +3622,17 @@ paths:
         - { in: path, name: id, required: true, schema: { type: string } }
       responses:
         '200':
-          description: The cancelled appointment
+          description: >
+            The cancelled appointment, **as stored**. None of the
+            fields the `Appointment` schema marks « Consumer-read enrichment »
+            is answered (the salon's facts, `artistName` and `serviceNames`):
+            only `GET /appointments` and `GET /appointments/{id}` add them,
+            for a client. `durationMinutes` is the stored value, not
+            backfilled. What the booking stores is answered, `serviceLines`
+            (each with its `name`) and `artistNameKept` included. A client
+            that shows the salon keeps what it last read
+            (docs/design/booking-write-answers.md; the list of fields:
+            docs/design/fixtures/appointment-read-facts.json).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Appointment' }
@@ -3692,7 +3702,17 @@ paths:
                   description: Key from `/uploads/sign?purpose=deposit`.
       responses:
         '200':
-          description: The updated appointment (with the screenshot attached)
+          description: >
+            The updated appointment (with the screenshot attached), **as stored**. None of the
+            fields the `Appointment` schema marks « Consumer-read enrichment »
+            is answered (the salon's facts, `artistName` and `serviceNames`):
+            only `GET /appointments` and `GET /appointments/{id}` add them,
+            for a client. `durationMinutes` is the stored value, not
+            backfilled. What the booking stores is answered, `serviceLines`
+            (each with its `name`) and `artistNameKept` included. A client
+            that shows the salon keeps what it last read
+            (docs/design/booking-write-answers.md; the list of fields:
+            docs/design/fixtures/appointment-read-facts.json).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Appointment' }
@@ -3827,7 +3847,17 @@ paths:
                     `invalid_artist`.
       responses:
         '200':
-          description: The rescheduled appointment
+          description: >
+            The rescheduled appointment, **as stored**. None of the
+            fields the `Appointment` schema marks « Consumer-read enrichment »
+            is answered (the salon's facts, `artistName` and `serviceNames`):
+            only `GET /appointments` and `GET /appointments/{id}` add them,
+            for a client. `durationMinutes` is the stored value, not
+            backfilled. What the booking stores is answered, `serviceLines`
+            (each with its `name`) and `artistNameKept` included. A client
+            that shows the salon keeps what it last read
+            (docs/design/booking-write-answers.md; the list of fields:
+            docs/design/fixtures/appointment-read-facts.json).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Appointment' }

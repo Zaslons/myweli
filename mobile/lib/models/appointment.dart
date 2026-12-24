@@ -356,6 +356,69 @@ class Appointment extends Equatable {
     );
   }
 
+  /// This booking as a WRITE answered it, completed from [held], the same
+  /// booking as the app held it (docs/design/booking-write-answers.md §4.1).
+  ///
+  /// The server answers a move, a cancellation and a deposit proof with the
+  /// stored row. The salon's facts are added by its two read routes only
+  /// (`withProviderFacts`). Laid as it came over the booking held, a move's
+  /// answer left a page that named « Salon », had lost its address, its
+  /// numbers and its services, showed the hour on Abidjan's clock and opened
+  /// the deposit on no account to pay (BACKLOG B12.17).
+  ///
+  /// - **What the row stores is the answer's**, empty or not: the time, the
+  ///   status, the proof, the specialist's id, the prices.
+  /// - **A fact of the salon the answer says is the answer's; one it does
+  ///   not say stays as [held] has it.** No fact is taken away here, the
+  ///   specialist's name below apart: a server that one day answers some of
+  ///   the facts on a write, or all of them, is believed for each one it
+  ///   says.
+  /// - **The specialist's name stays only while the specialist is the same.**
+  ///   Given to someone else meanwhile, no name is better than the wrong one.
+  /// - **The duration is the answer's when it has one:** a read fills it in
+  ///   from the catalogue only where the row stores none.
+  ///
+  /// **What it cannot tell:** « not said » from « none ». A fact the salon
+  /// removed since the last read stays as held until the next read, whatever
+  /// a write answers. The booking parsed no longer knows which fields the
+  /// answer carried (docs/design/booking-write-answers.md §10).
+  ///
+  /// The facts kept are those of
+  /// `docs/design/fixtures/appointment-read-facts.json`: the app's test
+  /// (`appointment_write_answer_test.dart`) fails when one of that list is
+  /// not kept.
+  Appointment completedFrom(Appointment held) {
+    assert(id == held.id, 'another booking: $id is not ${held.id}');
+    return copyWith(
+      providerName: providerName ?? held.providerName,
+      providerSlug: providerSlug ?? held.providerSlug,
+      providerStatus: providerStatus ?? held.providerStatus,
+      providerPhone: providerPhone ?? held.providerPhone,
+      providerWhatsapp: providerWhatsapp ?? held.providerWhatsapp,
+      providerAddress: providerAddress ?? held.providerAddress,
+      providerLatitude: providerLatitude ?? held.providerLatitude,
+      providerLongitude: providerLongitude ?? held.providerLongitude,
+      providerCommune: providerCommune ?? held.providerCommune,
+      providerCity: providerCity ?? held.providerCity,
+      providerPhotoUrl: providerPhotoUrl ?? held.providerPhotoUrl,
+      providerCountryCode: providerCountryCode ?? held.providerCountryCode,
+      providerTimezone: providerTimezone ?? held.providerTimezone,
+      providerCurrency: providerCurrency ?? held.providerCurrency,
+      depositMobileMoneyOperator:
+          depositMobileMoneyOperator ?? held.depositMobileMoneyOperator,
+      depositMobileMoneyNumber:
+          depositMobileMoneyNumber ?? held.depositMobileMoneyNumber,
+      artistName:
+          artistName ?? (artistId == held.artistId ? held.artistName : null),
+      serviceNames: serviceNames.isNotEmpty ? serviceNames : held.serviceNames,
+      providerBookingHorizonDays:
+          providerBookingHorizonDays ?? held.providerBookingHorizonDays,
+      providerMinimumNoticeMinutes:
+          providerMinimumNoticeMinutes ?? held.providerMinimumNoticeMinutes,
+      durationMinutes: durationMinutes ?? held.durationMinutes,
+    );
+  }
+
   Map<String, dynamic> toJson() {
     return {
       'id': id,
