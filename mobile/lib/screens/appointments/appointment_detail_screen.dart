@@ -395,6 +395,12 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
     // One primary per state (SYSTEM §1): money first, then the move, then
     // the next booking.
     final sendIsPrimary = deposit?.action == DepositAction.send;
+    // « Reporter », « Annuler le rendez-vous » and « Envoyer l’acompte » are
+    // busy while any write about THIS booking is out, by the booking:
+    // `isLoading` is given back by whichever request ends first, and a move
+    // still out left « Reporter » to be pressed again
+    // (docs/design/booking-reads-and-answers.md §3, item 3).
+    final busy = provider.isLoading || provider.writeLeaving(appointment.id);
 
     final sections = <Widget>[
       _header(context, appointment, now),
@@ -405,10 +411,9 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
         appointment,
         deposit,
         currency,
-        // Its own sending too, by the booking: `isLoading` is given back by
-        // whichever operation ends first, and a page opened again over a
+        // Its own sending too, by the booking: a page opened again over a
         // capture still leaving would offer a second window.
-        busy: provider.isLoading || provider.depositLeaving(appointment.id),
+        busy: busy,
       ),
       if ((appointment.notes ?? '').trim().isNotEmpty)
         _section(
@@ -428,7 +433,7 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
           text: 'Reporter',
           icon: Icons.event_repeat,
           type: sendIsPrimary ? AppButtonType.secondary : AppButtonType.primary,
-          isLoading: provider.isLoading,
+          isLoading: busy,
           onPressed: () => _handleReschedule(appointment),
         ),
       // Only an open booking can be changed. A no-show is closed like a
@@ -438,7 +443,7 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
         AppButton(
           text: 'Annuler le rendez-vous',
           type: AppButtonType.secondary,
-          isLoading: provider.isLoading,
+          isLoading: busy,
           onPressed: () => _handleCancel(appointment),
         ),
       // Decision 201: the web's rule (decision 183) — any booking that is not

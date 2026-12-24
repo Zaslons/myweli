@@ -200,6 +200,62 @@ void main() {
       });
       expect(answer.completedFrom(held()).artistName, 'Fatou');
     });
+
+    // The name KEPT with the booking (`artistNameKept`): the stored row
+    // carries it, so a write answers it
+    // (docs/design/booking-reads-and-answers.md §3, item 4).
+
+    test('given to someone else, and the answer keeps her name with the '
+        'booking: that name stands in until a read brings the live one — '
+        'and nothing else changes', () {
+      final answer = withJson(asAWriteAnswers(held()), {
+        'artistId': 'artist2',
+        'artistNameKept': 'Fatou',
+      });
+
+      final shown = answer.completedFrom(held());
+
+      expect(shown.artistId, 'artist2');
+      expect(shown.artistName, 'Fatou');
+      expect(shown.artistNameKept, 'Fatou');
+      expect(factsLost(held(), shown), ['artistName']);
+    });
+
+    test('the SAME specialist: the live name held stays, whatever name the '
+        'booking keeps — the one she had when it was made', () {
+      final answer = withJson(asAWriteAnswers(held()), {
+        'artistNameKept': 'Awa K.',
+      });
+      expect(answer.completedFrom(held()).artistName, 'Awa');
+    });
+
+    test('no specialist any more: no name, even where the row still keeps '
+        'one', () {
+      final answer = withJson(asAWriteAnswers(held()), {
+        'artistId': null,
+        'artistNameKept': 'Awa',
+      });
+      expect(answer.completedFrom(held()).artistName, isNull);
+    });
+
+    test('the answer’s own live name wins over the name it keeps', () {
+      final answer = withJson(asAWriteAnswers(held()), {
+        'artistId': 'artist2',
+        'artistName': 'Fatou D.',
+        'artistNameKept': 'Fatou',
+      });
+      expect(answer.completedFrom(held()).artistName, 'Fatou D.');
+    });
+
+    test('the kept name is read from the JSON and written back, and it is '
+        'not one of the facts a read adds: a write answers it', () {
+      final read = withJson(held(), {'artistNameKept': 'Awa'});
+      expect(read.artistNameKept, 'Awa');
+      expect(read.toJson()['artistNameKept'], 'Awa');
+      expect(asAWriteAnswers(read).artistNameKept, 'Awa');
+      expect(kFactsAReadAdds, isNot(contains('artistNameKept')));
+      expect(held().toJson().containsKey('artistNameKept'), isFalse);
+    });
   });
 
   group('the duration', () {

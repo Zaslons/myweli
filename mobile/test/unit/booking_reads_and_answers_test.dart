@@ -554,6 +554,375 @@ void main() {
     });
   });
 
+  group('what was built: the read behind an accepted write', () {
+    test(
+      'one read behind a move, a proof and a cancellation the server '
+      'accepted — and it is quiet: nothing is busy while it is out',
+      () async {
+        final p = await opened();
+        var reads = 0;
+        onRead = () {
+          reads++;
+          return readAtOnce();
+        };
+
+        expect(
+          await p.rescheduleAppointment(id: 'a1', newDateTime: thisEvening),
+          isTrue,
+        );
+        await settled();
+        expect(reads, 1, reason: 'behind the move');
+
+        expect((await send(p)).sent, isTrue);
+        await settled();
+        expect(reads, 2, reason: 'behind the proof');
+
+        // Behind the cancellation, held: the store says nothing is out.
+        final read = theNextReadIsSlow();
+        expect(await p.cancelAppointment('a1'), isTrue);
+        expect(p.isLoading, isFalse);
+        expect(p.writeLeaving('a1'), isFalse);
+        expect(p.error, isNull);
+        read.complete(server.read());
+        await settled();
+        expect(p.selectedAppointment!.status, AppointmentStatus.cancelled);
+        expect(p.selectedAppointment, server.holds);
+        expect(p.appointments.single, server.holds);
+      },
+    );
+
+    test('the answer shows at once, and STAYS when the read behind it fails: '
+        'the new time, with the salon the page held', () async {
+      final p = await opened();
+      var reads = 0;
+      onRead = () {
+        reads++;
+        return noNetwork();
+      };
+
+      expect(
+        await p.rescheduleAppointment(id: 'a1', newDateTime: thisEvening),
+        isTrue,
+      );
+      await settled();
+      expect(reads, 1, reason: 'the scenario: it was read, by nobody');
+      for (final held in [p.selectedAppointment!, p.appointments.single]) {
+        expect(held.appointmentDate, thisEvening);
+        expect(factsLost(whole(), held), isEmpty);
+      }
+      expect(p.error, isNull, reason: 'a failed quiet read says nothing');
+    });
+
+    test('a write the server REFUSED is read again once, as before, and is '
+        'not counted as an answer: a read it crossed is laid as it '
+        'came', () async {
+      final p = await opened();
+      var reads = 0;
+      final slow = Completer<ApiResponse<Appointment>>();
+      onRead = () {
+        reads++;
+        // The page's read is the slow one; the quiet one answers at once.
+        return reads == 1 ? slow.future : readAtOnce();
+      };
+      final opening = p.loadAppointmentById('a1');
+      onMove = (_) async =>
+          ApiResponse.error('Créneau pris.', code: 'slot_unavailable');
+      expect(
+        await p.rescheduleAppointment(id: 'a1', newDateTime: thisEvening),
+        isFalse,
+      );
+      await settled();
+      expect(reads, 2, reason: 'the page’s read, and the quiet one');
+
+      slow.complete(server.read());
+      await opening;
+      await settled();
+      expect(reads, 2, reason: 'nothing was accepted: not asked again');
+      expect(p.selectedAppointment, server.holds);
+    });
+  });
+
+  group('what was built: a read that an accepted write overtook is asked '
+      'again', () {
+    test('the page’s read, not overtaken, is asked ONCE', () async {
+      final p = await opened();
+      var reads = 0;
+      onRead = () {
+        reads++;
+        return readAtOnce();
+      };
+      await p.loadAppointmentById('a1');
+      await settled();
+      expect(reads, 1);
+    });
+
+    test(
+      'overtaken once: asked twice, and until the second answer the page '
+      'shows the booking it holds, not the read that was overtaken',
+      () async {
+        final p = await opened();
+        var reads = 0;
+        final first = Completer<ApiResponse<Appointment>>();
+        final second = Completer<ApiResponse<Appointment>>();
+        onRead = () {
+          reads++;
+          // 1: the page's read. 2: the quiet read behind the cancellation.
+          // 3: the page's read, asked again.
+          if (reads == 1) return first.future;
+          if (reads == 3) return second.future;
+          return readAtOnce();
+        };
+        final opening = p.loadAppointmentById('a1');
+        final servedBefore = server.read();
+        expect(await p.cancelAppointment('a1'), isTrue);
+        await settled();
+
+        first.complete(servedBefore);
+        await settled();
+        expect(reads, 3, reason: 'asked again');
+        expect(
+          p.selectedAppointment!.status,
+          AppointmentStatus.cancelled,
+          reason: 'what it holds, not the read that was overtaken',
+        );
+
+        second.complete(server.read());
+        await opening;
+        expect(p.isLoading, isFalse);
+        expect(p.selectedAppointment, server.holds);
+      },
+    );
+
+    test('overtaken every time: asked three times in all, and the third '
+        'answer is laid — the page never waits for a quiet moment', () async {
+      final p = await opened();
+      var pageReads = 0;
+      var answering = false;
+      onRead = () async {
+        // The quiet read behind each proof below: answered at once.
+        if (answering) return server.read();
+        pageReads++;
+        final served = server.read();
+        // An accepted write is answered while this read is out.
+        answering = true;
+        expect((await send(p)).sent, isTrue);
+        await settled();
+        answering = false;
+        return served;
+      };
+      await p.loadAppointmentById('a1');
+      expect(pageReads, 3);
+      expect(p.isLoading, isFalse);
+      expect(p.selectedAppointment, isNotNull);
+      expect(p.error, isNull);
+    });
+
+    test('the same bound for the list', () async {
+      final p = await opened();
+      var listReads = 0;
+      onList = () async {
+        listReads++;
+        final served = server.list();
+        expect((await send(p)).sent, isTrue);
+        await settled();
+        return served;
+      };
+      await p.loadAppointments();
+      expect(listReads, 3);
+      expect(p.isLoading, isFalse);
+      expect(p.appointments, hasLength(1));
+      expect(p.listError, isNull);
+    });
+
+    test('the list’s read, not overtaken, is asked once', () async {
+      final p = await opened();
+      var listReads = 0;
+      onList = () {
+        listReads++;
+        return listAtOnce();
+      };
+      await p.loadAppointments();
+      expect(listReads, 1);
+    });
+
+    test('a read that FAILED is not asked again, whatever it crossed: its '
+        'message shows', () async {
+      final p = await opened();
+      var reads = 0;
+      final slow = Completer<ApiResponse<Appointment>>();
+      onRead = () {
+        reads++;
+        return reads == 1 ? slow.future : readAtOnce();
+      };
+      final opening = p.loadAppointmentById('a1');
+      expect(await p.cancelAppointment('a1'), isTrue);
+      await settled();
+      expect(reads, 2, reason: 'the page’s read, and the quiet one');
+
+      slow.completeError(const SocketException('no network'));
+      await opening;
+      await settled();
+      expect(reads, 2);
+      expect(p.error, isNotNull);
+    });
+  });
+
+  group('what was built: the server’s word, after a move', () {
+    /// A proof refused for its time on the booking as held, the read behind
+    /// the message answered by nobody: the word is on the time held.
+    Future<AppointmentProvider> refusedAt(DateTime held) async {
+      server = _Server(whole(time: held));
+      final p = await opened();
+      onProof = () async =>
+          ApiResponse.error('Trop tard.', code: 'appointment_passed');
+      onRead = noNetwork;
+      expect((await send(p)).sent, isFalse);
+      await settled();
+      expect(p.timePassedByServer('a1', held), isTrue, reason: 'the scenario');
+      onRead = readAtOnce;
+      return p;
+    }
+
+    test('a move to the very time the word is on forgets it', () async {
+      final p = await refusedAt(tomorrow);
+      onMove = (to) async => server.move(to);
+      expect(
+        await p.rescheduleAppointment(id: 'a1', newDateTime: tomorrow),
+        isTrue,
+      );
+      expect(p.timePassedByServer('a1', tomorrow), isFalse);
+    });
+
+    test('a word on an EARLIER time than the new one is kept: the server '
+        'did say that time had come', () async {
+      final p = await refusedAt(thisMorning);
+      expect(
+        await p.rescheduleAppointment(id: 'a1', newDateTime: tomorrow),
+        isTrue,
+      );
+      await settled();
+      expect(p.timePassedByServer('a1', tomorrow), isFalse);
+      expect(p.timePassedByServer('a1', thisMorning), isTrue);
+    });
+
+    test('a move the server REFUSED forgets nothing', () async {
+      final p = await refusedAt(tomorrow);
+      // Nothing reads the booking behind the refusal either.
+      onRead = noNetwork;
+      onMove = (_) async =>
+          ApiResponse.error('Créneau pris.', code: 'slot_unavailable');
+      expect(
+        await p.rescheduleAppointment(id: 'a1', newDateTime: thisEvening),
+        isFalse,
+      );
+      await settled();
+      expect(p.timePassedByServer('a1', tomorrow), isTrue);
+      expect(p.timePassedByServer('a1', thisEvening), isTrue);
+    });
+  });
+
+  group('what was built: a write is out for its booking until it is back', () {
+    test('a move: from the press to the answer, whatever else ends — and '
+        'for that booking alone', () async {
+      final p = await opened();
+      expect(p.writeLeaving('a1'), isFalse);
+
+      final move = theNextMoveIsSlow();
+      final moving = p.rescheduleAppointment(
+        id: 'a1',
+        newDateTime: thisEvening,
+      );
+      expect(p.writeLeaving('a1'), isTrue);
+      expect(p.writeLeaving('a2'), isFalse);
+
+      // Another request ends, and takes the one flag with it.
+      await p.loadAppointments();
+      expect(p.isLoading, isFalse, reason: 'the scenario');
+      expect(p.writeLeaving('a1'), isTrue);
+
+      move.complete(server.move(thisEvening));
+      expect(await moving, isTrue);
+      expect(p.writeLeaving('a1'), isFalse);
+    });
+
+    test('a cancellation, the same — refused or accepted', () async {
+      for (final accepted in [true, false]) {
+        server = _Server(whole());
+        final p = await opened();
+        final answer = Completer<ApiResponse<void>>();
+        when(
+          () => service.cancelAppointment('a1'),
+        ).thenAnswer((_) => answer.future);
+        final cancelling = p.cancelAppointment('a1');
+        expect(p.writeLeaving('a1'), isTrue, reason: '$accepted');
+        await p.loadAppointments();
+        expect(p.isLoading, isFalse, reason: 'the scenario');
+        expect(p.writeLeaving('a1'), isTrue, reason: '$accepted');
+
+        answer.complete(
+          accepted ? server.cancel() : ApiResponse.error('Non.', code: 'x'),
+        );
+        expect(await cancelling, accepted);
+        expect(p.writeLeaving('a1'), isFalse, reason: '$accepted');
+      }
+    });
+
+    test('a proof counts too, and two writes are out until BOTH are '
+        'back', () async {
+      final p = await opened();
+      final proof = theNextProofIsSlow();
+      final sending = send(p);
+      expect(p.writeLeaving('a1'), isTrue);
+
+      final move = theNextMoveIsSlow();
+      final moving = p.rescheduleAppointment(
+        id: 'a1',
+        newDateTime: thisEvening,
+      );
+      proof.complete(server.proof('deposit/x'));
+      await sending;
+      expect(p.writeLeaving('a1'), isTrue, reason: 'the move is still out');
+
+      move.complete(server.move(thisEvening));
+      await moving;
+      expect(p.writeLeaving('a1'), isFalse);
+    });
+
+    test('a change of account forgets the writes out: the next person’s '
+        'booking of the same id is not busy, and the last account’s answer '
+        'does not end a write of hers', () async {
+      final p = await opened();
+      final old = theNextMoveIsSlow();
+      final movingOld = p.rescheduleAppointment(
+        id: 'a1',
+        newDateTime: thisEvening,
+      );
+      expect(p.writeLeaving('a1'), isTrue, reason: 'the scenario');
+
+      p.resetForAccountChange();
+      expect(p.writeLeaving('a1'), isFalse);
+
+      // The next person moves her own booking of that id.
+      await p.loadAppointments();
+      await p.loadAppointmentById('a1');
+      final hers = theNextMoveIsSlow();
+      final movingHers = p.rescheduleAppointment(
+        id: 'a1',
+        newDateTime: theDayAfter,
+      );
+      expect(p.writeLeaving('a1'), isTrue);
+
+      // The last account's answer comes back.
+      old.complete(server.move(thisEvening));
+      await movingOld;
+      expect(p.writeLeaving('a1'), isTrue, reason: 'hers is still out');
+
+      hers.complete(server.move(theDayAfter));
+      await movingHers;
+      expect(p.writeLeaving('a1'), isFalse);
+    });
+  });
+
   group('controls: the same store, with nothing crossing', () {
     test('a move answered on time is shown, with its salon', () async {
       final p = await opened();

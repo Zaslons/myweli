@@ -156,11 +156,27 @@ class _Appointments extends MockAppointmentService {
       : Future.value(ApiResponse.success(const []));
 
   @override
-  Future<ApiResponse<Appointment>> getAppointmentById(String id) async =>
-      ApiResponse.success(MockData.appointments.firstWhere((a) => a.id == id));
+  Future<ApiResponse<Appointment>> getAppointmentById(String id) async {
+    final held = MockData.appointments.firstWhere((a) => a.id == id);
+    return ApiResponse.success(
+      cancelled.contains(id)
+          ? held.copyWith(status: AppointmentStatus.cancelled)
+          : held,
+    );
+  }
+
+  /// The bookings this server cancelled: every read of one says so. The
+  /// store reads a booking again behind an accepted write
+  /// (docs/design/booking-reads-and-answers.md §3), and a server that had
+  /// just cancelled it does not answer « en attente ».
+  final cancelled = <String>{};
 
   @override
-  Future<ApiResponse<void>> cancelAppointment(String id) => _held.answer(null);
+  Future<ApiResponse<void>> cancelAppointment(String id) async {
+    final answer = await _held.answer<void>(null);
+    if (answer.success) cancelled.add(id);
+    return answer;
+  }
 
   @override
   Future<ApiResponse<Appointment>> rescheduleAppointment({
@@ -427,6 +443,7 @@ void main() {
     ]);
     _held.reset();
     appointments
+      ..cancelled.clear()
       ..holdList = false
       ..bookingKeys.clear()
       ..bookingNotes.clear()

@@ -264,13 +264,31 @@ void main() {
       serviceNames: const ['Tresses'],
     );
 
+    /// What a sending answers.
+    ///
+    /// **Once a proof is accepted, the reads that follow reach nobody.** The
+    /// store reads the booking again behind an accepted write
+    /// (docs/design/booking-reads-and-answers.md §3), and these tests hold
+    /// what the ANSWER gives: what the page shows until that read is back,
+    /// and for good when it fails. Answered by a double that still holds the
+    /// booking as it was before the proof, that read would undo the answer;
+    /// answered by one that holds it whole, it would bring the salon back
+    /// whatever the answer had done to it.
     void sendingAnswers(FutureOr<ApiResponse<Appointment>> Function() answer) {
       when(
         () => service.submitDeposit(
           appointmentId: any(named: 'appointmentId'),
           screenshotKey: any(named: 'screenshotKey'),
         ),
-      ).thenAnswer((_) async => answer());
+      ).thenAnswer((_) async {
+        final response = await answer();
+        if (response.success) {
+          when(
+            () => service.getAppointmentById(any()),
+          ).thenThrow(const SocketException('no network'));
+        }
+        return response;
+      });
     }
 
     Future<DepositSending> send(AppointmentProvider p) =>
@@ -364,8 +382,9 @@ void main() {
         expect(held.depositScreenshotUrl, 'deposit/x');
         expect(factsLost(read(), held), isEmpty);
       }
-      // From the answer alone: the one read is the page's opening.
-      verify(() => service.getAppointmentById('a1')).called(1);
+      // From the answer alone: the page's opening, and the read behind the
+      // proof, which reached nobody.
+      verify(() => service.getAppointmentById('a1')).called(2);
     });
 
     test(
@@ -889,18 +908,33 @@ void main() {
       expect(p.error, 'Non.');
     });
 
-    test('a proof that was sent is not read again: its proof is taken from '
-        'the answer', () async {
+    test('a proof that was sent is read again once, behind its page, saying '
+        'nothing — and its proof is the answer’s: it stays when that read '
+        'reaches nobody', () async {
       var reads = 0;
       when(() => service.getAppointmentById('a1')).thenAnswer((_) async {
         reads++;
+        if (reads > 1) throw const SocketException('no network');
         return ApiResponse.success(pending());
       });
-      sendingAnswers(() => ApiResponse.success(pending(proof: 'deposit/x')));
+      when(
+        () => service.submitDeposit(
+          appointmentId: any(named: 'appointmentId'),
+          screenshotKey: any(named: 'screenshotKey'),
+        ),
+      ).thenAnswer(
+        (_) async => ApiResponse.success(pending(proof: 'deposit/x')),
+      );
       final p = AppointmentProvider();
-      await send(p);
+      await p.loadAppointmentById('a1');
+      expect(reads, 1, reason: 'the scenario: the page’s opening');
+
+      expect((await send(p)).sent, isTrue);
       await settled();
-      expect(reads, 0);
+      expect(reads, 2, reason: 'read once more, by nobody’s asking');
+      expect(p.selectedAppointment!.depositScreenshotUrl, 'deposit/x');
+      expect(p.error, isNull);
+      expect(p.isLoading, isFalse);
     });
 
     test('a sending that works is not undone by the first press’s late '

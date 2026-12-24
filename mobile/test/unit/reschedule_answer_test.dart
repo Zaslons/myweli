@@ -94,10 +94,19 @@ void main() {
   }
 
   /// The list read, the booking's page opened, then the move.
+  ///
+  /// **The read the store makes behind an accepted move reaches nobody**
+  /// (docs/design/booking-reads-and-answers.md §3). What these tests hold is
+  /// what the ANSWER gives, which the page shows until that read is back and
+  /// for good when it fails. Answered, that read would bring the salon back
+  /// whatever the answer had done to it.
   Future<AppointmentProvider> moved() async {
     final store = AppointmentProvider();
     await store.loadAppointments();
     await store.loadAppointmentById('a1');
+    when(
+      () => service.getAppointmentById(any()),
+    ).thenThrow(const SocketException('no network'));
     expect(
       await store.rescheduleAppointment(id: 'a1', newDateTime: movedTo),
       isTrue,

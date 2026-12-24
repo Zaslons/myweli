@@ -38,6 +38,15 @@ class _Service extends Mock implements AppointmentServiceInterface {}
 /// ([asAWriteAnswers]). Every read answers a new booking, as a parsed answer
 /// is.
 ///
+/// **The read the store makes behind an accepted write is answered by nobody
+/// here** (docs/design/booking-reads-and-answers.md §3): only the reads a test
+/// makes are answered. These tests hold what an answer gives AT THE MOMENT IT
+/// IS TAKEN, which is what the page shows until that read is back, and for
+/// good when it fails. Answered, that read would put the booking right before
+/// any test looked, and a late answer that gave back an old specialist would
+/// pass. What that read brings is held by
+/// `booking_reads_and_answers_test.dart`.
+///
 /// **How « only what its write changed » is held.** An answer that comes
 /// after something else is, in these tests, another row in every field a
 /// client's proof or move does not write (`otherwise`: the specialist, the
@@ -53,7 +62,14 @@ void main() {
     registerFallbackValue(DateTime(2024));
   });
 
-  setUp(() => reset(service));
+  /// Whether the next read of the booking is one the test makes. The others
+  /// — the store's own, behind an accepted write — reach nobody.
+  var answered = false;
+
+  setUp(() {
+    reset(service);
+    answered = false;
+  });
 
   final at = DateTime.utc(2030, 6, 24, 10);
   final thisEvening = at.add(const Duration(hours: 8));
@@ -104,13 +120,15 @@ void main() {
     notes: 'Une autre note',
   );
 
-  /// What the server holds now: every read answers it, as a new booking.
+  /// What the server holds now: a read the test makes answers it, as a new
+  /// booking.
   late Appointment Function() theServerHolds;
 
   void theReadsAnswer() {
-    when(
-      () => service.getAppointmentById('a1'),
-    ).thenAnswer((_) async => ApiResponse.success(theServerHolds()));
+    when(() => service.getAppointmentById('a1')).thenAnswer((_) async {
+      if (!answered) throw const SocketException('no network');
+      return ApiResponse.success(theServerHolds());
+    });
     when(
       () => service.getUserAppointments(status: any(named: 'status')),
     ).thenAnswer((_) async => ApiResponse.success([theServerHolds()]));
@@ -140,13 +158,20 @@ void main() {
     return answer;
   }
 
+  /// The page read by the test: answered.
+  Future<void> readsItsPage(AppointmentProvider p) async {
+    answered = true;
+    await p.loadAppointmentById('a1');
+    answered = false;
+  }
+
   /// The store with the booking in its list and under its page.
   Future<AppointmentProvider> opened() async {
     theServerHolds = read;
     theReadsAnswer();
     final p = AppointmentProvider();
     await p.loadAppointments();
-    await p.loadAppointmentById('a1');
+    await readsItsPage(p);
     return p;
   }
 
@@ -267,7 +292,7 @@ void main() {
         status: AppointmentStatus.confirmed,
         proof: 'deposit/x',
       );
-      await p.loadAppointmentById('a1');
+      await readsItsPage(p);
       expect(p.selectedAppointment!.status, AppointmentStatus.confirmed);
       final before = held(p);
 
@@ -317,8 +342,10 @@ void main() {
       ).thenThrow(const SocketException('no network'));
       theServerHolds = () =>
           read(status: AppointmentStatus.cancelled, proof: 'deposit/x');
+      answered = true;
       expect(await p.cancelAppointment('a1'), isFalse);
       await settled();
+      answered = false;
       expect(
         p.selectedAppointment!.status,
         AppointmentStatus.cancelled,
@@ -382,7 +409,7 @@ void main() {
 
       // The page's read is the older of the two here: it shows the booking
       // before the salon moved it, and the proof's answer after.
-      await p.loadAppointmentById('a1');
+      await readsItsPage(p);
       final before = held(p);
 
       answer.complete(
@@ -420,7 +447,7 @@ void main() {
       final sending = p.submitDeposit(appointmentId: 'a1', screenshotKey: 'k');
 
       // Opened on a read served before the proof was recorded.
-      await p.loadAppointmentById('a1');
+      await readsItsPage(p);
       expect(p.selectedAppointment!.depositScreenshotUrl, isNull);
       final before = held(p);
 
@@ -533,7 +560,7 @@ void main() {
       // Still at its old time: the server had not recorded the move yet.
       theServerHolds = () =>
           read(status: AppointmentStatus.confirmed, phone: '+2250700000009');
-      await p.loadAppointmentById('a1');
+      await readsItsPage(p);
       expect(
         p.selectedAppointment!.appointmentDate,
         at,

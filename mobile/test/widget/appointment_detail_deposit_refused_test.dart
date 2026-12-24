@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -42,9 +43,19 @@ class _Server extends MockAppointmentService {
   Completer<void>? gate;
   final sent = <(String, String)>[];
 
+  /// Whether the reads after this point reach nobody.
+  ///
+  /// The store reads the booking again behind an accepted proof
+  /// (docs/design/booking-reads-and-answers.md §3). The « sent » tests hold
+  /// what the page shows from the proof's ANSWER, until that read is back
+  /// and for good when it fails: answered, it would bring the salon back
+  /// whatever the answer had done to it.
+  var readsReachNobody = false;
+
   @override
   Future<ApiResponse<Appointment>> getAppointmentById(String id) async {
     reads++;
+    if (readsReachNobody) throw const SocketException('no network');
     return ApiResponse.success(held);
   }
 
@@ -127,6 +138,7 @@ void main() {
     server
       ..held = booking()
       ..reads = 0
+      ..readsReachNobody = false
       ..refuse = null
       ..heldAfterRefusal = null
       ..gate = null
@@ -540,8 +552,10 @@ void main() {
   });
 
   testWidgets('sent: the page says so and its row shows the proof at once, '
-      'with no second read — it kept « Acompte à envoyer »', (tester) async {
+      'from the answer, the read behind it reaching nobody — it kept '
+      '« Acompte à envoyer »', (tester) async {
     await open(tester);
+    server.readsReachNobody = true;
     await sendCapture(tester);
     await settleMocks(tester, rounds: 3);
 
@@ -553,7 +567,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(server.reads, 1, reason: 'the page was not read again');
+    expect(server.reads, 2, reason: 'read once more, and nobody answered');
     expect(find.text('Acompte à envoyer'), findsNothing);
     expect(offer, findsNothing);
     expect(find.text('Acompte — en attente de confirmation'), findsOneWidget);
@@ -575,6 +589,7 @@ void main() {
     expect(call, findsOneWidget, reason: 'the scenario');
     expect(route, findsOneWidget, reason: 'the scenario');
 
+    server.readsReachNobody = true;
     await sendCapture(tester);
     await settleMocks(tester, rounds: 3);
     expect(sheet, findsNothing);

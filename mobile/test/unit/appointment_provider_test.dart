@@ -389,6 +389,11 @@ void main() {
     // Three things outdate a quiet read that is still out: each leaves the
     // page with something newer than what that read was asked for.
     final moved = DateTime(2024, 6, 25, 11);
+    //
+    // `status` and `date` are what the server holds once the act is done, and
+    // what every read made after it answers: the store reads the booking
+    // again behind an accepted write (booking-reads-and-answers.md §3), and a
+    // server that had just cancelled a booking does not answer it otherwise.
     for (final (what, act, status, date) in [
       (
         'a second « Annuler » that works',
@@ -433,10 +438,16 @@ void main() {
         );
         when(() => appointments.getAppointmentById('a1')).thenAnswer(
           (_) async => ApiResponse.success(
-            confirmed().copyWith(status: AppointmentStatus.completed),
+            confirmed().copyWith(status: status, appointmentDate: date),
           ),
         );
         await act(provider);
+        await pumpEventQueue();
+        expect(
+          provider.selectedAppointment?.status,
+          status,
+          reason: 'scenario',
+        );
 
         late.complete(ApiResponse.success(confirmed())); // the old answer
         await pumpEventQueue();
