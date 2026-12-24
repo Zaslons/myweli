@@ -1,5 +1,5 @@
 {
-  "_spec": "docs/design/consumer-app-store-screenshots.md — upload order is the id order; masks are [x, y, w, h] in raw-capture pixels. compose.py reads prefix, id, name, raw, headline, subline and masks. The rest is for the guards: « supports » (sentences of the listing's description, word for word) and « labels » (what the frame must show, with the code that draws it; « file » is relative to mobile/) are read by mobile/test/infra/app_store_screenshots_client_test.dart; « labels », « always » and « never » are read by check_frames.py, on the captures and on the composed images.",
+  "_spec": "docs/design/consumer-app-store-screenshots.md — upload order is the id order; masks are [x, y, w, h] in raw-capture pixels. compose.py reads prefix, id, name, raw, headline, subline and masks. The rest is for the guards: « supports » (sentences of the listing's description, word for word) and « labels » (what the frame must show, with the code that draws it; « file » is relative to mobile/) are read by mobile/test/infra/app_store_screenshots_client_test.dart; « labels », « always », « never » and « salons » are read by check_frames.py, on the captures and on the composed images. « salons » is the salon a frame is taken on, where its name is in frame: one of the six invented for the shoot (§19.3; shoot/salons.json), which the same Dart test checks.",
   "prefix": "client",
   "always": [
     "9:41"
@@ -134,6 +134,9 @@
       "id": "02",
       "name": "salon",
       "raw": "client-02-salon.png",
+      "salons": [
+        "Maison Nala"
+      ],
       "headline": [
         "Comparez avant",
         "de choisir."
@@ -261,6 +264,9 @@
       "id": "05",
       "name": "rendez-vous",
       "raw": "client-05-rendez-vous.png",
+      "salons": [
+        "Maison Nala"
+      ],
       "headline": [
         "Un empêchement ?",
         "Reportez ou annulez."

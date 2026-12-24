@@ -23,12 +23,21 @@ import '../support/dart_source.dart';
 /// 4. **What must never be in frame is still what the app would show**: the
 ///    strings `check_frames.py` looks for on the composed images are the app's
 ///    own, and every sample or seeded salon is on its list.
+/// 5. **The six salons invented for the shoot are the ones the owner
+///    approved** (§19, decisions 423–429): `shoot/salons.json` is the spec's
+///    §19.3 table, word for word; each is a salon the server takes and would
+///    put live; none carries a rating, a review, a badge or a deposit; each
+///    cover is a recorded picture; and the seeding tool still speaks to this
+///    Mac only, through routes the server has.
 ///
 /// **What it cannot see, said plainly.** A picture: a label in the code may
 /// not be in the capture, and a word on this list may be in it.
 /// `check_frames.py` reads the composed images, by hand, on the day; the
 /// owner's look is the last word. Whether a caption is TRUE beyond its labels.
-/// Whether a salon in frame agreed.
+/// Whether a salon in frame agreed. For the shoot's salons: whether a name is
+/// a real business, whether a picture's page still says what the manifest
+/// records, and what the seeding tool does when it runs — its own tests,
+/// `tool/app_store_screenshots/tests/test_seed.py`, are run by hand.
 void main() {
   const tool = '../tool/app_store_screenshots';
   final book =
@@ -345,6 +354,421 @@ void main() {
 
     test("the simulator's clock is asked of every frame", () {
       expect(book['always'], ['9:41']);
+    });
+  });
+
+  group('the six salons of the shoot (spec §19)', () {
+    const shoot = '$tool/shoot';
+    const backend = '../backend';
+    final salonsFile =
+        jsonDecode(File('$shoot/salons.json').readAsStringSync())
+            as Map<String, dynamic>;
+    final six = (salonsFile['salons'] as List).cast<Map<String, dynamic>>();
+    final manifest =
+        jsonDecode(File('$shoot/photos.json').readAsStringSync())
+            as Map<String, dynamic>;
+    final pictures = (manifest['photographs'] as List)
+        .cast<Map<String, dynamic>>();
+    final seedPy = File('$shoot/seed.py').readAsStringSync();
+
+    /// A constant of seed.py, read as the JSON it also is.
+    dynamic constant(String name, String open, String close) {
+      final m = RegExp(
+        '^$name = (${RegExp.escape(open)}.*${RegExp.escape(close)})\$',
+        multiLine: true,
+      ).firstMatch(seedPy);
+      expect(m, isNotNull, reason: 'no « $name = … » line in seed.py');
+      return jsonDecode(
+        m!
+            .group(1)!
+            .replaceFirst(open, open == '(' ? '[' : open)
+            .replaceAll(
+              RegExp('${RegExp.escape(close)}\$'),
+              close == ')' ? ']' : close,
+            ),
+      );
+    }
+
+    String server(String path) =>
+        stripDartComments(File('$backend/$path').readAsStringSync());
+
+    int price(String s) => int.parse(s.replaceAll(' ', ''));
+
+    test('are the ones the owner approved, word for word (§19.3)', () {
+      final spec = File(
+        '../docs/design/consumer-app-store-screenshots.md',
+      ).readAsStringSync();
+      final start = spec.indexOf('\n### 19.3 The six salons');
+      final end = spec.indexOf('\n### 19.4 ');
+      expect(start, isNonNegative, reason: 'no §19.3 in the spec');
+      expect(end, greaterThan(start), reason: 'no end to §19.3');
+      final rows = RegExp(
+        r'^\| (\d) \| \*\*([^*|]+)\*\* \| ([^|]+) \| ([^|]+) \| ([^|]+) \| [^|]+ \|$',
+        multiLine: true,
+      ).allMatches(spec.substring(start, end)).toList();
+      expect(rows, hasLength(6), reason: 'the table of §19.3 has six rows');
+      expect(six, hasLength(6));
+      for (var i = 0; i < 6; i++) {
+        final row = rows[i];
+        final salon = six[i];
+        final name = row.group(2)!.trim();
+        expect(row.group(1), '${i + 1}');
+        expect(salon['name'], name);
+        expect(salon['chip'], row.group(3)!.trim(), reason: name);
+        // « Marcory (« Zone 4, Marcory ») » or « Cocody ».
+        final where = row.group(4)!.trim();
+        expect(
+          salon['commune'],
+          where.split(' ').first.toLowerCase(),
+          reason: name,
+        );
+        final address = RegExp(r'\(« (.+) »\)').firstMatch(where);
+        if (address != null) {
+          expect(salon['address'], address.group(1), reason: name);
+        }
+        final approved = [
+          for (final item in row.group(5)!.trim().split(' · '))
+            RegExp(
+              r'^(.+?)(?: (\d+) min)? (\d{1,3}(?: \d{3})*)(?:–(\d{1,3}(?: \d{3})*))?$',
+            ).firstMatch(item),
+        ];
+        expect(approved, everyElement(isNotNull), reason: row.group(5));
+        final services = (salon['services'] as List)
+            .cast<Map<String, dynamic>>();
+        expect(
+          [
+            for (final s in services)
+              (name: s['name'], price: s['price'], top: s['priceMax']),
+          ],
+          [
+            for (final m in approved)
+              (
+                name: m!.group(1),
+                price: price(m.group(3)!),
+                top: m.group(4) == null ? null : price(m.group(4)!),
+              ),
+          ],
+          reason: name,
+        );
+        // Where the table gives a duration, it is the service's.
+        for (var j = 0; j < approved.length; j++) {
+          final minutes = approved[j]!.group(2);
+          if (minutes != null) {
+            expect(services[j]['minutes'], int.parse(minutes), reason: name);
+          }
+        }
+      }
+      // The numbers of §19.3: nobody's, and in this order.
+      expect(
+        spec.substring(start, end),
+        contains('`+225 00 00 00 01 01` to `06`'),
+      );
+      expect(
+        [for (final s in six) s['phone']],
+        [for (var i = 1; i <= 6; i++) '+22500000001${'$i'.padLeft(2, '0')}'],
+      );
+      // Maison Nala's team, and nobody else's (§19.3).
+      expect(six.first['team'], ['Aminata', 'Ismaël']);
+      for (final s in six.skip(1)) {
+        expect(s['team'], isEmpty, reason: '${s['name']}');
+      }
+    });
+
+    test('are each of a kind the server takes, under the chip the app '
+        'gives it', () {
+      // The kinds of salon the server registers, and the category of each.
+      final provisioning = server('lib/src/salon_provisioning_service.dart');
+      final kinds = RegExp(
+        r'static const Set<String> businessTypes = \{([^}]+)\}',
+      ).firstMatch(provisioning);
+      expect(kinds, isNotNull);
+      final types = RegExp(
+        r"'([A-Za-z]+)'",
+      ).allMatches(kinds!.group(1)!).map((m) => m.group(1)!).toSet();
+      final mapping = RegExp(
+        r'static String categoryFor\(String businessType\) => switch \(businessType\) \{([^}]+)\}',
+      ).firstMatch(provisioning);
+      expect(mapping, isNotNull);
+      final named = {
+        for (final m in RegExp(
+          r"'([A-Za-z]+)' => '([a-z]+)'",
+        ).allMatches(mapping!.group(1)!))
+          m.group(1)!: m.group(2)!,
+      };
+      expect(named, isNotEmpty);
+      String categoryFor(String type) => named[type] ?? 'salon';
+
+      // The chip the app draws for each category.
+      final categories = stripDartComments(
+        File('lib/core/constants/salon_categories.dart').readAsStringSync(),
+      );
+      final chips = {
+        for (final m in RegExp(
+          r"key: '([a-z]+)',\s+label: '[^']+',\s+chipLabel: '([^']+)',",
+        ).allMatches(categories))
+          m.group(1)!: m.group(2)!,
+      };
+      expect(chips, hasLength(5), reason: '$chips');
+
+      final chipOf = (constant('CHIP', '{', '}') as Map).cast<String, String>();
+      for (final entry in chipOf.entries) {
+        expect(types, contains(entry.key));
+        expect(chips[categoryFor(entry.key)], entry.value, reason: entry.key);
+      }
+      for (final s in six) {
+        expect(chipOf[s['type']], s['chip'], reason: '${s['name']}');
+      }
+      // One salon at least for each chip of « Accueil » (§19.3).
+      expect({for (final s in six) s['chip']}, chips.values.toSet());
+    });
+
+    test('are each in a commune the server knows', () {
+      final localities = server(
+        'lib/src/localities/localities_repository.dart',
+      );
+      final start = localities.indexOf('const List<Area> seedAreas = [');
+      expect(start, isNonNegative);
+      final areas = RegExp(r"id: '([a-z-]+)',")
+          .allMatches(
+            localities.substring(start, localities.indexOf('\n];', start)),
+          )
+          .map((m) => m.group(1)!)
+          .toSet();
+      expect(areas, isNotEmpty);
+      final communes = (constant('COMMUNES', '(', ')') as List).cast<String>();
+      expect(areas, containsAll(communes));
+      for (final s in six) {
+        expect(communes, contains(s['commune']), reason: '${s['name']}');
+      }
+    });
+
+    test('have each what the server asks before a salon goes live', () {
+      final provisioning = server('lib/src/salon_provisioning_service.dart');
+      final start = provisioning.indexOf('static List<String> publishGate(');
+      expect(start, isNonNegative);
+      final gate = provisioning.substring(
+        start,
+        provisioning.indexOf('return missing;', start),
+      );
+      int least(String what) =>
+          int.parse(RegExp('$what < (\\d+)').firstMatch(gate)!.group(1)!);
+      final asked = (constant('GATE', '{', '}') as Map).cast<String, int>();
+      expect(asked['services'], least('services'));
+      expect(asked['photos'], least('photos'));
+      // seed.py gives each salon its cover and two plain images.
+      expect(
+        seedPy,
+        contains('return [salon["cover"], *plain_names(salon["key"])]'),
+      );
+      expect(
+        seedPy,
+        contains('return [f"plain-{key}-2.png", f"plain-{key}-3.png"]'),
+      );
+      expect(1 + 2, greaterThanOrEqualTo(least('photos')));
+      for (final word in ['description', 'address', 'commune', 'latitude']) {
+        expect(gate, contains("provider['$word']"), reason: word);
+      }
+      for (final s in six) {
+        final name = '${s['name']}';
+        expect(
+          (s['services'] as List).length,
+          greaterThanOrEqualTo(least('services')),
+          reason: name,
+        );
+        expect('${s['description']}'.trim(), isNotEmpty, reason: name);
+        expect('${s['address']}'.trim(), isNotEmpty, reason: name);
+        expect(s['pin'], hasLength(2), reason: name);
+      }
+      expect((salonsFile['hours'] as Map)['days'], isNotEmpty);
+      // A number of ten digits after +225, as the server counts them.
+      final numbering = server('lib/src/localities/phone_numbering.dart');
+      expect(numbering, contains("{'225': 10}"));
+      for (final s in six) {
+        expect('${s['phone']}', matches(RegExp(r'^\+225\d{10}$')));
+      }
+    });
+
+    test('carry nothing invented beside them: no rating, no review, no '
+        'badge, no deposit (§19.4)', () {
+      const salonKeys = {
+        'key', 'name', 'chip', 'type', 'commune', 'address', 'pin', //
+        'description', 'phone', 'owner', 'featured', 'services', 'team',
+        'cover',
+      };
+      const serviceKeys = {'name', 'price', 'priceMax', 'minutes'};
+      for (final s in six) {
+        expect(salonKeys, containsAll(s.keys), reason: '${s['name']}');
+        for (final service in (s['services'] as List).cast<Map>()) {
+          expect(
+            serviceKeys,
+            containsAll(service.keys),
+            reason: '${s['name']}',
+          );
+        }
+        // An address the frame reader refuses, and that reaches nobody.
+        expect('${s['owner']}', endsWith('@shoot.myweli.test'));
+      }
+      final refused = (never['text'] as List).map((t) => (t as Map)['text']);
+      expect(refused, containsAll(['@', 'myweli.test']));
+    });
+
+    test('have names the frame reader does not refuse, and are the salons '
+        'of the frames that name one', () {
+      String fold(String s) => s
+          .toLowerCase()
+          .replaceAll(RegExp('[éèêë]'), 'e')
+          .replaceAll(RegExp('[àâä]'), 'a')
+          .replaceAll(RegExp('[îï]'), 'i')
+          .replaceAll(RegExp('[ôö]'), 'o')
+          .replaceAll(RegExp('[ûüù]'), 'u');
+      final names = [for (final s in six) '${s['name']}'];
+      final forbidden = [
+        ...(never['salons'] as List).cast<String>(),
+        for (final t in (never['text'] as List).cast<Map>()) '${t['text']}',
+      ];
+      for (final name in names) {
+        for (final word in forbidden) {
+          expect(
+            fold(name),
+            isNot(contains(fold(word))),
+            reason: '$name / $word',
+          );
+          expect(
+            fold(word),
+            isNot(contains(fold(name))),
+            reason: '$name / $word',
+          );
+        }
+      }
+      final asked = {
+        for (final s in screens)
+          if (s['salons'] != null)
+            '${s['id']}': (s['salons'] as List).cast<String>(),
+      };
+      // Frames 02 and 05 are Maison Nala's page and booking (§19.3).
+      expect(asked, {
+        '02': ['Maison Nala'],
+        '05': ['Maison Nala'],
+      });
+      for (final list in asked.values) {
+        expect(names, containsAll(list));
+      }
+    });
+
+    test('have each a recorded picture for a cover, or are named as still '
+        'without one', () {
+      final missing = [
+        for (final m in (manifest['missing'] as List).cast<Map>())
+          '${m['cover_of']}',
+      ];
+      expect(
+        [
+          for (final s in six)
+            if (s['cover'] == null) '${s['key']}',
+        ],
+        missing,
+        reason: 'the salons without a cover are the ones photos.json names',
+      );
+      final byFile = {for (final p in pictures) '${p['file']}': p};
+      expect(byFile, hasLength(pictures.length));
+      for (final s in six.where((s) => s['cover'] != null)) {
+        final picture = byFile[s['cover']];
+        expect(picture, isNotNull, reason: '${s['name']}: ${s['cover']}');
+        expect(picture!['cover_of'], s['key'], reason: '${s['name']}');
+      }
+      for (final p in pictures) {
+        final file = '${p['file']}';
+        expect(
+          '${p['sha256']}',
+          matches(RegExp(r'^[0-9a-f]{64}$')),
+          reason: file,
+        );
+        expect('${p['shows']}'.trim(), isNotEmpty, reason: file);
+        final photograph = [
+          'author',
+          'page',
+          'page_says',
+          'page_read',
+        ].every((k) => '${p[k] ?? ''}'.isNotEmpty);
+        final generated = [
+          'tool',
+          'prompt',
+          'made',
+        ].every((k) => '${p[k] ?? ''}'.isNotEmpty);
+        expect(photograph || generated, isTrue, reason: '$file has no source');
+        if ('${p['page'] ?? ''}'.contains('unsplash.com')) {
+          expect('${p['page']}', startsWith('https://unsplash.com/photos/'));
+          expect(p['page_says'], 'Free to use under the Unsplash License');
+        }
+        final owner = p['cover_of'];
+        if (owner != null) {
+          expect(
+            six.where((s) => s['key'] == owner && s['cover'] == file),
+            hasLength(1),
+            reason:
+                '$file is given to « $owner », and salons.json does not use it there',
+          );
+        }
+      }
+      // The pictures themselves stay out of the repository (§19.5).
+      final kept = Directory(shoot)
+          .listSync()
+          .map((e) => e.path.split('/').last)
+          .where((n) => !n.startsWith('__'))
+          .toSet();
+      expect(kept, {'salons.json', 'photos.json', 'seed.py'});
+    });
+
+    test('are written by a tool that speaks to this Mac only, through '
+        'routes the server has', () {
+      expect(constant('LOCAL', '(', ')'), ['127.0.0.1', '::1', 'localhost']);
+      // The only listener it opens.
+      expect(
+        RegExp(
+          r'ThreadingHTTPServer\(\(([^)]*)\)',
+        ).allMatches(seedPy).map((m) => m.group(1)),
+        ['"127.0.0.1", port'],
+      );
+      // The server's own sample salons, by their ids: all of them.
+      final seeds = server('lib/src/providers_repository.dart');
+      const head = 'final List<Map<String, dynamic>> seedProviders = [';
+      final start = seeds.indexOf(head);
+      expect(start, isNonNegative);
+      final ids = RegExp(r"^    'id': '([^']+)',$", multiLine: true)
+          .allMatches(seeds.substring(start, seeds.indexOf('\n];', start)))
+          .map((m) => m.group(1)!)
+          .toList();
+      expect(ids, isNotEmpty);
+      expect(constant('SAMPLES', '(', ')'), ids);
+
+      // Every call the tool makes has its route file, and the file names
+      // the verb.
+      final calls = RegExp(
+        r'api\.call\("(GET|POST|PUT|PATCH)", f?"(/[^"?]*)',
+      ).allMatches(seedPy).toList();
+      expect(
+        calls.length,
+        greaterThanOrEqualTo(18),
+        reason: 'calls read in seed.py',
+      );
+      expect(
+        RegExp(r'api\.call\(').allMatches(seedPy),
+        hasLength(calls.length),
+      );
+      for (final call in calls) {
+        final verb = call.group(1)!.toLowerCase();
+        final path = call.group(2)!.replaceAll(RegExp(r'\{[^}]*\}'), '[id]');
+        final file = [
+          File('$backend/routes$path.dart'),
+          File('$backend/routes$path/index.dart'),
+        ].where((f) => f.existsSync()).toList();
+        expect(file, hasLength(1), reason: '$verb $path has no route file');
+        expect(
+          stripDartComments(file.single.readAsStringSync()),
+          contains('HttpMethod.$verb'),
+          reason: '$path does not name $verb',
+        );
+      }
     });
   });
 }

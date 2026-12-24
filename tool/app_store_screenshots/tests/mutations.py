@@ -5,25 +5,31 @@ A check that has never been seen to fail is not a check. This script breaks
 one thing at a time — silences a refusal, bends a caption, renames a label
 in the app — and requires the test named beside it to fail, by name.
 
-    python3 tool/app_store_screenshots/tests/mutations.py           # all, ~12 min
+    python3 tool/app_store_screenshots/tests/mutations.py           # all, ~35 min
     python3 tool/app_store_screenshots/tests/mutations.py compose   # one group
     python3 tool/app_store_screenshots/tests/mutations.py --list
 
 Groups: compose (the composer), check (check_frames.py's rules), reader
-(the Swift reader; macOS), captions (the Dart guard in the mobile suite).
+(the Swift reader; macOS), captions (the Dart guard in the mobile suite),
+seed (shoot/seed.py, the tool that fills the local server), salons (the Dart
+guard's group on the six salons of the shoot).
 
 It only runs on a clean, committed tree: every mutation is undone by writing
 the file's committed text back, which would erase uncommitted work. A
 mutation whose anchor is not in the source exactly as written here, as many
-times as said, is an ERROR, not a pass. Every refusal of compose.py is
-counted and silenced in turn, so one added there without a test is an error
-too.
+times as said, is an ERROR, not a pass. Every refusal of compose.py and of
+shoot/seed.py is counted and silenced in turn, so one added there without a
+test is an error too.
 
 What this cannot see. A guard added to check_frames.py or to the Dart test
 is watched only if someone adds a line here. Known to be unwatched today:
 check_frames.py's « cannot compile the text reader » (no file was found
 that makes a correct source fail to compile), and everything a picture
-holds that is not text.
+holds that is not text. For the shoot: that no picture file is kept in the
+repository (the Dart guard lists the folder; a file cannot be added by a
+text mutation, so it was seen red by hand), and the order in which seed.py
+checks before it writes (a test asserts that nothing was written, and no
+mutation moves a block of code).
 """
 
 from __future__ import annotations
@@ -43,6 +49,8 @@ MOBILE = ROOT / "mobile"
 T = "tool/app_store_screenshots/"
 COMPOSE, CHECK, SWIFT = T + "compose.py", T + "check_frames.py", T + "swift/ReadText.swift"
 CLIENT, PRO = T + "screens-client.json", T + "screens.json"
+SEED, SALONS, PHOTOS = T + "shoot/seed.py", T + "shoot/salons.json", T + "shoot/photos.json"
+BACKEND = "backend/"
 SPEC = "docs/design/consumer-app-store-screenshots.md"
 FORMS = "docs/design/app-store-forms-client.md"
 LIB = "mobile/lib/"
@@ -63,6 +71,13 @@ class M(NamedTuple):
 C = "tests.test_compose."
 K = "tests.test_check_frames."
 R = "tests.test_reader."
+S = "tests.test_seed."
+D = "dart:the six salons of the shoot (spec §19) "
+TAKES = S + "Files.test_a_salon_the_server_would_not_take_or_put_live_is_a_problem"
+READ_BACK = S + "Written.test_what_the_server_holds_at_the_end_is_read_back_and_refused_if_it_is_not_the_set"
+OTHER_SERVICES = S + "Refusals.test_a_salon_already_there_with_other_services_stops_the_run"
+NOT_LOCAL = S + "Local.test_an_address_that_is_not_this_mac_s_is_refused_and_nothing_is_sent"
+RECORDED = S + "Files.test_a_picture_without_a_checksum_a_source_or_a_description_is_a_problem"
 
 MANUAL = [
     # ---- the composer -------------------------------------------------------
@@ -268,11 +283,333 @@ MANUAL = [
       "dart:what must never be in frame finds a phone number, and nothing else a frame shows"),
     M("captions", "another clock is asked for", CLIENT, '"always": [\n    "9:41"\n  ]', '"always": [\n    "9:42"\n  ]',
       "dart:what must never be in frame the simulator's clock is asked of every frame"),
+
+    # ---- the salon a frame is taken on (G4) ----------------------------------
+    M("check", "the salon's name is not asked for", CHECK,
+      'for salon in screen.get("salons", []):', "for salon in []:",
+      K + "AlwaysAndLabels.test_a_frame_taken_on_another_salon_than_the_one_meant"),
+    M("check", "a salon's name read in the caption counts as in the capture", CHECK,
+      "expected(screen, capture, book) + forbidden(caption + capture, book)",
+      "expected(screen, caption + capture, book) + forbidden(caption + capture, book)",
+      K + "AlwaysAndLabels.test_a_salon_s_name_read_only_in_the_caption_is_not_in_the_capture"),
+    M("check", "frame 05 no longer says which salon it is taken on", CLIENT,
+      '      "salons": [\n        "Maison Nala"\n      ],\n', "",
+      K + "AlwaysAndLabels.test_a_frame_taken_on_another_salon_than_the_one_meant", count=2, nth=1),
+
+    # ---- the tool that fills the local server: this Mac, or nothing ----------
+    M("seed", "the address of every interface counts as this Mac's", SEED,
+      'LOCAL = ("127.0.0.1", "::1", "localhost")', 'LOCAL = ("127.0.0.1", "::1", "localhost", "0.0.0.0")', NOT_LOCAL),
+    M("seed", "an https address is taken", SEED,
+      'port and parts.scheme == "http" and', 'port and parts.scheme in ("http", "https") and', NOT_LOCAL),
+    M("seed", "an address with a user name before the host is taken", SEED,
+      " and not parts.username\n               and not parts.password and", " and", NOT_LOCAL),
+    M("seed", "an address with a path is taken", SEED,
+      'and parts.path in ("", "/") and not parts.query and not parts.fragment)', "and not parts.fragment)", NOT_LOCAL),
+    M("seed", "an address without a port is taken", SEED,
+      "host in LOCAL and port and parts.scheme", "host in LOCAL and parts.scheme", NOT_LOCAL),
+    M("seed", "« localhost » is taken wherever it leads", SEED,
+      "plainly = all(ipaddress.ip_address(x[4][0]).is_loopback for x in socket.getaddrinfo(host, port))",
+      "plainly = bool(socket.getaddrinfo(host, port))",
+      S + "Local.test_localhost_is_refused_when_it_does_not_lead_to_this_mac"),
+    M("seed", "a proxy named in the environment is used", SEED,
+      "return urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect)",
+      "return urllib.request.build_opener(NoRedirect)",
+      S + "Local.test_a_proxy_named_in_the_environment_is_not_used"),
+    M("seed", "a redirect is followed", SEED,
+      "return urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect)",
+      "return urllib.request.build_opener(urllib.request.ProxyHandler({}))",
+      S + "Local.test_a_redirect_is_not_followed"),
+    M("seed", "the server's network address is not tried before seeding", SEED,
+      'closed(api.base, "/health", is_myweli, "the server")', "pass",
+      S + "Local.test_a_server_that_also_answers_from_the_network_is_refused", count=2, nth=0),
+    M("seed", "the server's network address is not tried before accepting", SEED,
+      'closed(api.base, "/health", is_myweli, "the server")', "pass",
+      S + "Accept.test_it_refuses_the_same_servers_as_the_seeding", count=2, nth=1),
+    M("seed", "the pictures' network address is not tried", SEED,
+      'closed(photos, f"/{first}", lambda status, body: status == 200 and refused(first, body, book, manifest) is None,\n'
+      '           "the pictures\' server")', "pass",
+      S + "Local.test_pictures_that_are_also_served_to_the_network_are_refused"),
+    M("seed", "any answer on the network address is taken for the server's", SEED,
+      "                if not same(r.status, r.read()):\n                    continue\n", "                r.read()\n",
+      S + "Local.test_something_else_on_the_network_address_is_not_this_server"),
+    M("seed", "this Mac's loopback is tried as a network address", SEED,
+      "return sorted({ip for ip in found if not ipaddress.ip_address(ip).is_loopback})", "return sorted(set(found))",
+      S + "TheRealNetwork.test_this_mac_s_loopback_is_never_one_of_its_network_addresses"),
+    M("seed", "the system's list of addresses is not read", SEED,
+      'found += re.findall(r"^\\s*inet (\\d+\\.\\d+\\.\\d+\\.\\d+)", listing, re.M)', "pass",
+      S + "TheRealNetwork.test_the_addresses_are_those_the_system_lists_and_the_one_it_would_leave_from"),
+    M("seed", "the address this Mac would leave from is not read", SEED,
+      "        found.append(s.getsockname()[0])\n", "        pass\n",
+      S + "TheRealNetwork.test_the_addresses_are_those_the_system_lists_and_the_one_it_would_leave_from"),
+    M("seed", "the pictures are served on every interface", SEED,
+      'return http.server.ThreadingHTTPServer(("127.0.0.1", port), handler)',
+      'return http.server.ThreadingHTTPServer(("", port), handler)',
+      S + "Pictures.test_the_pictures_are_served_to_this_mac_only"),
+    M("seed", "a folder is served without being checked", SEED,
+      "    found = folder_refused(folder, book, manifest)\n", "    found = []\n",
+      S + "Pictures.test_a_folder_with_anything_but_checked_pictures_is_not_served"),
+
+    # ---- … a development server, or nothing ----------------------------------
+    M("seed", "only a server that says « prod » is refused", SEED,
+      'if doc.get("env") != "dev":', 'if doc.get("env") == "prod":',
+      S + "NotDevelopment.test_a_server_that_does_not_say_dev_is_refused"),
+    M("seed", "anything that answers 200 on /health is taken for the server", SEED,
+      'if status != 200 or doc.get("service") != "myweli-api":', "if status != 200:",
+      S + "NotDevelopment.test_something_that_is_not_a_myweli_server_is_refused"),
+    M("seed", "the sign-in code is printed", SEED,
+      '    code = asked.get("devCode")\n', '    code = asked.get("devCode")\n    say(f"{email}: {code}")\n',
+      S + "Written.test_no_code_and_no_token_is_ever_printed"),
+    M("seed", "the owner's token is printed", SEED,
+      "say(f\"{name:14} {' · '.join(done)}\")", "say(f\"{name:14} {' · '.join(done)} {token}\")",
+      S + "Written.test_no_code_and_no_token_is_ever_printed"),
+
+    # ---- … the recorded pictures, or nothing ----------------------------------
+    M("seed", "a photograph's bytes are not compared with the record", SEED,
+      'return None if hashlib.sha256(data).hexdigest() == p["sha256"] else \\', "return None if data else \\",
+      S + "Pictures.test_a_photograph_is_its_recorded_bytes"),
+    M("seed", "a plain image may be any picture of the right size", SEED,
+      'if im.size != (p["width"], p["height"]) or im.convert("RGB").getextrema() != flat:',
+      'if im.size != (p["width"], p["height"]):',
+      S + "Pictures.test_a_plain_image_is_its_recorded_colour_and_size_whatever_wrote_it"),
+    M("seed", "a plain image may be of any size", SEED,
+      'if im.size != (p["width"], p["height"]) or im.convert("RGB").getextrema() != flat:',
+      'if im.convert("RGB").getextrema() != flat:',
+      S + "Pictures.test_a_plain_image_is_its_recorded_colour_and_size_whatever_wrote_it"),
+    M("seed", "a file the manifest does not name is taken", SEED,
+      'return "it is not in the manifest"', "return None",
+      S + "Pictures.test_a_name_the_manifest_does_not_have_is_refused"),
+    M("seed", "the pictures the app will get are not compared with the record", SEED,
+      'else refused(name, data, book, manifest)\n            if why:\n                die(f"{salon[\'name\']}',
+      'else None\n            if why:\n                die(f"{salon[\'name\']}',
+      S + "Refusals.test_a_picture_that_is_not_the_recorded_one_stops_the_run_before_anything_is_written"),
+    M("seed", "a picture the pictures' server does not have is not noticed", SEED,
+      'why = f"the photos\' server answered {status}" if status != 200 else refused(name, data, book, manifest)',
+      "why = refused(name, data, book, manifest) if status == 200 else None",
+      S + "Refusals.test_a_picture_the_server_of_pictures_does_not_have_stops_the_run"),
+    M("seed", "the cover is the last photo, not the first", SEED,
+      'return [salon["cover"], *plain_names(salon["key"])]', 'return [*plain_names(salon["key"]), salon["cover"]]',
+      S + "Pictures.test_the_folder_to_serve_gets_the_checked_pictures_and_the_plain_ones_and_nothing_else"),
+
+    # ---- … the shoot's own database, or nothing -------------------------------
+    M("seed", "a salon the tool does not know does not stop the run", SEED,
+      'strangers = [x for x in live if x.get("id") not in SAMPLES and x.get("name") not in names]', "strangers = []",
+      S + "Refusals.test_a_salon_the_tool_does_not_know_stops_the_run_before_anyone_signs_in"),
+    M("seed", "the sample salons are known by their names, not their ids", SEED,
+      'strangers = [x for x in live if x.get("id") not in SAMPLES and x.get("name") not in names]',
+      'strangers = [x for x in live if x.get("name") not in names | '
+      '{"Beauté Divine", "Élégance Coiffure", "Barber King", "Nails & Co"}]',
+      S + "Refusals.test_a_sample_salon_under_another_id_is_not_hidden_it_stops_the_run"),
+    M("seed", "one of the server's sample salons is not known", SEED,
+      'SAMPLES = ("provider1", "provider2", "provider3", "provider4")', 'SAMPLES = ("provider1", "provider2", "provider3")',
+      S + "Written.test_the_sample_salons_are_hidden_by_their_ids_and_nothing_else_is"),
+    M("seed", "every live salon is hidden, the six too", SEED,
+      '        if x.get("id") in SAMPLES:\n', "        if True:\n",
+      S + "Written.test_a_second_run_adds_nothing"),
+    M("seed", "a service whose price changed does not stop the run", SEED,
+      "if extra or changed:", "if extra:", OTHER_SERVICES),
+    M("seed", "a service the file does not have does not stop the run", SEED,
+      "if extra or changed:", "if changed:", OTHER_SERVICES),
+    M("seed", "a service whose duration changed is the same service", SEED,
+      ' and int(have.get("durationMinutes", -1)) == want["minutes"]', "", OTHER_SERVICES),
+    M("seed", "a service whose top price changed is the same service", SEED,
+      '\n            and (None if have.get("priceMax") is None else float(have["priceMax"])) == want.get("priceMax"))', ")",
+      OTHER_SERVICES),
+    M("seed", "a team member the file does not have does not stop the run", SEED,
+      'if team - set(salon["team"]):', "if False:",
+      S + "Refusals.test_a_salon_already_there_with_another_team_stops_the_run"),
+
+    # ---- … and what the server holds at the end is read back ------------------
+    M("seed", "the list's order and length are not compared", SEED,
+      'if [x.get("id") for x in live] != ids:', "if len(live) < len(ids):",
+      S + "Written.test_a_list_in_another_order_or_with_one_more_is_refused_at_the_end"),
+    M("seed", "a rating is not looked for", SEED,
+      'if (x.get("rating") or 0) != 0 or (x.get("reviewCount") or 0) != 0:', 'if (x.get("reviewCount") or 0) != 0:', READ_BACK),
+    M("seed", "a review is not looked for", SEED,
+      'if (x.get("rating") or 0) != 0 or (x.get("reviewCount") or 0) != 0:', 'if (x.get("rating") or 0) != 0:', READ_BACK),
+    M("seed", "the badge is not looked for", SEED,
+      'if x.get("isVerified") or x.get("verified"):', 'if x.get("isVerified"):', READ_BACK),
+    M("seed", "a deposit is not looked for", SEED,
+      'if x.get("depositRequired"):', 'if x.get("depositAmount"):', READ_BACK),
+    M("seed", "the first photo may be any", SEED,
+      "if (x.get(\"imageUrls\") or [None])[0] != f\"{photos}/{salon['cover']}\":", 'if not x.get("imageUrls"):', READ_BACK),
+    M("seed", "nothing is read back", SEED,
+      "    check(api, book, ids, photos)\n", '    say("read back")\n', READ_BACK),
+
+    # ---- accepting the one booking --------------------------------------------
+    M("seed", "with several bookings waiting, the first is accepted", SEED,
+      "if len(waiting) != 1:", "if not waiting:",
+      S + "Accept.test_with_none_or_with_several_nothing_is_accepted"),
+    M("seed", "a booking of another salon is accepted", SEED,
+      'if x.get("providerId") == sid and x.get("status") == "pending"]', 'if x.get("status") == "pending"]',
+      S + "Accept.test_a_booking_of_another_salon_is_not_accepted_even_if_the_server_hands_it_over"),
+    M("seed", "a booking already confirmed counts as waiting", SEED,
+      'if x.get("providerId") == sid and x.get("status") == "pending"]', 'if x.get("providerId") == sid]',
+      S + "Accept.test_the_one_booking_that_waits_is_accepted_and_no_other"),
+    M("seed", "accepting creates the salon when it is not there", SEED,
+      "token, sid, _ = owner(api, salon, create=False)", "token, sid, _ = owner(api, salon, create=True)",
+      S + "Accept.test_a_salon_that_is_not_on_the_server_is_not_created_to_accept_for_it"),
+
+    # ---- the two files ---------------------------------------------------------
+    M("seed", "five salons will do", SEED, "if len(salons) != 6:", "if not salons:",
+      S + "Files.test_there_are_six_salons"),
+    M("seed", "a salon without a cover is not said so", SEED, "if cover is None:", "if cover is None and False:",
+      S + "Files.test_the_committed_files_lack_only_the_two_covers_still_to_choose"),
+    M("seed", "a cover may be another salon's picture", SEED,
+      'elif pictures[cover].get("cover_of") != s.get("key"):', "elif False:",
+      S + "Files.test_a_cover_is_a_recorded_picture_given_to_that_salon"),
+    M("seed", "a picture given to a salon that does not use it is not said", SEED,
+      'if owner is not None and (owner not in keys or next(s for s in salons if s["key"] == owner).get("cover") != p["file"]):',
+      "if False:", S + "Files.test_a_cover_is_a_recorded_picture_given_to_that_salon"),
+    M("seed", "a picture needs no checksum", SEED,
+      'if not re.fullmatch(r"[0-9a-f]{64}", str(p.get("sha256", ""))):', "if False:", RECORDED),
+    M("seed", "a picture needs no source", SEED, "if kind(p) is None:", "if False:", RECORDED),
+    M("seed", "a picture needs no description", SEED, 'if not p.get("shows"):', "if False:", RECORDED),
+    M("seed", "an author alone is a source", SEED,
+      'if all(entry.get(k) for k in ("author", "page", "page_says", "page_read")):',
+      'if any(entry.get(k) for k in ("author", "page", "page_says", "page_read")):',
+      S + "Files.test_a_source_is_a_page_read_on_a_day_or_a_tool_and_its_prompt"),
+    M("seed", "a tool's name alone is a source", SEED,
+      'if all(entry.get(k) for k in ("tool", "prompt", "made")):', 'if any(entry.get(k) for k in ("tool", "prompt", "made")):',
+      S + "Files.test_a_source_is_a_page_read_on_a_day_or_a_tool_and_its_prompt"),
+    M("seed", "two services are enough", SEED, 'if len(services) < GATE["services"]:', "if not services:", TAKES),
+    M("seed", "a chip may be another kind's", SEED, 'elif s.get("chip") != CHIP[s["type"]]:', "elif False:", TAKES),
+    M("seed", "any commune will do", SEED, 'if s.get("commune") not in COMMUNES:', "if False:", TAKES),
+    M("seed", "a blank address will do", SEED,
+      'if not str(s.get("address", "")).strip():', 'if s.get("address") is None:', TAKES),
+    M("seed", "a description may be several sentences", SEED,
+      'if not text or text.count(".") != 1 or not text.endswith("."):', "if not text:", TAKES),
+    M("seed", "a pin may be anywhere", SEED,
+      "\n                and BOX[0][0] <= pin[0] <= BOX[0][1] and BOX[1][0] <= pin[1] <= BOX[1][1]):", "):", TAKES),
+    M("seed", "any Ivorian number will do", SEED,
+      'if s.get("phone") != PHONE.format(i + 1):', 'if not str(s.get("phone", "")).startswith("+225"):', TAKES),
+    M("seed", "an owner may have any address", SEED,
+      'if not re.fullmatch(r"[a-z-]+" + re.escape(OWNERS), str(s.get("owner", ""))):',
+      'if "@" not in str(s.get("owner", "")):', TAKES),
+    M("seed", "a service may cost nothing", SEED, "isinstance(price, int) and price > 0\n", "isinstance(price, int)\n", TAKES),
+    M("seed", "a service may last no time", SEED, "isinstance(minutes, int) and minutes > 0\n", "isinstance(minutes, int)\n", TAKES),
+    M("seed", "a price range may be upside down", SEED, "isinstance(top, int) and top > price", "isinstance(top, int)", TAKES),
+    M("seed", "a team may name someone twice", SEED, "and len(set(team)) == len(team)", "and True", TAKES),
+    M("seed", "two salons may share a name", SEED, "if s.get(k) in seen[k]:", "if False:",
+      S + "Files.test_two_salons_cannot_share_a_name_a_number_or_an_owner"),
+    M("seed", "a featured salon may come after one that is not", SEED,
+      'elif s["featured"] and plain_since:', "elif False:", S + "Files.test_the_file_s_order_must_be_the_list_s"),
+    M("seed", "a salon may close before it opens", SEED,
+      '\n            and hours["open"] < hours["close"]):', "):", S + "Files.test_hours_that_cannot_be_are_a_problem"),
+    M("seed", "a week may have an eighth day", SEED,
+      'set(hours["days"]) <= set(range(7))', "True", S + "Files.test_hours_that_cannot_be_are_a_problem"),
+
+    # ---- the six salons (the Dart guard, in the mobile suite) -----------------
+    M("salons", "a price is not the approved one (the file moves)", SALONS,
+      '{"name": "Barbe", "price": 2000, "minutes": 20}', '{"name": "Barbe", "price": 2500, "minutes": 20}',
+      D + "are the ones the owner approved, word for word (§19.3)"),
+    M("salons", "a price is not the approved one (the spec moves)", SPEC,
+      "Coupe + barbe 4 500", "Coupe + barbe 5 000", D + "are the ones the owner approved, word for word (§19.3)"),
+    M("salons", "a salon is renamed", SALONS, '"name": "Atelier Tilé"', '"name": "Atelier Tila"',
+      D + "are the ones the owner approved, word for word (§19.3)"),
+    M("salons", "a salon changes chip", SALONS, '"chip": "Spa"', '"chip": "Massage"',
+      D + "are the ones the owner approved, word for word (§19.3)"),
+    M("salons", "a salon changes commune", SALONS, '"commune": "treichville"', '"commune": "marcory"',
+      D + "are the ones the owner approved, word for word (§19.3)"),
+    M("salons", "Maison Nala's address is not the approved one", SALONS,
+      '"address": "Zone 4, Marcory"', '"address": "Zone 3, Marcory"',
+      D + "are the ones the owner approved, word for word (§19.3)"),
+    M("salons", "a number is not one of the six of §19.3", SALONS, '"phone": "+2250000000103"', '"phone": "+2250700000103"',
+      D + "are the ones the owner approved, word for word (§19.3)"),
+    M("salons", "a duration the table gives is changed", SALONS,
+      '{"name": "Massage relaxant", "price": 20000, "minutes": 60}', '{"name": "Massage relaxant", "price": 20000, "minutes": 45}',
+      D + "are the ones the owner approved, word for word (§19.3)"),
+    M("salons", "a service is dropped", SALONS, '    {"name": "Brushing", "price": 7000, "minutes": 45},\n', "",
+      D + "are the ones the owner approved, word for word (§19.3)"),
+    M("salons", "another salon gains a team", SALONS, '"team": [],', '"team": ["Awa"],',
+      D + "are the ones the owner approved, word for word (§19.3)", count=5, nth=0),
+    M("salons", "the server lists a nail salon under another category", BACKEND + "lib/src/salon_provisioning_service.dart",
+      "'nailSalon' => 'nails',", "'nailSalon' => 'salon',",
+      D + "are each of a kind the server takes, under the chip the app gives it"),
+    M("salons", "the server no longer registers a massage studio", BACKEND + "lib/src/salon_provisioning_service.dart",
+      "    'nailSalon',\n    'massage',\n    'other',\n", "    'nailSalon',\n    'other',\n",
+      D + "are each of a kind the server takes, under the chip the app gives it"),
+    M("salons", "the app renames a chip", LIB + "core/constants/salon_categories.dart",
+      "chipLabel: 'Onglerie',", "chipLabel: 'Ongles',",
+      D + "are each of a kind the server takes, under the chip the app gives it"),
+    M("salons", "the tool's chip for a spa is not the app's", SEED, '"spa": "Spa"', '"spa": "Bien-être"',
+      D + "are each of a kind the server takes, under the chip the app gives it"),
+    M("salons", "the server renames a commune", BACKEND + "lib/src/localities/localities_repository.dart",
+      "id: 'treichville',", "id: 'treichville-sud',", D + "are each in a commune the server knows"),
+    M("salons", "the tool no longer knows a commune a salon is in", SEED,
+      'COMMUNES = ("cocody", "marcory", "plateau", "treichville")', 'COMMUNES = ("cocody", "marcory", "plateau")',
+      D + "are each in a commune the server knows"),
+    M("salons", "the server asks for four services", BACKEND + "lib/src/salon_provisioning_service.dart",
+      "if (services < 3) missing.add('services');", "if (services < 4) missing.add('services');",
+      D + "have each what the server asks before a salon goes live"),
+    M("salons", "the server asks for four photos", BACKEND + "lib/src/salon_provisioning_service.dart",
+      "if (photos < 3) missing.add('photos');", "if (photos < 4) missing.add('photos');",
+      D + "have each what the server asks before a salon goes live"),
+    M("salons", "the server counts eight digits in an Ivorian number", BACKEND + "lib/src/localities/phone_numbering.dart",
+      "{'225': 10}", "{'225': 8}", D + "have each what the server asks before a salon goes live"),
+    M("salons", "the tool gives a salon two photos", SEED,
+      'return [f"plain-{key}-2.png", f"plain-{key}-3.png"]', 'return [f"plain-{key}-2.png"]',
+      D + "have each what the server asks before a salon goes live"),
+    M("salons", "the tool believes two services are enough", SEED,
+      'GATE = {"description": 1, "services": 3, "photos": 3}', 'GATE = {"description": 1, "services": 2, "photos": 3}',
+      D + "have each what the server asks before a salon goes live"),
+    M("salons", "a salon is given a rating in the file", SALONS, '"featured": true,', '"featured": true,\n   "rating": 4.8,',
+      D + "carry nothing invented beside them: no rating, no review, no badge, no deposit (§19.4)", count=3, nth=0),
+    M("salons", "a service is given a deposit in the file", SALONS,
+      '{"name": "Coupe femme", "price": 10000, "minutes": 60}', '{"name": "Coupe femme", "price": 10000, "minutes": 60, "deposit": 2000}',
+      D + "carry nothing invented beside them: no rating, no review, no badge, no deposit (§19.4)"),
+    M("salons", "an owner has a real-looking address", SALONS,
+      '"owner": "maison-nala@shoot.myweli.test"', '"owner": "maison-nala@example.com"',
+      D + "carry nothing invented beside them: no rating, no review, no badge, no deposit (§19.4)"),
+    M("salons", "the frame reader no longer refuses the owners' addresses", CLIENT,
+      '"text": "myweli.test"', '"text": "myweli.example"',
+      D + "carry nothing invented beside them: no rating, no review, no badge, no deposit (§19.4)"),
+    M("salons", "a salon takes a sample salon's name", SALONS, '"name": "Barbier Mivo"', '"name": "Barber King"',
+      D + "have names the frame reader does not refuse, and are the salons of the frames that name one"),
+    M("salons", "frame 02 no longer says which salon it is taken on", CLIENT,
+      '      "salons": [\n        "Maison Nala"\n      ],\n', "",
+      D + "have names the frame reader does not refuse, and are the salons of the frames that name one", count=2, nth=0),
+    M("salons", "a frame names a salon that is not one of the six", CLIENT, '"Maison Nala"', '"Maison Lala"',
+      D + "have names the frame reader does not refuse, and are the salons of the frames that name one", count=2, nth=1),
+    M("salons", "a checksum is cut short", PHOTOS,
+      '"sha256": "3bc39e06eabfd299ad1db56cd9ce9344aaaca53ec18524c8543535747af15801"',
+      '"sha256": "3bc39e06eabfd299ad1db56cd9ce9344aaaca53ec18524c8543535747af1580"',
+      D + "have each a recorded picture for a cover, or are named as still without one"),
+    M("salons", "a photograph's page says another licence", PHOTOS,
+      '"page_says": "Free to use under the Unsplash License"', '"page_says": "Unsplash+ License"',
+      D + "have each a recorded picture for a cover, or are named as still without one", count=5, nth=0),
+    M("salons", "a photograph loses its author", PHOTOS, '"author": "Salah Regouane"', '"author": ""',
+      D + "have each a recorded picture for a cover, or are named as still without one"),
+    M("salons", "a cover is a file the manifest does not have", SALONS,
+      '"cover": "daniel-W2IZ8ZA4w7I-unsplash.jpg"', '"cover": "found-online.jpg"',
+      D + "have each a recorded picture for a cover, or are named as still without one"),
+    M("salons", "a salon takes the spare picture without the manifest saying so", SALONS,
+      '"cover": null', '"cover": "giorgio-trovato-gI9rvJK61L8-unsplash.jpg"',
+      D + "have each a recorded picture for a cover, or are named as still without one", count=2, nth=0),
+    M("salons", "the manifest gives a picture to another salon", PHOTOS, '"cover_of": "barbier-mivo"', '"cover_of": "atelier-tile"',
+      D + "have each a recorded picture for a cover, or are named as still without one"),
+    M("salons", "the tool takes the address of every interface", SEED,
+      'LOCAL = ("127.0.0.1", "::1", "localhost")', 'LOCAL = ("127.0.0.1", "::1", "localhost", "0.0.0.0")',
+      D + "are written by a tool that speaks to this Mac only, through routes the server has"),
+    M("salons", "the tool serves the pictures on every interface", SEED,
+      'return http.server.ThreadingHTTPServer(("127.0.0.1", port), handler)',
+      'return http.server.ThreadingHTTPServer(("", port), handler)',
+      D + "are written by a tool that speaks to this Mac only, through routes the server has"),
+    M("salons", "the server seeds a sample salon the tool does not know", BACKEND + "lib/src/providers_repository.dart",
+      "    'id': 'provider4',\n", "    'id': 'provider5',\n",
+      D + "are written by a tool that speaks to this Mac only, through routes the server has"),
+    M("salons", "the tool calls a route the server does not have", SEED,
+      'api.call("POST", f"/providers/{sid}/publish", token)', 'api.call("POST", f"/providers/{sid}/golive", token)',
+      D + "are written by a tool that speaks to this Mac only, through routes the server has"),
+    M("salons", "a route the tool calls no longer takes its verb", BACKEND + "routes/providers/[id]/publish.dart",
+      "HttpMethod.post", "HttpMethod.put",
+      D + "are written by a tool that speaks to this Mac only, through routes the server has"),
 ]
 
-# Every refusal of compose.py, silenced in turn: `die(` becomes `str(`.
+# Every refusal of compose.py and of shoot/seed.py, silenced in turn: `die(`
+# becomes `str(`. The watch is the file's whole test module.
 DIE = r"(?<!def )(?<![\w.])die\("
-DIES_IN_COMPOSE = 16
+DIES = [(COMPOSE, 16, "compose", "tests.test_compose"), (SEED, 32, "seed", "tests.test_seed")]
+MODULES = {d[3] for d in DIES}
 
 
 def sh(cmd: list[str], cwd: Path) -> tuple[int, str]:
@@ -345,7 +682,7 @@ def attempt(m: M) -> tuple[str, str]:
     try:
         path.write_bytes(mutated.encode("utf-8"))
         # A silenced refusal is watched by its whole module: any test failing.
-        red, out = watched_module(m.watch) if m.watch == "tests.test_compose" else watched(m.watch)
+        red, out = watched_module(m.watch) if m.watch in MODULES else watched(m.watch)
     finally:
         path.write_bytes(original)
     if git("status", "--porcelain").strip():
@@ -353,25 +690,25 @@ def attempt(m: M) -> tuple[str, str]:
     return ("RED", "") if red else ("GREEN", out[-1500:])
 
 
-def dies_of_compose() -> list[M]:
-    text = committed(COMPOSE).decode("utf-8")
-    found = [x.group(0) for x in re.finditer(DIE, text)]
-    if len(found) != DIES_IN_COMPOSE:
-        sys.exit(f"mutations: compose.py has {len(found)} refusals, {DIES_IN_COMPOSE} are watched. "
-                 "Write a test for the new one, then change the number here.")
+def dies() -> list[M]:
     out = []
-    for i in range(len(found)):
-        at = [x.start() for x in re.finditer(DIE, text)][i]
-        line = text.count("\n", 0, at) + 1
-        said = re.search(r'f?[\'"]([^\'"]{0,46})', text[at:]).group(1)
-        out.append(M("compose", f"compose.py:{line} no longer refuses « {said}… »", COMPOSE,
-                     "die(", "str(", "tests.test_compose", count=text.count("die("), nth=text[:at].count("die(")))
+    for file, watched_count, group, module in DIES:
+        text, name = committed(file).decode("utf-8"), file.rsplit("/", 1)[1]
+        found = [x.start() for x in re.finditer(DIE, text)]
+        if len(found) != watched_count:
+            sys.exit(f"mutations: {name} has {len(found)} refusals, {watched_count} are watched. "
+                     "Write a test for the new one, then change the number here.")
+        for at in found:
+            line = text.count("\n", 0, at) + 1
+            said = re.search(r'f?[\'"]([^\'"]{0,46})', text[at:]).group(1)
+            out.append(M(group, f"{name}:{line} no longer refuses « {said}… »", file,
+                         "die(", "str(", module, count=text.count("die("), nth=text[:at].count("die(")))
     return out
 
 
 def main() -> None:
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    todo = dies_of_compose() + MANUAL
+    todo = dies() + MANUAL
     if args:
         todo = [m for m in todo if m.group in args]
     if sys.platform != "darwin":

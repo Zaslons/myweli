@@ -38,15 +38,17 @@ def page(caption: list[str], capture: list[str]) -> dict:
 
 
 def clean(screen: dict, *more: str) -> dict:
-    """A frame with nothing wrong: its caption, the clock, its labels."""
+    """A frame with nothing wrong: its caption, the clock, its labels, and
+    the salon it is taken on."""
     return page(screen["headline"] + screen["subline"],
-                ["9:41", *[label["text"] for label in screen["labels"]], *more])
+                ["9:41", *[label["text"] for label in screen["labels"]], *screen.get("salons", []), *more])
 
 
 def raw_page(screen: dict, *more: str) -> dict:
     """A capture with nothing wrong, read at its full size."""
     lines = [{"text": t, "confidence": 1.0, "box": [0.1, 0.9 - 0.03 * i, 0.5, 0.02]}
-             for i, t in enumerate(["9:41", *[label["text"] for label in screen["labels"]], *more])]
+             for i, t in enumerate(["9:41", *[label["text"] for label in screen["labels"]],
+                                    *screen.get("salons", []), *more])]
     return {"width": 1206, "height": 2622, "lines": lines}
 
 
@@ -110,14 +112,39 @@ class Never(unittest.TestCase):
 class AlwaysAndLabels(unittest.TestCase):
     def test_a_frame_without_the_clock(self):
         screen = BOOK["screens"][1]
-        p = page(screen["headline"] + screen["subline"], [label["text"] for label in screen["labels"]])
+        p = page(screen["headline"] + screen["subline"],
+                 [*[label["text"] for label in screen["labels"]], *screen["salons"]])
         self.assertEqual(check_frames.judge(screen, p, BOOK), ["« 9:41 » is not read in the capture"])
 
     def test_a_frame_that_does_not_show_one_of_its_labels(self):
         screen = BOOK["screens"][4]  # « Reporter » and « Annuler le rendez-vous »
-        p = page(screen["headline"] + screen["subline"], ["9:41", "Reporter"])
+        p = page(screen["headline"] + screen["subline"], ["9:41", "Reporter", "Maison Nala"])
         self.assertEqual(check_frames.judge(screen, p, BOOK),
                          ["the label « Annuler le rendez-vous » is not read in the capture"])
+
+    def test_a_frame_taken_on_another_salon_than_the_one_meant(self):
+        # Frames 02 and 05 are Maison Nala's (spec §19.3). The page of
+        # another of the six has every label of the frame, and is not it.
+        for i in (1, 4):
+            screen = BOOK["screens"][i]
+            with self.subTest(frame=screen["id"]):
+                self.assertEqual(screen["salons"], ["Maison Nala"])
+                labels = [label["text"] for label in screen["labels"]]
+                p = page(screen["headline"] + screen["subline"], ["9:41", *labels, "Atelier Tilé"])
+                self.assertEqual(check_frames.judge(screen, p, BOOK),
+                                 ["the salon « Maison Nala » is not read in the capture"])
+                raw = {"width": 1206, "height": 2622, "lines": [
+                    {"text": t, "confidence": 1.0, "box": [0.1, 0.9 - 0.03 * n, 0.5, 0.02]}
+                    for n, t in enumerate(["9:41", *labels, "Atelier Tilé"])]}
+                self.assertEqual(check_frames.judge_capture(screen, raw, BOOK),
+                                 ["the salon « Maison Nala » is not read in the capture"])
+
+    def test_a_salon_s_name_read_only_in_the_caption_is_not_in_the_capture(self):
+        screen = BOOK["screens"][1]
+        p = page(screen["headline"] + screen["subline"] + ["Maison Nala"],
+                 ["9:41", *[label["text"] for label in screen["labels"]]])
+        self.assertEqual(check_frames.judge(screen, p, BOOK),
+                         ["the salon « Maison Nala » is not read in the capture"])
 
     def test_a_label_read_only_in_the_caption_is_not_in_the_capture(self):
         # Frame 04's subline says « À venir, passés ou annulés » itself. The
@@ -170,7 +197,7 @@ class Capture(unittest.TestCase):
 
     def test_a_reader_that_read_nothing_is_red(self):
         found = check_frames.judge_capture(self.screen, {"width": 1206, "height": 2622, "lines": []}, BOOK)
-        self.assertEqual(len(found), 1 + len(self.screen["labels"]), found)
+        self.assertEqual(len(found), 1 + len(self.screen["labels"]) + len(self.screen.get("salons", [])), found)
 
 
 class Cli(unittest.TestCase):
