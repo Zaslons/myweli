@@ -3,12 +3,12 @@
 | | |
 |---|---|
 | **Module** | Cross-cutting foundation « identity & auth » ([MODULES.md](../MODULES.md)); `clients` for the two features that read a proven number. Backend (the account stores, one migration, the contract, the threat model); the admin console (one line on a client's page). **No change to the two apps or the website under the recommended answers.** |
-| **Status** | **Signed off 2026-12-24: the seven answers as recommended (« Keep the plan », decisions 430–436; §0, « Your answers »).** Written 2026-12-24 on the owner's remark of the same day: « I noticed that two different accounts can have the same phone number, and I guess it is wrong ». Read the same day by an independent reviewer told to refute it: no blocker, fifteen findings, each checked in the code and folded in (§13). No production row was read. The build follows in its own pull requests. |
+| **Status** | **Signed off 2026-12-24: the seven answers as recommended (« Keep the plan », decisions 430–436; §0, « Your answers »).** Written 2026-12-24 on the owner's remark of the same day: « I noticed that two different accounts can have the same phone number, and I guess it is wrong ». Read the same day by an independent reviewer told to refute it: no blocker, fifteen findings, each checked in the code and folded in (§13). No production row was read. **The server is built (B22.1, branch `feat/phone-proven-one-account`): §14 says where the build differs from this text and what was checked.** Not deployed; the console's line (B22.2) follows in its own pull request. |
 | **Owner** | the project owner: the answers of §0, each merge, the counts-only read, the production deploy, the console deploy |
 | **Last updated** | 2026-12-24 |
 | **PRD ref / phase** | FR-AUTH-001, FR-AUTH-002 (sign-in by phone code, dormant since the auth overhaul) · FR-AUTH-004 (the profile) · FR-APPT-008 (a salon-entered booking shown to its client, matched on a proven number) · V1 |
 | **BACKLOG item** | Batch 22 (B22.1 to B22.4), decisions 430–436; follows decision 28 (B8.2, « nothing now ») and decision 31 (B8.5, the Pro phone sign-in removed) |
-| **ROADMAP entry** | [2026-12-24-phone-number-one-account-spec.md](../roadmap/entries/2026-12-24-phone-number-one-account-spec.md) |
+| **ROADMAP entry** | [2026-12-24-phone-number-one-account-spec.md](../roadmap/entries/2026-12-24-phone-number-one-account-spec.md) (the plan) · [2026-12-24-phone-proven-one-account-server.md](../roadmap/entries/2026-12-24-phone-proven-one-account-server.md) (the server, B22.1) |
 | **Skills checked** | myweli-dev-guardrails · myweli-backend-guardrails · myweli-verification-guardrails · [BACKEND.md](../BACKEND.md) §3, §7 · [SYSTEM.md](SYSTEM.md) §12, §13 for the console line |
 | **Related** | [auth-social-email.md](auth-social-email.md) §17 (the uniqueness dropped, on purpose) · [pro-auth-social.md](pro-auth-social.md) (the same for MyWeli Pro) · [product-questions-batch8.md](product-questions-batch8.md) §2.2, §2.5 (decisions 28 and 31) · [account-email-change.md](account-email-change.md) (B16.3: the same fault, for an e-mail address, repaired) · [client-phone-for-salon.md](client-phone-for-salon.md) (decision 297: the salon reads the number, marked not verified) · [appointment-auto-sync.md](appointment-auto-sync.md) · [clients-c1.md](clients-c1.md) (T49) · [admin-clients-page-erase.md](admin-clients-page-erase.md) (the console's Clients pages) · [auth-store-twins.md](auth-store-twins.md) (the two stores must agree) |
 | **Read at** | `main` `b8f9f490` (2026-12-24) |
@@ -611,6 +611,11 @@ bring the reader here.
    construction. With sending on, the reminders of those two bookings would go to those numbers;
    with proving on, whoever proves one would see the demo salon's bookings in their app. **[O]**
 
+**And one repair, which is not a decision** (found while building, §10 item 9): the phone code's
+tries are counted after the code is compared, and the code is consumed in another statement than its
+check. Both are to be repaired before the path is opened, the way the e-mail code's were (B16.3
+§5.3).
+
 ## 8. Security & authz
 
 - **Threat-model delta** ([BACKEND.md](../BACKEND.md) §7), in the server pull request:
@@ -752,6 +757,20 @@ while phone sign-in is closed: nothing it can then write is refused.
 8. **A salon's client file keeps a number its account has left** (§7, item 6), and **the demo
    salon's numbers are shaped like real ones** (§7, item 7). Both dormant; both written in the
    backlog for the day SMS returns.
+9. **A phone code's five tries are not five when they arrive together, and one code can open two
+   sessions** (found while building, 2026-12-24; `postgres_auth_repository.dart`, `_checkOtpIn` and
+   `verifyOtp`). The check reads the tries left, compares, then writes « one fewer » in a second
+   statement, with no lock on the row: wrong codes sent at the same instant are all compared against
+   the same count. And a correct code is checked there, then consumed later in the sign-in's
+   transaction: sent twice at once, it passes twice. Since B22.1 both sessions are of the same
+   account (§3.2, rule 4), which is what the forced race of §9.1 shows. The e-mail code has neither
+   weakness: it is checked and consumed in one transaction, its row locked (B16.3 §5.3). **[O]**
+   Dormant with the route; not changed here, because it is the code's own counting and not the rule
+   of which account a number opens. Written in the backlog as a repair to make before the path is
+   opened (B22.3).
+10. **Nothing reads the proven state of a number outside the three places of §2.3**, which the
+    build confirmed by listing every use of the flag in the server: the booking list, a salon's
+    client file, and the console's row. **[O]**
 
 ---
 
@@ -760,7 +779,7 @@ while phone sign-in is closed: nothing it can then write is refused.
 | What | Who, how |
 |---|---|
 | How many accounts share a number in production; whether any number is proven twice; whether any is proven at all | The read of §9.2, on the owner's word |
-| The fault of §2.4 on Postgres (which account a shared number opens there) | The server pull request: the contract tests run on Postgres in CI |
+| ~~The fault of §2.4 on Postgres (which account a shared number opens there)~~ | **Seen on 2026-12-24** (§14.3): with the old sign-in function put back on a copy of the commit, six tests go red on a local Postgres 16 (M02), as eight do on the in-memory store with its old code (M04) |
 | Where the owner saw two accounts with one number (the console's Clients list is the likely place: it is the only screen that shows two accounts side by side) | The owner |
 | That the console's « Clients » search by a full number returns exactly the accounts of §3.4's count on real data | Seen at the console's deploy, on the owner's own accounts |
 
@@ -768,10 +787,10 @@ while phone sign-in is closed: nothing it can then write is refused.
 
 ## 12. Definition of done
 
-- [ ] The owner's seven answers recorded here and in the backlog.
-- [ ] Server: `dart format`, `dart analyze --fatal-infos --fatal-warnings` at 0, the suite green on
-      both stores; every guard of §9.1 seen red, each listed in the commit message.
-- [ ] Contract, threat model and this spec updated in the same pull request as the code.
+- [x] The owner's seven answers recorded here and in the backlog.
+- [x] Server: `dart format`, `dart analyze --fatal-infos --fatal-warnings` at 0, the suite green on
+      both stores; every guard of §9.1 seen red, each listed in the commit message (§14.3).
+- [x] Contract, threat model and this spec updated in the same pull request as the code.
 - [ ] The read of §9.2 done and written down before the deploy; line 3 at zero.
 - [ ] Deployed and read back (§9.3, step 4).
 - [ ] Console: `flutter analyze` at 0, tests green, changed goldens looked at; deployed on the
@@ -816,3 +835,132 @@ leaves no half-built index.
 **What it could not check**, like the author: production's rows, and the live server's answers
 (§2.4), which only the author's two requests saw.
 
+---
+
+## 14. The server as built (B22.1, 2026-12-24): where it differs from this text, and what was checked
+
+Branch `feat/phone-proven-one-account`. Not deployed. No production row was read.
+
+### 14.1 Where the build differs from the text above
+
+| # | This text said | What was built, and why |
+|---|---|---|
+| 1 | §3.2: in the in-memory twin the map « number → account » becomes « number → the account that proved it » | **The map is gone.** The one read by number looks through the accounts for the one that holds the number as proven. Four writers keeping a map in step is what produced the fault; with no map there is nothing to keep in step. That store serves the tests and a local run only. |
+| 2 | §3.2: `updateUser` touches the number only when one is sent, and works the flag out from the row | The same, and the **name** too is no longer written from an earlier read: the save is one statement, with no read before it. A save for an account that no longer exists answers « not found » from the statement itself. |
+| 3 | §3.2, rule 4: the sign-in asks for the run-again on a refused duplicate | As written. The same switch also runs again when the account that was read is erased before its session is written (`23503`): it is the shared rule's own (`retriedTransaction`), and no new behaviour was written for it. |
+| 4 | §3.3: `CREATE UNIQUE INDEX` | As written, and not `CONCURRENTLY`: a migration is one transaction. Writes to `users` wait while the index is built. The table's size is line 1 of the read of §9.2. |
+| 5 | §3.4: one indexed count | As written, and read on its own after the page's two pairs of reads, so the page never holds three connections at once (an instance has four). An account with no number costs no read: nine as before, ten with a number. |
+| 6 | §3.5: `AUTH_METHODS` does not contain `phone` | The test reads the value through the server's own parser (`AuthMethods.parse`), so capitals and spaces do not hide it. |
+| 7 | Not in this text | **`0057_notices_true_sentences_again` rides with this pull request.** It is the second run of the three notice corrections of decision 421 ([booking-notices-true-sentences.md](booking-notices-true-sentences.md) §13.4). The test written with `0055` fails in the pull request that adds the next migration until that migration is followed by it; `0056` is that next migration. Data only, the same list. **It runs at this server's deploy** and changes a notice only where the server before stored one of the three old texts after `0055` had passed. |
+| 8 | §9.1: two existing tests rewritten | `admin_clients_auth_contract.dart`, « the line cannot be written… »: the phone code kept through a refused erase is still accepted, and now opens a **new** account, not the one that typed the number. `postgres_admin_clients_auth_test.dart`, « the phone sign-in waits on the account while the erase goes for its code »: made with an account that proved its number, the only one a phone code reads; it waits on the session's foreign key. No other test relied on the adoption: the whole suite ran. |
+| 9 | §9.1: « the proven holder is opened », one test on both stores | One test more, in the database file only: the typer's row is written first, by hand. The shared test could not fail on Postgres under the old lookup, which returned the holder by the order of rows (§14.3, point 2). |
+
+### 14.2 What was checked
+
+- `dart format` and `dart analyze --fatal-infos --fatal-warnings`: nothing to report.
+- The whole server suite with a local Postgres 16, on a database of its own: **4,292 passed, 6
+  skipped, none failed** (on `d8d86553`'s tree). After the test added in `5aff1af1`, the two files
+  of the rule: 34 passed, and the nine files of §14.3's control: 356.
+- `web/lib/api/schema.ts` regenerated by the site's own script (`npm run gen:api`), 7 lines added
+  and 2 removed, all in the three descriptions and the one new field. The eight site test files
+  that read the server's sources, the contract or the app's: 353 passed.
+- The app's test that reads `auth_repository.dart`, and the console's client-page model test: 51
+  passed. Today's console reads the new answer unchanged: its model takes the keys it knows and
+  ignores the others (read in `mobile/lib/models/admin_client.dart`; not run against this server).
+- **Not concluded on this machine:** the site's type check stops on four errors about
+  `@firebase/*`, in one file this change does not touch, with packages borrowed from another
+  checkout that lacks them. The pull request's own check runs it.
+
+### 14.3 Each guard, broken on purpose
+
+On commit `5aff1af1`, in a clean copy of it (a separate checkout, never the work). Each fault below
+was introduced alone. The harness refuses a fault whose text does not match the file, checks that the
+copy is clean before and after each one, and reads the names of the failed tests from the runner. A
+control ran first, with no fault: the nine test files concerned, 356 passed. Faults on the database
+store ran against a local Postgres 16.
+
+**42 faults: each applied, each compiled, each turned at least one test red** (135 test failures in
+all).
+
+| Fault, introduced alone | Tests red | Among them |
+|---|---|---|
+| M01 postgres: the lookup loses its proven condition | 5 | « a typed number opens nothing a correct code for a number one account typed signs in as a NEW account; the typer is … » · « a typed number opens nothing two accounts typed it: neither is opened, neither is marked » · and 3 more |
+| M02 postgres: the old sign-in function, whole (adopts and marks a typer) | 6 | « a typed number opens nothing a correct code for a number one account typed signs in as a NEW account; the typer is … » · « a typed number opens nothing two accounts typed it: neither is opened, neither is marked » · and 4 more |
+| M03 memory: the lookup loses its proven condition | 5 | « a typed number opens nothing a correct code for a number one account typed signs in as a NEW account; the typer is … » · « a typed number opens nothing two accounts typed it: neither is opened, neither is marked » · and 3 more |
+| M04 memory: the old store, whole (a map number -> last writer) | 8 | « a typed number opens nothing a correct code for a number one account typed signs in as a NEW account; the typer is … » · « a typed number opens nothing two accounts typed it: neither is opened, neither is marked » · and 6 more |
+| M05 postgres: no run-again on a refused duplicate | 1 | « two correct codes for one number at the same instant the second finds the first's account and signs in as it: one a… » |
+| M06 postgres: no run-again at all in the phone sign-in | 2 | « two correct codes for one number at the same instant the second finds the first's account and signs in as it: one a… » · « an erase and a code sign-in at the same address the phone sign-in waits on the account while the erase goes for its… » |
+| M07 postgres: the lookup passes over a banned holder | 1 | « a proven number is on one account a banned holder is refused, and no second account is made for its number » |
+| M08 memory: the lookup passes over a banned holder | 1 | « a proven number is on one account a banned holder is refused, and no second account is made for its number » |
+| M09 migration: the index is not unique | 4 | « the index of migration 0056 is there, unique, and over the proven numbers only » · « the index of migration 0056 a second proven holder is refused: inserted, or marked » · and 2 more |
+| M10 migration: unique over every number, typed or proven | 13 | « a typed number opens nothing a correct code for a number one account typed signs in as a NEW account; the typer is … » · « a typed number opens nothing two accounts typed it: neither is opened, neither is marked » · and 11 more |
+| M11 migration: 0056 is not in the list | 4 | « the index of migration 0056 is there, unique, and over the proven numbers only » · « the index of migration 0056 a second proven holder is refused: inserted, or marked » · and 2 more |
+| M12 migration: the rollback line of 0056 is gone | 1 | « no migration narrows a table an older image already writes 0056_users_phone_proven_unique declares any narrowing co… » |
+| M13 migration: 0057, the second run of the notice corrections, is gone | 1 | « the next migration to be added is followed by the same three statements, a second time » |
+| M14 postgres: a changed number keeps its proven state | 1 | « a profile save and the proven state a changed number is not proven, a cleared one neither, and nothing a save does … » |
+| M15 memory: a changed number keeps its proven state | 1 | « a profile save and the proven state a changed number is not proven, a cleared one neither, and nothing a save does … » |
+| M16 postgres: the old profile save, whole (reads, then writes what it read) | 3 | « a profile save that crosses another write of the same account a save of the name does not put the old number, or it… » · « a profile save that crosses another write of the same account a save of the photo does not put the old number, or i… » · and 1 more |
+| M17 postgres: a save without a number clears it | 4 | « a profile save and the proven state a save without a number leaves the number and its state alone; the same number … » · « a profile save that crosses another write of the same account a save of the name does not put the old number, or it… » · and 2 more |
+| M18 postgres: a save without a name clears the name | 1 | « a profile save and the proven state a save of the name alone keeps the name of an account that has one, and an unkn… » |
+| M19 memory: a typed number already on another account is refused | 9 | « a typed number opens nothing two accounts typed it: neither is opened, neither is marked » · « a typed number opens nothing two accounts may store the same typed number: nothing is refused, and each still holds… » · and 7 more |
+| M20 postgres: the count includes the account itself | 2 | « othersWithPhone counts the OTHER accounts holding exactly the number, typed or proven, and never the account itself » · « othersWithPhone a number nobody holds, a longer one and a left one: not counted » |
+| M21 postgres: the count is of proven holders only | 1 | « othersWithPhone counts the OTHER accounts holding exactly the number, typed or proven, and never the account itself » |
+| M22 memory: the count includes the account itself | 5 | « othersWithPhone counts the OTHER accounts holding exactly the number, typed or proven, and never the account itself » · « othersWithPhone a number nobody holds, a longer one and a left one: not counted » · and 3 more |
+| M23 memory: the count matches a longer number too | 2 | « othersWithPhone a number nobody holds, a longer one and a left one: not counted » · « « ce numéro figure aussi sur … »: the count on the page the OTHER accounts holding exactly this number, typed or pr… » |
+| M24 admin: the page has no count | 7 | « a client's row exactly its eleven keys, on the list and on the page » · « « ce numéro figure aussi sur … »: the count on the page no number: 0. A number nobody else holds: 0 » · and 5 more |
+| M25 admin: the count is asked for an account with no number too | 2 | « the page's bookings the same reads with 1 booking and with 20, and nine at most » · « « ce numéro figure aussi sur … »: the count on the page one read more for an account that holds a number, ten in al… » |
+| M26 admin: the count is read beside two other reads (three at once) | 1 | « « ce numéro figure aussi sur … »: the count on the page one read more for an account that holds a number, ten in al… » |
+| M27 admin: the list rows carry the count too | 3 | « a client's row exactly its eleven keys, on the list and on the page » · « « ce numéro figure aussi sur … »: the count on the page not in the list's rows, nor in the answer of a ban » · and 1 more |
+| M28 contract: the page schema does not know the count | 3 | « the routes answer what the document says the list, the lookup, the ban and its lifting: every kind of account » · « the routes answer what the document says a client's page, empty and full: every booking has its `salon` and no `cli… » · and 1 more |
+| M29 service files: phone sign-in switched on in production only | 2 | « channels staging must not have AUTH_METHODS is identical, and never unset » · « channels staging must not have sign-in by phone code is switched on in neither » |
+| M30 service files: phone sign-in switched on in both, with capitals and spaces | 1 | « channels staging must not have sign-in by phone code is switched on in neither » |
+| M31 service files: a messaging provider is set in production | 1 | « channels staging must not have SMS is explicitly disabled in both » |
+| M32 memory: the count is of proven holders only | 3 | « othersWithPhone counts the OTHER accounts holding exactly the number, typed or proven, and never the account itself » · « « ce numéro figure aussi sur … »: the count on the page the OTHER accounts holding exactly this number, typed or pr… » · and 1 more |
+| M33 memory: a save without a number clears it | 1 | « a profile save and the proven state a save without a number leaves the number and its state alone; the same number … » |
+| M34 postgres: an account made by a phone code is not proven | 9 | « a typed number opens nothing a correct code for a number one account typed signs in as a NEW account; the typer is … » · « a proven number is on one account the holder is opened, whoever typed the number since » · and 7 more |
+| M35 memory: an account made by a phone code is not proven | 9 | « a typed number opens nothing a correct code for a number one account typed signs in as a NEW account; the typer is … » · « a proven number is on one account the holder is opened, whoever typed the number since » · and 7 more |
+| M36 postgres: the same number sent again turns the proven state on | 2 | « a proven number is on one account whatever the order of typing and proving, one account holds it as proven, and it … » · « a profile save and the proven state a changed number is not proven, a cleared one neither, and nothing a save does … » |
+| M37 memory: the same number sent again turns the proven state on | 2 | « a proven number is on one account whatever the order of typing and proving, one account holds it as proven, and it … » · « a profile save and the proven state a changed number is not proven, a cleared one neither, and nothing a save does … » |
+| M38 admin: the count is asked without leaving this account out | 3 | « « ce numéro figure aussi sur … »: the count on the page no number: 0. A number nobody else holds: 0 » · « « ce numéro figure aussi sur … »: the count on the page the OTHER accounts holding exactly this number, typed or pr… » · and 1 more |
+| M39 postgres: a number is stored with the spaces around it | 1 | « a profile save and the proven state a save without a number leaves the number and its state alone; the same number … » |
+| M40 postgres: a save for an account that is gone does not answer « not found » | 1 | « a profile save and the proven state a save of the name alone keeps the name of an account that has one, and an unkn… » |
+| M41 service files: phone sign-in switched on in staging only | 2 | « channels staging must not have AUTH_METHODS is identical, and never unset » · « channels staging must not have sign-in by phone code is switched on in neither » |
+| M42 service files: a messaging provider is set in staging | 1 | « channels staging must not have SMS is explicitly disabled in both » |
+
+**What the first run taught** (on `d8d86553`, 31 faults, all red):
+
+1. **One of those reds was no result.** « The count includes the account itself », on Postgres, was
+   red because the fault's own SQL had a parameter with no type, not because a guard caught it.
+   Rewritten as valid SQL (M20 above), it turns the two tests of the count red for their own reason.
+2. **One test could not fail on Postgres under the old sign-in.** With the old function put back,
+   « the holder is opened, whoever typed the number since » went red on the in-memory store and
+   stayed green on Postgres: there, with the holder's row written before the typer's, a lookup by
+   number alone returns the holder first, by the order of rows, so the old code looked right. A
+   first repair (the holder saving its name afterwards) did not change that order and was dropped.
+   The test added in `5aff1af1` writes the typer's row first, by hand, checks that the database does
+   list it first, and goes red under both M01 and M02. The shared test still stays green on Postgres
+   under those two faults, for the reason given; the order where the typer comes first is also the
+   shared test « whatever the order of typing and proving… », red on both stores.
+3. Eleven faults were added for the second run (M32 to M42): the in-memory twins of four database
+   faults, an account made by a phone code not being proven, the same number sent again turning the
+   state on, and the two switches in the staging file.
+
+**The two messages of §3.5, read as they print** (M30, M31): « prod:
+docs/design/phone-number-one-account.md §7 lists seven decisions to take first (BACKLOG B22.3),
+among them who a message may be sent to and what happens to the accounts that only typed their
+number. Take them, then change this test in the same pull request as the setting. What was switched
+on: sign-in by phone code », and the same ending « message sending ».
+
+**Not covered by a fault:** the words of the contract's three descriptions and of the threat model
+(prose, read by no test); the two crossings of the database tests on the in-memory store, which has
+no concurrency.
+
+### 14.4 Not checked here
+
+- **Production's rows.** The read of §9.2, on the owner's word, before the deploy.
+- **The deploy.** Nothing is deployed; production still runs the old sign-in function behind its
+  closed switch.
+- **The second run of the notice corrections on real notices.** Its statements were tested with
+  `0055` (`postgres_notices_true_sentences_test.dart`); how many notices it changes in production,
+  if any, is not known from here.
+- **A setting changed by hand on the cloud service** (§3.5, B22.4).
