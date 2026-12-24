@@ -44,6 +44,7 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     _errorCode = null;
     _listError = null;
     _timePassedByServer.clear();
+    _depositsLeaving.clear();
     // The same form under the next account is another submission.
     _bookingKey.settle();
     notifyListeners();
@@ -94,6 +95,35 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     final refused = _timePassedByServer[id];
     return refused != null && !bookingTime.isAfter(refused);
   }
+
+  /// A booking as the server just answered it. Where the server's word is
+  /// kept for it on a LATER time than this one, the word is brought down to
+  /// this one.
+  ///
+  /// The time kept at a refusal is the one held here then, and it can be out
+  /// of date: the salon had moved the booking from tomorrow to this morning,
+  /// the app had not read it since, and the server refused this morning's
+  /// time. Kept on tomorrow's, the word would cover a later move to this
+  /// evening, which the server never refused. An earlier time than the one
+  /// kept has come too, so bringing the word down is never wrong.
+  void _serverShows(Appointment booking) {
+    final kept = _timePassedByServer[booking.id];
+    if (kept != null && booking.appointmentDate.isBefore(kept)) {
+      _timePassedByServer[booking.id] = booking.appointmentDate;
+    }
+  }
+
+  /// How many deposit proofs are leaving for each booking, right now.
+  final Map<String, int> _depositsLeaving = {};
+
+  /// Whether a deposit proof is leaving for booking [id]: its page keeps
+  /// « Envoyer l’acompte » busy until that sending has ended.
+  ///
+  /// Not [isLoading]: that is one flag for every operation here, and the
+  /// first to end clears it. A page opened again while a capture was still
+  /// leaving read its booking, and the end of that read gave the button back
+  /// over a sending still out.
+  bool depositLeaving(String id) => (_depositsLeaving[id] ?? 0) > 0;
 
   /// The booking held here under [id]: the open one first, the list's else.
   Appointment? _held(String id) {
@@ -183,6 +213,7 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     }
     if (account != _account) return;
     _appointments = loaded ?? [];
+    _appointments.forEach(_serverShows);
     _error = error;
     _listError = error;
     _isLoading = false;
@@ -267,6 +298,8 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     final account = _account;
     _bookingTurn++;
     _isLoading = true;
+    _depositsLeaving[appointmentId] =
+        (_depositsLeaving[appointmentId] ?? 0) + 1;
     _error = null;
     // The code of an earlier action — a refused booking's — is not this one's.
     _errorCode = null;
@@ -284,7 +317,15 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     final result = sent
         ? const DepositSending.sent()
         : DepositSending.notSent(code: response?.code);
+    // The account changed while it was out: that account's sendings were
+    // forgotten with the rest ([resetForAccountChange]), this one included.
     if (account != _account) return result;
+    final stillLeaving = (_depositsLeaving[appointmentId] ?? 1) - 1;
+    if (stillLeaving > 0) {
+      _depositsLeaving[appointmentId] = stillLeaving;
+    } else {
+      _depositsLeaving.remove(appointmentId);
+    }
     if (sent) {
       // Only what a proof changes is taken from the answer. The server answers
       // the stored row, **without the salon's facts** a read adds (its name,
@@ -314,7 +355,8 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
       if (response?.code == kDepositTimePassedCode) {
         // With the time it was refused for — the one held here, which the
         // sending was offered on. Should the server hold a later one, the
-        // read below brings it and the next refusal records it.
+        // read below brings it and the next refusal records it; an earlier
+        // one, and the read brings the word down to it ([_serverShows]).
         final held = _held(appointmentId);
         if (held != null) {
           _timePassedByServer[appointmentId] = held.appointmentDate;
@@ -358,6 +400,7 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     // it when the account changed, even for the same id: a push of A's
     // replayed under B opens A's id (consumer-account-scope.md §9).
     if (_selectedId != id || account != _account) return;
+    if (found != null) _serverShows(found);
     _selectedAppointment = found;
     _error = error;
     _isLoading = false;
@@ -382,6 +425,7 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
       return;
     }
     if (booking == null || account != _account || turn != _bookingTurn) return;
+    _serverShows(booking);
     final index = _appointments.indexWhere((a) => a.id == id);
     if (index != -1) _appointments[index] = booking;
     if (_selectedAppointment?.id == id) _selectedAppointment = booking;

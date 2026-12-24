@@ -523,6 +523,201 @@ void main() {
       expect(open.timePassedByServer('a1', later), isTrue);
     });
 
+    test('the time held here was OUT OF DATE, and later than the one the '
+        'server refused: the read behind the message brings the word down to '
+        'the server’s time — a later move to a time it never refused is ahead '
+        'again', () async {
+      // The salon had moved the booking from tomorrow to this morning, and
+      // the app had not read it since.
+      final tomorrow = at.add(const Duration(days: 1));
+      final thisEvening = at.add(const Duration(hours: 8));
+      var reads = 0;
+      when(() => service.getAppointmentById('a1')).thenAnswer((_) async {
+        reads++;
+        return ApiResponse.success(pending(time: reads == 1 ? tomorrow : at));
+      });
+      sendingAnswers(
+        () => ApiResponse.error('Trop tard.', code: 'appointment_passed'),
+      );
+      final p = AppointmentProvider();
+      await p.loadAppointmentById('a1');
+      expect(p.selectedAppointment!.appointmentDate, tomorrow);
+
+      await send(p);
+      await settled();
+      expect(reads, 2, reason: 'the scenario: read again behind the message');
+      expect(p.selectedAppointment!.appointmentDate, at);
+      expect(p.timePassedByServer('a1', at), isTrue);
+      expect(
+        p.timePassedByServer('a1', thisEvening),
+        isFalse,
+        reason: 'the server refused this morning’s time, not this evening’s',
+      );
+      expect(p.timePassedByServer('a1', tomorrow), isFalse);
+    });
+
+    test('…and when that read fails, the next read of the booking brings the '
+        'word down: its page opened again, or the list', () async {
+      final tomorrow = at.add(const Duration(days: 1));
+      final thisEvening = at.add(const Duration(hours: 8));
+      sendingAnswers(
+        () => ApiResponse.error('Trop tard.', code: 'appointment_passed'),
+      );
+
+      for (final next in ['page', 'list']) {
+        var reads = 0;
+        when(() => service.getAppointmentById('a1')).thenAnswer((_) async {
+          reads++;
+          if (reads == 1) return ApiResponse.success(pending(time: tomorrow));
+          if (reads == 2) throw const SocketException('no network');
+          return ApiResponse.success(pending(time: at));
+        });
+        when(
+          () => service.getUserAppointments(status: any(named: 'status')),
+        ).thenAnswer((_) async => ApiResponse.success([pending()]));
+        final p = AppointmentProvider();
+        await p.loadAppointmentById('a1');
+        await send(p);
+        await settled();
+        expect(reads, 2, reason: '$next — the scenario: the quiet read failed');
+        // Nothing read since: the word is still on the time held.
+        expect(p.timePassedByServer('a1', thisEvening), isTrue, reason: next);
+
+        if (next == 'page') {
+          await p.loadAppointmentById('a1');
+        } else {
+          await p.loadAppointments();
+        }
+        expect(p.timePassedByServer('a1', at), isTrue, reason: next);
+        expect(p.timePassedByServer('a1', thisEvening), isFalse, reason: next);
+      }
+    });
+
+    test('a read never RAISES the word: the booking read at a later time is '
+        'ahead, and the time refused stays refused', () async {
+      final tomorrow = at.add(const Duration(days: 1));
+      var reads = 0;
+      when(() => service.getAppointmentById('a1')).thenAnswer((_) async {
+        reads++;
+        return ApiResponse.success(pending(time: reads < 3 ? at : tomorrow));
+      });
+      sendingAnswers(
+        () => ApiResponse.error('Trop tard.', code: 'appointment_passed'),
+      );
+      final p = AppointmentProvider();
+      await p.loadAppointmentById('a1');
+      await send(p);
+      await settled();
+      // The salon moves it to tomorrow, and its page is opened again.
+      await p.loadAppointmentById('a1');
+      expect(p.selectedAppointment!.appointmentDate, tomorrow);
+      expect(p.timePassedByServer('a1', tomorrow), isFalse);
+      expect(p.timePassedByServer('a1', at), isTrue);
+    });
+
+    test('a proof is LEAVING for its booking from the press to the answer, '
+        'whatever the answer — and for that booking only', () async {
+      when(
+        () => service.getAppointmentById(any()),
+      ).thenAnswer((_) async => ApiResponse.success(pending()));
+      final endings = <String, ApiResponse<Appointment> Function()>{
+        'sent': () => ApiResponse.success(pending(proof: 'deposit/x')),
+        'refused': () => ApiResponse.error('Non.', code: 'invalid_state'),
+        'nobody answered': () => throw const SocketException('no network'),
+      };
+      for (final MapEntry(key: name, value: ending) in endings.entries) {
+        final written = Completer<void>();
+        when(
+          () => service.submitDeposit(
+            appointmentId: any(named: 'appointmentId'),
+            screenshotKey: any(named: 'screenshotKey'),
+          ),
+        ).thenAnswer((_) async {
+          await written.future;
+          return ending();
+        });
+        final p = AppointmentProvider();
+        await p.loadAppointmentById('a1');
+        expect(p.depositLeaving('a1'), isFalse, reason: name);
+
+        final sending = send(p);
+        expect(p.depositLeaving('a1'), isTrue, reason: name);
+        expect(p.depositLeaving('a2'), isFalse, reason: name);
+        // Another read of the booking ends meanwhile and gives `isLoading`
+        // back: the proof is still leaving.
+        await p.loadAppointmentById('a1');
+        expect(p.isLoading, isFalse, reason: '$name — the scenario');
+        expect(p.depositLeaving('a1'), isTrue, reason: name);
+
+        var told = 0;
+        p.addListener(() => told++);
+        written.complete();
+        await sending;
+        expect(p.depositLeaving('a1'), isFalse, reason: name);
+        expect(told, greaterThan(0), reason: '$name — the page is told');
+      }
+    });
+
+    test('two proofs leaving for one booking: it is leaving until BOTH have '
+        'ended', () async {
+      final first = Completer<ApiResponse<Appointment>>();
+      final second = Completer<ApiResponse<Appointment>>();
+      var asked = 0;
+      when(
+        () => service.submitDeposit(
+          appointmentId: any(named: 'appointmentId'),
+          screenshotKey: any(named: 'screenshotKey'),
+        ),
+      ).thenAnswer((_) => (asked++ == 0 ? first : second).future);
+      final p = AppointmentProvider();
+      final one = send(p);
+      final two = send(p);
+      first.complete(ApiResponse.error('Non.', code: 'invalid_input'));
+      await one;
+      expect(p.depositLeaving('a1'), isTrue);
+      second.complete(ApiResponse.success(pending(proof: 'deposit/x')));
+      await two;
+      expect(p.depositLeaving('a1'), isFalse);
+    });
+
+    test('a change of account forgets the proofs leaving: the next person’s '
+        'booking is not busy with the last person’s sending, and the count '
+        'stays right when that sending ends', () async {
+      when(
+        () => service.getAppointmentById(any()),
+      ).thenAnswer((_) async => ApiResponse.success(pending()));
+      final old = Completer<ApiResponse<Appointment>>();
+      final mine = Completer<ApiResponse<Appointment>>();
+      var asked = 0;
+      when(
+        () => service.submitDeposit(
+          appointmentId: any(named: 'appointmentId'),
+          screenshotKey: any(named: 'screenshotKey'),
+        ),
+      ).thenAnswer((_) => (asked++ == 0 ? old : mine).future);
+      final p = AppointmentProvider();
+      final theirs = send(p);
+      expect(p.depositLeaving('a1'), isTrue, reason: 'the scenario');
+
+      p.resetForAccountChange();
+      expect(p.depositLeaving('a1'), isFalse);
+
+      // The next person sends for a booking of the same id, and the last
+      // person's sending ends while theirs is out.
+      final sending = send(p);
+      expect(p.depositLeaving('a1'), isTrue);
+      old.complete(ApiResponse.success(pending(proof: 'deposit/old')));
+      await theirs;
+      expect(
+        p.depositLeaving('a1'),
+        isTrue,
+        reason: 'the last person’s answer ended the next person’s sending',
+      );
+      mine.complete(ApiResponse.success(pending(proof: 'deposit/x')));
+      await sending;
+      expect(p.depositLeaving('a1'), isFalse);
+    });
+
     test('after a refusal the booking is read again behind the message: its '
         'page and the list show what the server now holds', () async {
       // The salon accepted while the window was open, and a first proof had

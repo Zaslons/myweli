@@ -132,6 +132,8 @@ void main() {
     providerStatus: 'active',
     providerPhone: '+2250700000002',
     providerAddress: 'Rue des Jardins, Cocody',
+    providerLatitude: 5.35,
+    providerLongitude: -3.99,
     createdAt: AppClock.now(),
   );
 
@@ -376,6 +378,83 @@ void main() {
     );
   });
 
+  testWidgets('another action still out, and no capture leaving: the button '
+      'is busy like « Reporter » and « Annuler le rendez-vous » beside it', (
+    tester,
+  ) async {
+    await open(tester);
+    expect(tester.widget<AppButton>(offerButton).isLoading, isFalse);
+
+    final provider = providerOf(tester);
+    final reading = provider.loadAppointments();
+    await tester.pump();
+    expect(provider.isLoading, isTrue, reason: 'the scenario');
+    expect(provider.depositLeaving('a1'), isFalse, reason: 'the scenario');
+    expect(tester.widget<AppButton>(offerButton).isLoading, isTrue);
+    // Busy, a button's words give way to a loader: found by what it is.
+    for (final beside in ['Reporter', 'Annuler le rendez-vous']) {
+      final button = find.byWidgetPredicate(
+        (w) => w is AppButton && w.text == beside,
+      );
+      expect(tester.widget<AppButton>(button).isLoading, isTrue);
+    }
+
+    await settleMocks(tester, rounds: 3);
+    await reading;
+    await tester.pump();
+    expect(tester.widget<AppButton>(offerButton).isLoading, isFalse);
+  });
+
+  testWidgets('her capture still leaving, the page left and OPENED AGAIN: '
+      'the new page has read its booking, and its button is busy all the '
+      'same — one sending, one outcome said', (tester) async {
+    await open(tester);
+    server.gate = Completer();
+    await sendCapture(tester);
+    await tester.tap(find.byTooltip('Fermer'));
+    await settleMocks(tester, rounds: 2);
+    expect(sheet, findsNothing, reason: 'the scenario: closed by hand');
+
+    // The same booking's page again, a new one: it reads the booking.
+    final readsBefore = server.reads;
+    unawaited(
+      tester
+          .state<NavigatorState>(find.byType(Navigator))
+          .pushReplacement(
+            MaterialPageRoute<void>(
+              builder: (_) =>
+                  const AppointmentDetailScreen(appointmentId: 'a1'),
+            ),
+          ),
+    );
+    await settleMocks(tester, rounds: 3);
+    expect(server.reads, readsBefore + 1, reason: 'the scenario: read again');
+    expect(
+      providerOf(tester).isLoading,
+      isFalse,
+      reason: 'the scenario: that read ended, and gave the one flag back',
+    );
+
+    expect(tester.widget<AppButton>(offerButton).isLoading, isTrue);
+    await tester.tap(offerButton, warnIfMissed: false);
+    await settleMocks(tester, rounds: 2);
+    expect(sheet, findsNothing);
+    expect(server.sent, hasLength(1));
+
+    server.gate!.complete();
+    await settleMocks(tester, rounds: 3);
+    expect(server.sent, hasLength(1));
+    expect(offerButton, findsNothing);
+    expect(find.widgetWithText(AppButton, 'Voir ma capture'), findsOneWidget);
+    expect(
+      find.widgetWithText(
+        SnackBar,
+        'Acompte envoyé. En attente de confirmation du salon.',
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('she left the page with her capture still leaving, and it is '
       'refused for good: she is told all the same, where she is', (
     tester,
@@ -495,18 +574,20 @@ void main() {
     expect(find.widgetWithText(AppButton, 'Voir ma capture'), findsOneWidget);
   });
 
-  testWidgets('sent: the page keeps the salon — its name, its address and « '
-      'Appeler » — though the server’s answer to a proof carries none of '
-      'them', (tester) async {
+  testWidgets('sent: the page keeps the salon — its name, its address, « '
+      'Appeler » and « Itinéraire » — though the server’s answer to a proof '
+      'carries none of them', (tester) async {
     await open(tester);
+    // Each of these is drawn from a fact the server's answer to a proof does
+    // not carry. « Voir le salon » and « Reporter » are not asserted: a
+    // booking with no salon status reads as a live salon's, so both stay
+    // whatever the answer holds.
     final call = find.widgetWithText(AppButton, 'Appeler');
     final route = find.widgetWithText(AppButton, 'Itinéraire');
-    final salon = find.widgetWithText(AppButton, 'Voir le salon');
     expect(find.text('Beauté Divine'), findsWidgets, reason: 'the scenario');
     expect(find.textContaining('Rue des Jardins'), findsWidgets);
-    expect(call, findsOneWidget);
-    final hadRoute = route.evaluate().length;
-    final hadSalon = salon.evaluate().length;
+    expect(call, findsOneWidget, reason: 'the scenario');
+    expect(route, findsOneWidget, reason: 'the scenario');
 
     await sendCapture(tester);
     await settleMocks(tester, rounds: 3);
@@ -517,8 +598,6 @@ void main() {
     expect(find.text('Salon'), findsNothing);
     expect(find.textContaining('Rue des Jardins'), findsWidgets);
     expect(call, findsOneWidget);
-    expect(route.evaluate().length, hadRoute);
-    expect(salon.evaluate().length, hadSalon);
-    expect(move, findsOneWidget, reason: 'a live salon, as before');
+    expect(route, findsOneWidget);
   });
 }

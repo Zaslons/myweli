@@ -353,7 +353,8 @@ will be made for it.
 
 ## 10. Unverified, and found on the way
 
-- **[U]** Nothing was seen on a phone or in a browser.
+- **[U]** Nothing was seen on a phone. The website's closed state was seen in a real browser by a
+  test, against a test server (§14): not by a person, and not on the deployed site.
 - **[U]** How many proofs in production were attached after their booking's time, or on a booking
   with no deposit: a count in the database, the owner's call.
 - **[U]** The storage rule that empties the waiting area: it lives in the storage console. The code
@@ -364,6 +365,33 @@ will be made for it.
   and not the booking that page reads. A test written before any change failed on it
   (`selectedAppointment.depositScreenshotUrl`: expected the proof, got nothing). The client app's
   TestFlight build 978 has the defect; the next build has the fix.
+- **Found by the review of the build, then fixed (§13, point 3):** the server answers a proof with
+  the stored row, without the salon's facts that a read of the booking adds
+  (`routes/appointments/[id]/deposit.dart`, against `routes/appointments/[id]/index.dart`). The first
+  build laid that answer over the booking the page reads. On the real server the page would have
+  named « Salon », lost its address, « Appeler » and « Itinéraire », and taken a stopped salon for a
+  live one. No test saw it: the doubles answered a whole booking. The two that test what a sending
+  leaves on a page now answer as the server does (the booking page's and the provider's). The three
+  others still answer a whole booking, in tests of other things. Read in the code and shown by
+  tests; not seen on a phone.
+- **Found, and left for the backlog (B12.17):** « Reporter » has the same shape, and is older than
+  this work. The server answers a move with the stored row
+  (`routes/appointments/[id]/reschedule.dart`), and the app lays it over the booking its page reads
+  (`AppointmentProvider.rescheduleAppointment`). After a move the page should name « Salon », lose
+  its address, « Appeler », « Itinéraire », its services' names and its cover, and show the hour on
+  Abidjan's clock whatever the salon's. For a booking whose deposit is still to send, the deposit
+  window should open with no number to pay to. « Voir le salon » and « Reporter » stay. Read in the
+  code; not tried on a phone. The website reads the booking again after a move and is not concerned.
+- **Known limit, with the same cause:** only the proof is taken from the server's answer to a
+  sending (§13, point 3). If the salon moved the booking between the last read and the sending, the
+  page keeps the time it held until the booking is read again. The first build took the whole answer
+  and showed the new time, at the cost of the salon's facts. What settles B12.17 settles this.
+- **Known limit:** the sentence said under a page, after a window closed by hand, stays six seconds,
+  the design system's time for an error ([SYSTEM.md](SYSTEM.md) §15). It is about thirty words. The
+  page under it shows what is true for as long as it is open. It is said by a bar on the screen the
+  client is on by then: under a window or a question open on that screen the bar is not seen, and it
+  takes the place of a bar already showing there. That is how every message said after a wait works
+  in the app (`AppSnackBar`).
 - **Found, and left:** the proof inside a booking request (question 4); the server's lack of any time
   rule for a salon's acceptance or refusal and for a client's cancellation (§1).
 
@@ -386,15 +414,21 @@ unreadable date in §3.1; two more specs in §3.4; one more test and two citatio
    website. After `appointment_passed` that instant is never before the booking's time
    (`instantForBooking`), so the status chip, its sentence, « Reporter » and the calendar links follow
    the row. « Annuler le rendez-vous » stays: both pages offer it on any open booking, whatever the
-   time, and that rule is not changed here.
+   time, and that rule is not changed here. Its question asks the same instant: on a phone that runs
+   late it would otherwise promise the deposit back « car vous annulez avant l'heure du rendez-vous »
+   under a page that says the time has passed.
 2. **The app's window waits for the sending itself.** `showDepositSheet` no longer takes `onAsked`.
    It keeps the sending it started and answers only once that sending has ended, with one of four
    endings (`DepositEnd`): sent · not sent · closed for good, the window said why · refused for good
    after the window was closed, the page says why. Before, only the page shown after a booking waited.
    The booking's page gets the wait too: a window closed by hand whose proof then arrives is now
    followed by « Acompte envoyé. En attente de confirmation du salon. », where nothing was said.
-3. **A sending updates the booking its page reads.** The defect of §10, shown by a test first: the
-   provider updated its list and not the selected booking.
+3. **A sending updates the booking its page reads, with the proof and nothing else.** The defect of
+   §10, shown by a test first: the provider updated its list and not the selected booking. Only the
+   proof is taken from the server's answer, on the page's booking and on the list's: that answer is
+   the stored row, without the salon's facts (§10). The list's booking was replaced whole before this
+   work, and lost them the same way. One limit follows, written in §10: a time the salon changed
+   meanwhile shows at the next read.
 4. **The provider reads the booking again after every refused sending**, not only a refusal for good,
    and says nothing while it does: the road a failed cancellation or a failed move already takes. A
    read that fails changes nothing. So the page does not have to ask.
@@ -404,11 +438,35 @@ unreadable date in §3.1; two more specs in §3.4; one more test and two citatio
    before.
 6. **On the website's booking page no form comes back after a refusal for good**, whatever the
    booking read again says. The page keeps the refusal with the booking's id until it is left. The
-   app differs in one case that cannot be reached: after `invalid_state`, a booking read again as
-   still waiting and still ahead would get its button back. The server answers `invalid_state` only
-   for a booking that is no longer waiting, so the booking read again shows its new status.
+   app keeps no such memory for `invalid_state`: its page shows the booking as it was read again,
+   and the server answers that code for a booking that is no longer waiting (and for one whose date
+   cannot be read, which the database cannot hold: §3.1). One case differs:
+   when the booking cannot be read again, the app's page keeps the booking it had, with its button.
+   Each press then costs an upload and ends on the same sentence, until a read succeeds.
 7. **`no_deposit_due` reads differently on the two screens**, as §3.3 allowed: the app's general
    sentence, and the website's « L'envoi a échoué. Vérifiez l'image et réessayez. », which names the
    image. Left as is: no screen reaches that code.
 8. **Four pictures of the closed window, not two**: each of the two sentences at normal size and at
    200 % text, on a phone 360 wide and 780 tall.
+9. **The app keeps the server's word on the time with the time it was refused for.** §3.3 kept it for
+   the booking. A salon can move a booking that still waits for its answer; moved to a later time,
+   that booking is ahead again, with its deposit to send and its move, and the server said nothing of
+   the new time. The word holds for the time it was refused for and for any earlier one. The time
+   kept is the one the app held when it was refused. That time can be out of date, and later than
+   the one the server refused: each later read of the booking that shows an earlier time brings the
+   word down to it, and no read brings it up. **The website does not do this.** It keeps its refusal
+   with the booking's id, for the open page only. Should that page read the booking again at a later
+   time (after a cancellation, or « Réessayer » after a read that failed), it still shows the booking
+   past, under the sentence, until the page is opened again.
+10. **The booking page's « Envoyer l'acompte » is busy while a sending for that booking is out**,
+    and while another action of the page is, like « Reporter » and « Annuler le rendez-vous » beside
+    it. A window closed by hand leaves its sending out; a second window could open over what the
+    first one came to. The app counts the sendings out for each booking (`depositLeaving`). The
+    page's general busy flag is not enough: whichever action ends first gives it back, and a page
+    opened again over a capture still leaving offered its button. What the sending came to is said
+    wherever the client is by then, the page left or not, and never to another account. It is said
+    by a bar, with the limits of §10.
+11. **On the website the sentence takes the focus once per refusal.** The page is rebuilt by each of
+    its own reloads, after a move or a cancellation. The sentence stays, and does not take the
+    focus a second time. Where the focus goes after those reloads is the page's older behaviour,
+    which this work does not change.

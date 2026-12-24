@@ -401,7 +401,15 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
       _whenSection(context, appointment, upcoming),
       if (appointment.serviceNames.isNotEmpty) _servicesSection(appointment),
       ?_salonSection(context, appointment),
-      _paymentSection(appointment, deposit, currency, busy: provider.isLoading),
+      _paymentSection(
+        appointment,
+        deposit,
+        currency,
+        // Its own sending too, by the booking: `isLoading` is given back by
+        // whichever operation ends first, and a page opened again over a
+        // capture still leaving would offer a second window.
+        busy: provider.isLoading || provider.depositLeaving(appointment.id),
+      ),
       if ((appointment.notes ?? '').trim().isNotEmpty)
         _section(
           title: 'Notes',

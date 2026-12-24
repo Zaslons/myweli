@@ -106,8 +106,9 @@ export function AppointmentDetailClient({ id }: { id: string }) {
     code: string;
   } | null>(null);
   // The sentence takes the focus once, when the page first shows it. Each
-  // later reload rebuilds the page (a move, a cancellation): the focus is then
-  // owed to what that action came to, not to the refusal again.
+  // later reload rebuilds the page, sentence included (a move, a
+  // cancellation): it does not take the focus a second time. Where the focus
+  // goes after such a reload is this page's older behaviour, not decided here.
   const refusalFocused = useRef(false);
   const focusRefusalOnce = useCallback((el: HTMLElement | null) => {
     if (!el || refusalFocused.current) return;
