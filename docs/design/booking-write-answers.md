@@ -21,7 +21,9 @@ was seen on a phone. §2 describes the app **before** this work; its tests are g
 
 ## 0. Questions for the owner, and the answers
 
-**Answered on 2026-12-24: « Approve as recommended », for the three.** Their decision numbers are not given yet. They come after those of the answers of PR #1008 and of PR #1011, which are queued first ([deposit-proof-late-or-not-due.md](deposit-proof-late-or-not-due.md) §0) and are not numbered either; and 423 to 429 are held by an open pull request ([#1014](https://github.com/Zaslons/myweli/pull/1014)).
+**Answered on 2026-12-24: « Approve as recommended », for the three.** **Questions 1 to 3 are
+decisions 447 to 449**, in this order ([BACKLOG.md](../BACKLOG.md) §2), numbered the same day after
+those of the answers of PR #1008 (437 to 441) and of PR #1011 (442 to 446).
 
 1. **Where the fix goes.** Two sides can fix it (§3 has what each costs).
    - **The app** keeps the salon's facts it already holds and takes from the answer what the answer
@@ -230,7 +232,7 @@ server. To undo: revert the PR.
 
 ## 9. Definition of done
 
-- [x] The owner's answers to §0 written here. Their decision numbers are still owed (§0 says why).
+- [x] The owner's answers to §0 written here. They are decisions 447 to 449.
 - [x] PR #1011 merged into `main` first (`bd257a68`, 2026-12-24); this branch rebased on it, then on `0234ba70`.
 - [x] The six tests of §2.3 green, the controls still green; every new guard seen red on committed work (§11).
 - [x] `flutter analyze` 0 · format clean · the mobile suite green · the web types regenerated and its checks green · no server source changed, its new test file and the files that read the contract green (§11).

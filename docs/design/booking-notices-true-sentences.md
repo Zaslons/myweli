@@ -21,9 +21,9 @@ from what was observed. **[U]** unverified: §11 says who can check it. Nothing 
 ## 0. Questions for the owner
 
 **All five answered on 2026-12-23: « Approve as recommended ».** Each answer is the recommendation written
-under its question. Their decision numbers are given by the next records PR, once
-[PR #1007](https://github.com/Zaslons/myweli/pull/1007) has merged: that PR holds decisions 417 to 421
-on the lines where these would go.
+under its question. **Questions 1 to 5 are decisions 437 to 441**, in this order
+([BACKLOG.md](../BACKLOG.md) §2). The numbers were given on 2026-12-24: decisions 417 to 436 had taken
+the lines where these would have gone.
 
 1. **What a client is told when the salon accepts.** *Recommended:* « Votre réservation chez {salon} le
    {date} à {heure} est confirmée. À bientôt ! », in every case. The words « Acompte reçu : … » go.
