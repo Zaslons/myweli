@@ -3,16 +3,16 @@
 | | |
 |---|---|
 | **Module** | Cross-cutting foundation « identity & auth » ([MODULES.md](../MODULES.md)); `clients` for the two features that read a proven number. Backend (the account stores, one migration, the contract, the threat model); the admin console (one line on a client's page). **No change to the two apps or the website under the recommended answers.** |
-| **Status** | **Draft, waiting for the owner's answers (§0).** Written 2026-12-24 on the owner's remark of the same day: « I noticed that two different accounts can have the same phone number, and I guess it is wrong ». Read the same day by an independent reviewer told to refute it: no blocker, fifteen findings, each checked in the code and folded in (§13). Nothing is built. No production row was read. |
+| **Status** | **Signed off 2026-12-24: the seven answers as recommended (« Keep the plan », decisions 430–436; §0, « Your answers »).** Written 2026-12-24 on the owner's remark of the same day: « I noticed that two different accounts can have the same phone number, and I guess it is wrong ». Read the same day by an independent reviewer told to refute it: no blocker, fifteen findings, each checked in the code and folded in (§13). No production row was read. The build follows in its own pull requests. |
 | **Owner** | the project owner: the answers of §0, each merge, the counts-only read, the production deploy, the console deploy |
 | **Last updated** | 2026-12-24 |
 | **PRD ref / phase** | FR-AUTH-001, FR-AUTH-002 (sign-in by phone code, dormant since the auth overhaul) · FR-AUTH-004 (the profile) · FR-APPT-008 (a salon-entered booking shown to its client, matched on a proven number) · V1 |
-| **BACKLOG item** | Batch 22 (B22.1 to B22.4); follows decision 28 (B8.2, « nothing now ») and decision 31 (B8.5, the Pro phone sign-in removed) |
+| **BACKLOG item** | Batch 22 (B22.1 to B22.4), decisions 430–436; follows decision 28 (B8.2, « nothing now ») and decision 31 (B8.5, the Pro phone sign-in removed) |
 | **ROADMAP entry** | [2026-12-24-phone-number-one-account-spec.md](../roadmap/entries/2026-12-24-phone-number-one-account-spec.md) |
 | **Skills checked** | myweli-dev-guardrails · myweli-backend-guardrails · myweli-verification-guardrails · [BACKEND.md](../BACKEND.md) §3, §7 · [SYSTEM.md](SYSTEM.md) §12, §13 for the console line |
 | **Related** | [auth-social-email.md](auth-social-email.md) §17 (the uniqueness dropped, on purpose) · [pro-auth-social.md](pro-auth-social.md) (the same for MyWeli Pro) · [product-questions-batch8.md](product-questions-batch8.md) §2.2, §2.5 (decisions 28 and 31) · [account-email-change.md](account-email-change.md) (B16.3: the same fault, for an e-mail address, repaired) · [client-phone-for-salon.md](client-phone-for-salon.md) (decision 297: the salon reads the number, marked not verified) · [appointment-auto-sync.md](appointment-auto-sync.md) · [clients-c1.md](clients-c1.md) (T49) · [admin-clients-page-erase.md](admin-clients-page-erase.md) (the console's Clients pages) · [auth-store-twins.md](auth-store-twins.md) (the two stores must agree) |
 | **Read at** | `main` `b8f9f490` (2026-12-24) |
-| **Governs (once approved)** | `backend/lib/src/auth/auth_repository.dart` and `backend/lib/src/db/postgres_auth_repository.dart` (`verifyOtp`, `_findOrCreateByPhone`, `updateUser`) · `backend/lib/src/db/migrations.dart` (`0056`) · `docs/api/openapi.yaml` (`/auth/otp/verify`, `/me`, the admin client's page) · `docs/BACKEND.md` §7 (T34, a new T92) · `backend/test/infra/service_files_test.dart` (the tripwires of §3.5) · `backend/lib/src/admin/admin_user_service.dart` and `mobile/lib/screens/admin/widgets/admin_client_card.dart` (§3.4) |
+| **Governs** | `backend/lib/src/auth/auth_repository.dart` and `backend/lib/src/db/postgres_auth_repository.dart` (`verifyOtp`, `_findOrCreateByPhone`, `updateUser`) · `backend/lib/src/db/migrations.dart` (`0056`) · `docs/api/openapi.yaml` (`/auth/otp/verify`, `/me`, the admin client's page) · `docs/BACKEND.md` §7 (T34, a new T92) · `backend/test/infra/service_files_test.dart` (the tripwires of §3.5) · `backend/lib/src/admin/admin_user_service.dart` and `mobile/lib/screens/admin/widgets/admin_client_card.dart` (§3.4) |
 
 **The marks.** **[O]** observed on 2026-12-24: read in the code at `b8f9f490` at the place named, or seen
 by the run or the request the line describes. **[I]** inferred from what was observed. **[U]** unverified:
@@ -160,6 +160,42 @@ one small console pull request. Under answer 1 (b) it becomes a large piece of w
 **If all seven are « as recommended »:** one server pull request (questions 2, 3, 7, and the count
 the console needs), the read, the deploy on your word, then the console's line (question 5). Nothing
 changes for a client or a salon. No new app build.
+
+### Your answers (2026-12-24)
+
+You first asked: « what do you think ? isn't it better to make a number unique from now ? analyse
+the plus ans misuses ». The answer given to you, beyond question 1 above:
+
+- **What « unique from now » would give:** cleaner data (a search by number returns one account); a
+  small brake on a second account opened out of habit; fewer typed copies to sort out the day SMS
+  returns.
+- **What it would cost, beyond the four costs of question 1:**
+  - It does not stop the person one wants to stop. A client with absences, or a banned one, types
+    another number, since nothing checks it. And the trace is lost: today such a person tends to
+    type their real number again, and the console's line of question 5 shows it on both accounts.
+  - « From now » leaves the accounts that already share a number. The database cannot hold a rule
+    its own rows break, so either the rule lives in the code only, or stored numbers are changed
+    (question 6 says they are not).
+  - A person who receives a number its previous holder left on an old account is refused for good.
+    Operators hand unused prepaid numbers on again; the Ivorian rules were not checked. **[U]**
+  - It does not close the fault of fact 6, which is about proven numbers: a typed number that is
+    unique is still no proof of who holds the phone.
+- **When the answer changes:** the day a code can be sent. Then whoever proves a number holds it,
+  and its typed copies give way (§7, item 2).
+
+You answered **« Keep the plan »**. That word answers question 1 directly. It is taken as your answer
+to the other six too, as recommended, and that reading was said back to you the same day, before
+the build started.
+
+| # | Question | Your answer | Decision |
+|---|---|---|---|
+| 1 | A typed number on two accounts | **Yes, as today.** The server refuses no number because another account holds it. | 430 |
+| 2 | A proven number belongs to one account, written into the database now | **Yes** (migration `0056`), after the read of question 6. | 431 |
+| 3 | The clients' old sign-in by phone code | **Repaired, and kept switched off.** Not ready to switch on until §7 is decided. | 432 |
+| 4 | MyWeli Pro accounts | **Nothing changes.** | 433 |
+| 5 | The console's line on a client's page | **Yes**, in its own console pull request, after the server. | 434 |
+| 6 | The accounts that already share a number | **Nothing stored is changed.** The counts-only read of production still waits for your word on the day. | 435 |
+| 7 | The day SMS or WhatsApp returns | **Yes:** the seven decisions in the backlog (B22.3), and two tests that turn red on a switch-on. | 436 |
 
 ---
 
