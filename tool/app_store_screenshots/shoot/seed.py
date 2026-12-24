@@ -16,7 +16,7 @@ nothing in the server is changed for it.
 The admin of the local server is read from SHOOT_ADMIN_EMAIL and
 SHOOT_ADMIN_PASSWORD, never from the command line.
 
-What it refuses (guard G3 of the spec, §19.8; each refusal has a test in
+What it refuses (guard G3 of the spec, §19.10; each refusal has a test in
 tests/test_seed.py and is watched red by tests/mutations.py):
 
   - an address that is not this Mac's own (127.0.0.1, ::1, localhost), a
