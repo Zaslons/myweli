@@ -295,9 +295,10 @@ void main() {
     expect(p.selectedAppointment, server.holds('a2'));
   });
 
-  test('the LIST’s read overtaken on ONE booking: that one’s card stays as '
-      'held, and the others are laid as they came — thrown away whole, it '
-      'took with it the news of the salon’s about another booking', () async {
+  test('the LIST’s read crossed a write about ONE booking: that one’s card '
+      'is the read with her change on it, and the others are laid as they '
+      'came — thrown away whole, it took with it the news of the salon’s '
+      'about another booking', () async {
     final p = AppointmentProvider();
     await p.loadAppointments();
     await p.loadAppointmentById('a2');
@@ -308,17 +309,15 @@ void main() {
       return first.future;
     };
     final listing = p.loadAppointments();
-    // A proof for a1, which is not the page's booking; the salon then
-    // confirms a2, and the list is served after both.
+    // The salon confirms a2 and the list is served; then a proof for a1,
+    // which is not the page's booking, is accepted.
+    server.salonSets('a2', {'status': AppointmentStatus.confirmed.name});
+    final served = server.list();
     expect(
       (await p.submitDeposit(appointmentId: 'a1', screenshotKey: 'k')).sent,
       isTrue,
     );
     await settled();
-    final card = p.appointments.firstWhere((a) => a.id == 'a1');
-    expect(card.depositScreenshotUrl, 'deposit/x', reason: 'the scenario');
-    server.salonSets('a2', {'status': AppointmentStatus.confirmed.name});
-    final served = server.list();
     // From here on nobody answers: what the list brought is all there is.
     onRead['a1'] = noNetwork;
 
@@ -326,8 +325,17 @@ void main() {
     await listing;
     await settled();
     expect(listReads, 1);
-    expect(p.appointments.firstWhere((a) => a.id == 'a1'), same(card));
+    expect(
+      p.appointments.firstWhere((a) => a.id == 'a1'),
+      served.data!
+          .firstWhere((a) => a.id == 'a1')
+          .copyWith(depositScreenshotUrl: 'deposit/x'),
+    );
     expect(p.appointments.firstWhere((a) => a.id == 'a2'), server.holds('a2'));
+    expect(
+      p.appointments.firstWhere((a) => a.id == 'a2').depositScreenshotUrl,
+      isNull,
+    );
     expect(p.appointments, hasLength(2));
     expect(p.listError, isNull);
   });

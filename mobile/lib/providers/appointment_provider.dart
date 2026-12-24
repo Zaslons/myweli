@@ -165,47 +165,62 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     }
   }
 
-  /// How many writes the server ACCEPTED have been taken here for each
-  /// booking: a move, a deposit proof, a cancellation. A read notes the
-  /// counts when it leaves.
+  /// What each write the server ACCEPTED changed of its booking — a move its
+  /// time, a deposit proof its proof, a cancellation its status — in the order
+  /// the answers were taken here. A read notes how many there are when it
+  /// leaves.
   ///
-  /// **A read that an accepted write about a booking overtook does not
-  /// replace what is held here of THAT booking**
-  /// (docs/design/booking-reads-and-answers.md §3, item 2). Asked before the
-  /// write's answer was taken and answered after it, the read may be the
-  /// older of the two, served before the write was recorded, and nothing in
-  /// it says so. Laid as it came, it showed a proof just recorded as not sent
-  /// and offered « Envoyer l’acompte » again, gave a booking just cancelled
-  /// back as « en attente », and put one just moved back at its old time.
+  /// **A read that crossed an accepted write is laid with that write's own
+  /// change put back on it** (docs/design/booking-reads-and-answers.md §3,
+  /// item 2). Asked before the write's answer was taken and answered after
+  /// it, the read may be the older of the two, served before the write was
+  /// recorded, and nothing in it says so. Laid as it came, it showed a proof
+  /// just recorded as not sent and offered « Envoyer l’acompte » again, gave a
+  /// booking just cancelled back as « en attente », and put one just moved
+  /// back at its old time.
   ///
-  /// It may as well be the NEWER of the two, served after the write. So it is
-  /// neither trusted nor thrown away for another ask:
-  /// - what is held of that booking stays, with the write's answer on it: the
-  ///   page's booking for the page's read ([loadAppointmentById]), that
-  ///   booking's card for the list's ([loadAppointments]), whose other
-  ///   bookings are laid as they came;
-  /// - where that place holds nothing of it, the other place's is taken; and
-  ///   where neither holds it, the read is laid as it came, as it always was;
-  /// - and the booking is read again, quietly, by a request asked once the
-  ///   overtaken read is back ([_readAgainAfter]): that one is served after
-  ///   both, whichever was the older.
+  /// It may as well be the NEWER of the two, served after the write: then it
+  /// holds that change already, and putting it back changes nothing. Either
+  /// way the read is laid as it always was, in the page as in the list, and
+  /// what she just did is not undone. This is what [_takeAnswer] already does
+  /// when the two come the other way round, the read first and the answer
+  /// after it: the read, and the write's own change on it.
   ///
-  /// **Nothing is asked in a loop, and no failure is made here.** An earlier
-  /// build asked the overtaken read again, up to three times. When the second
-  /// ask reached nobody, a page ended on « Chargement impossible » and a list
-  /// on nothing, over a read that had come back whole and right; and a third
-  /// answer, laid whatever had crossed it, undid a cancellation.
+  /// Then the booking is read again, quietly, by a request asked once that
+  /// read is back ([_readAgainAfter]): served after both, it brings what
+  /// neither could say — a time the salon gave the booking after her move,
+  /// which her own change had just covered.
+  ///
+  /// **Nothing here depends on what is held, nothing is asked in a loop, and
+  /// no failure is made here.** Two earlier builds did otherwise. One threw
+  /// the read away and asked again, up to three times: when the next ask
+  /// reached nobody, a page ended on « Chargement impossible » and a list on
+  /// nothing, over a read that had come back whole and right. The other kept
+  /// what was held instead of the read: but what is held may be an older read
+  /// laid a moment before, or a booking just made, which carries none of the
+  /// salon's facts — and the read that had them was passed over.
   ///
   /// **By booking.** A proof accepted for one booking says nothing about
   /// another's: counted in one sum, it made the page of another booking throw
   /// away a read that had come back whole.
-  final Map<String, int> _answersTakenFor = {};
+  final Map<String, List<Appointment Function(Appointment)>> _answersTakenFor =
+      {};
 
-  /// The bookings an accepted write was taken for since [before] was noted.
-  Set<String> _writtenSince(Map<String, int> before) => {
-    for (final taken in _answersTakenFor.entries)
-      if (taken.value != before[taken.key]) taken.key,
-  };
+  /// How many accepted writes about booking [id] have been taken here.
+  int _taken(String id) => _answersTakenFor[id]?.length ?? 0;
+
+  /// [read] as it is laid: itself when no accepted write about its booking
+  /// was taken since it left — [taken] were, then — and else with the own
+  /// change of each one taken since, in order ([_answersTakenFor]).
+  Appointment _withAnswersSince(Appointment read, int taken) {
+    final since = _answersTakenFor[read.id]?.skip(taken);
+    if (since == null) return read;
+    var booking = read;
+    for (final itsOwn in since) {
+      booking = itsOwn(booking);
+    }
+    return booking;
+  }
 
   /// The server accepted a write about booking [id], and its answer has been
   /// taken: the booking is read again behind its page, saying nothing — as
@@ -213,13 +228,17 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
   /// (docs/design/booking-reads-and-answers.md §0, answer 1).
   ///
   /// The answer shows at once, and stays if this read fails. What the read
-  /// adds is what no answer can say: it is served after everything that
-  /// crossed on the way, so the page ends on what the server holds — the
-  /// time the salon gave the booking while a move was out, the second of two
-  /// moves, a fact the salon removed since the last read.
-  void _accepted(String id) {
-    _answersTakenFor[id] = (_answersTakenFor[id] ?? 0) + 1;
-    unawaited(_readAgainQuietly(id));
+  /// adds is what no answer can say. Asked once the answer is taken, it is
+  /// served after the write was recorded: it brings the time the salon gave
+  /// the booking while a move was out, the second of two moves, a fact the
+  /// salon removed since the last read. It is laid only where no read was
+  /// laid since it left ([_listLaid]).
+  ///
+  /// [itsOwn] is what this write changed of the booking, and nothing else:
+  /// put back on a read that crossed its answer ([_answersTakenFor]).
+  void _accepted(String id, Appointment Function(Appointment) itsOwn) {
+    (_answersTakenFor[id] ??= []).add(itsOwn);
+    unawaited(_readAgainQuietly(id, afterAnAcceptedWrite: true));
   }
 
   /// The booking held here under [id]: the open one first, the list's else.
@@ -229,14 +248,6 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
       if (a.id == id) return a;
     }
     return null;
-  }
-
-  /// The booking held here under [id]: the list's first, the open one else.
-  Appointment? _heldForTheList(String id) {
-    for (final a in _appointments) {
-      if (a.id == id) return a;
-    }
-    return _selectedAppointment?.id == id ? _selectedAppointment : null;
   }
 
   /// What the list and the booking's page hold of booking [id], right now.
@@ -282,10 +293,11 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
   /// - a place replaced by an OLDER read while the write was out takes that
   ///   one thing only.
   ///
-  /// Both last the time of one request: the booking is read again behind
-  /// every accepted write ([_accepted]), and that read is served after
-  /// everything that crossed. Should it fail, both stay until the next read
-  /// (docs/design/booking-reads-and-answers.md §3).
+  /// Both last until the read behind the accepted write is laid
+  /// ([_accepted]): asked once the answer is taken, it is served after the
+  /// write was recorded. Where it fails, or is kept off a place
+  /// ([_listLaid]), they stay until the next read laid there
+  /// (docs/design/booking-reads-and-answers.md §3, §10).
   void _takeAnswer(
     String id,
     Appointment answer, {
@@ -369,8 +381,7 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
 
   Future<void> loadAppointments({AppointmentStatus? status}) async {
     final account = _account;
-    final answersTaken = Map.of(_answersTakenFor);
-    _listAsks++;
+    final taken = {for (final id in _answersTakenFor.keys) id: _taken(id)};
     _isLoading = true;
     _error = null;
     notifyListeners();
@@ -390,24 +401,23 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
       error = kGenericErrorMessage;
     }
     if (account != _account) return;
-    // An accepted write about these was taken while this list was out: of
-    // each, the list may be the older of the two ([_answersTakenFor]). Its
-    // card stays as held, and the others are laid as they came.
-    final written = loaded == null
-        ? const <String>{}
-        : _writtenSince(answersTaken);
-    if (loaded != null && written.isNotEmpty) {
-      loaded = [
-        for (final read in loaded)
-          written.contains(read.id) ? _heldForTheList(read.id) ?? read : read,
-      ];
+    // Each booking an accepted write was taken for while this list was out
+    // is laid with that write's own change on it, and read again
+    // ([_answersTakenFor]). The others are laid as they came.
+    final crossed = <String>[];
+    final laid = <Appointment>[];
+    for (final read in loaded ?? const <Appointment>[]) {
+      final before = taken[read.id] ?? 0;
+      if (before != _taken(read.id)) crossed.add(read.id);
+      laid.add(_withAnswersSince(read, before));
     }
-    _appointments = loaded ?? [];
+    _appointments = laid;
+    _listLaid++;
     _error = error;
     _listError = error;
     _isLoading = false;
     notifyListeners();
-    for (final id in written) {
+    for (final id in crossed) {
       unawaited(_readAgainAfter(id));
     }
   }
@@ -525,15 +535,11 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
       // The page reads the selection, not the list: left as it was, its row
       // kept « Acompte à envoyer » and its button over a proof just sent.
       final answer = response.data!;
-      _takeAnswer(
-        appointmentId,
-        answer,
-        leftWith: leftWith,
-        itsOwn: (held) =>
-            held.copyWith(depositScreenshotUrl: answer.depositScreenshotUrl),
-      );
+      Appointment itsOwn(Appointment held) =>
+          held.copyWith(depositScreenshotUrl: answer.depositScreenshotUrl);
+      _takeAnswer(appointmentId, answer, leftWith: leftWith, itsOwn: itsOwn);
       _error = null;
-      _accepted(appointmentId);
+      _accepted(appointmentId, itsOwn);
     } else {
       _error = response == null
           ? kGenericErrorMessage
@@ -565,7 +571,7 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     if (_selectedAppointment?.id != id) _selectedAppointment = null;
     final account = _account;
     _selectedId = id;
-    final answersTaken = _answersTakenFor[id] ?? 0;
+    final taken = _taken(id);
     _pageAsks[id] = (_pageAsks[id] ?? 0) + 1;
     _isLoading = true;
     _error = null;
@@ -589,17 +595,17 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     // replayed under B opens A's id (consumer-account-scope.md §9).
     if (_selectedId != id || account != _account) return;
     // An accepted write about this booking was taken while this read was
-    // out: the read may be the older of the two ([_answersTakenFor]). What
-    // is held of the booking stays; the read is laid only where nothing is.
-    final overtaken =
-        found != null && answersTaken != (_answersTakenFor[id] ?? 0);
-    final shown = (overtaken ? _held(id) : null) ?? found;
+    // out: the read is laid with that write's own change on it, and the
+    // booking is read again ([_answersTakenFor]).
+    final crossed = found != null && taken != _taken(id);
+    final shown = found == null ? null : _withAnswersSince(found, taken);
     if (shown != null) _serverShows(shown);
     _selectedAppointment = shown;
+    _pageLaid[id] = (_pageLaid[id] ?? 0) + 1;
     _error = error;
     _isLoading = false;
     notifyListeners();
-    if (overtaken) unawaited(_readAgainAfter(id));
+    if (crossed) unawaited(_readAgainAfter(id));
   }
 
   /// Each booking's turn: moved when a write about it leaves and when a
@@ -620,22 +626,33 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
   int _nextTurn(String id) => _turns[id] = (_turns[id] ?? 0) + 1;
 
   /// How many reads of each booking's PAGE have left
-  /// ([loadAppointmentById]). A quiet read notes it when it leaves: a page
-  /// read since then was asked after it, and over that one this read may be
-  /// the older. It stays off the page.
+  /// ([loadAppointmentById]). A quiet read notes it when it leaves: where
+  /// the page was asked for since, that read is the one to lay there, and
+  /// this one stays off the page.
   ///
   /// **Off the page, and nowhere else.** A page's read used to move the
   /// booking's turn, and the quiet read was dropped whole. But a page's read
-  /// never lays the booking's card: that card then kept what it held, where
-  /// a list that an accepted write had overtaken counted on this read to put
-  /// it right ([_readAgainAfter]) — the salon's confirmation, which the list
-  /// had brought, showed nowhere on it.
+  /// never lays the booking's card: that card then waited for the next read
+  /// of the list for what this read had brought it — a time the salon gave
+  /// the booking after her move, which her own change still covered on the
+  /// card ([_answersTakenFor]).
   final Map<String, int> _pageAsks = {};
 
-  /// How many times the list has been asked for. A quiet read notes it when
-  /// it leaves: a list asked for since then was asked after it, and what the
-  /// quiet read holds of the booking's card may be the older of the two.
-  int _listAsks = 0;
+  /// How many reads have been LAID in the list, and on each booking's page.
+  /// A quiet read that follows an ACCEPTED write notes both when it leaves,
+  /// and leaves alone a place where a read was laid since: what is there
+  /// came back after this read left, and nothing says which of the two was
+  /// served last. So this read is only ever laid over what was already there
+  /// when it left, and that it is newer than: it was asked after that came
+  /// back. A read this store adds never makes a place older than it would
+  /// have been without it.
+  ///
+  /// **Not the read behind a write that FAILED**, which is laid on the card
+  /// as it always was. A write nobody answered may be recorded all the same,
+  /// late, after a list asked for since was served: that read is then the
+  /// first to say so.
+  int _listLaid = 0;
+  final Map<String, int> _pageLaid = {};
 
   /// The last quiet read asked for each booking, out or back:
   /// [_readAgainAfter] lets it come back before it asks another.
@@ -646,12 +663,18 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
   /// that the page shows what is true (docs/design/network-time-limits.md
   /// §4.2, docs/design/booking-reads-and-answers.md §3). Nothing is said, and
   /// a failed read changes nothing.
-  Future<void> _readAgainQuietly(String id) => _quietReads[id] = _quietRead(id);
+  Future<void> _readAgainQuietly(
+    String id, {
+    bool afterAnAcceptedWrite = false,
+  }) => _quietReads[id] = _quietRead(
+    id,
+    afterAnAcceptedWrite: afterAnAcceptedWrite,
+  );
 
-  /// A read of booking [id] came back overtaken by an accepted write
-  /// ([_answersTakenFor]): the booking is read again, quietly, by a request
-  /// asked FROM NOW ON. Whichever of that read and the write's answer was the
-  /// older, this one is served after both.
+  /// A read of booking [id] came back after an accepted write's answer it
+  /// had left before ([_answersTakenFor]): the booking is read again, quietly,
+  /// by a request asked FROM NOW ON. Whichever of that read and the write's
+  /// answer was the older, this one is served after both.
   ///
   /// A quiet read still out for the booking comes back first. Asked at once,
   /// this one would move the booking's turn and drop that one's answer
@@ -669,14 +692,18 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
       // here. A read of the booking's PAGE is not: it lays no card.
       if (account != _account || turn != _turns[id]) return;
     }
-    await _readAgainQuietly(id);
+    await _readAgainQuietly(id, afterAnAcceptedWrite: true);
   }
 
-  Future<void> _quietRead(String id) async {
+  Future<void> _quietRead(
+    String id, {
+    required bool afterAnAcceptedWrite,
+  }) async {
     final account = _account;
     final turn = _nextTurn(id);
-    final listAsks = _listAsks;
     final pageAsks = _pageAsks[id];
+    final pageLaid = _pageLaid[id];
+    final listLaid = _listLaid;
     final Appointment? booking;
     try {
       booking = (await _appointmentService.getAppointmentById(id)).data;
@@ -685,20 +712,22 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     }
     if (booking == null || account != _account || turn != _turns[id]) return;
     // Its page, unless that page was read since this read left: that read is
-    // the one to lay there ([_pageAsks]). The page then keeps what it holds,
-    // and the server's word stays on it ([_serverShows]).
+    // the one to lay there ([_pageAsks]) — or, for a read that follows an
+    // accepted write, unless a read was laid there since ([_pageLaid]). The
+    // page then keeps what it holds, and the server's word stays on it
+    // ([_serverShows]).
     final open = _selectedAppointment?.id == id;
-    final pageReadSince = pageAsks != _pageAsks[id];
-    if (!(open && pageReadSince)) _serverShows(booking);
-    // Its card, unless the list was asked for since this read left: that
-    // list is the one to lay it, and over it this read may be the older. A
-    // list asked for BEFORE a write's answer, and back after it, leaves that
-    // booking's card as held ([_answersTakenFor]), for this read to lay.
-    if (listAsks == _listAsks) {
+    final pageIsNewer =
+        pageAsks != _pageAsks[id] ||
+        (afterAnAcceptedWrite && pageLaid != _pageLaid[id]);
+    if (!(open && pageIsNewer)) _serverShows(booking);
+    // Its card — unless this read follows an accepted write and the list was
+    // laid since it left ([_listLaid]).
+    if (!(afterAnAcceptedWrite && listLaid != _listLaid)) {
       final index = _appointments.indexWhere((a) => a.id == id);
       if (index != -1) _appointments[index] = booking;
     }
-    if (open && !pageReadSince) _selectedAppointment = booking;
+    if (open && !pageIsNewer) _selectedAppointment = booking;
     notifyListeners();
   }
 
@@ -722,21 +751,17 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     if (account != _account) return cancelled;
     _isBack(_changesLeaving, id);
     if (cancelled) {
+      // A cancellation answers no body: its status is all it says.
+      Appointment itsOwn(Appointment held) =>
+          held.copyWith(status: AppointmentStatus.cancelled);
       final index = _appointments.indexWhere((a) => a.id == id);
-      if (index != -1) {
-        _appointments[index] = _appointments[index].copyWith(
-          status: AppointmentStatus.cancelled,
-        );
-      }
+      if (index != -1) _appointments[index] = itsOwn(_appointments[index]);
       // Its page may still be there, under another: not with « Annuler le
       // rendez-vous » on it.
-      if (_selectedAppointment?.id == id) {
-        _selectedAppointment = _selectedAppointment?.copyWith(
-          status: AppointmentStatus.cancelled,
-        );
-      }
+      final open = _selectedAppointment;
+      if (open != null && open.id == id) _selectedAppointment = itsOwn(open);
       _error = null;
-      _accepted(id);
+      _accepted(id, itsOwn);
     } else {
       _error = response == null
           ? kGenericErrorMessage
@@ -787,15 +812,11 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
       if (timePassedByServer(id, answer.appointmentDate)) {
         _timePassedByServer.remove(id);
       }
-      _takeAnswer(
-        id,
-        answer,
-        leftWith: leftWith,
-        itsOwn: (held) =>
-            held.copyWith(appointmentDate: answer.appointmentDate),
-      );
+      Appointment itsOwn(Appointment held) =>
+          held.copyWith(appointmentDate: answer.appointmentDate);
+      _takeAnswer(id, answer, leftWith: leftWith, itsOwn: itsOwn);
       _error = null;
-      _accepted(id);
+      _accepted(id, itsOwn);
     } else {
       _error = response == null
           ? kGenericErrorMessage
