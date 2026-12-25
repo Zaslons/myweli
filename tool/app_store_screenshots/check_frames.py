@@ -18,7 +18,8 @@ each image is judged against its screens file:
           screen shows the salon that was meant, and not another one;
   addresses  that salon's address, on a frame that shows the address and
           not the name: on « Rendez-vous », with both buttons in view, the
-          name is above the frame (seen the same day);
+          name is above the frame (seen the same day). It is read in one
+          line: two lines of another salon's page can end and begin like it;
   caption on a composed frame, its own caption, as a control: a reader that
           cannot read the caption it was given proves nothing by finding
           nothing.
@@ -153,7 +154,11 @@ def expected(screen: dict, capture: list[str], book: dict) -> list[str]:
         if not has(inside, salon):
             found.append(f"the salon « {salon} » is not read in the capture")
     for address in screen.get("addresses", []):
-        if not has(inside, address):
+        # In one line. The app draws the address, then « commune, ville »
+        # under it when the address does not name the commune: read across
+        # lines, « Rue du Canal, Zone 4 » over « Marcory, Abidjan » would
+        # be another salon passing for the one at « Zone 4, Marcory ».
+        if not any(has(line, address) for line in capture):
             found.append(f"the salon's address « {address} » is not read in the capture")
     return found
 

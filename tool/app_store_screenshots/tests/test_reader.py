@@ -65,8 +65,10 @@ def blank(clock: bool = True) -> tuple[Image.Image, ImageDraw.ImageDraw]:
 
 def rows(texts: list[str], px: int, clock: bool = True) -> Image.Image:
     im, d = blank(clock)
-    step = 100
-    assert 300 + step * len(texts) <= compose.RAW_SIZE[1] - 100, "the rows leave the capture"
+    # 100 px apart while they fit, as they always were; closer when the list
+    # of what is planted grows, and never so close that two rows touch.
+    step = min(100, (compose.RAW_SIZE[1] - 400) // max(len(texts), 1))
+    assert step >= 2 * px, f"{len(texts)} rows of {px} px do not fit in one capture: plant them in two"
     for i, text in enumerate(texts):
         d.text((72, 300 + step * i), text, font=inter(px), fill=TERTIARY)
     return im

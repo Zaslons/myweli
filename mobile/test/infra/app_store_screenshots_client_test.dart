@@ -727,16 +727,26 @@ void main() {
         ),
         reason: 'an address for each seeded salon',
       );
-      // And the app's own samples, which a build with no server shows.
+      // And every address the app's sample data writes, a salon's or a
+      // sample account's: a build with no server shows them.
+      final mock = stripDartComments(
+        File('lib/services/mock/mock_data.dart').readAsStringSync(),
+      );
       final samples = [
-        for (final m in RegExp(r"address: '([^']+)'").allMatches(
-          stripDartComments(
-            File('lib/services/mock/mock_data.dart').readAsStringSync(),
-          ),
-        ))
-          m.group(1)!,
+        for (final m in RegExp(
+          r"\baddress:\s*'((?:[^'\\]|\\.)*)'",
+        ).allMatches(mock))
+          m.group(1)!.replaceAll(r"\'", "'"),
       ];
       expect(samples, isNotEmpty, reason: 'no sample address read');
+      // Each address written as a text is one this test read: another way
+      // of writing it (double quotes, a raw string) is not skipped in
+      // silence. An address handed over as a variable is not a sample.
+      expect(
+        samples,
+        hasLength(RegExp(r'''\baddress:\s*r?["']''').allMatches(mock).length),
+        reason: 'a sample address this test does not read',
+      );
       final asked = [
         for (final s in screens)
           ...((s['addresses'] as List?) ?? const []).cast<String>(),
@@ -746,7 +756,10 @@ void main() {
         for (final l in ((never['lines'] as List?) ?? const []).cast<Map>())
           '${l['text']}',
       ];
-      // As check_frames.py reads: words, without case or accents, in order.
+      // Close to how check_frames.py reads: words, in order, without case
+      // or the accents of French. Stricter than it on two points: a space
+      // the reader dropped is not forgiven here, nor an accent of another
+      // language. The addresses compared are this repository's own.
       String words(String s) {
         const from = 'àâäçéèêëîïôöùûü';
         const to = 'aaaceeeeiioouuu';

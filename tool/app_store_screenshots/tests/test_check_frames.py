@@ -129,37 +129,62 @@ class Never(unittest.TestCase):
                 self.assertEqual(len(found), 1, found)
                 self.assertIn("« Votre session a expiré »", found[0])
                 self.assertIn("left on the simulator", found[0])
-        # The control: its button's own words, and a sentence that is not it.
-        self.assertEqual(self.findings("Se connecter", "Votre rendez-vous a expiré"), [])
+
+    def test_the_bar_s_own_button_is_not_a_finding(self):
+        # « Se connecter » is also what « Profil » and « Rendez-vous » say to
+        # someone signed out: the sentence is refused, not its button.
+        self.assertEqual(self.findings("Se connecter"), [])
 
 
 class Lines(unittest.TestCase):
-    """What is refused when ONE line holds all of it: a seeded salon's
-    whole address (spec §19.12). The texts are written here, not read from
-    the screens file."""
+    """What is read ONE line at a time: the address a frame is known by,
+    and a seeded salon's whole address (spec §19.12). The texts are written
+    here, not read from the screens file; only the last test goes through
+    the file's own list."""
 
     SAMPLE = "Zone 4, Marcory, Abidjan"   # « Nails & Co », seeded by the development server
     booking = BOOK["screens"][4]          # « Rendez-vous », known by its salon's address
     the_map = BOOK["screens"][5]
 
+    def page_of(self, *salon: str) -> list[str]:
+        """The booking's page, with these lines under « Le salon » and no
+        other address."""
+        return [CLOCK, *[label["text"] for label in self.booking["labels"]], "Le salon", *salon]
+
+    def both(self, capture: list[str]) -> list[list[str]]:
+        """What is found in `capture`, composed and read at its full size."""
+        raw = {"width": 1206, "height": 2622, "lines": [
+            {"text": t, "confidence": 1.0, "box": [0.1, 0.9 - 0.03 * n, 0.5, 0.02]} for n, t in enumerate(capture)]}
+        return [check_frames.judge(self.booking, page(self.booking["headline"] + self.booking["subline"], capture), BOOK),
+                check_frames.judge_capture(self.booking, raw, BOOK)]
+
     def test_a_booking_at_the_seeded_salon_whose_address_begins_like_maison_nala_s(self):
-        labels = [label["text"] for label in self.booking["labels"]]
-        capture = [CLOCK, *labels, self.SAMPLE]
+        capture = self.page_of(self.SAMPLE)
         # What made this rule: the frame's own address is read in that line,
         # so nothing else said the booking was not Maison Nala's.
         self.assertEqual(check_frames.expected(self.booking, capture, BOOK), [])
-        p = page(self.booking["headline"] + self.booking["subline"], capture)
-        for found in (check_frames.judge(self.booking, p, BOOK),
-                      check_frames.judge_capture(self.booking, raw_page(self.booking, self.SAMPLE), BOOK)):
+        for found in self.both(capture):
             self.assertEqual(len(found), 1, found)
             self.assertIn(f"« {self.SAMPLE} » is read", found[0])
             self.assertIn("a salon the development server seeds", found[0])
 
+    def test_an_address_made_of_two_lines_is_not_the_salon_s(self):
+        # The app draws the address, then « commune, ville » under it when
+        # the address does not name the commune (`salon_place.dart`). Read
+        # across lines, another salon's two lines end and begin like Maison
+        # Nala's one (found by a second reading of this rule, 2026-12-25).
+        missing = ["the salon's address « Zone 4, Marcory » is not read in the capture"]
+        for found in self.both(self.page_of("Rue du Canal, Zone 4", "Marcory, Abidjan")):
+            self.assertEqual(found, missing)
+        # The control: Maison Nala's own page, its address on its one line.
+        for found in self.both(self.page_of("Zone 4, Marcory")):
+            self.assertEqual(found, [])
+
     def test_maison_nala_s_own_address_is_not_it_even_with_abidjan_under_it(self):
         # « Zone 4, Marcory » on one line and « Abidjan » on the next are two
         # lines: looked for across lines, this frame would be red.
-        self.assertEqual(check_frames.judge(self.booking, clean(self.booking), BOOK), [])
-        self.assertEqual(check_frames.judge(self.booking, clean(self.booking, "Abidjan"), BOOK), [])
+        for found in self.both(self.page_of("Zone 4, Marcory", "Abidjan")):
+            self.assertEqual(found, [])
 
     def test_place_names_read_one_under_the_other_on_the_map_are_not_an_address(self):
         names = ["Zone 4", "Marcory", "Abidjan"]
