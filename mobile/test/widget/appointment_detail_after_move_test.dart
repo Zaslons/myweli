@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -37,9 +40,25 @@ class _Server extends MockAppointmentService {
   /// does today.
   var answersWhole = false;
 
+  /// Whether the reads AFTER the page's opening are answered.
+  ///
+  /// The store reads the booking again behind an accepted move
+  /// (docs/design/booking-reads-and-answers.md §3). By default that read
+  /// reaches nobody here: the tests of B12.17 hold what the page shows from
+  /// the move's ANSWER, until that read is back and for good when it fails.
+  /// Answered, it would bring the salon back whatever the answer had done
+  /// to it, and none of them could fail.
+  var laterReadsAnswer = false;
+
+  /// Held until completed: a move is out, not answered.
+  Completer<void>? gate;
+
   @override
   Future<ApiResponse<Appointment>> getAppointmentById(String id) async {
     reads++;
+    if (reads > 1 && !laterReadsAnswer) {
+      throw const SocketException('no network');
+    }
     return ApiResponse.success(held);
   }
 
@@ -61,6 +80,7 @@ class _Server extends MockAppointmentService {
     required DateTime newDateTime,
   }) async {
     moves.add(newDateTime);
+    await gate?.future;
     held = held.copyWith(appointmentDate: newDateTime);
     // As `POST /appointments/{id}/reschedule` answers: the stored row, WITHOUT
     // the salon's facts, which the server adds on its read routes only.
@@ -133,6 +153,8 @@ void main() {
       ..held = booking()
       ..reads = 0
       ..answersWhole = false
+      ..laterReadsAnswer = false
+      ..gate = null
       ..moves.clear();
   });
 
@@ -282,6 +304,123 @@ void main() {
     await moveIt(tester);
     expect(missingOnPage(), isEmpty);
     expect(onPage(find.text('17:30 – 20:30')), findsOneWidget);
-    expect(server.reads, 1, reason: 'the page did not read the booking again');
+    expect(
+      server.reads,
+      2,
+      reason: 'read once more behind the move, and nobody answered',
+    );
+  });
+
+  // BACKLOG B12.18 (docs/design/booking-reads-and-answers.md §3).
+
+  /// The page's three writes, found by what they are: busy, a button's words
+  /// give way to a loader.
+  Finder theButton(String words) =>
+      onPage(find.byWidgetPredicate((w) => w is AppButton && w.text == words));
+  const writes = ['Reporter', 'Annuler le rendez-vous', 'Envoyer l’acompte'];
+
+  testWidgets('a move still out and another request ended: « Reporter », '
+      '« Annuler le rendez-vous » and « Envoyer l’acompte » stay busy — the '
+      'end of any request gave them back, and a second move could '
+      'leave', (tester) async {
+    await open(tester);
+    for (final words in writes) {
+      expect(tester.widget<AppButton>(theButton(words)).isLoading, isFalse);
+    }
+    final store = tester.element(page).read<AppointmentProvider>();
+
+    server.gate = Completer();
+    final moving = store.rescheduleAppointment(
+      id: 'a1',
+      newDateTime: DateTime.utc(2027, 3, 12, 16, 30),
+    );
+    await tester.pump();
+
+    // Another request ends, and takes the one flag with it.
+    final listing = store.loadAppointments();
+    await settleMocks(tester, rounds: 3);
+    await listing;
+    await tester.pump();
+    expect(store.isLoading, isFalse, reason: 'the scenario');
+    expect(server.moves, hasLength(1), reason: 'the scenario: still out');
+
+    for (final words in writes) {
+      expect(
+        tester.widget<AppButton>(theButton(words)).isLoading,
+        isTrue,
+        reason: '« $words »',
+      );
+    }
+
+    server.gate!.complete();
+    await settleMocks(tester, rounds: 3);
+    expect(await moving, isTrue);
+    await tester.pump();
+    for (final words in writes) {
+      expect(
+        tester.widget<AppButton>(theButton(words)).isLoading,
+        isFalse,
+        reason: '« $words », once the move is back',
+      );
+    }
+  });
+
+  testWidgets('the salon gave the booking to someone else since the page was '
+      'read: after « Reporter » the row « Spécialiste » names her, from the '
+      'name the answer keeps with the booking — with no read behind '
+      'it', (tester) async {
+    await open(tester);
+    expect(onPage(find.text('Awa')), findsOneWidget, reason: 'the scenario');
+    // The salon's own move writes the specialist and her name together.
+    server.held = Appointment.fromJson({
+      ...server.held.toJson(),
+      'artistId': 'artist2',
+      'artistNameKept': 'Fatou',
+      'artistName': 'Fatou',
+    });
+
+    await moveIt(tester);
+
+    expect(server.reads, 2, reason: 'the scenario: nobody answered the read');
+    expect(onPage(find.text('Spécialiste')), findsOneWidget);
+    expect(onPage(find.text('Fatou')), findsOneWidget);
+    expect(onPage(find.text('Awa')), findsNothing);
+  });
+
+  testWidgets('the salon removed its WhatsApp number since the page was '
+      'read: after « Reporter », the read behind the move takes « WhatsApp » '
+      'off the page — and the rest of the salon stays', (tester) async {
+    await open(tester);
+    final whatsapp = onPage(find.widgetWithText(AppButton, 'WhatsApp'));
+    expect(whatsapp, findsOneWidget, reason: 'the scenario');
+    server
+      ..laterReadsAnswer = true
+      ..held = Appointment.fromJson({
+        ...server.held.toJson(),
+        'providerWhatsapp': null,
+      });
+
+    await moveIt(tester);
+    await settleMocks(tester, rounds: 2);
+
+    expect(server.reads, 2, reason: 'the scenario: read behind the move');
+    expect(whatsapp, findsNothing);
+    expect(onPage(find.text('Beauté Divine')), findsOneWidget);
+    expect(onPage(find.widgetWithText(AppButton, 'Appeler')), findsOneWidget);
+    expect(onPage(find.text('17:30 – 20:30')), findsOneWidget);
+  });
+
+  testWidgets('the control of the last one: the same move, and nobody answers '
+      'the read behind it — « WhatsApp » stays, as held', (tester) async {
+    await open(tester);
+    server.held = Appointment.fromJson({
+      ...server.held.toJson(),
+      'providerWhatsapp': null,
+    });
+
+    await moveIt(tester);
+    await settleMocks(tester, rounds: 2);
+
+    expect(onPage(find.widgetWithText(AppButton, 'WhatsApp')), findsOneWidget);
   });
 }

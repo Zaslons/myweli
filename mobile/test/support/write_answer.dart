@@ -44,12 +44,17 @@ const Set<String> kFactsAReadAdds = {
 /// a client stores its own (`booking_service.dart`), so a write answers it.
 const String kStoredAndBackfilled = 'durationMinutes';
 
+/// A booking's JSON as a write answers it: without the facts a read adds.
+/// For a double that holds the booking as the server does, as JSON, with
+/// what the stored row carries and the app's model may not read.
+Map<String, dynamic> rowAsAWriteAnswers(Map<String, dynamic> whole) =>
+    Map.of(whole)..removeWhere((key, _) => kFactsAReadAdds.contains(key));
+
 /// [held] as a write answers it: the same booking through the same JSON the
 /// app reads, without the facts a read adds. [appointmentDate] is the new
 /// time of a move.
 Appointment asAWriteAnswers(Appointment held, {DateTime? appointmentDate}) {
-  final row = held.toJson()
-    ..removeWhere((key, _) => kFactsAReadAdds.contains(key));
+  final row = rowAsAWriteAnswers(held.toJson());
   if (appointmentDate != null) {
     row['appointmentDate'] = appointmentDate.toUtc().toIso8601String();
   }

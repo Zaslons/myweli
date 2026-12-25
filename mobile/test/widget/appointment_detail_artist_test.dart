@@ -119,4 +119,28 @@ void main() {
     expect(find.text('Spécialiste'), findsNothing);
     await tester.pump(const Duration(seconds: 5));
   });
+
+  testWidgets('a READ with no live name shows no row, even where the booking '
+      'KEEPS a name: the kept name stands in after a write only '
+      '(booking-reads-and-answers.md §0, answer 2)', (tester) async {
+    // A specialist who left the roster: the server resolves no live name,
+    // and the stored row still carries the name kept with the booking.
+    final read = Appointment.fromJson({
+      ...appt(artistId: 'ar1').toJson(),
+      'artistNameKept': 'Awa Diabaté',
+    });
+    expect(read.artistNameKept, 'Awa Diabaté', reason: 'the scenario');
+    when(
+      () => appointments.getAppointmentById('a1'),
+    ).thenAnswer((_) async => ApiResponse.success(read));
+
+    await tester.pumpWidget(host());
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Beauté Divine'), findsOneWidget, reason: 'the page');
+    expect(find.text('Spécialiste'), findsNothing);
+    expect(find.text('Awa Diabaté'), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
+  });
 }
