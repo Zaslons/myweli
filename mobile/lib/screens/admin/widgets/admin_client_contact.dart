@@ -22,7 +22,10 @@ bool adminClientPhoneUnproven(AdminClient client) =>
 /// (docs/design/admin-clients-page-erase.md §2.2).
 ///
 /// The address, or « Pas d’e-mail »; the phone, or « Pas de téléphone »;
-/// under a number nobody proved, « Numéro non vérifié »; the marks. **One
+/// under a number nobody proved, « Numéro non vérifié »; under a number other
+/// client accounts carry too, « Aussi sur n autres comptes »
+/// (docs/design/admin-clients-shared-number-in-list.md §3.2: words in the
+/// same grey, no colour and no icon, and not a control); the marks. **One
 /// copy button**: the address's, else the phone's, else none.
 ///
 /// It is drawn as [AdminOwnerContact] is — the address breaks only at its
@@ -32,9 +35,19 @@ bool adminClientPhoneUnproven(AdminClient client) =>
 /// which starts with the client's name, so that the button after it has an
 /// owner.
 class AdminClientContact extends StatelessWidget {
-  const AdminClientContact(this.client, {super.key});
+  const AdminClientContact(this.client, {this.phoneAlsoOn = 0, super.key});
 
   final AdminClient client;
+
+  /// How many OTHER client accounts carry this client's number, as the list
+  /// was answered; 0 says nothing. Beside the client, not in it
+  /// (`AdminClientsPage.phoneAlsoOn`).
+  final int phoneAlsoOn;
+
+  /// How many other accounts the cell speaks of: none without a number to
+  /// speak of (a blank one is none, as on the client's page).
+  int get _others =>
+      (client.phoneNumber ?? '').trim().isEmpty ? 0 : phoneAlsoOn;
 
   AdminCopyButton? get _button {
     if (client.email case final address?) return AdminCopyButton.email(address);
@@ -46,18 +59,24 @@ class AdminClientContact extends StatelessWidget {
 
   /// What a screen reader hears, before the button.
   String get sentence => [
-    'Client : ${ClientLabels.nameOr(client.name)}',
-    switch (client.email) {
-      final address? => 'E-mail : $address',
-      null => kOwnerNoEmail,
-    },
-    switch (client.phoneNumber) {
-      final number? => 'Téléphone : ${adminPhoneShown(number)}',
-      null => ClientLabels.noPhone,
-    },
-    ...adminClientMarks(client),
-    if (adminClientPhoneUnproven(client)) ClientLabels.phoneUnverified,
-  ].map((part) => '$part.').join(' ');
+    for (final part in [
+      'Client : ${ClientLabels.nameOr(client.name)}',
+      switch (client.email) {
+        final address? => 'E-mail : $address',
+        null => kOwnerNoEmail,
+      },
+      switch (client.phoneNumber) {
+        final number? => 'Téléphone : ${adminPhoneShown(number)}',
+        null => ClientLabels.noPhone,
+      },
+      ...adminClientMarks(client),
+      if (adminClientPhoneUnproven(client)) ClientLabels.phoneUnverified,
+    ])
+      '$part.',
+    // The page's sentence, which ends with its own full stop: « Aussi sur 2
+    // autres comptes », heard alone, would not say what is on them.
+    ?ClientLabels.phoneAlsoOn(_others),
+  ].join(' ');
 
   /// Every string the cell draws, with what the button and a mark's pill take
   /// beside it, for the table's measure ([AdminStackedColumn.texts]).
@@ -87,6 +106,8 @@ class AdminClientContact extends StatelessWidget {
           muted,
           fixedWidth: side,
         ),
+      if (ClientLabels.alsoOnMark(_others) case final also?)
+        AdminCellText.words(also, muted, fixedWidth: side),
       for (final mark in adminClientMarks(client))
         AdminCellText.words(
           mark,
@@ -125,6 +146,8 @@ class AdminClientContact extends StatelessWidget {
                 Text(ClientLabels.noPhone, style: muted),
               if (adminClientPhoneUnproven(client))
                 Text(ClientLabels.phoneUnverified, style: muted),
+              if (ClientLabels.alsoOnMark(_others) case final also?)
+                Text(also, style: muted),
               if (marks.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: AppTheme.spacingXS),

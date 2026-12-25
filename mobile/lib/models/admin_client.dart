@@ -120,9 +120,26 @@ class AdminClientsPage extends Equatable {
     required this.total,
     required this.page,
     required this.pageSize,
+    this.phoneAlsoOn = const {},
   });
 
   final List<AdminClient> items;
+
+  /// By account id, how many OTHER client accounts carry the row's number
+  /// (`AdminClientListRow.phoneAlsoOn`;
+  /// docs/design/admin-clients-shared-number-in-list.md §3.1, §6). Only the
+  /// rows it is at least 1 for: [othersOn] answers 0 for the others.
+  ///
+  /// **Beside the rows, never in [AdminClient]**, which is also what a ban
+  /// answers, and that answer has no count: a client's page keeps its own
+  /// ([AdminClientDetail.phoneAlsoOn]) across a ban because nothing of it
+  /// comes from there.
+  final Map<ClientId, int> phoneAlsoOn;
+
+  /// How many other client accounts carry [id]'s number. 0 when none does,
+  /// when [id] is no row of this page, and from a server that does not count
+  /// them: nothing is said then.
+  int othersOn(ClientId id) => phoneAlsoOn[id] ?? 0;
 
   /// The server's count for the query, whatever [items] holds.
   final int total;
@@ -135,7 +152,15 @@ class AdminClientsPage extends Equatable {
   factory AdminClientsPage.fromJson(Map<String, dynamic> json) {
     final rows = json['items'];
     if (rows is! List) throw const FormatException('a page has its rows');
-    final items = _readable(rows, AdminClient.fromJson);
+    // Read with its row: a row this build cannot read is dropped before its
+    // count is, so no count is left without a row.
+    final alsoOn = <ClientId, int>{};
+    final items = _readable(rows, (row) {
+      final client = AdminClient.fromJson(row);
+      final others = _others(row['phoneAlsoOn']);
+      if (others > 0) alsoOn[client.id] = others;
+      return client;
+    });
     if (items.isEmpty && rows.isNotEmpty) {
       throw const FormatException('no row of the page can be read');
     }
@@ -146,11 +171,12 @@ class AdminClientsPage extends Equatable {
       total: _count(json['total']) ?? (page - 1) * pageSize + rows.length,
       page: page,
       pageSize: pageSize,
+      phoneAlsoOn: Map.unmodifiable(alsoOn),
     );
   }
 
   @override
-  List<Object?> get props => [items, total, page, pageSize];
+  List<Object?> get props => [items, total, page, pageSize, phoneAlsoOn];
 }
 
 /// A client's page (`AdminClientDetail`).
