@@ -757,8 +757,8 @@ build draws what the store build draws. The other rows are not R3's, or wait for
    `2e66464b`; PR #1015 was merged at 18:56 UTC, on the owner's « Merge 1015 » (`527e0cec`), 13 checks
    of 13 green on its head `b66ab976`;
    the last two covers, picked and recorded the same day (§19.5); a dry run, **done on 2026-12-25** on
-   the owner's « Start the dry run » (§19.11), with the corrections it called for in one PR, on the
-   owner's « Open the PR »; the shoot. None of it touches production.
+   the owner's « Start the dry run » (§19.11), with the corrections it called for in one PR (#1024), on
+   the owner's « Open the PR »; the shoot. None of it touches production.
 4. **Route R1, for a later version's set, on the owner's word:** the dry look, then the shoot, when
    §10.1 holds.
 5. **V1 only.** No screen behind a flag is shown; the home « stories » stay off.
@@ -1675,7 +1675,7 @@ marked otherwise.
   changes was changed by those two commits. One file the guard reads was: the booking page, where
   nothing a frame shows changes. The tool's 148 tests and the Dart guard were run again on the moved
   branch, and pass. The faults were not all run again there. The two commits are `d672b73f` and
-  `dd3aee3d` on the PR's branch.
+  `dd3aee3d` on the branch of PR #1024.
 - **Twice a step of the fault runs waited for minutes,** on a stalled connection of the package check
   that `flutter test` makes; other sessions' tests waited behind it the first time. Each step came
   out red like the others. The fault list would do better to skip that check: not changed here.
