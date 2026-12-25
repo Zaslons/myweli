@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Module** | Cross-cutting foundation « identity & auth » ([MODULES.md](../MODULES.md)); `clients` for the two features that read a proven number. Backend (the account stores, one migration, the contract, the threat model); the admin console (one line on a client's page). **No change to the two apps or the website under the recommended answers.** |
-| **Status** | **Signed off 2026-12-24: the seven answers as recommended (« Keep the plan », decisions 430–436; §0, « Your answers »).** Written 2026-12-24 on the owner's remark of the same day: « I noticed that two different accounts can have the same phone number, and I guess it is wrong ». Read the same day by an independent reviewer told to refute it: no blocker, fifteen findings, each checked in the code and folded in (§13). **The server (B22.1) is merged ([#1019](https://github.com/Zaslons/myweli/pull/1019), `e5e8a0df`) and in production since 2026-12-24, 22:59 UTC (revision `myweli-api-00079-r8v`), after the counts-only read of §9.2, each on the owner's word: §9.2 and §9.3 say what was read and what was run, §14 where the build differs from this text.** **The console's line (B22.2) is built on branch `feat/console-phone-also-on` ([#1025](https://github.com/Zaslons/myweli/pull/1025)): §15 says where it differs and what was checked; the one sentence it added was approved by the owner on 2026-12-25 (decision 453).** The console is not deployed with it. No production row was read; six counts were (§9.2). |
+| **Status** | **Signed off 2026-12-24: the seven answers as recommended (« Keep the plan », decisions 430–436; §0, « Your answers »).** Written 2026-12-24 on the owner's remark of the same day: « I noticed that two different accounts can have the same phone number, and I guess it is wrong ». Read the same day by an independent reviewer told to refute it: no blocker, fifteen findings, each checked in the code and folded in (§13). **The server (B22.1) is merged ([#1019](https://github.com/Zaslons/myweli/pull/1019), `e5e8a0df`) and in production since 2026-12-24, 22:59 UTC (revision `myweli-api-00079-r8v`), after the counts-only read of §9.2, each on the owner's word: §9.2 and §9.3 say what was read and what was run, §14 where the build differs from this text.** **The console's line (B22.2) is merged ([#1025](https://github.com/Zaslons/myweli/pull/1025), `1afa7550`) and the console is deployed with it since 2026-12-25, 13:20 UTC, each on the owner's word; the owner looked the same day: « it shows ». §15 says where the build differs and what was checked, §15.6 what was run after it; the one sentence it added is decision 453.** No production row was read; six counts were (§9.2). |
 | **Owner** | the project owner: the answers of §0, each merge, the counts-only read, the production deploy, the console deploy |
 | **Last updated** | 2026-12-25 |
 | **PRD ref / phase** | FR-AUTH-001, FR-AUTH-002 (sign-in by phone code, dormant since the auth overhaul) · FR-AUTH-004 (the profile) · FR-APPT-008 (a salon-entered booking shown to its client, matched on a proven number) · V1 |
@@ -863,7 +863,8 @@ while phone sign-in is closed: nothing it can then write is refused.
       does not log.
 - [x] Console: `flutter analyze` at 0, tests green, changed goldens looked at (§15).
 - [x] Console: the one sentence the build added, read and approved by the owner (decision 453).
-- [ ] Console: deployed on the owner's word.
+- [x] Console: deployed on the owner's word (§15.6, « as run »), and looked at by the owner the
+      same day: « it shows ».
 - [x] Feature branches and pull requests; no push to `main`; authored as the owner.
 
 ---
@@ -1077,9 +1078,9 @@ corrections are commit `4182f6b3`, which changes no behaviour.
 ## 15. The console's line as built (B22.2, 2026-12-25): what it adds to this text, and what was checked
 
 Branch `feat/console-phone-also-on`, from `main` at `1fc38142`; pull request
-[#1025](https://github.com/Zaslons/myweli/pull/1025). Not merged. The console is not
-deployed with it: the line shows once the console is deployed, on the owner's word. The server it
-reads has been in production since 2026-12-24 (§9.3).
+[#1025](https://github.com/Zaslons/myweli/pull/1025), merged on 2026-12-25 (`1afa7550`). The
+console is deployed with it since 13:20 UTC the same day, on the owner's word: §15.6 says what was
+run. The server it reads has been in production since 2026-12-24 (§9.3).
 
 **The commit ids named below.** They are those of the branch as it stood when each check ran. The
 branch was then rebased onto `main`, which had gained two commits (the client app's booking store,
@@ -1242,3 +1243,48 @@ search and its failure, with « Réessayer », where it would otherwise have rea
 
 **Not done by the review:** it did not run the tests that sweep the page's widths, it opened no
 browser, and it did not read production.
+
+### 15.6 After the build: the merge, the console's deploy and the owner's look, as run (2026-12-25)
+
+All times UTC. Each step on the owner's own word, quoted.
+
+| When | What | The owner's word |
+|---|---|---|
+| before the merge | The words a screen reader hears for the link are approved: decision 453 (commit `abc8ef1a`, documents only). `main` had gained #1024 (the screenshots' frame reader); it is merged into the branch with no conflict (`da30a6db`). A merge and not a second rebase, so that the commit ids this section names stay the ones on the branch. | « Approve it » |
+| 13:04 | #1025 is merged by squash: `1afa7550` on `main`. Its tree is the tree of the head `da30a6db`, whose thirteen checks were green, the iOS build among them. The first merge request timed out before it reached GitHub; the pull request's state and head were read before it was sent again. | « Merge when green » |
+| 13:06 | `deploy-admin.yml` is started on `main` (run 51789742266, `confirm=deploy`). It waits on the environment `admin-production`, whose only reviewer is the owner. | « Deploy the console » |
+| 13:18 | The approval is sent through the API and read back: approved, by the owner's account, for `admin-production`. | « Yes, approve it » |
+| 13:20 | The run ends in success. Its job took 114 seconds; the two deploys before it took 135 and 121. | |
+
+**Read in the run's log.** The checkout took `1afa7550`. The build was `lib/main_admin.dart` with
+`USE_API_BACKEND=true` and `API_BASE_URL=https://api.myweli.com`. 329 files, of which 2 were sent
+and 327 were already there; then « Deployment complete ». The log holds three error lines, all from
+the one step that is allowed to fail, in its own words: « A project with this name already
+exists » (code 8000002).
+
+**What that deploy carries.** The console's deploy before this one had built `ba1b973e`, on
+2026-12-24. Between the two, #1025 is the only commit that changes the console's own files. Three
+others change the client app's booking code (#1011, #1013, #1018); no file of the console's screens
+or stores, nor its entry file, imports one of those files directly (shared code between them was
+not followed further).
+
+**Not read from a session: the live page.** `https://admin.myweli.com/` and its `main.dart.js`
+answer a visitor with no session `302`, to the sign-in that stands in front of the console. That
+the line is in what is served was therefore the owner's look, and only that.
+
+**The owner's look, the same day: « it shows ».** Three things had been asked: the sentence
+« Ce numéro figure aussi sur 2 autres comptes clients. » on the three accounts that share a number;
+« Voir ces comptes » opening « Clients », « Tous », with three rows; nothing new on the other
+clients' pages. The answer does not say which of the three were looked at.
+
+**The server, read at 13:21:** health `200` twice; `myweli-api-00079-r8v` at 100 %, the revision of
+§9.3.
+
+**A question of the owner's after the look, not decided:** « maybe it would be good if it also
+shows in the client list directly ? ». §3.4 left the list's rows out with one reason: « a count
+per row for a mark the search already gives ». That reason holds only once the number is known.
+The search lists the accounts of a number one types; nothing in the console says **which** numbers
+are shared, short of opening each client's page, and that is what the look itself took: which three
+accounts share a number had never been read (§9.2 read counts only). Showing it in the list is a
+new question, with its own choices (the words of a mark in a row, a way to list only those
+accounts, what the server's list answer gains): **no plan is written for it and nothing is built.**
