@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myweli/screens/admin/widgets/account_lookup_dialog.dart';
 import 'package:myweli/screens/admin/widgets/admin_client_contact.dart';
@@ -24,11 +25,14 @@ void main() {
   const list = '/admin/users';
   const longName = 'Marie-Aminata Kouassi Traoré Ouattara';
 
-  /// Each contact of the list, on its first page of three.
+  /// Each contact of the list, on its first page of three. Two rows are on a
+  /// number other accounts carry: the one with every other line and both
+  /// marks, on twelve others; a proven one, on one other.
   FakeAdminServer listServer() => FakeAdminServer()
     ..users = jsonResponse(
       clientsPage(
         total: 120,
+        alsoOn: {'user_2': 12, 'user_3': 1},
         items: [
           clientRow(name: longName, email: kLongAddress),
           clientRow(
@@ -128,16 +132,22 @@ void main() {
           'Pas d’e-mail',
           'Pas de téléphone',
           'Numéro non vérifié',
+          'Aussi sur 12\u00a0autres comptes',
+          'Aussi sur 1\u00a0autre compte',
           'Relais Apple',
           'Compte de revue',
           'E-mail et téléphone',
           'Actif',
           'Banni',
           'Bannis',
+          'Numéro partagé',
           kFindByEmail,
         ]) {
           expectNoMidWordBreak(t, words, at);
         }
+        // The count stays with the word after it.
+        expectKeptTogether(t, '12 autres', at);
+        expectKeptTogether(t, '1 autre', at);
         expect(linesOf(t, find.text('12 nov. 2026').first), [
           '12 nov. 2026',
         ], reason: 'a date is one line at $at');
@@ -207,6 +217,175 @@ void main() {
       expect(shapes, {true, false}, reason: 'both shapes were seen');
     });
   }
+
+  // The line under a shared number must not be what turns the table into
+  // blocks (docs/design/admin-clients-shared-number-in-list.md §3.2): the
+  // same row with the line and without it is a table at the same widths.
+  // The hardest case is a count of three digits (« 120 autres » cannot
+  // break) beside the shortest number the server accepts.
+  //
+  // The last field is the shapes the row takes WITHOUT the line, over the
+  // widths swept: a case is told what it compares, so that a sweep which saw
+  // less than it says compares less than its name and fails.
+  for (final (what, scale, row, others, shapesWithout) in [
+    (
+      'a usual number nobody proved, on 2 others',
+      1.0,
+      clientRow(name: 'Awa', email: null, phoneVerified: false),
+      2,
+      {true, false},
+    ),
+    (
+      'the same at 160 %',
+      1.6,
+      clientRow(name: 'Awa', email: null, phoneVerified: false),
+      2,
+      {true, false},
+    ),
+    (
+      // A table at every width without the line: with it, it must stay one.
+      'the shortest number, on 120 others',
+      1.0,
+      clientRow(name: 'Awa', email: null, phone: '+12025550'),
+      120,
+      {true},
+    ),
+    (
+      'the shortest number, on 120 others, at 160 %',
+      1.6,
+      clientRow(name: 'Awa', email: null, phone: '+12025550'),
+      120,
+      {true, false},
+    ),
+    (
+      'the shortest number, on 120 others, at 200 %',
+      2.0,
+      clientRow(name: 'Awa', email: null, phone: '+12025550'),
+      120,
+      {true, false},
+    ),
+    (
+      'an address and a usual number, on 12 others',
+      1.0,
+      clientRow(name: 'Awa'),
+      12,
+      {true, false},
+    ),
+  ]) {
+    testWidgets('table or blocks at the same widths with the line of a '
+        'shared number as without it — $what', (t) async {
+      final mark = others == 1
+          ? 'Aussi sur 1\u00a0autre compte'
+          : 'Aussi sur $others\u00a0autres comptes';
+      final phone = row['phoneNumber'] == '+12025550'
+          ? '+12025550'
+          : '+225 07 00 00 00 01';
+
+      /// Whether the list is a table, at each width.
+      Future<Map<double, bool>> sweep({required bool marked}) async {
+        await pumpConsole(
+          t,
+          FakeAdminServer()
+            ..users = jsonResponse(
+              clientsPage(items: [row], alsoOn: {if (marked) 'user_1': others}),
+            ),
+          location: list,
+          size: const Size(840, 1200),
+          scale: scale,
+        );
+        expect(find.text(mark), marked ? findsOneWidget : findsNothing);
+        final shapes = <double, bool>{};
+        for (var width = 840.0; width <= 1700; width += 4) {
+          t.view.physicalSize = Size(width, 1200);
+          await t.pump();
+          final at = '$width dp × $scale×, ${marked ? 'with' : 'without'}';
+          expect(t.takeException(), isNull, reason: at);
+          shapes[width] = find
+              .descendant(
+                of: find.byType(AdminDataTable),
+                matching: find.text('Statut'),
+              )
+              .evaluate()
+              .isNotEmpty;
+          expectPhoneOnOneLine(t, phone, at, count: 1);
+          if (marked) {
+            expectNoMidWordBreak(t, mark, at);
+            expectKeptTogether(
+              t,
+              '$others ${others == 1 ? 'autre' : 'autres'}',
+              at,
+            );
+          }
+        }
+        await t.pumpWidget(const SizedBox.shrink());
+        return shapes;
+      }
+
+      final without = await sweep(marked: false);
+      final withMark = await sweep(marked: true);
+      expect(
+        [
+          for (final width in without.keys)
+            if (without[width] != withMark[width])
+              '$width: ${without[width]! ? 'table' : 'blocks'} without, '
+                  '${withMark[width]! ? 'table' : 'blocks'} with',
+        ],
+        isEmpty,
+        reason: 'the line changed where the table becomes blocks',
+      );
+      expect(without.length, 216, reason: 'every width was seen');
+      expect(
+        without.values.toSet(),
+        shapesWithout,
+        reason: 'the shapes this case says it compares (true: a table)',
+      );
+    });
+  }
+
+  testWidgets('the fourth tab comes into view when the keyboard reaches it: '
+      '840 dp, text at 200 %', (t) async {
+    await pumpConsole(
+      t,
+      listServer(),
+      location: list,
+      size: kConsoleNarrow,
+      scale: 2,
+    );
+    // The segment, not its words: the words can be in view while the edge
+    // of what is pressed is not.
+    final tab = find.ancestor(
+      of: find.text('Numéro partagé'),
+      matching: find.byType(InkWell),
+    );
+    expect(tab, findsOneWidget);
+    final port = find.ancestor(
+      of: tab,
+      matching: find.byWidgetPredicate(
+        (w) =>
+            w is SingleChildScrollView && w.scrollDirection == Axis.horizontal,
+      ),
+    );
+    expect(port, findsOneWidget);
+    bool whole() =>
+        t.getRect(tab).left >= t.getRect(port).left - 0.5 &&
+        t.getRect(tab).right <= t.getRect(port).right + 0.5;
+    expect(
+      whole(),
+      isFalse,
+      reason: 'the premise: at this size the fourth tab starts out of view',
+    );
+
+    Focus.of(t.element(find.text('Bannis'))).requestFocus();
+    await t.pump();
+    await t.sendKeyEvent(LogicalKeyboardKey.tab);
+    await t.pumpAndSettle();
+    expect(
+      Focus.of(t.element(find.text('Numéro partagé'))).hasPrimaryFocus,
+      isTrue,
+    );
+    expect(whole(), isTrue, reason: 'in view once it has the focus');
+    expect(t.takeException(), isNull);
+  });
 
   for (final (size, scale) in [
     (kConsoleNarrow, 1.0),

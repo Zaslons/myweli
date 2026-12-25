@@ -57,14 +57,32 @@ Map<String, dynamic> clientRow({
 };
 
 /// A page of `GET /admin/users`. [total] defaults to the rows given.
+///
+/// Each row carries `phoneAlsoOn`, how many OTHER client accounts carry its
+/// number (`AdminClientListRow`): [alsoOn]'s count for its id, else 0, as the
+/// server sends it for a number nobody else has and for no number. A row that
+/// already has the key keeps what it has. [counts] false leaves the key out
+/// of every row: a server from before the count (B22.5).
+///
+/// **The count is given here, never to [clientRow]**, which a ban's answer
+/// and a client's page are built on: a ban's answer has none, and the page
+/// has its own ([clientDetailJson]).
 Map<String, dynamic> clientsPage({
   List<Map<String, dynamic>>? items,
   int? total,
   int page = 1,
+  Map<String, int> alsoOn = const {},
+  bool counts = true,
 }) {
   final rows = items ?? [clientRow()];
   return {
-    'items': rows,
+    'items': [
+      for (final row in rows)
+        if (counts && !row.containsKey('phoneAlsoOn'))
+          {...row, 'phoneAlsoOn': alsoOn[row['id']] ?? 0}
+        else
+          row,
+    ],
     'page': page,
     'pageSize': 50,
     'total': total ?? rows.length,

@@ -78,12 +78,13 @@ void main() {
         expectNoUndeclaredTruncation(t, context: at);
         expectNoVerticalClip(t, context: at);
         expectNoGluedTokenBreaks(t, context: at);
+        expectKeptTogether(t, '3 autres', at);
         for (final words in [
           longName,
           'Banni',
           'Compte de revue',
           'Numéro non vérifié',
-          'Ce numéro figure aussi sur 3 autres comptes clients.',
+          'Ce numéro figure aussi sur 3\u00a0autres comptes clients.',
           'Voir ces comptes',
           'Litiges en cours : 2',
           'Rendez-vous',
@@ -156,7 +157,7 @@ void main() {
       ],
     );
     // The sentence is heard, once, before the link it explains.
-    const also = 'Ce numéro figure aussi sur 3 autres comptes clients.';
+    const also = 'Ce numéro figure aussi sur 3\u00a0autres comptes clients.';
     expect(words.where((w) => w == also), hasLength(1));
     expect(
       words.indexOf(also),

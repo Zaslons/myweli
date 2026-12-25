@@ -36,11 +36,14 @@ void main() {
     const page = '$list/user_1';
     const window = Size(1440, 960);
 
-    /// A row per case of a client's contact and marks.
+    /// A row per case of a client's contact and marks. Two of them are on a
+    /// number other accounts carry: one nobody proved (both grey lines), one
+    /// proven (the line alone).
     FakeAdminServer clients() => FakeAdminServer()
       ..users = jsonResponse(
         clientsPage(
           total: 120,
+          alsoOn: {'user_2': 2, 'user_4': 1},
           items: [
             clientRow(),
             clientRow(
@@ -95,6 +98,10 @@ void main() {
       // The picture is the TABLE: were it to become the blocks, this says so.
       expect(find.text('Statut'), findsOneWidget);
       expect(find.text('Client sans nom'), findsOneWidget);
+      // What the picture is of: the fourth tab, and the line on two rows.
+      expect(find.text('Numéro partagé'), findsOneWidget);
+      expect(find.text('Aussi sur 2\u00a0autres comptes'), findsOneWidget);
+      expect(find.text('Aussi sur 1\u00a0autre compte'), findsOneWidget);
       await expectGolden(t, 'admin_clients_list');
     });
 
@@ -109,6 +116,7 @@ void main() {
       // A block draws its row without the header: the picture is the blocks.
       expect(find.text('Statut'), findsNothing);
       expect(find.text('Awa Koné').hitTestable(), findsOneWidget);
+      expect(find.text('Aussi sur 2\u00a0autres comptes'), findsOneWidget);
       await expectGolden(t, 'admin_clients_list_blocks');
     });
 
@@ -180,7 +188,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.text('Ce numéro figure aussi sur 1 autre compte client.'),
+        find.text('Ce numéro figure aussi sur 1\u00a0autre compte client.'),
         findsOneWidget,
       );
       expectBookingsWhole(t);
@@ -205,7 +213,7 @@ void main() {
       );
       expect(find.text('Réactiver'), findsOneWidget);
       expect(
-        find.text('Ce numéro figure aussi sur 3 autres comptes clients.'),
+        find.text('Ce numéro figure aussi sur 3\u00a0autres comptes clients.'),
         findsOneWidget,
       );
       expect(find.text('Voir ces comptes'), findsOneWidget);

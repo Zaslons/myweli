@@ -73,6 +73,31 @@ void main() {
       expect(res.data!.total, 51);
     });
 
+    test('the list of the shared numbers: `phone=shared`, sent only when '
+        'asked, and the rows’ counts are read', () async {
+      server = (_) async => json(clientsPage(alsoOn: {'user_1': 2}));
+      final res = await service.clients(sharedPhone: true, q: 'awa');
+      expect(asked.single.url.queryParameters, {
+        'page': '1',
+        'pageSize': '50',
+        'phone': 'shared',
+        'q': 'awa',
+      });
+      expect(res.data!.phoneAlsoOn, {'user_1': 2});
+
+      asked.clear();
+      await service.clients();
+      await service.clients(status: 'active');
+      for (final request in asked) {
+        expect(
+          request.url.queryParameters.containsKey('phone'),
+          isFalse,
+          reason: request.url.query,
+        );
+      }
+      expect(asked, hasLength(2), reason: 'the two were asked');
+    });
+
     test('a client’s page: its id is one segment', () async {
       server = (_) async => json(clientDetailJson());
       expect((await service.clientDetail(id)).success, isTrue);

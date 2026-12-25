@@ -211,8 +211,8 @@ void main() {
   // docs/design/phone-number-one-account.md §3.4 (decision 434).
   group('« Ce numéro figure aussi sur … »', () {
     const number = '+2250700000001';
-    const one = 'Ce numéro figure aussi sur 1 autre compte client.';
-    const three = 'Ce numéro figure aussi sur 3 autres comptes clients.';
+    const one = 'Ce numéro figure aussi sur 1\u00a0autre compte client.';
+    const three = 'Ce numéro figure aussi sur 3\u00a0autres comptes clients.';
 
     Finder see() => inCard(find.widgetWithText(TextButton, 'Voir ces comptes'));
 
@@ -1388,10 +1388,12 @@ void main() {
             'Effacer le compte',
             'Réactiver',
             'Voir ces comptes',
-            'Ce numéro figure aussi sur 12 autres comptes clients.',
+            'Ce numéro figure aussi sur 12\u00a0autres comptes clients.',
           ]) {
             expectNoMidWordBreak(t, label, at);
           }
+          // The count stays with the word after it, at every width.
+          expectKeptTogether(t, '12 autres', at);
           counts[scale]!.add(right(t) > left(t) ? 2 : 1);
         }
         await t.pumpWidget(const SizedBox.shrink());
