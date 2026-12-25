@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myweli/core/utils/app_locale.dart';
 import 'package:myweli/core/utils/client_labels.dart';
@@ -199,6 +201,25 @@ void main() {
         }
       });
 
+      test('a fraction is not rounded into a count, and a number too large '
+          'to be one does not take the page down', () {
+        // As a wrong server would send them: read from JSON text.
+        for (final sent in ['1.9', '0.5', '1e999', '-1e999']) {
+          final json = {...clientDetailJson(), 'phoneAlsoOn': jsonDecode(sent)};
+          expect(read(json), 0, reason: sent);
+          // The rest of the page is read all the same.
+          expect(
+            AdminClientDetail.fromJson(json).bookings,
+            isNotNull,
+            reason: sent,
+          );
+        }
+        expect(
+          read({...clientDetailJson(), 'phoneAlsoOn': jsonDecode('7')}),
+          7,
+        );
+      });
+
       test('a ban’s answer has no count: the page keeps its own', () {
         final before = AdminClientDetail.fromJson(
           clientDetailJson(phoneAlsoOn: 2),
@@ -323,7 +344,15 @@ void main() {
       expect(ClientLabels.seePhoneAccounts, 'Voir ces comptes');
       expect(
         ClientLabels.seePhoneAccountsHeard,
-        'Voir les comptes clients qui ont ce numéro',
+        'Voir ces comptes qui ont le même numéro',
+      );
+    });
+
+    test('what is heard of « Voir ces comptes » begins with the words on '
+        'screen: someone who speaks to their computer says what they see', () {
+      expect(
+        ClientLabels.seePhoneAccountsHeard,
+        startsWith('${ClientLabels.seePhoneAccounts} '),
       );
     });
 

@@ -11,8 +11,6 @@
 /// erase without a check (§3.12).
 library;
 
-import 'dart:math' as math;
-
 import 'package:equatable/equatable.dart';
 
 import '../core/utils/salon_id.dart';
@@ -194,7 +192,7 @@ class AdminClientDetail extends Equatable {
     final open = _readable(disputes, AdminOpenDispute.fromJson);
     return AdminClientDetail(
       client: AdminClient.fromJson(json),
-      phoneAlsoOn: math.max(0, _count(json['phoneAlsoOn']) ?? 0),
+      phoneAlsoOn: _others(json['phoneAlsoOn']),
       bookings: AdminBookings.maybe(json['bookings']),
       openDisputes: open,
       knowsOpenDisputes: disputes is List && open.length == disputes.length,
@@ -639,6 +637,11 @@ enum EraseReason {
 String? _text(Object? raw) => raw is String ? raw : null;
 
 int? _count(Object? raw) => raw is num ? raw.toInt() : null;
+
+/// A number of other accounts: a whole number above zero, or 0. Anything
+/// else says nothing: a fraction is not rounded into a count, and a number
+/// too large to be one does not take the page down.
+int _others(Object? raw) => raw is int && raw.isFinite && raw > 0 ? raw : 0;
 
 DateTime? _instant(Object? raw) =>
     raw is String ? DateTime.tryParse(raw) : null;

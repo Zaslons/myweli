@@ -11,6 +11,7 @@ import 'package:myweli/core/utils/text_fit.dart';
 import 'package:myweli/models/admin_client.dart';
 import 'package:myweli/providers/admin/admin_users_provider.dart';
 import 'package:myweli/screens/admin/admin_user_detail_screen.dart';
+import 'package:myweli/screens/admin/admin_users_screen.dart';
 import 'package:myweli/screens/admin/widgets/admin_bookings_card.dart';
 import 'package:myweli/screens/admin/widgets/admin_client_card.dart';
 import 'package:myweli/screens/admin/widgets/admin_detail_widgets.dart';
@@ -273,6 +274,14 @@ void main() {
       expect(said(clientDetailJson(phoneAlsoOn: 3)), three);
       expect(said(clientDetailJson(phoneAlsoOn: 1)), one);
       expect(said(clientDetailJson()), isNull);
+      // A blank number is none: its link would search nothing.
+      for (final blank in ['', '   ']) {
+        expect(
+          said(clientDetailJson(row: clientRow(phone: blank), phoneAlsoOn: 3)),
+          isNull,
+          reason: '«$blank»',
+        );
+      }
       expect(
         said(
           clientDetailJson(
@@ -315,7 +324,7 @@ void main() {
       expect(
         t.getSemantics(find.text('Voir ces comptes')),
         isSemantics(
-          label: 'Voir les comptes clients qui ont ce numéro',
+          label: 'Voir ces comptes qui ont le même numéro',
           isButton: true,
         ),
       );
@@ -391,6 +400,47 @@ void main() {
       expect(find.text(kSearchHoldsAddress), findsNothing);
     });
 
+    // The tab and the search are then the ones the list already applies:
+    // nothing changes that the field follows, and it must still go back to
+    // the number.
+    for (final (what, sent) in [
+      ('typed and not sent', false),
+      ('an address, sent and refused', true),
+    ]) {
+      testWidgets('asked again for the same number, from another visit of '
+          'the page, with something else in the field ($what): the field '
+          'shows the number again', (t) async {
+        answer(clientDetailJson(phoneAlsoOn: 1));
+        final p = await open(t, location: list);
+        await press(t, find.text('Awa Koné'));
+        await press(t, see());
+        expect(
+          (p.users.tab, p.users.query, field(t).controller!.text),
+          (AdminUsersTab.all, number, number),
+          reason: 'set up: the list is already searched on the number',
+        );
+
+        await t.enterText(find.byType(TextField), sent ? kClientEmail : 'zzz');
+        if (sent) await t.testTextInput.receiveAction(TextInputAction.search);
+        await t.pumpAndSettle();
+        expect(
+          find.text(kSearchHoldsAddress),
+          sent ? findsOneWidget : findsNothing,
+          reason: 'set up',
+        );
+        expect(p.users.query, number, reason: 'set up: nothing was applied');
+
+        await press(t, find.text('Awa Koné'));
+        server.requests.clear();
+        await press(t, see());
+        expect(openPages(t), [list]);
+        expect(searches(), [searched]);
+        expect(field(t).controller!.text, number);
+        expect(find.text(kSearchHoldsAddress), findsNothing);
+        expect(focused(), 'recherche des clients');
+      });
+    }
+
     testWidgets('a stored number the list would refuse to send (it holds an '
         '« @ »): the press moves nothing and sends nothing', (t) async {
       answer(
@@ -427,6 +477,24 @@ void main() {
       expect(focused(), 'recherche des clients');
     });
 
+    testWidgets('pressed twice in the same instant, with no list '
+        'underneath: one search, the number sent once', (t) async {
+      answer(clientDetailJson(phoneAlsoOn: 2));
+      await open(t, location: salon);
+      push(t, page);
+      await t.pumpAndSettle();
+      server.requests.clear();
+
+      // After `go` the page is in front until the router has rebuilt: the
+      // second press arrives before that.
+      final link = t.widget<TextButton>(see());
+      link.onPressed!();
+      link.onPressed!();
+      await t.pumpAndSettle();
+      expect(openPages(t), [list]);
+      expect(searches(), [searched]);
+    });
+
     testWidgets('a list further down, with another client’s page between: '
         'that list is the one shown, read once', (t) async {
       answer(clientDetailJson(phoneAlsoOn: 1));
@@ -445,10 +513,13 @@ void main() {
       push(t, other);
       await t.pumpAndSettle();
       expect(openPages(t), [list, page, salon, other]);
+      final kept = t.state(find.byType(AdminUsersScreen, skipOffstage: false));
 
       server.requests.clear();
       await press(t, see());
       expect(openPages(t), [list]);
+      // The same list, not a new one in its place.
+      expect(t.state(find.byType(AdminUsersScreen)), same(kept));
       expect(searches(), [searched]);
       expect(field(t).controller!.text, number);
       expect(focused(), 'recherche des clients');

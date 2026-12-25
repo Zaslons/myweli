@@ -140,7 +140,7 @@ void main() {
       [
         'Copier l’e-mail',
         'Copier le numéro',
-        'Voir les comptes clients qui ont ce numéro',
+        'Voir ces comptes qui ont le même numéro',
         'Voir le litige du $first',
         'Voir le litige du $second',
         salon,
@@ -160,7 +160,7 @@ void main() {
     expect(words.where((w) => w == also), hasLength(1));
     expect(
       words.indexOf(also),
-      words.indexOf('Voir les comptes clients qui ont ce numéro') - 1,
+      words.indexOf('Voir ces comptes qui ont le même numéro') - 1,
     );
     expect(words.where((w) => w == reason), hasLength(1));
     expect(words.indexOf(reason), words.indexOf('Effacer le compte') - 1);

@@ -82,10 +82,11 @@ class AdminClientCard extends StatelessWidget {
           ));
 
   /// What is said, under the client's number, of the other accounts that
-  /// carry it. Null when nothing is: no number, no other account, or a server
-  /// that does not count them.
+  /// carry it. Null when nothing is: no number (a blank one is none: its
+  /// link would search nothing), no other account, or a server that does not
+  /// count them.
   static String? alsoOn(AdminClientDetail detail) =>
-      detail.client.phoneNumber == null
+      (detail.client.phoneNumber ?? '').trim().isEmpty
       ? null
       : ClientLabels.phoneAlsoOn(detail.phoneAlsoOn);
 

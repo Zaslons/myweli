@@ -166,7 +166,8 @@ class AdminUsersProvider extends ChangeNotifier {
   /// « Voir ces comptes », on a client's page
   /// (docs/design/phone-number-one-account.md §3.4): [q] searched over every
   /// client, whatever the tab and the search the list held. « Tous », page 1,
-  /// in ONE read; the rows of the list as it was leave before it is asked.
+  /// one read a call (the page keeps it to one call a press); the rows of
+  /// the list as it was leave before it is asked.
   /// The list, once in front, gives the search field the focus
   /// ([takeArrivedSearched]).
   ///

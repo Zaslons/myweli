@@ -26,10 +26,12 @@ abstract final class ClientLabels {
 
   /// The way from that sentence to the Clients list searched on the number,
   /// and what a screen reader hears of it: « ces comptes » alone does not say
-  /// which.
+  /// which. The heard words begin with the words on screen, as « Voir le
+  /// litige … » does: someone who speaks to their computer says what they
+  /// see.
   static const seePhoneAccounts = 'Voir ces comptes';
   static const seePhoneAccountsHeard =
-      'Voir les comptes clients qui ont ce numéro';
+      '$seePhoneAccounts qui ont le même numéro';
 
   /// Whether an account's address is proven.
   static const emailVerified = 'Adresse vérifiée';

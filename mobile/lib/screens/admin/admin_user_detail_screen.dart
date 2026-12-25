@@ -79,6 +79,12 @@ class _AdminUserDetailScreenState extends State<AdminUserDetailScreen> {
   /// list: nothing is said of the client meanwhile.
   bool _leaving = false;
 
+  /// « Voir ces comptes » was pressed and the list was asked its search: the
+  /// console is on its way there. Until the next frame, when this page has
+  /// left, a second press is not a second search. Not for longer: this state
+  /// is kept from one client's page to another's.
+  bool _goingToAccounts = false;
+
   /// « Bannir » or « Réactiver »: one button, whose words follow the status.
   final _moveFocus = FocusNode(debugLabel: 'Bannir ou réactiver');
 
@@ -221,9 +227,17 @@ class _AdminUserDetailScreenState extends State<AdminUserDetailScreen> {
   /// The number goes to the list's store, never into this console's own
   /// address. Nothing moves when the page is not in front (another page is
   /// over it, or it is leaving), nor when the store refuses the search.
+  ///
+  /// One press, one search: after `go` the page is still in front until the
+  /// router has rebuilt, and a second press in that time would send the
+  /// number again.
   void _seePhoneAccounts(String number) {
-    if (!isPageInFront(context)) return;
+    if (_goingToAccounts || !isPageInFront(context)) return;
     if (!context.read<AdminUsersProvider>().searchAllClients(number)) return;
+    _goingToAccounts = true;
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _goingToAccounts = false,
+    );
     if (!goBackToPage(context, '/admin/users')) context.go('/admin/users');
   }
 
