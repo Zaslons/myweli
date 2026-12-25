@@ -2,13 +2,13 @@
 
 | | |
 |---|---|
-| **Status** | **Approved by the owner on 2026-12-23**: « Approve as recommended », on the five questions of §0 (decisions 417–421). The answer was given in the session that started this one, and relayed here. It was not a word to merge, to build or to shoot. **The tool's code and its guards were built on 2026-12-23**, on the owner's « Build the code PR » (§14 step 2; §18 says where the build differs from this spec). The spec's own PR (#1007) was merged on 2026-12-23 at 19:58 UTC, on the owner's « Merge both » (`539c3558`), and the code PR (#1010) at 20:49 UTC on the same word (`d07ffeb9`). **The route changed on 2026-12-24:** the owner said « I think we can use the not real salons ». §19 writes up that route (R3: six salons invented for the shoot, on a server on this Mac) and asks seven questions (decisions 423–429); **§19 was approved the same day** (« yes approved »): decisions 423, 424 and 426 to 429 as recommended. On the photos (decision 425) the owner prefers free-to-use pictures from the internet to generated ones and pointed to the earlier sample salons' pictures; §19.5 says what those four files are. On the owner's « search if we have more pictures », this Mac was searched the same day: five free-licence photographs from Unsplash are in Downloads, each with its page (§19.5). The question was asked again on that footing and **answered the same day: « Go ahead »** (decision 425): the five photographs are the pictures of four salons, and were copied into the shoot's folder. For the two covers still missing the owner then offered: « if you want we can also generate more pictures on chat gpt, you just give me the prompts and I generate them »; a short list of free-licence photographs and two prompts were given to them (§19.5). **The owner picked the free photographs the same day** (« Use the free photos », then « Download both »): the two first choices were downloaded with Unsplash's own button, looked at at full size and recorded as the covers of the nail salon and of the massage studio (§19.5). **The tool that fills the local server was built the same day**, on that « Go ahead », and tried on a development server on this Mac (§19.10). §19's own PR (#1014) was merged on 2026-12-24 at 18:06 UTC, on the owner's « Merge 1014 » (`952a7f3a`), and the tool's PR (#1015) at 18:56 UTC, on the owner's « Merge 1015 » (`527e0cec`). Still true: no screenshot of the app was taken, the app was not built or run, no file was downloaded but those two photographs, nothing was uploaded, no console was opened, and nobody signed in anywhere but on that local server, with addresses that exist only in its database |
+| **Status** | **Approved by the owner on 2026-12-23**: « Approve as recommended », on the five questions of §0 (decisions 417–421). The answer was given in the session that started this one, and relayed here. It was not a word to merge, to build or to shoot. **The tool's code and its guards were built on 2026-12-23**, on the owner's « Build the code PR » (§14 step 2; §18 says where the build differs from this spec). The spec's own PR (#1007) was merged on 2026-12-23 at 19:58 UTC, on the owner's « Merge both » (`539c3558`), and the code PR (#1010) at 20:49 UTC on the same word (`d07ffeb9`). **The route changed on 2026-12-24:** the owner said « I think we can use the not real salons ». §19 writes up that route (R3: six salons invented for the shoot, on a server on this Mac) and asks seven questions (decisions 423–429); **§19 was approved the same day** (« yes approved »): decisions 423, 424 and 426 to 429 as recommended. On the photos (decision 425) the owner prefers free-to-use pictures from the internet to generated ones and pointed to the earlier sample salons' pictures; §19.5 says what those four files are. On the owner's « search if we have more pictures », this Mac was searched the same day: five free-licence photographs from Unsplash are in Downloads, each with its page (§19.5). The question was asked again on that footing and **answered the same day: « Go ahead »** (decision 425): the five photographs are the pictures of four salons, and were copied into the shoot's folder. For the two covers still missing the owner then offered: « if you want we can also generate more pictures on chat gpt, you just give me the prompts and I generate them »; a short list of free-licence photographs and two prompts were given to them (§19.5). **The owner picked the free photographs the same day** (« Use the free photos », then « Download both »): the two first choices were downloaded with Unsplash's own button, looked at at full size and recorded as the covers of the nail salon and of the massage studio (§19.5). **The tool that fills the local server was built the same day**, on that « Go ahead », and tried on a development server on this Mac (§19.10). §19's own PR (#1014) was merged on 2026-12-24 at 18:06 UTC, on the owner's « Merge 1014 » (`952a7f3a`), and the tool's PR (#1015) at 18:56 UTC, on the owner's « Merge 1015 » (`527e0cec`). **The dry run was done on 2026-12-25**, on the owner's « Start the dry run » (§19.11): the client app was built from `main` and run in the simulator against a server on this Mac, the six frames were captured and composed, and the frame reader was run on them. None of those images is a store image. It found two of the frame reader's rules wrong, a small written card in one cover, and steps the procedure lacked; the rules are corrected and the dry run recorded on the owner's « Open the PR » of the same day. Until that day no screenshot of the app had been taken and the app had not been built or run. Still true: no store image exists, the map key was not read, no file was downloaded but those two photographs, nothing was uploaded, no console was opened, and nobody signed in anywhere but on a local server, with addresses that exist only in its database |
 | **Owner** | the project owner: the answers of §0, each production write of the shoot, the review account's code, the sign-off on the overview, every upload |
-| **Last updated** | 2026-12-24 |
+| **Last updated** | 2026-12-25 |
 | **App** | « MyWeli », `com.myweli.app`, iPhone only (decision 162), French only |
 | **PRD ref / phase** | Store release of the V1 client app · V1 |
 | **BACKLOG item** | B0.10 · [consumer-app-release-audit.md](consumer-app-release-audit.md) §7 row B4 · decisions 417–421 (answered 2026-12-23) · decisions 423–429 (asked and answered 2026-12-24; of 425, the last two covers were picked the same day) · waits on decision 164 (open) |
-| **ROADMAP entry** | [2026-12-23-consumer-app-store-screenshots-spec.md](../roadmap/entries/2026-12-23-consumer-app-store-screenshots-spec.md) · the tool of route R3: [2026-12-24-consumer-app-store-screenshots-shoot-tool.md](../roadmap/entries/2026-12-24-consumer-app-store-screenshots-shoot-tool.md) |
+| **ROADMAP entry** | [2026-12-23-consumer-app-store-screenshots-spec.md](../roadmap/entries/2026-12-23-consumer-app-store-screenshots-spec.md) · the tool of route R3: [2026-12-24-consumer-app-store-screenshots-shoot-tool.md](../roadmap/entries/2026-12-24-consumer-app-store-screenshots-shoot-tool.md) · the dry run: [2026-12-25-consumer-app-store-screenshots-dry-run.md](../roadmap/entries/2026-12-25-consumer-app-store-screenshots-dry-run.md) |
 | **Skills checked** | myweli-dev-guardrails · myweli-verification-guardrails |
 | **Model** | [pro-app-store-screenshots.md](pro-app-store-screenshots.md) (Pro's set) · [pro-screenshot-shoot-fixes.md](pro-screenshot-shoot-fixes.md) (what that shoot found) |
 | **Related** | [app-store-forms-client.md](app-store-forms-client.md) §0 item 3, §2, §6, §8 · [consumer-store-packet.md](consumer-store-packet.md) · [client-review-account.md](client-review-account.md) · [client-book-then-deposit.md](client-book-then-deposit.md) (decision 416) · [SYSTEM.md](SYSTEM.md) §1, §3, §17 |
@@ -28,6 +28,28 @@
 ---
 
 ## 0. Questions for the owner
+
+### Open after the dry run of 2026-12-25 (§19.11)
+
+Nothing here stops the shoot's preparation; each is the owner's word, and none is taken for them.
+
+1. **Maison Nala's cover holds a small written card** (§19.11): in Persian, a wish of success, not a
+   brand and not a name. It is in frame 02 and, smaller, in frame 01. *Recommended: keep. Or a cropped
+   copy of the photograph, or the spare picture.*
+2. **Institut Kéwa's cover:** labels on its boxes read at the cover's size, on the salon's own page,
+   which is in none of the six frames. The record said the spare would take its place if one reads.
+   *Recommended: keep, since nothing of it is in the set.*
+3. **The nail photograph,** asked on 2026-12-24 and not answered: at the cover's size, a leaf shape on
+   the bottle and no word. *Recommended: keep.*
+4. **Frame 05 shows the word « WhatsApp »,** on one of the app's own buttons, beside a plain speech
+   bubble and not that company's logo (§19.11). §7 meant to frame it out « when the layout allows »:
+   it does not, with « Reporter » and « Annuler le rendez-vous » in view. *Recommended: keep. The
+   other way is a frame 05 taken higher on the page, which loses the two buttons its caption is
+   about.*
+5. **The dry run's database** is stopped and kept on this Mac. *It is removed on the owner's yes;* the
+   shoot does not need it.
+6. **Still open from 2026-12-24:** the wording of the review notes' sentence (decision 429, §19.7); the
+   map key, read on the day (decision 428); the shoot.
 
 ### Asked on 2026-12-24: the route changes to invented salons (§19) — all seven answered; the last two covers picked the same day
 
@@ -376,6 +398,11 @@ in or not (`splash_screen.dart:73-74`) [O]. Frames 01, 02, 03 and 06 are shot
 | **05** | « Rendez-vous » (`m/screens/appointments/appointment_detail_screen.dart`) | « Mes rendez-vous » → the « Confirmé » booking | scrolled so that « Reporter » and « Annuler le rendez-vous » are in frame, with « Le salon » (« Itinéraire », « Appeler », « Voir le salon ») above them. No dialog open; neither button tapped |
 | **06** | « Carte » (`m/screens/map/map_screen.dart`) | tab « Carte », opened a second time → a pin | signed out. The map of Abidjan with its pins and the sheet of one salon: photo, name, rating, « Voir le salon », « Y aller ». Real map tiles, never « API KEY REQUIRED ». No location line: on an iPhone it is shown once only (`:245-249`), so the second opening has none, and « Continuer » is never tapped |
 
+**Seen on 2026-12-25, in the dry run** (§19.11 holds the table of what each frame held): frame 01 shows
+three chips and half of a fourth, not six; frame 03's path has one step this table does not say, since
+a ticked service opens « Spécialiste » by itself; in frame 05 the salon's name is above the frame, and
+« WhatsApp » is a fourth button of « Le salon »; in frame 06 the map is darkened behind the sheet.
+
 The order follows a first visit: find, compare, book, follow. The first three are what search results
 show.
 
@@ -467,7 +494,7 @@ subline line 909 px of 1 000 (frame 03).
 | **The sign-in screen, the splash** (2.3.3) | « Connexion » / « Bienvenue »; the opening animation | no capture before « Accueil » has settled |
 | **A salon's phone number or Mobile Money number** | « Contact » on the salon's page prints it in full (`provider_detail_screen.dart:766`); the deposit window prints the Mobile Money number | frame 02 stops above « Contact »; no deposit window (§8). If one ever shows, it is covered by the tool's `masks` bar, measured on the capture, as on Pro's client card |
 | **A team member's name without the salon's yes** | « Équipe » on the salon's page; « Spécialiste » on a booking | frame 03 uses « Pas de préférence »; the agreement of §10.2 covers the names on that salon's page |
-| **Another company's mark** (2.3.9, 2.3.10) | « Payer avec Wave »; « WhatsApp » buttons | no deposit window; frame 05 is framed without « WhatsApp » when the layout allows, and the word is read on the overview before sign-off |
+| **Another company's mark** (2.3.9, 2.3.10) | « Payer avec Wave »; « WhatsApp » buttons | no deposit window; frame 05 is framed without « WhatsApp » when the layout allows, and the word is read on the overview before sign-off. *2026-12-25: the layout does not allow it (§19.11); the word is in frame 05, and it is put to the owner (§0).* |
 | **A sample or seeded salon** (under R1) | a build made without `USE_API_BACKEND` shows the samples and looks perfectly healthy | §10.3 step 3, and the frame reader of §11 |
 | **Anything unfinished** | « API KEY REQUIRED » on map tiles; « Code (dev) : … » on the sign-in; « BUILD MISCONFIGURED »; a spinner, a skeleton, a snackbar, « Réessayer » on a photo; « Heures affichées : heure du salon (…) », which shows when the phone's clock is not Abidjan's (`m/widgets/common/salon_time_hint.dart`) | each capture is taken twice, two seconds apart, and kept only if the two are identical; then looked at |
 
@@ -595,7 +622,8 @@ The last sentence rests on §2's reading of when a set can change [I].
    without the settings shows « Salon Excellence ».
 4. `xcrun simctl status_bar <sim> override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3
    --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100` (Pro's line:
-   « charged » draws a bolt).
+   « charged » draws a bolt). **In French the status bar then prints « 09:41 »** [O: the dry run of
+   2026-12-25, §19.11], and that is what the frame reader asks for.
 
 ### 10.4 The captures
 
@@ -647,7 +675,7 @@ says which were seen red.
 | **G1 — the captions hold.** A Dart test, `mobile/test/infra/app_store_screenshots_client_test.dart`, reads `screens-client.json` | CI, with the mobile suite | a frame's `supports` sentence is no longer in the description of `app-store-forms-client.md`, word for word; a label of its `labels` is no longer in the Dart file named, comments removed; a caption holds a digit, « gratuit », « n°1 », « meilleur », « près de vous », « Android », « Google Play », « Wave », « Orange », « SMS », « WhatsApp » or « remboursé »; a line ends on « à », « de », « du », « le », « la », « et », « ou »; an apostrophe is straight; the ids are not `01`, `02`, … in order. As built, also: a caption is not §6's, word for word; a capture is not named after its frame; the list of what is never in frame loses a line, names words the app no longer shows, or misses a sample or seeded salon (§18) |
 | **G2 — the tool's own run-time refusals** (they exist): size, RGB, no transparency, a headline or subline that does not fit. One more: two captures that are the same picture, compared on pixels | every composition, by construction | a capture has another size or an alpha channel; a caption is too wide; a frame was shot twice under two names |
 | **G3 — unit tests for the tool,** in a new folder `tool/app_store_screenshots/tests/` (the tool has none today [O]), on synthetic captures: the prefix comes from the screens file; Pro's file still gives `pro-01-agenda.png` | by hand, before a shoot, their run written in the record. Not in CI: no workflow runs the Python tools today [O] | the client change moves Pro's names, or the prefix is ignored |
-| **G4 — the frame reader.** A small Swift script (`swift/ReadText.swift`) reads the text of each capture and of each composed frame with the system's text recognition, and a Python check (`check_frames.py`) compares it with the lists of `screens-client.json` | by hand, at step 12 | it reads « @ », `myweli.test`, « Test MyWeli », a « + » followed by eight digits or more, a number in the local form (`07 00 00 01 01`), « API KEY REQUIRED », « Code (dev) », « BUILD MISCONFIGURED », « Bienvenue », « Autoriser », « Voir les salons autour de vous », « Heures affichées », « Réessayer », « Une nouvelle version est disponible », or one of the seven sample and seed salon names; or it does not read « 9:41 »; or it does not read the frame's own `labels` in the capture; or, on a composed frame, it does not read the frame's own caption (the control) |
+| **G4 — the frame reader.** A small Swift script (`swift/ReadText.swift`) reads the text of each capture and of each composed frame with the system's text recognition, and a Python check (`check_frames.py`) compares it with the lists of `screens-client.json` | by hand, at step 12 | it reads « @ », `myweli.test`, « Test MyWeli », a « + » followed by eight digits or more, a number in the local form (`07 00 00 01 01`), « API KEY REQUIRED », « Code (dev) », « BUILD MISCONFIGURED », « Bienvenue », « Autoriser », « Voir les salons autour de vous », « Heures affichées », « Réessayer », « Une nouvelle version est disponible », or one of the seven sample and seed salon names; or it does not read « 09:41 », the clock as a phone in French prints it; or it does not read the frame's own `labels` in the capture; or, under R3, it does not read the name of the salon the frame is taken on (frames 01 to 04) or its address (frame 05); or, on a composed frame, it does not read the frame's own caption (the control) |
 | **G5 — the build is production's** | by hand, §10.3 step 3, with its control | the names on screen are not the names the server returns |
 | **G6 — the checksums** | by hand, steps 13 and 15 | a file in App Store Connect is not the approved one |
 
@@ -662,6 +690,10 @@ What each of these cannot see, and what covers it:
   cannot be called done without them; the record of the shoot holds their output.
 - **For route R3, G1, G3 and G4 gained rules** on 2026-12-24: the six salons, the tool that writes
   them, and the salon a frame is taken on. §19.10 lists them, with what each cannot see.
+- **Two of G4's rules could not hold on a real capture,** and no test said so: each test built its page
+  from the rule it was judged by. The dry run of 2026-12-25 found both. G3 now also tries the rules on
+  what the reader read that day, kept as a file (§19.11). That file is one day's reading: it cannot see
+  a screen the app has changed since.
 - **Nothing** can check from the repository that a salon agreed. The record holds the date of each yes.
 
 ---
@@ -682,6 +714,13 @@ What each of these cannot see, and what covers it:
 | Whether the one public salon is a business that would agree, and whether it has before/after pairs | the owner |
 | Whether any sample or seed name is a real business in Abidjan | a search, only if R3 reuses a name |
 | The iPhone Duo sizes: whether a later Xcode makes them due for our builds in April 2027 | Apple's page, re-read before the first build made with an iOS 27.1 SDK |
+
+**After the dry run of 2026-12-25** (§19.11), under route R3. *Settled:* `simctl status_bar` and
+`simctl io screenshot` work on Xcode 27; « Heures affichées » did not show, this Mac's clock being on
+GMT; what fits in frame 05 with both buttons in view; the text recognition read the clock, every label
+and every name it is asked for, in the six captures and in both composed sizes. *Not settled:* the
+second opening of « Carte », since the map's question never showed on that simulator; that a debug
+build draws what the store build draws. The other rows are not R3's, or wait for the day.
 
 ---
 
@@ -717,7 +756,9 @@ What each of these cannot see, and what covers it:
    that day at 18:06 UTC, on the owner's « Merge 1014 » (`952a7f3a`), 12 checks of 12 green on its head
    `2e66464b`; PR #1015 was merged at 18:56 UTC, on the owner's « Merge 1015 » (`527e0cec`), 13 checks
    of 13 green on its head `b66ab976`;
-   the last two covers, picked and recorded the same day (§19.5); a dry run; the shoot. None of it touches production.
+   the last two covers, picked and recorded the same day (§19.5); a dry run, **done on 2026-12-25** on
+   the owner's « Start the dry run » (§19.11), with the corrections it called for in one PR, on the
+   owner's « Open the PR »; the shoot. None of it touches production.
 4. **Route R1, for a later version's set, on the owner's word:** the dry look, then the shoot, when
    §10.1 holds.
 5. **V1 only.** No screen behind a flag is shown; the home « stories » stay off.
@@ -739,6 +780,9 @@ For the shoot, later:
 - [x] The code PR merged (#1010, `d07ffeb9`, 2026-12-23). Each guard was seen red that day (§18.4).
 - [x] Route R3's tool merged (#1015, `527e0cec`, 2026-12-24), after the route's own text (#1014,
       `952a7f3a`). Each of its guards was seen red that day (§19.10).
+- [x] Route R3's dry run (2026-12-25, §19.11). The two rules of G4 it found wrong are corrected, and
+      what the reader read that day is kept as a test.
+- [ ] The owner's word on the three pictures of §0, and on the dry run's database.
 - [ ] G3 and G4 run again on the day.
 - [ ] Each salon's yes, dated. The dry look done, its findings fixed or accepted.
 - [ ] Each frame captured twice and compared; both sizes composed; G4, G5 and G6 passed and recorded.
@@ -1183,7 +1227,8 @@ before the download, the owner answered: « Download both ».
     picture is less neat than at the page's. The owner was shown the picture, and the bottle at full
     size, the same hour. It is kept as the cover on the footing of Institut Kéwa's: looked at at the
     cover's size during the dry run; if the leaf reads as a brand there, or if the owner prefers, the
-    second choice of the table above takes its place.
+    second choice of the table above takes its place. *Looked at on 2026-12-25 (19.11): a leaf shape,
+    mostly behind the thumb, and no word. The owner's keep or swap is still open.*
   - *The massage photograph.* No brand and no printed word: the therapist's shirt is plain, and so is
     the linen. No face: the client's head is turned away, under a white flower. The client's skin is
     fair, as said to the owner before the pick.
@@ -1193,6 +1238,10 @@ before the download, the owner answered: « Download both ».
   picture is the spare. Nothing was served to an app: that is the dry run's.
 - **Still not checked** [U]: whether the people whose hands or back are shown agreed to the
   photograph. The licence does not say.
+- **After the dry run of 2026-12-25** (19.11) [O]: Maison Nala's cover holds a small written card that
+  this section did not notice; Institut Kéwa's labels read at the cover's size, on a page that is in
+  none of the six frames; the nail photograph's leaf carries no word. Each is put to the owner (§0),
+  the manifest says what was seen, and no picture is changed.
 
 **The record, whatever the source.** A manifest in the repository names every file with its SHA-256, its
 source, the date, and either the tool and the full prompt, or the author, the page's address, the
@@ -1248,17 +1297,28 @@ Each step is local. The only ones that reach outside this Mac are named at the e
 7. **Prove where the app reads.** The names on « Accueil » are the six, and `GET /providers` on the local
    server returns exactly those six. The control: the local server is stopped, and « Accueil » shows its
    error state; started again, the six come back. This replaces §10.3 step 3.
-8. **Frames 01, 02, 03 and 06, signed out,** as §10.4 step 5.
+8. **Frames 01, 02, 03 and 06, signed out,** as §10.4 step 5. *Corrected on 2026-12-25 (19.11):* the
+   app is launched once before the first capture. A sign-in left on the simulator by an earlier build
+   or run is refused by a new server, and the first launch then shows « Votre session a expiré.
+   Reconnectez-vous. » once. For frame 03, a ticked service opens « Spécialiste » by itself: a second
+   service means opening « Services » again; once a time is chosen, the screen is scrolled back to its
+   top.
 9. **The assistant signs in** with an e-mail address that exists only in the local database, in the
    `.test` domain. In development mode the server returns the code and the sign-in screen prints it,
    « Code (dev) : … » (`be/boot_config.dart:246`, `m/screens/auth/login_screen.dart:490-493`) [O]. No
    capture is taken on that screen; the frame reader refuses « Code (dev) » and « Bienvenue ».
+   *Corrected on 2026-12-25 (19.11):* a new account is then asked for a phone number, and the screen
+   says the sign-in is cancelled without one. An invented number of the salons' family is given,
+   `+225 00 00 00 02 01`;
+   no capture is taken on that screen either, and the frame reader reports any phone number.
 10. **Two bookings, made in the app:** one at Maison Nala, one at Onglerie Zaïa, both on a later weekday
     at 9:00 or after. The notifications sheet is answered « Plus tard ». Maison Nala's is accepted with
     the salon's own session (`backend/routes/appointments/[id]/accept.dart`); MyWeli Pro is not needed,
     since it is not in frame. The tool does it, `seed.py accept --salon maison-nala`, and only when
-    exactly one booking waits there.
-11. **Frames 04 and 05,** then §10.4 step 10 for every capture, and §10.5 as written.
+    exactly one booking waits there. *Seen on 2026-12-25 (19.11):* a page « Confirmer la réservation »
+    comes before each booking is made, and the notifications sheet came once.
+11. **Frames 04 and 05,** then §10.4 step 10 for every capture, and §10.5 as written. Frame 05 is the
+    « Confirmé » booking, Maison Nala's: the frame reader knows it by the salon's address (19.11).
 12. **After:** the server and the file server are stopped. The local database is removed on the owner's
     yes; it holds nothing but the shoot.
 
@@ -1312,7 +1372,8 @@ Nothing in the app and nothing in the server changes.
     development mode, and a photo that is not in the manifest.
   - G4, by hand: the frame reader also requires the expected salon's name on the frames that show one.
 
-Then, each on the owner's word: the six pictures, a dry run of the whole procedure, the shoot.
+Then, each on the owner's word: the six pictures, a dry run of the whole procedure (done on
+2026-12-25, 19.11), the shoot.
 
 ### 19.9 Not verified until it is tried
 
@@ -1320,22 +1381,25 @@ Then, each on the owner's word: the six pictures, a dry run of the whole procedu
   salons as the file writes them; with the four sample salons hidden the list is exactly the six, in
   the file's order; a salon made this way carries no rating, no review, no badge and no deposit; a
   Monday at Maison Nala has seventeen slots, from 9:00 to 17:00, and a Sunday none [O].
-- That the app draws photos served by this Mac, and how a card looks without a logo [U]. The app's
-  `Info.plist` has no exception for plain http [O]; whether a debug build needs one for a picture at
-  `http://127.0.0.1` was not seen. If it does, that is put to the owner: the app is not changed for a
-  shoot without their word.
+- That the app draws photos served by this Mac, and how a card looks without a logo. The app's
+  `Info.plist` has no exception for plain http [O]. **Settled on 2026-12-25 (19.11):** a debug build
+  draws them with no change to the app, and a card without a logo looks right [O].
 - How each cover is cut by the app, and whether a small label on Institut Kéwa's picture can be read
-  at the cover's size [U].
-- The commune pill's default on « Accueil », and what « Près de vous » holds with it [U].
+  at the cover's size. **Settled on 2026-12-25:** the labels read, on the salon's own page, which is in
+  no frame; the cut of the three covers that are in frame is in the dry run's images. What follows is
+  the owner's word (§0, 19.11) [O].
+- The commune pill's default on « Accueil », and what « Près de vous » holds with it. **Settled on
+  2026-12-25:** « Toutes les communes », and the six [O].
 - Whether « Spécialiste » shows on « Réserver » for a salon with two team members and no photo as §5.1
-  describes [U].
+  describes. **Settled on 2026-12-25:** it does [O].
 - **The line « Heures affichées : heure du salon (…) »** (§7). It shows when the phone's clock is not
-  Abidjan's, and the simulator takes this Mac's clock. It was already on §10.1's list for the dry look.
-  If it shows, the ways out are a time zone given to the app's process, or this Mac's time zone set to
-  Abidjan for the hour of the shoot, on the owner's yes [U].
+  Abidjan's, and the simulator takes this Mac's clock. **On 2026-12-25 it did not show:** this Mac's
+  clock was on GMT, Abidjan's [O]. If the zone changes before the shoot, the ways out are a time zone
+  given to the app's process, or this Mac's time zone set to Abidjan for the hour of the shoot, on the
+  owner's yes [U].
 - That a development server on this Mac, a debug build and the store build show the same screens for
   the same data [I]. The store build was tried on an iPhone; the shoot is on the simulator, as §10.3
-  already accepts.
+  already accepts. **Not settled by the dry run:** it ran a debug build only.
 
 ### 19.10 As built (2026-12-24): the tool, what it refuses, and what the try showed
 
@@ -1363,6 +1427,7 @@ No screenshot of the app was taken to build it, and the app was not built or run
   sample salons and write the six), `accept` (the one booking that waits at a salon). The local admin
   is read from the environment, never from the command line. No code and no token is printed.
 - `screens-client.json` names the salon of frames 02 and 05, and `check_frames.py` asks for it.
+  *Changed on 2026-12-25:* frame 05 does not show that name; 19.11 says what is asked now.
 - **Not built:** the sentence of decision 429 (19.7).
 
 **It could not run until the last two covers were picked, on purpose.** With a cover missing,
@@ -1401,7 +1466,7 @@ No screenshot of the app was taken to build it, and the app was not built or run
   step 2). The pictures were served by `seed.py serve` on `127.0.0.1:8912`. As the committed files
   lacked two covers that day, the try used a copy of the two files with a stand-in picture for those
   two salons; the copies were outside the repository. The try was not run again with the two real
-  covers: the next run against a server is the dry run's.
+  covers: the next run against a server is the dry run's (done on 2026-12-25, 19.11).
 - *First run.* Eighteen pictures fetched and compared; the four sample salons hidden; six salons
   created and live; the list read back. Exit 0.
 - *Read apart from the tool,* `GET /providers`: six salons, in the order Maison Nala, Atelier Tilé,
@@ -1497,3 +1562,223 @@ says of the rest of the tool: no workflow runs the Python tools.
   database made for the shoot there is none.
 - The order of the checks before the first write. A test asserts that nothing was written when a
   check fails; no mutation moves a block of code.
+
+### 19.11 The dry run (2026-12-25): what was run, what each frame held, and the rules it changed
+
+Run on the owner's « Start the dry run »: the whole procedure of 19.6, without the map key and without
+its last steps. No image of it is a store image, and none was uploaded. Where this section and an
+earlier one disagree, this one is the later. Everything here was seen that day [O], unless a line is
+marked otherwise.
+
+**How it was run.**
+
+- *The checkout.* `main` at `1fc38142`, with no file of it changed.
+- *The database.* Postgres 16 in Docker, on `127.0.0.1:5544`, in a container made for the run.
+- *The server.* Built from that checkout as 19.6 step 2 says, the one generated line changed to
+  `InternetAddress.loopbackIPv4`, and started in development mode with a local admin and none of
+  production's keys. `lsof` showed it on `127.0.0.1:8911` and nowhere else; asked on this Mac's two
+  network addresses, it did not answer.
+- *The salons.* `seed.py check`: « 6 salons and 7 pictures: nothing to say ». `seed.py photos`: seven
+  photographs checked, twelve plain images made. `seed.py serve` on `127.0.0.1:8912`. `seed.py seed`:
+  eighteen pictures fetched and compared, the four sample salons hidden, six salons created and live,
+  the first three featured, the list read back; exit 0 at the first run. **It is the first run with
+  the two covers picked on 2026-12-24,** which the try of 19.10 did not have. Read apart from the tool,
+  `GET /providers` gave the six in the file's order, each with its cover at an address of this Mac, no
+  rating, no review, not verified.
+- *The app.* `flutter build ios --simulator --debug --flavor consumer --target lib/main.dart`, with
+  `USE_API_BACKEND=true` and `API_BASE_URL=http://127.0.0.1:8911`, each written out on the command
+  line. **No map key was read or given, and no Sentry setting.** The local address is in the built
+  app; an address that was not given is not.
+- *The simulator.* « iPhone 17 Pro », iOS 26.2, already set to French and Côte d'Ivoire. This session
+  started it and shut it down again. It held a debug build of the client app from October 2026, and
+  the run's build was installed over it (see « Where the steps were short »).
+- *The captures,* from 07:23 to 07:30 UTC: each taken twice, two seconds apart, and the two files
+  compared. The map's two differed once, its tiles still arriving; taken again, they were the same.
+- *After.* Both servers stopped and their ports closed; the status bar's override cleared; no tracked
+  file changed. **The database's container is stopped and kept:** it holds the six salons, the four
+  hidden samples, one test client and two bookings. It is removed on the owner's yes (19.6 step 12).
+  Another session's database on this Mac was not touched.
+- *Where the files are.* The six captures, the twelve composed frames, the overview and the reader's
+  record are in `build/app-store/client-dry-run/`, a folder git ignores.
+
+**What the frame reader said, and the two rules that were wrong.**
+
+- **Red on 18 images of 18: « 9:41 » is not read.** The status bar is set with `--time 9:41` (§10.3
+  step 4) and, in French, prints « 09:41 ». The reader looks for whole words, and « 9:41 » is not a
+  whole word of « 09:41 ». The rule was written from the convention and never tried on a capture.
+  MyWeli Pro's own tool already said « 09:41 » of its captures (`feature_graphic.py:30`,
+  `play_screenshots.py:12`).
+- **With a copy of the frames file that asks for « 09:41 »,** kept outside the repository: 12 images
+  green of 18. The six others were frame 05's three, « the salon « Maison Nala » is not read », and
+  frame 06's three, « API KEY REQUIRED ».
+- **Frame 05's red was the rule's fault.** With « Reporter » and « Annuler le rendez-vous » in view, as
+  §5.1 asks, the salon's name is above the frame: the page is longer than the screen. What « Le salon »
+  shows there is the salon's address, « Zone 4, Marcory ».
+- **Frame 06's red was right.** No key was given, and every tile says so. The reader found it in the
+  capture and in both composed sizes.
+- **Why nothing said so before.** Every test of the reader's rules built its page from the frames file
+  itself. A rule the app cannot satisfy was green there, and would have stopped the shoot at its last
+  step.
+
+**What changed, built on 2026-12-25 on the owner's « Open the PR ».**
+
+- `screens-client.json` asks for « 09:41 ». A capture whose clock reads « 9:41 », the hour on one
+  digit, is now red: a test holds it. The device is meant to be in French (§10.3 step 1).
+- **The salon's name is asked where it was read,** in the capture and in both composed sizes:
+  « Maison Nala » on frames 01, 02 and 03; « Maison Nala » and « Onglerie Zaïa » on frame 04, one for
+  each booking. 19.8 asked for « the salon's name on each frame that shows one » and named 02 and 05;
+  of those two, only 02 shows it.
+- **Frame 05 asks for its salon's address,** « Zone 4, Marcory », with a new key, `addresses`. It was
+  read in all three images of that frame. The pending booking's page has the same two labels and
+  Onglerie Zaïa's address, so the address is what tells the two bookings apart. G1 holds that address
+  to `shoot/salons.json`, and checks that no other of the six shares it.
+- **What the address rule cannot see** [O: a second reading of the fix, below]: a salon whose address
+  begins with the same words. One exists among the server's own samples: « Nails & Co » is at
+  « Zone 4, Marcory, Abidjan » (`backend/lib/src/providers_repository.dart`), and the reader would
+  take the page of a booking there for frame 05. The procedure does not reach it: `seed.py` hides the
+  four samples before the client's account exists, and frame 04 of the same set names each booking's
+  salon. No rule closes it.
+- **« WhatsApp » is in frame 05, and cannot be framed out** [O]. The two buttons are the last things on
+  the page: the screen's code has one scrolling column and no fixed bar, and the capture shows the
+  page at its end. With both in view, « Le salon » and its four buttons are in the frame, whatever the
+  reader asks. The button carries a plain speech bubble, not that company's logo. §7 said « when the
+  layout allows »; it is the owner's word (§0).
+- **Frame 06 asks for no salon.** §5.1 does not say whose pin is tapped; that day it was Onglerie
+  Zaïa's.
+- **A reading kept as a test,** `tests/fixtures/dry-run-2026-12-25.json`: what the reader read in the
+  18 images, without this Mac's file paths. The clock, the salon rules and the list of what is never
+  in frame are tried on it. The labels are not: they are the app's own words, G1 already ties each to
+  the code that draws it, and a label renamed in the app would turn the test red for a reading that is
+  only older. If that test is red and the rule is right, the reading is too old: the dry run is run
+  again and a new file is made from its record, the lines read for each image, without the paths. A
+  reading taken with the map's key no longer holds « API KEY REQUIRED », and the test that looks for
+  it in frame 06 changes with it. A rule is never loosened to fit a reading.
+- **The corrected reader on the same 18 images:** 15 green; the three reds are frame 06's missing key.
+  It read the same lines as on the first pass.
+- **The control, on real pictures:** with Onglerie Zaïa's own page put in frame 02's place, that frame
+  is red in the capture and in both sizes, « the salon « Maison Nala » is not read », and for nothing
+  else. That page's picture is kept with the dry run's images; its reading is not, so the control is
+  not in the repository's tests.
+- **The pictures' record** (`shoot/photos.json`) says what was seen of three covers (below). No picture
+  is changed.
+- **Each guard, seen red** [O], one fault at a time, in a separate clean checkout. On the fix's
+  commit: 246 faults of 246, and the tree clean after it.
+- **A second reading of the fix,** by a reviewer told to refute it [O]. It found no defect in the
+  rules. It found the two limits written above, the address rule's and the button's word, and four
+  gaps in how the rules are watched: two tests went red by an error where they should fail on an
+  assertion; the loop that tries the clock on the real reading was never seen red by itself; and three
+  assertions had no fault of their own. The commit after the fix closes the four: 250 faults in the
+  list. On that commit the two groups whose files it touches were run again: 85 of 85. The files of
+  the other groups are the same in both commits.
+- **Then `main` moved,** by two commits (`d3b20f28`), and the branch was moved onto it [O]. The files
+  under `tool/` and the Dart guard are the same byte for byte after the move, and no file that a fault
+  changes was changed by those two commits. One file the guard reads was: the booking page, where
+  nothing a frame shows changes. The tool's 148 tests and the Dart guard were run again on the moved
+  branch, and pass. The faults were not all run again there. The two commits are `d672b73f` and
+  `dd3aee3d` on the PR's branch.
+- **Twice a step of the fault runs waited for minutes,** on a stalled connection of the package check
+  that `flutter test` makes; other sessions' tests waited behind it the first time. Each step came
+  out red like the others. The fault list would do better to skip that check: not changed here.
+- **Not built, and recommended before the shoot,** two rules for the list of what is never in frame:
+  « Votre session a expiré », which step 8 of 19.6 now avoids by launching the app once first; and the
+  sample's address line, « Zone 4, Marcory, Abidjan ». A rule would hold each better than a step.
+  Each is a new rule, with its own trial of the reader, so both are left for the owner's word.
+
+**What each frame held.**
+
+| # | In frame on 2026-12-25 | Against §5.1 |
+|---|---|---|
+| 01 | the search pill; the commune pill, « Toutes les communes »; the chips « Tous », « Coiffure », « Barbier » and half of « Onglerie »; « À la une » with Maison Nala's card and the edge of Atelier Tilé's; the start of « Près de vous », Maison Nala first; the four tabs | §5.1 lists six chips: three and a half fit. Each card says « Abidjan », not its commune, and « Nouveau » |
+| 02 | the cover; « Maison Nala », « Abidjan », « Nouveau »; « Services » opened on four of the five services, the fifth, « Soin Capillaire », under the bottom bar; « Appeler » · « Réserver » | the price of « Tresses », « 15 000 – 25 000 FCFA », takes two lines. « Équipe » (Aminata, Ismaël, their initials) and « Contact » are below the frame |
+| 03 | « Maison Nala », « Zone 4, Marcory »; « Services », 2 services; « Spécialiste », « Pas de préférence »; « Date et heure » opened on mardi 29 décembre 2026, the times from 09:00 to 14:30, 10:00 chosen; « Total », 17 000 FCFA; « Durée: 1h 45min »; « Confirmer » | as §5.1, once the screen is scrolled back to its top (below) |
+| 04 | « À venir », « Passés », « Annulés »; Maison Nala, « Confirmé », 29/12/2026, 10:00, 10 000 FCFA; Onglerie Zaïa, « En attente », 30/12/2026, 14:00, 8 000 FCFA; both cards whole, each with its photo | as §5.1 |
+| 05 | « Date », « Heure », « Ajouter au calendrier »; « Prestations », Coupe femme; « Le salon » with « Zone 4, Marcory », « Itinéraire », « Appeler », « WhatsApp », « Voir le salon »; « Paiement »; « Reporter »; « Annuler le rendez-vous » | the salon's name is above the frame. The frame's top edge cuts the card's title, « Le rendez-vous ». « WhatsApp » is a fourth button, which §5.1 does not list: the server gave each of the six a WhatsApp line, its phone number |
+| 06 | the map, the commune pill, the pins, and Onglerie Zaïa's sheet: photo, name, « Nouveau », « Abidjan », « Voir le salon », « Y aller » | without the key every tile reads « API KEY REQUIRED ». A tap on a pin moves the map and darkens it behind the sheet. The nail salon's pin and the massage studio's carry a plain shop icon, which the code does on purpose (`m/core/constants/salon_categories.dart`) |
+
+Of the six covers, three are drawn in these frames: Maison Nala's (01, 02, 04), Atelier Tilé's (the
+edge of a card in 01) and Onglerie Zaïa's (04, and 06 since its pin was the one tapped). Barbier
+Mivo's, Institut Kéwa's and Studio Yafa's are in none: on the map a salon is a pin.
+
+**Where the steps were short.** 19.6 and §5.1's paths are corrected where they stand, each with this
+date.
+
+1. *An older sign-in on the simulator.* The first launch showed « Votre session a expiré.
+   Reconnectez-vous. »: the October build had left a sign-in, the local server refused it, and the app
+   dropped it. The line went away and did not come back. The shoot's server will be a new one again,
+   and the simulator now holds the dry run's sign-in: the same line is due at the shoot's first
+   launch. The app is launched once before the first capture.
+2. *Frame 03's path.* Ticking one service closes « Services » and opens « Spécialiste » by itself; a
+   second service means opening « Services » again. « Spécialiste » shows « Pas de préférence »,
+   « Aminata » and « Ismaël ». Once a time is chosen the screen scrolls down, and is scrolled back to
+   its top for the capture.
+3. *A phone number at the sign-in.* After the code, a new account is asked for a phone number, « Sans
+   numéro, la connexion est annulée. ». `+225 00 00 00 02 01` was given, of the same family as the
+   salons' six (19.3). The keyboard covered « Continuer » until the screen was scrolled. No capture is
+   taken on that screen.
+4. *The bookings.* A page « Confirmer la réservation » comes between « Confirmer » and the booking.
+   The notifications sheet came once, at the first booking, and was answered « Plus tard ».
+   `seed.py accept --salon maison-nala`: « the booking is confirmed ».
+5. *The clock,* above.
+
+**Settled, of §12 and of 19.9.**
+
+- A debug build draws pictures served in plain http by this Mac, with no change to the app: the
+  pictures' server logged the app's own requests, and every cover in frame was drawn.
+- A card without a logo looks right.
+- The commune pill's default is « Toutes les communes », and with it « Près de vous » lists the six.
+- « Spécialiste » shows for Maison Nala's two team members without a photo. It also shows for a salon
+  with no team.
+- « Heures affichées » did not show: this Mac's clock was on GMT, which is Abidjan's. If the Mac's
+  zone changes before the shoot, the line comes back.
+- `simctl status_bar` and `simctl io screenshot` work on Xcode 27. The captures are 1206 × 2622, and
+  the composer takes them as they are.
+- What fits in frame 05 with both buttons in view: the table above.
+- The rule of two captures is not a formality: it caught the map before its tiles had settled.
+- 19.6 step 7's control: with the local server stopped, « Accueil » showed « Chargement impossible —
+  Pas de connexion. Réessayez. », while « À la une » kept its last list; started again, the lists came
+  back, and `GET /providers` gave the six.
+- The server's log of the run: no exception and no answer in the 500s. For each of the six approvals, the push was not delivered,
+  the in-app line was written, and the e-mail failed for want of a route.
+
+**Not settled.**
+
+- *The map with its key:* its tiles, and how the map reads once darkened behind the sheet. It waits
+  for the day (decision 428).
+- *The map's question about the position.* It never showed, not even at the first opening. On this
+  simulator the older install had probably already counted it as shown [I]. §5.1's rule stays: « Carte »
+  is opened twice, and the reader refuses the line.
+- *A first launch on a simulator that never held the app.*
+- *That a debug build draws what the store build draws* (§12).
+- *What left this Mac was not measured.* The app asked CARTO for tiles without a key: the tiles' own
+  text shows it. It starts Firebase with the real project's settings (19.6). It was built with the
+  local server's address and no other, so nothing of the run reached MyWeli's server [I].
+
+**Three pictures, for the owner's eye.** Each stays as it is until the owner says.
+
+- **Maison Nala's cover holds a small card,** at the lower left, under a paper flower. It is written
+  in Persian, a wish of success, as the assistant reads it; it is not a brand and not a name. It was
+  not noticed when the picture was recorded (19.5). It is in frame 02, where the cover is large, and
+  smaller in frame 01's first card. At the store image's size its writing does not read as words [I:
+  looked at, not measured]. *Recommended: keep. The other ways: a cropped copy of the photograph, which
+  the licence allows and which is recorded as a new file; or the spare picture.*
+- **Institut Kéwa's cover,** on the salon's own page, at the cover's size: « BATH BOMB », « RECHARGE »,
+  « ORGANIC WHITE SAGE » and « PALO SANTO » read on the boxes, and a small maker's mark shows. The
+  record said the spare would take its place if a label reads (19.5). It has not been swapped: that
+  page is in none of the six frames, and no capture draws this picture. *Recommended: keep, since
+  nothing of it is in the set; the spare if the owner prefers a record without an exception.*
+- **The nail photograph,** asked on 2026-12-24 and not yet answered. At the cover's size, on the
+  salon's own page: a dark leaf shape on the bottle, mostly behind the thumb, and no word. In the set
+  it is a thumbnail, in frame 04 and in frame 06. *Recommended: keep.*
+
+**Seen in the app in passing.** Not fixed here, and each is to be checked before it is called a
+defect.
+
+- « Durée: », « Services: » and « Total: » carry no space before the colon; French asks for one. They
+  are in frames 03 and 04.
+- The checkboxes of the services and the hearts of the favourites are given as not enabled by the
+  simulator's accessibility reading, though they work. Not tried with VoiceOver.
+- On the phone-number step the keyboard covered « Continuer ».
+- In « Services », a price sits in the middle of its row, and a long one takes two lines.
+
+**What the dry run was not.** No production read or write. No console. No secret read: not the map
+key, not the review account's code. Nothing uploaded. No final capture. The store build was not tried.
