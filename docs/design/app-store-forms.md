@@ -1633,6 +1633,8 @@ Compte démo
 
 *Écrit dans App Store Connect pour le 781 le 2026-11-17 (2 708 caractères), relu à l'identique.*
 
+*2026-12-25 : le point 10 est impossible tel quel, comme le point 8 du 960 (plus bas).*
+
 **Build 960** (2026-12-18, depuis `main` à `c3b7d1c3`, après #987), sur le « do ios and android » du
 propriétaire — **version 0.0.2**, le même commit que l'Android 960 du test interne. Premier build iPhone
 depuis le 781 : il porte les trois corrections des testeurs ([tester-findings-fixes.md](tester-findings-fixes.md))
@@ -1671,6 +1673,18 @@ Comme sur le 781
 ```
 
 *Écrit dans App Store Connect pour le 960 le 2026-12-18 (1 598 caractères), relu à l'identique.*
+
+**Le point 8 ne peut pas se faire (trouvé le 2026-12-22, pendant la passe).** « Maison Nala » est le salon
+de démonstration : un brouillon pour toujours, dont le serveur refuse la mise en ligne
+([backend-demo-review-account.md](backend-demo-review-account.md)). Sa page sur myweli.com répond 404, donc
+personne ne peut y réserver. Le texte ci-dessus reste celui que TestFlight affiche : le changer là-bas se fait
+sur le oui du propriétaire. **Pour le prochain build**, écrire à la place : « Dans un rendez-vous du compte
+démo : « Appeler » ouvre l'appel, « WhatsApp » ouvre la conversation. » L'arrivée d'une notification et la
+carte « Numéro du compte client » demandent un salon public : à essayer sur le premier.
+
+**La passe sur l'iPhone, le 2026-12-22** (rapportée par le propriétaire) : les points 1 à 9 vont bien, le 8
+remplacé comme ci-dessus. Au point 9, sans réseau, « Réessayer » montrait le squelette très longtemps :
+[network-time-limits.md](network-time-limits.md) ; le prochain build le corrige.
 
 *Un envoi peut sembler fait sans l'être* : la validation crée déjà un
 enregistrement d'envoi, qui reste `AWAITING_UPLOAD` tant que rien n'est
