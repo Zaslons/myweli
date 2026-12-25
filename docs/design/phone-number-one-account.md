@@ -466,6 +466,11 @@ client accounts whose number is exactly this one; `0` when the account has no nu
 count (`users_phone_number_idx`). Built key by key like the rest of that answer. Not in the list's
 rows (a count per row for a mark the search already gives).
 
+*(Since B22.5, 2026-12-25: the list's rows carry it too, and the list can be narrowed to the accounts
+whose number is shared. The search gives a number's accounts only once the number is known; nothing
+said **which** numbers are shared. Decisions 454–461,
+[admin-clients-shared-number-in-list.md](admin-clients-shared-number-in-list.md).)*
+
 **Console**, under the number on a client's page
 (`mobile/lib/screens/admin/widgets/admin_client_card.dart`, `_phone`), below « Numéro non vérifié »
 when that line shows:
@@ -913,6 +918,11 @@ Branch `feat/phone-proven-one-account`. Not deployed. No production row was read
 
 *(This section is the record of the build as it stood on 2026-12-24, before its merge. Since then:
 merged, the counts read, deployed. §9.2 and §9.3, « As run ».)*
+
+*(One guard named below was turned around on 2026-12-25 by B22.5. Fault M27 of §14.3, « the list
+rows carry the count too », went red on a test that refused the count in a row of the list. The
+list's rows now carry it, on purpose: the test requires it there and still refuses it in a ban's
+answer. [admin-clients-shared-number-in-list.md](admin-clients-shared-number-in-list.md) §14.)*
 
 **The commit ids named below.** They are those of the branch as it stood when each check ran. After
 the plan was merged (2026-12-24, 20:35 UTC) the branch was rebased onto `main`, which gives every

@@ -61,7 +61,7 @@ void main() {
   group('the document', () {
     test('every status each route answers, and no other', () {
       const read = {'200', '401', '403'};
-      expect(statuses(listPath, 'get'), read);
+      expect(statuses(listPath, 'get'), {...read, '400'});
       expect(statuses(pagePath, 'get'), {...read, '404'});
       expect(statuses(salonPath, 'get'), {...read, '404'});
       expect(statuses(lookupPath, 'post'), {...read, '400', '404'});
@@ -166,6 +166,7 @@ void main() {
     test('the closed schemas are closed: none lets any key through', () {
       for (final name in [
         'AdminClientRow',
+        'AdminClientListRow',
         'AdminClientDetail',
         'AdminClientStatus',
         'AdminClientLookupRequest',
@@ -190,6 +191,62 @@ void main() {
           reason: name,
         );
       }
+    });
+  });
+
+  // docs/design/admin-clients-shared-number-in-list.md §4 (B22.5).
+  group('the list\'s rows and its `phone`', () {
+    test('the document\'s values for `phone` are the service\'s, and its 400 '
+        'names the code', () {
+      final phone = (shape.operation(listPath, 'get')['parameters'] as YamlList)
+          .cast<YamlMap>()
+          .singleWhere((p) => p['name'] == 'phone');
+      expect(phone['in'], 'query');
+      expect(phone['required'], isNot(true));
+      expect((phone['schema'] as YamlMap)['enum'], [
+        AdminUserService.sharedPhone,
+      ]);
+      expect(described(listPath, 'get', 400), contains('invalid_input'));
+    });
+
+    test('the count is described once: the list\'s row is the account\'s row '
+        'and `phoneAlsoOn`; the page is built on it; a ban\'s answer is '
+        'not', () {
+      List<Object?> parts(String name) => [
+        for (final p in schema(name)['allOf'] as YamlList) (p as YamlMap),
+      ];
+      String? ref(Object? part) => (part! as YamlMap)[r'$ref'] as String?;
+      Set<Object?> ownKeys(String name) => {
+        ...((parts(name).last! as YamlMap)['properties'] as YamlMap).keys,
+      };
+
+      expect(
+        ref(parts('AdminClientListRow').first),
+        endsWith('/AdminClientRow'),
+      );
+      expect(ownKeys('AdminClientListRow'), {'phoneAlsoOn'});
+      expect((parts('AdminClientListRow').last! as YamlMap)['required'], [
+        'phoneAlsoOn',
+      ]);
+      expect(
+        ref(parts('AdminClientDetail').first),
+        endsWith('/AdminClientListRow'),
+      );
+      expect(ownKeys('AdminClientDetail'), isNot(contains('phoneAlsoOn')));
+      expect(
+        ref(parts('AdminClientStatus').first),
+        endsWith('/AdminClientRow'),
+      );
+      expect(
+        (schema('AdminClientRow')['properties'] as YamlMap).keys,
+        isNot(contains('phoneAlsoOn')),
+      );
+      final items =
+          ((shape.responseSchema(listPath, 'get', 200)['properties']
+                      as YamlMap)['items']
+                  as YamlMap)['items']
+              as YamlMap;
+      expect(items[r'$ref'], endsWith('/AdminClientListRow'));
     });
   });
 
@@ -327,6 +384,23 @@ void main() {
       await w.review();
       final list = await conforms(r.list(), listPath, 'get', 200);
       expect(list['total'], 4);
+      // The list narrowed to the shared numbers, and its refusal (B22.5).
+      const x = '+2250700000042';
+      final same = await w.google(email: 'meme@example.test');
+      await w.auth.updateUser(id, phone: x);
+      await w.auth.updateUser(same, phone: x);
+      final shared = await conforms(
+        r.list(query: 'phone=shared'),
+        listPath,
+        'get',
+        200,
+      );
+      expect(shared['total'], 2);
+      expect(
+        [for (final i in shared['items'] as List) (i as Map)['phoneAlsoOn']],
+        [1, 1],
+      );
+      await conforms(r.list(query: 'phone=all'), listPath, 'get', 400);
       await conforms(
         r.lookup({'email': 'client@example.test'}),
         lookupPath,

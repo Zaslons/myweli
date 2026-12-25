@@ -934,6 +934,11 @@ the id, descending, in byte order (`backend/lib/src/db/postgres_auth_repository.
 
 The items become `AdminClientRow`. The envelope stays `{items, page, pageSize, total}`.
 
+*(Since B22.5, 2026-12-25: the items are `AdminClientListRow`, an `AdminClientRow` and
+`phoneAlsoOn`; the query also takes `phone=shared`, under which the accounts come by number, then
+in the order above; any other `phone` is `400 invalid_input`.
+[admin-clients-shared-number-in-list.md](admin-clients-shared-number-in-list.md) §4.)*
+
 **The server still matches the e-mail in `q`.** The refusal of « @ » (S5) is made by the new console,
 as in round 1: the console in production today still sends addresses there, and must keep working
 between the two deploys.

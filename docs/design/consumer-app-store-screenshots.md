@@ -2,13 +2,13 @@
 
 | | |
 |---|---|
-| **Status** | **Approved by the owner on 2026-12-23**: « Approve as recommended », on the five questions of §0 (decisions 417–421). The answer was given in the session that started this one, and relayed here. It was not a word to merge, to build or to shoot. **The tool's code and its guards were built on 2026-12-23**, on the owner's « Build the code PR » (§14 step 2; §18 says where the build differs from this spec). The spec's own PR (#1007) was merged on 2026-12-23 at 19:58 UTC, on the owner's « Merge both » (`539c3558`), and the code PR (#1010) at 20:49 UTC on the same word (`d07ffeb9`). **The route changed on 2026-12-24:** the owner said « I think we can use the not real salons ». §19 writes up that route (R3: six salons invented for the shoot, on a server on this Mac) and asks seven questions (decisions 423–429); **§19 was approved the same day** (« yes approved »): decisions 423, 424 and 426 to 429 as recommended. On the photos (decision 425) the owner prefers free-to-use pictures from the internet to generated ones and pointed to the earlier sample salons' pictures; §19.5 says what those four files are. On the owner's « search if we have more pictures », this Mac was searched the same day: five free-licence photographs from Unsplash are in Downloads, each with its page (§19.5). The question was asked again on that footing and **answered the same day: « Go ahead »** (decision 425): the five photographs are the pictures of four salons, and were copied into the shoot's folder. For the two covers still missing the owner then offered: « if you want we can also generate more pictures on chat gpt, you just give me the prompts and I generate them »; a short list of free-licence photographs and two prompts were given to them (§19.5). **The owner picked the free photographs the same day** (« Use the free photos », then « Download both »): the two first choices were downloaded with Unsplash's own button, looked at at full size and recorded as the covers of the nail salon and of the massage studio (§19.5). **The tool that fills the local server was built the same day**, on that « Go ahead », and tried on a development server on this Mac (§19.10). §19's own PR (#1014) was merged on 2026-12-24 at 18:06 UTC, on the owner's « Merge 1014 » (`952a7f3a`), and the tool's PR (#1015) at 18:56 UTC, on the owner's « Merge 1015 » (`527e0cec`). **The dry run was done on 2026-12-25**, on the owner's « Start the dry run » (§19.11): the client app was built from `main` and run in the simulator against a server on this Mac, the six frames were captured and composed, and the frame reader was run on them. None of those images is a store image. It found two of the frame reader's rules wrong, a small written card in one cover, and steps the procedure lacked; the rules are corrected and the dry run recorded on the owner's « Open the PR » of the same day. Until that day no screenshot of the app had been taken and the app had not been built or run. Still true: no store image exists, the map key was not read, no file was downloaded but those two photographs, nothing was uploaded, no console was opened, and nobody signed in anywhere but on a local server, with addresses that exist only in its database |
+| **Status** | **Approved by the owner on 2026-12-23**: « Approve as recommended », on the five questions of §0 (decisions 417–421). The answer was given in the session that started this one, and relayed here. It was not a word to merge, to build or to shoot. **The tool's code and its guards were built on 2026-12-23**, on the owner's « Build the code PR » (§14 step 2; §18 says where the build differs from this spec). The spec's own PR (#1007) was merged on 2026-12-23 at 19:58 UTC, on the owner's « Merge both » (`539c3558`), and the code PR (#1010) at 20:49 UTC on the same word (`d07ffeb9`). **The route changed on 2026-12-24:** the owner said « I think we can use the not real salons ». §19 writes up that route (R3: six salons invented for the shoot, on a server on this Mac) and asks seven questions (decisions 423–429); **§19 was approved the same day** (« yes approved »): decisions 423, 424 and 426 to 429 as recommended. On the photos (decision 425) the owner prefers free-to-use pictures from the internet to generated ones and pointed to the earlier sample salons' pictures; §19.5 says what those four files are. On the owner's « search if we have more pictures », this Mac was searched the same day: five free-licence photographs from Unsplash are in Downloads, each with its page (§19.5). The question was asked again on that footing and **answered the same day: « Go ahead »** (decision 425): the five photographs are the pictures of four salons, and were copied into the shoot's folder. For the two covers still missing the owner then offered: « if you want we can also generate more pictures on chat gpt, you just give me the prompts and I generate them »; a short list of free-licence photographs and two prompts were given to them (§19.5). **The owner picked the free photographs the same day** (« Use the free photos », then « Download both »): the two first choices were downloaded with Unsplash's own button, looked at at full size and recorded as the covers of the nail salon and of the massage studio (§19.5). **The tool that fills the local server was built the same day**, on that « Go ahead », and tried on a development server on this Mac (§19.10). §19's own PR (#1014) was merged on 2026-12-24 at 18:06 UTC, on the owner's « Merge 1014 » (`952a7f3a`), and the tool's PR (#1015) at 18:56 UTC, on the owner's « Merge 1015 » (`527e0cec`). **The dry run was done on 2026-12-25**, on the owner's « Start the dry run » (§19.11): the client app was built from `main` and run in the simulator against a server on this Mac, the six frames were captured and composed, and the frame reader was run on them. None of those images is a store image. It found two of the frame reader's rules wrong, a small written card in one cover, and steps the procedure lacked; the rules are corrected and the dry run recorded on the owner's « Open the PR » of the same day; that PR (#1024) was merged that day at 12:26 UTC, on the owner's « Merge 1024 » (`07e61da7`). **The two refusals the dry run recommended were built the same day**, on the owner's « Build them » (§19.12): the frame reader refuses the line of a session the server ended, and the whole address line of a seeded salon that begins like Maison Nala's. A second reading of the two found that frame 05's address was looked for across lines, where two lines of another salon's page could make it: it is now read in one line. That PR (#1026) was merged the same day at 14:35 UTC, on the owner's « Merge 1026 » (`696d7e40`). Until that day no screenshot of the app had been taken and the app had not been built or run. Still true: no store image exists, the map key was not read, no file was downloaded but those two photographs, nothing was uploaded, no console was opened, and nobody signed in anywhere but on a local server, with addresses that exist only in its database |
 | **Owner** | the project owner: the answers of §0, each production write of the shoot, the review account's code, the sign-off on the overview, every upload |
 | **Last updated** | 2026-12-25 |
 | **App** | « MyWeli », `com.myweli.app`, iPhone only (decision 162), French only |
 | **PRD ref / phase** | Store release of the V1 client app · V1 |
 | **BACKLOG item** | B0.10 · [consumer-app-release-audit.md](consumer-app-release-audit.md) §7 row B4 · decisions 417–421 (answered 2026-12-23) · decisions 423–429 (asked and answered 2026-12-24; of 425, the last two covers were picked the same day) · waits on decision 164 (open) |
-| **ROADMAP entry** | [2026-12-23-consumer-app-store-screenshots-spec.md](../roadmap/entries/2026-12-23-consumer-app-store-screenshots-spec.md) · the tool of route R3: [2026-12-24-consumer-app-store-screenshots-shoot-tool.md](../roadmap/entries/2026-12-24-consumer-app-store-screenshots-shoot-tool.md) · the dry run: [2026-12-25-consumer-app-store-screenshots-dry-run.md](../roadmap/entries/2026-12-25-consumer-app-store-screenshots-dry-run.md) |
+| **ROADMAP entry** | [2026-12-23-consumer-app-store-screenshots-spec.md](../roadmap/entries/2026-12-23-consumer-app-store-screenshots-spec.md) · the tool of route R3: [2026-12-24-consumer-app-store-screenshots-shoot-tool.md](../roadmap/entries/2026-12-24-consumer-app-store-screenshots-shoot-tool.md) · the dry run: [2026-12-25-consumer-app-store-screenshots-dry-run.md](../roadmap/entries/2026-12-25-consumer-app-store-screenshots-dry-run.md) · the reader's two extra refusals: [2026-12-25-client-screenshots-reader-two-refusals.md](../roadmap/entries/2026-12-25-client-screenshots-reader-two-refusals.md) |
 | **Skills checked** | myweli-dev-guardrails · myweli-verification-guardrails |
 | **Model** | [pro-app-store-screenshots.md](pro-app-store-screenshots.md) (Pro's set) · [pro-screenshot-shoot-fixes.md](pro-screenshot-shoot-fixes.md) (what that shoot found) |
 | **Related** | [app-store-forms-client.md](app-store-forms-client.md) §0 item 3, §2, §6, §8 · [consumer-store-packet.md](consumer-store-packet.md) · [client-review-account.md](client-review-account.md) · [client-book-then-deposit.md](client-book-then-deposit.md) (decision 416) · [SYSTEM.md](SYSTEM.md) §1, §3, §17 |
@@ -500,6 +500,11 @@ subline line 909 px of 1 000 (frame 03).
 
 ---
 
+*2026-12-25, two more refusals for the frame reader (§19.12):* « Votre session a expiré », the bar the
+app shows when a sign-in left on the simulator is refused; and « Zone 4, Marcory, Abidjan » on one
+line, the address of a salon the development server seeds, which begins like Maison Nala's. The
+address frame 05 is known by is read in one line since that day.
+
 ## 8. The deposit window (decision 418 — answered: no frame in the first set)
 
 **The facts [O].**
@@ -694,6 +699,10 @@ What each of these cannot see, and what covers it:
   from the rule it was judged by. The dry run of 2026-12-25 found both. G3 now also tries the rules on
   what the reader read that day, kept as a file (§19.11). That file is one day's reading: it cannot see
   a screen the app has changed since.
+- **G4 gained two refusals on 2026-12-25,** and G1 the rule that keeps the second one true (§19.12):
+  an address the server seeds, or one of the app's samples, that would pass for an address a frame
+  asks for must have its whole line refused. The address a frame is known by is read in one line since
+  that day. §19.12 says what these rules cannot see.
 - **Nothing** can check from the repository that a salon agreed. The record holds the date of each yes.
 
 ---
@@ -758,7 +767,10 @@ build draws what the store build draws. The other rows are not R3's, or wait for
    of 13 green on its head `b66ab976`;
    the last two covers, picked and recorded the same day (§19.5); a dry run, **done on 2026-12-25** on
    the owner's « Start the dry run » (§19.11), with the corrections it called for in one PR (#1024), on
-   the owner's « Open the PR »; the shoot. None of it touches production.
+   the owner's « Open the PR », merged that day at 12:26 UTC on the owner's « Merge 1024 »
+   (`07e61da7`), 13 checks of 13 green on its head `5f90d502`; the two refusals it recommended, built
+   the same day on the owner's « Build them » (§19.12), in PR #1026, merged that day at 14:35 UTC on
+   the owner's « Merge 1026 » (`696d7e40`), 13 checks of 13 green on its head `4701194b`; the shoot. None of it touches production.
 4. **Route R1, for a later version's set, on the owner's word:** the dry look, then the shoot, when
    §10.1 holds.
 5. **V1 only.** No screen behind a flag is shown; the home « stories » stay off.
@@ -1300,7 +1312,8 @@ Each step is local. The only ones that reach outside this Mac are named at the e
 8. **Frames 01, 02, 03 and 06, signed out,** as §10.4 step 5. *Corrected on 2026-12-25 (19.11):* the
    app is launched once before the first capture. A sign-in left on the simulator by an earlier build
    or run is refused by a new server, and the first launch then shows « Votre session a expiré.
-   Reconnectez-vous. » once. For frame 03, a ticked service opens « Spécialiste » by itself: a second
+   Reconnectez-vous. » once. *Since 2026-12-25 the reader refuses that line too (19.12); this step
+   stays.* For frame 03, a ticked service opens « Spécialiste » by itself: a second
    service means opening « Services » again; once a time is chosen, the screen is scrolled back to its
    top.
 9. **The assistant signs in** with an e-mail address that exists only in the local database, in the
@@ -1631,13 +1644,14 @@ marked otherwise.
 - **Frame 05 asks for its salon's address,** « Zone 4, Marcory », with a new key, `addresses`. It was
   read in all three images of that frame. The pending booking's page has the same two labels and
   Onglerie Zaïa's address, so the address is what tells the two bookings apart. G1 holds that address
-  to `shoot/salons.json`, and checks that no other of the six shares it.
+  to `shoot/salons.json`, and checks that no other of the six shares it. *Since 2026-12-25 the address
+  is read in one line: 19.12, point 3.*
 - **What the address rule cannot see** [O: a second reading of the fix, below]: a salon whose address
   begins with the same words. One exists among the server's own samples: « Nails & Co » is at
   « Zone 4, Marcory, Abidjan » (`backend/lib/src/providers_repository.dart`), and the reader would
   take the page of a booking there for frame 05. The procedure does not reach it: `seed.py` hides the
   four samples before the client's account exists, and frame 04 of the same set names each booking's
-  salon. No rule closes it.
+  salon. No rule closes it. *Closed by a rule on 2026-12-25: 19.12.*
 - **« WhatsApp » is in frame 05, and cannot be framed out** [O]. The two buttons are the last things on
   the page: the screen's code has one scrolling column and no fixed bar, and the capture shows the
   page at its end. With both in view, « Le salon » and its four buttons are in the frame, whatever the
@@ -1679,10 +1693,12 @@ marked otherwise.
 - **Twice a step of the fault runs waited for minutes,** on a stalled connection of the package check
   that `flutter test` makes; other sessions' tests waited behind it the first time. Each step came
   out red like the others. The fault list would do better to skip that check: not changed here.
+  *Changed on 2026-12-25: 19.12.*
 - **Not built, and recommended before the shoot,** two rules for the list of what is never in frame:
   « Votre session a expiré », which step 8 of 19.6 now avoids by launching the app once first; and the
   sample's address line, « Zone 4, Marcory, Abidjan ». A rule would hold each better than a step.
   Each is a new rule, with its own trial of the reader, so both are left for the owner's word.
+  *Built on 2026-12-25, on the owner's « Build them »: 19.12.*
 
 **What each frame held.**
 
@@ -1782,3 +1798,140 @@ defect.
 
 **What the dry run was not.** No production read or write. No console. No secret read: not the map
 key, not the review account's code. Nothing uploaded. No final capture. The store build was not tried.
+
+### 19.12 Two more refusals for the frame reader, and its address rule read in one line (2026-12-25, on the owner's « Build them »)
+
+19.11 ended on two rules it recommended and did not build. PR #1024 was merged on 2026-12-25 at
+12:26 UTC, on the owner's « Merge 1024 » (`07e61da7`), 13 checks of 13 green on its head `5f90d502`.
+The owner was then asked whether to build the two rules, and answered « Build them ». Both are in
+PR #1026, with a third change that a second reading of them called for (point 3). Nothing changes
+in the app or in the server, and no image is made.
+
+**1. « Votre session a expiré ».** It joins the strings never in frame (`never.text`).
+
+- *What it is.* « Votre session a expiré. Reconnectez-vous. », with a button « Se connecter », in the
+  app's message bar, for ten seconds (`m/widgets/common/session_ended_notice.dart`). On a page that
+  needs an account the sign-in opens over it with the same sentence; that screen was already refused,
+  by « Bienvenue ».
+- *Why a rule.* 19.6 step 8 launches the app once before the first capture. A step can be skipped,
+  and a capture taken in those ten seconds is a frame with an error on it.
+- *Held to the app's words.* G1 ties the string to `m/core/constants/failure_messages.dart`, like the
+  others: the app rewording its sentence turns G1 red.
+- *How it is looked for.* Across the lines of an image, in the order the reader gives them, like every
+  string of that list: the sentence can wrap. The button's own words are not refused: « Se connecter »
+  is also what « Profil » says to someone signed out.
+- *Tried on the real reader* [O]: the bar drawn as the app's theme has it, white on ink at body size,
+  in three layouts. On one line, its button below. Wrapped after « expiré. », its button beside.
+  Wrapped between « a » and « expiré », its button beside. It was found in the capture and in both
+  composed sizes each time: the reader gave the sentence's two lines one after the other, and the
+  button after them. The control: the same bar with another message is green.
+
+**2. « Zone 4, Marcory, Abidjan », when one line holds all of it.** A new list, `never.lines`.
+
+- *What it closes.* The limit written in 19.11. Frame 05 is known by « Zone 4, Marcory », and the
+  reader finds those words in the address of « Nails & Co », a salon the development server seeds. A
+  booking there passed for Maison Nala's. It is now red: « Zone 4, Marcory, Abidjan » is read (the
+  address of a salon the development server seeds, which begins like Maison Nala's).
+- *Why one line at a time.* The reader ignores punctuation, and the other strings are looked for
+  across lines. On the map, « Zone 4 », « Marcory » and « Abidjan » can be three place names read one
+  under the other: looked for across lines they make that address, and the shoot stops on a frame with
+  nothing wrong. Tests hold both sides: Maison Nala's own line with « Abidjan » under it is green, and
+  so are the three names on the map.
+- *Held to the server's words.* G1 ties the line to `backend/lib/src/providers_repository.dart`.
+- *The general rule,* in G1, in CI. It reads every address the server seeds and every address the
+  app's sample data writes. One that would be taken for an address a frame asks for must have its
+  whole line in `never.lines`. And no line of that list may be found in the address of one of the six
+  salons: the reader could not tell them apart. Today one address is in the first case, the one
+  above; the sample « Marcory, Zone 4 » is not, its words are in another order.
+- *Tried on the real reader* [O]: the whole line is found in the capture and in both sizes. The three
+  names one under the other, with « Zone 4, Marcory » alone, are green.
+
+**3. The address a frame is known by is read in one line** [O: found by the second reading, below].
+
+- *The hole.* The app draws a salon's address, then « commune, ville » under it when the address does
+  not name the commune (`m/core/utils/salon_place.dart`). The rule of 19.11 looked for the address
+  across lines. A salon at « Rue du Canal, Zone 4 », in Marcory, is drawn « Rue du Canal, Zone 4 »
+  over « Marcory, Abidjan »: read across the two lines, that is « Zone 4, Marcory », and its booking
+  passed for Maison Nala's. No line holds the address, so the refusal of point 2 could not see it.
+  No seeded or sample salon is in that case today.
+- *The change.* `addresses` is read in one line. That page is now red: « the salon's address « Zone 4,
+  Marcory » is not read in the capture ». Maison Nala's address names its commune: it is drawn on one
+  line, and was read so in the three images of the dry run.
+- *The seeded line of point 2 still needs its refusal:* « Zone 4, Marcory » is read inside that one
+  line.
+
+**The reader with the three changes, on the dry run's 18 images** [O]: 15 green, and the three reds
+are frame 06's missing key, as before; frame 05 is green in its three images. Neither refused string
+is in that day's reading. A fault holds the test that says so: with « Zone 4, Marcory » put in the new
+list, it is red.
+
+**What these rules cannot see.**
+
+- *A word of the refused line that the reader gets wrong.* « Zone 4, Marcory, Abidian » is not
+  refused, and frame 05's own rule is satisfied by the start of that line. The dry run's reading holds
+  « Abidian » once in 25 readings of the word, on the map, in one composed size. Each of a frame's
+  three images is judged alone, so all three would have to misread it. The same holds for every
+  string (§18.3).
+- *The address on two lines.* A line refused whole is not found if the app wraps it. On the booking's
+  page it should not: « Zone 4, Marcory » was read on 0.28 of the picture's width, from 0.08, and the
+  longer line would take about 0.44 [I: from the dry run's reading; that page was not drawn with the
+  longer line]. A longer seeded address could wrap, and G1 would still be green on its entry.
+- *The app's own bar.* The trial draws a look-alike. The bar was seen on 2026-12-25 and no picture of
+  it was kept. If the reader gave the button between the two halves of a wrapped sentence, the
+  sentence would not be found; it did not in the three layouts tried.
+- *An address the code builds.* G1 reads the addresses written as text in the server's seed list and
+  in the app's sample data. It is red on one written in a way it cannot read. One handed over as a
+  variable is not read.
+- *G1 compares more strictly than the reader:* it does not forgive a space the reader dropped, nor an
+  accent that is not one of French. The addresses it compares are this repository's own.
+- *Another server.* The seeds are the development server's. The shoot uses that server and no other
+  (19.6).
+
+Step 8 of 19.6 stays. The refusal of point 1 is a second net under it.
+
+**The fault list** no longer asks for the packages at each Dart fault (`--no-pub`). The check it makes
+before the first fault has fetched them. 19.11 said it would do better so.
+
+**A second reading of the change,** by a reviewer told to refute it [O]. It found no defect in the two
+refusals and no false alarm: the dry run's reading, Maison Nala's own page and the map stay green. It
+found the hole of point 3, and it found gaps in how the rules were watched:
+
+- one of the new faults broke the wrong one of two identical lines of the reader, and its test stayed
+  green: the first run below shows it. Each line has its own fault now;
+- four assertions had no fault: the count of seeded addresses, the refused line's tie to the server's
+  file, the premise that the seeded line passes for the frame's own address, and a control that could
+  not fail apart from its test. Each has one; the control is now a test of its own, on the bar's
+  button. One is still without: that G1 read at least one sample address, which only guards against
+  a field that changed its name;
+- a fault said it moved a sample salon and moved a sample account's address;
+- one test showed the seeded line beside Maison Nala's own, where it meant the seeded line alone;
+- G1 read a sample address only when written in single quotes on one line. It now reads the other
+  forms, or is red;
+- the rows planted for the real reader filled the picture to its edge: one more string would have
+  failed on the drawing and not on a reading. They now close up as the list grows.
+
+It also found the first three limits written above.
+
+**Each guard, seen red** [O], one fault at a time, in a separate clean checkout.
+
+- *On the first commit,* `3c001e3a`: 269 faults of 270, and the tree clean after it. The one green was
+  the fault aimed at the wrong line.
+- *On the commit that answers the second reading,* `a5d45b1d`: 277 faults of 277, and the tree clean
+  after it. Six of the faults on G1's address rule and on its ties to the code were then applied by
+  hand, one at a time: each fails on the assertion its label names.
+- The list holds 277 faults, 27 of them new: 12 on the reader's judgment, 4 on the real reader, 5 on
+  G1's list and its ties to the code, 6 on G1's rule for the addresses.
+
+**Then `main` moved,** by one commit (`1afa7550`, PR #1025), and the branch was moved onto it [O]. The
+files under `tool/` and the Dart guard are the same byte for byte after the move, and that commit
+changed no file that a fault changes. On the moved branch the tool's 158 tests, G1 with five other
+tests of its folder (133 tests in six files) and the backend's merge-queue test were run again, and
+pass. The faults were not all run again there. The two commits are `90b0c08a` and `f08a08d2` on the
+branch of PR #1026.
+
+**Merged** on 2026-12-25 at 14:35 UTC, on the owner's « Merge 1026 » (`696d7e40`) [O]. `main`'s tree is
+the tree of the PR's head `4701194b`, where 13 checks of 13 were green, and the message carries no
+attribution line. The faults were not run again on that head: from `a5d45b1d`, where 277 of 277 were
+seen red, the files under `tool/` and the Dart guard are the same byte for byte. `main`'s CI on
+`696d7e40` is green, ten jobs of ten. Its iOS build found no macOS machine on two tries, and no step
+started; the same tree had passed that build on the PR's head.
