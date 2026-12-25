@@ -167,6 +167,7 @@ class AdminStackedTable extends StatelessWidget {
     this.emptyIsLive = false,
     this.isLoading = false,
     this.error,
+    this.errorIsLive = false,
     this.refreshError,
     this.onRetry,
   });
@@ -190,6 +191,9 @@ class AdminStackedTable extends StatelessWidget {
 
   final bool isLoading;
   final String? error;
+
+  /// [AdminDataTable.errorIsLive].
+  final bool errorIsLive;
 
   /// [AdminDataTable.refreshError]: the line above rows that stay.
   final String? refreshError;
@@ -254,6 +258,7 @@ class AdminStackedTable extends StatelessWidget {
         return AdminDataTable(
           isLoading: isLoading,
           error: error,
+          errorIsLive: errorIsLive,
           refreshError: refreshError,
           onRetry: onRetry,
           emptyIcon: emptyIcon,

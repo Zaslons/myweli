@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../core/constants/failure_messages.dart';
+import '../../core/utils/client_labels.dart';
 import '../../models/admin_client.dart';
 import '../../services/admin/admin_response.dart';
 import '../../services/admin/admin_service.dart';
@@ -10,22 +11,34 @@ import 'admin_auth_provider.dart';
 import 'admin_session_end.dart';
 
 /// The « Clients » list's tabs, in the order the console shows them:
-/// « Tous » · « Actifs » · « Bannis ». A tab is its [status], never its place
-/// in the row — the rule the Salons list took when « Brouillons » moved its
-/// tabs (B20.1 — docs/design/admin-salons-list-owner.md §5.2).
+/// « Tous » · « Actifs » · « Bannis » · « Numéro partagé ». A tab is what it
+/// asks the server, never its place in the row — the rule the Salons list
+/// took when « Brouillons » moved its tabs (B20.1 —
+/// docs/design/admin-salons-list-owner.md §5.2).
+///
+/// Its fields are positional: a source guard reads an enum up to its first
+/// closing brace (`test/infra/admin_clients_guard_test.dart`).
 enum AdminUsersTab {
-  all(null),
-  active('active'),
-  banned('banned');
+  all(null, false),
+  active('active', false),
+  banned('banned', false),
 
-  const AdminUsersTab(this.status);
+  /// Every client account whose number another client account carries,
+  /// active or banned (docs/design/admin-clients-shared-number-in-list.md
+  /// §3.3, decision 456).
+  sharedNumber(null, true);
 
-  /// The server's `?status=`; null asks for every client.
+  const AdminUsersTab(this.status, this.sharedPhone);
+
+  /// The server's `?status=`; null asks for every status.
   final String? status;
+
+  /// Whether the tab asks for the shared numbers only (`?phone=shared`).
+  final bool sharedPhone;
 }
 
 /// The « Clients » list (docs/design/admin-clients-page-erase.md §2.2, §5.2):
-/// three tabs, a search, [pageSize] rows a page with the server's total. It
+/// four tabs, a search, [pageSize] rows a page with the server's total. It
 /// is read only: a client is acted on from its page.
 ///
 /// Its reads are the Salons list's (`AdminProvidersProvider`, which says why):
@@ -36,6 +49,19 @@ enum AdminUsersTab {
 ///   [error]; **with rows held it is quiet**: they stay, and its failure is
 ///   [refreshError];
 /// - **only the latest read writes** ([_seq]).
+///
+/// **One answer is neither rows nor an ordinary failure**
+/// (docs/design/admin-clients-shared-number-in-list.md §3.4): under
+/// « Numéro partagé », a row that is not on a shared number. A server from
+/// before that filter ignores it and answers every client, under a tab that
+/// says otherwise. So every row of that tab must carry a count of at least 1
+/// ([phoneAlsoOn]); if one does not, **nothing of the answer is shown and
+/// nothing older stays**: no row, no total, page 1, and
+/// [ClientLabels.sharedPhoneOlderServer] as the load's failure ([error]),
+/// also when the read was a quiet one — a quiet read's failure keeps its
+/// rows, and those rows would be the wrong list. An answer with no row
+/// passes: a server that ignores the filter answers none only when no client
+/// matches at all, and then no shared one does.
 ///
 /// **Emptied when the session ends**: the rows hold clients' addresses and
 /// phones, and this store outlives every screen.
@@ -66,6 +92,7 @@ class AdminUsersProvider extends ChangeNotifier {
   String? _refreshError;
   bool _refreshing = false;
   List<AdminClient> _items = const [];
+  Map<ClientId, int> _phoneAlsoOn = const {};
   AdminUsersTab _tab = AdminUsersTab.all;
   String _query = '';
   int _page = 1;
@@ -94,6 +121,12 @@ class AdminUsersProvider extends ChangeNotifier {
   bool get isRefreshing => _refreshing;
 
   List<AdminClient> get items => _items;
+
+  /// How many OTHER client accounts carry the number of the row [id], as the
+  /// page on screen was answered (`AdminClientsPage.phoneAlsoOn`). 0 when
+  /// none does, when [id] is no row on screen, and from a server that does
+  /// not count them. It leaves with its row.
+  int phoneAlsoOn(ClientId id) => _phoneAlsoOn[id] ?? 0;
   AdminUsersTab get tab => _tab;
 
   /// The search the list applies, trimmed as it is sent; `''` for none. The
@@ -205,8 +238,15 @@ class AdminUsersProvider extends ChangeNotifier {
   /// The rows are another page's, another tab's or another search's: they
   /// leave before the read is asked. The total stays, for the pager.
   void _newPage() {
-    _items = const [];
+    _setRows(const [], const {});
     _read();
+  }
+
+  /// The rows and their counts change together: a count never outlives its
+  /// row, nor describes another page's.
+  void _setRows(List<AdminClient> items, Map<ClientId, int> phoneAlsoOn) {
+    _items = items;
+    _phoneAlsoOn = phoneAlsoOn;
   }
 
   /// One read of the page. True when ITS answer was shown.
@@ -214,6 +254,9 @@ class AdminUsersProvider extends ChangeNotifier {
     final seq = ++_seq;
     final epoch = _epoch;
     final page = _page;
+    // The tab the read leaves with: what is asked, and what its answer is
+    // judged against.
+    final tab = _tab;
     final quiet = _items.isNotEmpty;
     final hadLine = _refreshError != null;
     _reading = true;
@@ -225,7 +268,8 @@ class AdminUsersProvider extends ChangeNotifier {
     }
     if (!quiet || hadLine) notifyListeners();
     final res = await _service.clients(
-      status: _tab.status,
+      status: tab.status,
+      sharedPhone: tab.sharedPhone,
       q: _query,
       page: page,
     );
@@ -233,6 +277,18 @@ class AdminUsersProvider extends ChangeNotifier {
     _reading = false;
     final data = res.data;
     if (res.success && data != null) {
+      // Not the list that was asked for (see the class): nothing of it is
+      // shown, and nothing of the list before it stays under the sentence.
+      if (tab.sharedPhone && data.items.any((c) => data.othersOn(c.id) < 1)) {
+        _setRows(const [], const {});
+        _total = 0;
+        _page = 1;
+        _error = ClientLabels.sharedPhoneOlderServer;
+        _isLoading = false;
+        _answered = true;
+        notifyListeners();
+        return false;
+      }
       // A page past the last: clients left meanwhile. The last page that
       // holds rows is read instead, never « Aucun client » while the total
       // says otherwise; the rows of the page that is gone leave first.
@@ -242,13 +298,13 @@ class AdminUsersProvider extends ChangeNotifier {
         if (last < page) {
           _page = last;
           if (total > 0) {
-            _items = const [];
+            _setRows(const [], const {});
             _total = total;
             return _read();
           }
         }
       }
-      _items = data.items;
+      _setRows(data.items, data.phoneAlsoOn);
       _total = data.total;
       _error = null;
       _isLoading = false;
@@ -278,8 +334,14 @@ class AdminUsersProvider extends ChangeNotifier {
   /// left before cannot bring it back.
   ///
   /// [arriving]: the console goes from the erased client's page to the list,
-  /// which then takes the focus ([takeForgotten]). False when the page had
-  /// already been left: the focus is somebody else's.
+  /// which then takes the focus ([takeForgotten]) and reads itself again.
+  /// False when the page had already been left: the focus is somebody
+  /// else's, and nothing else reads the list. It is then read here **if a
+  /// row it still holds is on a shared number**: the erased account may be
+  /// one of those it counts, and the row would keep counting an account that
+  /// is gone, under a tab it may no longer belong to
+  /// (docs/design/admin-clients-shared-number-in-list.md §3.5). With no such
+  /// row nothing is read, as before: no count on screen can have changed.
   void forget(ClientId id, {bool arriving = true}) {
     if (arriving) _forgotten = true;
     final kept = [
@@ -287,12 +349,18 @@ class AdminUsersProvider extends ChangeNotifier {
         if (c.id != id) c,
     ];
     if (kept.length < _items.length) {
-      _items = List.unmodifiable(kept);
+      _setRows(List.unmodifiable(kept), {
+        for (final MapEntry(key: row, value: others) in _phoneAlsoOn.entries)
+          if (row != id) row: others,
+      });
       if (_total > 0) _total--;
     }
-    // A read that is out may still hold the account; and a page left without
-    // a row while others exist is not « Aucun client ».
-    if (_reading || (_answered && _items.isEmpty && _total > 0)) {
+    // A read that is out may still hold the account; a row that nothing else
+    // will read again may still count it; and a page left without a row
+    // while others exist is not « Aucun client ».
+    if (_reading ||
+        (!arriving && _phoneAlsoOn.isNotEmpty) ||
+        (_answered && _items.isEmpty && _total > 0)) {
       unawaited(_read());
     }
     notifyListeners();
@@ -327,7 +395,7 @@ class AdminUsersProvider extends ChangeNotifier {
     _error = null;
     _refreshError = null;
     _refreshing = false;
-    _items = const [];
+    _setRows(const [], const {});
     _tab = AdminUsersTab.all;
     _query = '';
     _page = 1;

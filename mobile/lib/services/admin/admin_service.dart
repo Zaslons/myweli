@@ -375,13 +375,20 @@ class AdminService {
   // [openDispute] tell a refusal from « no answer » ([_clientWrite]).
 
   /// One page of « Clients », 50 rows.
+  ///
+  /// [sharedPhone]: only the accounts whose number another client account
+  /// carries, in the server's order for them (`phone=shared`;
+  /// docs/design/admin-clients-shared-number-in-list.md §4). A flag, not a
+  /// value: the server refuses any `phone` but that one.
   Future<AdminResponse<AdminClientsPage>> clients({
     String? status,
     String? q,
+    bool sharedPhone = false,
     int page = 1,
   }) async {
     final params = <String, String>{'page': '$page', 'pageSize': '50'};
     if (status != null && status.isNotEmpty) params['status'] = status;
+    if (sharedPhone) params['phone'] = 'shared';
     if (q != null && q.trim().isNotEmpty) params['q'] = q.trim();
     return _typed(
       await _rawGet('/admin/users?${_query(params)}'),

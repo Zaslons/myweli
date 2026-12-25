@@ -79,6 +79,90 @@ void main() {
       expect((page.items.length, page.total), (1, 2));
     });
 
+    group('how many other accounts carry a row’s number', () {
+      AdminClientsPage read(Object? sent) => AdminClientsPage.fromJson(
+        clientsPage(
+          items: [
+            {...clientRow(), 'phoneAlsoOn': sent},
+            clientRow(id: 'user_2'),
+          ],
+        ),
+      );
+
+      test('as sent, by account id, beside the rows and not in them', () {
+        final page = AdminClientsPage.fromJson(
+          clientsPage(items: clientRows(3), alsoOn: {'user_1': 2, 'user_3': 1}),
+        );
+        expect(page.phoneAlsoOn, {'user_1': 2, 'user_3': 1});
+        expect([for (final c in page.items) page.othersOn(c.id)], [2, 0, 1]);
+        expect(page.othersOn(ClientId('user_99')), 0, reason: 'no such row');
+        // The rows are the rows a ban answers: the count is not theirs.
+        expect(page.items.first, AdminClient.fromJson(clientRows(1).single));
+      });
+
+      test('a server that does not send it: none, and the rows are read', () {
+        final page = AdminClientsPage.fromJson(
+          clientsPage(items: clientRows(2), counts: false),
+        );
+        expect(page.items, hasLength(2));
+        expect(page.phoneAlsoOn, isEmpty);
+        expect(page.othersOn(ClientId('user_1')), 0);
+      });
+
+      test('what is not a count is none, and takes neither its row nor the '
+          'page down', () {
+        for (final sent in <Object?>[null, '3', -2, 0, true, <Object>[]]) {
+          final page = read(sent);
+          expect(page.phoneAlsoOn, isEmpty, reason: '$sent');
+          expect(page.items, hasLength(2), reason: '$sent');
+        }
+        // As a wrong server would send them: read from JSON text. On the
+        // Dart VM, where these tests run, « 1e999 » is a double and is
+        // refused as one. The console runs compiled to JavaScript, where it
+        // would pass for a whole number: `_others` asks `isFinite` for that,
+        // and no test here runs there. That one check is held by reading.
+        for (final sent in ['1.9', '0.5', '1e999', '-1e999']) {
+          final page = read(jsonDecode(sent));
+          expect(page.phoneAlsoOn, isEmpty, reason: sent);
+          expect(page.items, hasLength(2), reason: sent);
+        }
+        expect(read(jsonDecode('7')).phoneAlsoOn, {'user_1': 7});
+      });
+
+      test('a row that cannot be read is dropped with its count', () {
+        final page = AdminClientsPage.fromJson(
+          clientsPage(
+            items: [
+              clientRow(),
+              {'name': 'sans id', 'phoneAlsoOn': 4},
+            ],
+            alsoOn: {'user_1': 1},
+          ),
+        );
+        expect(page.items.single.id, 'user_1');
+        expect(page.phoneAlsoOn, {'user_1': 1});
+      });
+
+      test('two pages that differ by a count alone are not the same '
+          'page', () {
+        AdminClientsPage of(int others) =>
+            AdminClientsPage.fromJson(clientsPage(alsoOn: {'user_1': others}));
+        expect(of(1), of(1));
+        expect(of(1), isNot(of(2)));
+        expect(of(1), isNot(of(0)));
+      });
+
+      test('the count cannot be changed from outside the page', () {
+        final page = AdminClientsPage.fromJson(
+          clientsPage(alsoOn: {'user_1': 1}),
+        );
+        expect(
+          () => page.phoneAlsoOn[ClientId('user_2')] = 3,
+          throwsUnsupportedError,
+        );
+      });
+    });
+
     test('what is not a list of clients is refused, never read as none', () {
       expect(() => AdminClientsPage.fromJson(const {}), throwsFormatException);
       expect(
@@ -326,25 +410,57 @@ void main() {
   });
 
   group('the words', () {
-    test('the other accounts of a number: none says nothing; one; several', () {
+    test('the other accounts of a number: none says nothing; one; several. '
+        'The count is glued to the word after it', () {
       expect(ClientLabels.phoneAlsoOn(0), isNull);
       expect(ClientLabels.phoneAlsoOn(-1), isNull);
       expect(
         ClientLabels.phoneAlsoOn(1),
-        'Ce numéro figure aussi sur 1 autre compte client.',
+        'Ce numéro figure aussi sur 1\u00a0autre compte client.',
       );
       expect(
         ClientLabels.phoneAlsoOn(2),
-        'Ce numéro figure aussi sur 2 autres comptes clients.',
+        'Ce numéro figure aussi sur 2\u00a0autres comptes clients.',
       );
       expect(
         ClientLabels.phoneAlsoOn(3),
-        'Ce numéro figure aussi sur 3 autres comptes clients.',
+        'Ce numéro figure aussi sur 3\u00a0autres comptes clients.',
       );
       expect(ClientLabels.seePhoneAccounts, 'Voir ces comptes');
       expect(
         ClientLabels.seePhoneAccountsHeard,
         'Voir ces comptes qui ont le même numéro',
+      );
+    });
+
+    test('a row of the list, under a number others carry: none says nothing; '
+        'one; several. The count is glued to the word after it', () {
+      expect(ClientLabels.alsoOnMark(0), isNull);
+      expect(ClientLabels.alsoOnMark(-1), isNull);
+      expect(ClientLabels.alsoOnMark(1), 'Aussi sur 1\u00a0autre compte');
+      expect(ClientLabels.alsoOnMark(2), 'Aussi sur 2\u00a0autres comptes');
+      expect(ClientLabels.alsoOnMark(120), 'Aussi sur 120\u00a0autres comptes');
+    });
+
+    test('the list’s fourth tab, its empty state, and a server that does not '
+        'narrow the list: word for word (decisions 456, 458, 459)', () {
+      expect(
+        [
+          ClientLabels.tabAll,
+          ClientLabels.tabActive,
+          ClientLabels.tabBanned,
+          ClientLabels.tabSharedPhone,
+        ],
+        ['Tous', 'Actifs', 'Bannis', 'Numéro partagé'],
+      );
+      expect(ClientLabels.emptySharedPhone, 'Aucun numéro partagé');
+      expect(
+        ClientLabels.emptySharedPhoneText,
+        'Aucun numéro ne figure sur plusieurs comptes clients.',
+      );
+      expect(
+        ClientLabels.sharedPhoneOlderServer,
+        'Le serveur ne gère pas encore cette liste.',
       );
     });
 

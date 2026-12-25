@@ -235,7 +235,10 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
     final p = context.watch<AdminUsersProvider>();
     final searched = p.query.isNotEmpty;
     // One contact per row, measured and drawn from the same values.
-    final contacts = [for (final c in p.items) AdminClientContact(c)];
+    final contacts = [
+      for (final c in p.items)
+        AdminClientContact(c, phoneAlsoOn: p.phoneAlsoOn(c.id)),
+    ];
     return AdminScaffold(
       title: 'Clients',
       actions: [
@@ -276,7 +279,10 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: AdminSegmentedControl(
-                      labels: const ['Tous', 'Actifs', 'Bannis'],
+                      labels: [
+                        for (final tab in AdminUsersProvider.tabs)
+                          _tabLabel(tab),
+                      ],
                       selected: AdminUsersProvider.tabs.indexOf(p.tab),
                       onSelect: _selectTab,
                     ),
@@ -300,6 +306,10 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
               // read is not an empty list (SYSTEM.md §12.1).
               isLoading: p.isLoading || !p.hasAnswer,
               error: p.error,
+              // Said aloud as it appears: it can take the place of rows,
+              // after « Rafraîchir » or on the way back from a page, where
+              // an ordinary failure would have left them on screen.
+              errorIsLive: p.error == ClientLabels.sharedPhoneOlderServer,
               refreshError: p.refreshError,
               onRetry: _retry,
               emptyIcon: searched ? Icons.search_off : Icons.people_outline,
@@ -309,12 +319,20 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                       AdminUsersTab.all => ClientLabels.emptyAllTitle,
                       AdminUsersTab.active => ClientLabels.emptyActive,
                       AdminUsersTab.banned => ClientLabels.emptyBanned,
+                      AdminUsersTab.sharedNumber =>
+                        ClientLabels.emptySharedPhone,
                     },
+              // A `switch` too: a tab added without its line does not
+              // compile, where « the first tab, or nothing » would have
+              // shown nothing.
               emptyDescription: searched
                   ? ClientLabels.emptySearch(p.query)
-                  : p.tab == AdminUsersTab.all
-                  ? ClientLabels.emptyAllText
-                  : null,
+                  : switch (p.tab) {
+                      AdminUsersTab.all => ClientLabels.emptyAllText,
+                      AdminUsersTab.active || AdminUsersTab.banned => null,
+                      AdminUsersTab.sharedNumber =>
+                        ClientLabels.emptySharedPhoneText,
+                    },
               emptyIsLive: searched,
               emptyActionText: searched ? kClearSearch : null,
               onEmptyAction: searched ? _clearSearchFromEmptyState : null,
@@ -345,6 +363,15 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
       ),
     );
   }
+
+  /// A tab's label. Exhaustive: the labels are built from the tabs, so the
+  /// two lists cannot differ in length or in order.
+  static String _tabLabel(AdminUsersTab tab) => switch (tab) {
+    AdminUsersTab.all => ClientLabels.tabAll,
+    AdminUsersTab.active => ClientLabels.tabActive,
+    AdminUsersTab.banned => ClientLabels.tabBanned,
+    AdminUsersTab.sharedNumber => ClientLabels.tabSharedPhone,
+  };
 
   static const _clientLabel = 'Client';
   static const _contactLabel = 'E-mail et téléphone';
