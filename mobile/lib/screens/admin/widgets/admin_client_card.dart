@@ -167,12 +167,11 @@ class AdminClientCard extends StatelessWidget {
           _under(ClientLabels.phoneUnverified),
         if (also != null) ...[
           _under(also),
-          // No wider than its words and flush with the sentence it follows,
-          // on a 48 dp target.
+          // No padding at its sides: no wider than its words, and flush with
+          // the sentence it follows. Its 48 dp of height are the theme's.
           TextButton(
             style: TextButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: AppTheme.spacingS),
-              minimumSize: const Size.square(kMinInteractiveDimension),
               alignment: Alignment.centerLeft,
             ),
             onPressed: () => onSeePhoneAccounts(number),
