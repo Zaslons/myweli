@@ -28,7 +28,9 @@ import '../support/dart_source.dart';
 ///    §19.3 table, word for word; each is a salon the server takes and would
 ///    put live; none carries a rating, a review, a badge or a deposit; each
 ///    cover is a recorded picture; and the seeding tool still speaks to this
-///    Mac only, through routes the server has.
+///    Mac only, through routes the server has. Each frame says which of the
+///    six it is taken on, by the name or the address its capture shows
+///    (§19.11).
 ///
 /// **What it cannot see, said plainly.** A picture: a label in the code may
 /// not be in the capture, and a word on this list may be in it.
@@ -338,6 +340,10 @@ void main() {
       }
       for (final harmless in [
         '9:41',
+        // The clock as the shoot's simulator prints it: it begins like a
+        // local number and is not one.
+        '09:41',
+        '09:41 100 %',
         '15 000 FCFA',
         '5 000 – 10 000 FCFA',
         'mardi 29 décembre 2026 à 10:00',
@@ -353,7 +359,11 @@ void main() {
     });
 
     test("the simulator's clock is asked of every frame", () {
-      expect(book['always'], ['9:41']);
+      // The status bar is set to 9:41 (§10.3). A phone in French prints the
+      // hour on two digits, and the frame reader matches whole words: asked
+      // as « 9:41 », the clock was found in none of the 18 images of the dry
+      // run of 2026-12-25 (§19.11).
+      expect(book['always'], ['09:41']);
     });
   });
 
@@ -645,14 +655,38 @@ void main() {
           if (s['salons'] != null)
             '${s['id']}': (s['salons'] as List).cast<String>(),
       };
-      // Frames 02 and 05 are Maison Nala's page and booking (§19.3).
+      // Each frame whose capture shows a salon's name, as read in the dry
+      // run of 2026-12-25 (§19.11): the first card of « Accueil », Maison
+      // Nala's page and its « Réserver », and the two bookings of « Mes
+      // rendez-vous » (§19.3, §19.6 step 10).
       expect(asked, {
+        '01': ['Maison Nala'],
         '02': ['Maison Nala'],
-        '05': ['Maison Nala'],
+        '03': ['Maison Nala'],
+        '04': ['Maison Nala', 'Onglerie Zaïa'],
       });
       for (final list in asked.values) {
         expect(names, containsAll(list));
       }
+    });
+
+    test("the frame that shows no name is known by its salon's address", () {
+      // « Rendez-vous », with both buttons in view, has the salon's name
+      // above the frame; « Le salon » shows its address (§19.11). So frame
+      // 05 asks for Maison Nala's address, as shoot/salons.json has it, and
+      // for no other salon's.
+      final asked = {
+        for (final s in screens)
+          if (s['addresses'] != null)
+            '${s['id']}': (s['addresses'] as List).cast<String>(),
+      };
+      final nala = six.singleWhere((s) => s['name'] == 'Maison Nala');
+      expect(asked, {
+        '05': [nala['address']],
+      });
+      expect(screens[4].containsKey('salons'), isFalse);
+      // No other of the six shares it: the address tells the salon.
+      expect(six.where((s) => s['address'] == nala['address']), hasLength(1));
     });
 
     test('have each a recorded picture for a cover, or are named as still '

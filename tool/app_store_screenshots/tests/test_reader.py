@@ -37,7 +37,9 @@ import compose
 from tests.support import CLIENT, composed, dies
 
 BOOK = json.loads(CLIENT.read_text(encoding="utf-8"))
-SCREEN = dict(BOOK["screens"][0], labels=[])
+# The first frame's caption, with nothing asked of the capture but the clock:
+# these images are rows of planted text, not a screen of the app.
+SCREEN = dict(BOOK["screens"][0], labels=[], salons=[])
 BACKGROUND, TERTIARY, INK, WHITE = (0xF6, 0xF7, 0xF9), (0x6E, 0x6E, 0x6E), (0x1A, 0x1A, 0x1A), (255, 255, 255)
 SMALLEST = 33  # the app's smallest text style, 11 px, at 3×
 BODY = 42      # its body text, 14 px
@@ -57,7 +59,7 @@ def blank(clock: bool = True) -> tuple[Image.Image, ImageDraw.ImageDraw]:
     im = Image.new("RGB", compose.RAW_SIZE, BACKGROUND)
     d = ImageDraw.Draw(im)
     if clock:
-        d.text((96, 62), "9:41", font=inter(51, 600), fill=INK)
+        d.text((96, 62), "09:41", font=inter(51, 600), fill=INK)   # as a phone in French prints it
     return im, d
 
 
@@ -115,7 +117,7 @@ class Trial(unittest.TestCase):
             with self.subTest(size=size, control=True):
                 said = " | ".join(found[size])
                 self.assertNotIn("proves nothing", said)
-                self.assertNotIn("« 9:41 » is not read", said)
+                self.assertNotIn("« 09:41 » is not read", said)
 
     def test_the_capture_gives_them_up_in_the_hard_places(self):
         im, d = blank()
@@ -158,7 +160,7 @@ class Trial(unittest.TestCase):
     def test_an_image_without_its_clock_is_red(self):
         for where, found in read_all(rows(["Malia Hair"], SMALLEST, clock=False)).items():
             with self.subTest(where=where):
-                self.assertEqual(found, ["« 9:41 » is not read in the capture"])
+                self.assertEqual(found, ["« 09:41 » is not read in the capture"])
 
 
 @unittest.skipUnless(sys.platform == "darwin" and shutil.which("xcrun"),
@@ -174,7 +176,8 @@ class WholeSet(unittest.TestCase):
         out = {}
         for sc in BOOK["screens"]:
             im, d = blank()
-            for i, text in enumerate([label["text"] for label in sc["labels"]] + sc.get("salons", [])):
+            for i, text in enumerate([label["text"] for label in sc["labels"]] + sc.get("salons", [])
+                                     + sc.get("addresses", [])):
                 d.text((72, 320 + 130 * i), text, font=inter(BODY), fill=INK)
             if sc["id"] in planted:
                 d.text((72, 1800), planted[sc["id"]], font=inter(SMALLEST), fill=TERTIARY)
