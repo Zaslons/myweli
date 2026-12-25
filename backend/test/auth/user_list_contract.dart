@@ -352,6 +352,31 @@ void userListContract({
     ], reason: '[shared, order]');
   });
 
+  test('[order, time] newest first is by the creation time, not by the id: '
+      'an account made first and dated later comes first, with the filter '
+      'and without', () async {
+    final r = repo();
+    final x = phone();
+    final first = await typer(r, 'Faite en premier', x);
+    final second = await typer(r, 'Faite en second', x);
+    // An id holds the instant it was made at, so everywhere else in this
+    // file the id alone gives the order the creation time gives, and a list
+    // sorted by the id only would pass. Not here.
+    expect(
+      second.id.compareTo(first.id),
+      greaterThan(0),
+      reason: 'the premise: by the id alone, the second comes first',
+    );
+    expect(await namesOf(r), [
+      'Faite en second',
+      'Faite en premier',
+    ], reason: 'the premise: before the date is moved');
+    await plantCreatedAt(r, [first.id], DateTime.utc(2100));
+    const expected = ['Faite en premier', 'Faite en second'];
+    expect(await namesOf(r), expected, reason: '[order, time]');
+    expect((await shared(r)).$1, expected, reason: '[shared, order, time]');
+  });
+
   test('[shared, order, bytes] numbers come in byte order, not in the '
       'database\'s own', () async {
     final r = repo();
@@ -360,8 +385,11 @@ void userListContract({
     // under en_US.utf8 a space is ignored at the first level, so « +225 08… »
     // sorts AFTER « +22507… ». The twin's compareTo is byte order. On a
     // cluster whose default is already byte order (CI's, C.UTF-8) the two
-    // agree and this case cannot fail: it discriminates where the default is
-    // not, as docker-compose.yml's database is, and as production's may be.
+    // agree and this case cannot fail there on Postgres: it discriminates
+    // where the default is not, as docker-compose.yml's database is, and as
+    // production's may be. `db/postgres_repositories_test.dart` has the same
+    // question asked of the database alone, which says « skipped » where it
+    // cannot tell.
     final tail = phone().substring(6);
     final (spaced, plain) = ('+225 08$tail', '+22507$tail');
     await typer(r, 'P1', plain);
@@ -439,7 +467,7 @@ void userListContract({
     final r = repo();
     final x = phone();
     await noNumber(r, 'Sans numéro');
-    final a = await typer(r, 'A', x);
+    await typer(r, 'A', x);
     await typer(r, 'B', phone());
     await expectShared(r, [], 0, reason: '[shared, none]');
 
@@ -448,6 +476,5 @@ void userListContract({
     await r.updateUser(c.id, phone: '');
     await expectShared(r, [], 0, reason: '[shared] a number left');
     expect((await counts(r))['A'], 0);
-    expect(a.phoneNumber, x, reason: 'the premise');
   });
 }

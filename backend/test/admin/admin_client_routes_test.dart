@@ -112,6 +112,28 @@ void main() {
         );
       }
     });
+
+    test('400 invalid_input for a `phone` given more than once: the last '
+        'value does not decide', () async {
+      await w.google();
+      for (final twice in [
+        'phone=all&phone=', // the last alone would read « no filter »
+        'phone=all&phone=shared', // the last alone would read the filter
+        'phone=shared&phone=',
+        'phone=shared&phone=shared',
+        'phone=&phone=',
+      ]) {
+        expect(
+          await answered(r.list(query: twice)),
+          invalidInput,
+          reason: twice,
+        );
+      }
+      // Once, with no value or with nothing after it: no filter, as absent.
+      for (final once in ['phone', 'phone=', 'status=active&phone=']) {
+        expect((await answered(r.list(query: once))).$1, 200, reason: once);
+      }
+    });
   });
 
   group('GET /admin/users/{id}', () {

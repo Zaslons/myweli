@@ -11,11 +11,16 @@ Future<Response> onRequest(RequestContext context) async {
   final p = context.request.uri.queryParameters;
   final page = (int.tryParse(p['page'] ?? '') ?? 1).clamp(1, 1 << 30);
   final pageSize = (int.tryParse(p['pageSize'] ?? '') ?? 20).clamp(1, 100);
+  // `phone` given more than once is not one value. The map above keeps the
+  // last, so `phone=all&phone=` would read as « no filter » and
+  // `phone=all&phone=shared` as the filter, the wrong value refused in
+  // neither. Joined, it is a value the service refuses like any other.
+  final phones = context.request.uri.queryParametersAll['phone'] ?? const [];
   return adminClientResponse(
     await context.read<AdminUserService>().list(
       status: p['status'],
       q: p['q'],
-      phone: p['phone'],
+      phone: phones.length > 1 ? phones.join(',') : p['phone'],
       page: page,
       pageSize: pageSize,
     ),

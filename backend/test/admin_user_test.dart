@@ -543,10 +543,15 @@ void main() {
       final b = await w.google(email: 'b@example.test');
       await w.auth.updateUser(a, phone: x);
       await w.auth.updateUser(b, phone: x);
-      final banned = (await svc.ban('admin_1', a, 'x')).data! as Map;
+      final calls = <String>[];
+      final counted = w.service(clock: () => now, calls: calls);
+      final banned = (await counted.ban('admin_1', a, 'x')).data! as Map;
       expect(banned.containsKey('phoneAlsoOn'), isFalse);
-      final lifted = (await svc.unban('admin_1', a)).data! as Map;
+      final lifted = (await counted.unban('admin_1', a)).data! as Map;
       expect(lifted.containsKey('phoneAlsoOn'), isFalse);
+      expect(calls, isNotEmpty, reason: 'the premise: the calls are counted');
+      expect(calls, isNot(contains('othersWithPhone')));
+      expect(calls, isNot(contains('listUsers')));
     });
 
     test('one read more for an account that holds a number, ten in all, and '

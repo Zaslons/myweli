@@ -971,8 +971,9 @@ class InMemoryAuthRepository implements AuthRepository {
           return true;
         }).toList()..sort((a, b) {
           if (sharedPhone) {
-            // Byte order, as Postgres's `COLLATE "C"`: every account kept
-            // here has a number.
+            // Code-unit order, which is Postgres's `COLLATE "C"` (byte
+            // order) for every character a number can hold: the two differ
+            // only above U+E000. Every account kept here has a number.
             final byNumber = a.phoneNumber!.compareTo(b.phoneNumber!);
             if (byNumber != 0) return byNumber;
           }

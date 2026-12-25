@@ -7155,7 +7155,7 @@ export interface paths {
                         };
                     };
                 };
-                /** @description `invalid_input` — `phone` is neither absent, nor empty, nor `shared`; or the query holds a control character, which is refused before the admin gate, with or without a token. */
+                /** @description `invalid_input` — `phone` is neither absent, nor empty, nor `shared`, or is given more than once; or the query holds a control character, which is refused before the admin gate, with or without a token. */
                 400: {
                     headers: {
                         [name: string]: unknown;

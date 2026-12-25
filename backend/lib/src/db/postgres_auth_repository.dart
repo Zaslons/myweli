@@ -903,7 +903,8 @@ class PostgresAuthRepository implements AuthRepository {
     final rows = await _pool.execute(
       Sql.named(
         // The count of a row in the statement that reads the row: one
-        // instant for both, and still two queries for a page (§5, §7).
+        // instant for both, and still two queries for a page
+        // (docs/design/admin-clients-shared-number-in-list.md §5).
         'SELECT u.*, (SELECT count(*)::int $others) AS phone_also_on '
         'FROM users u $where '
         // The accounts of one number together, in byte order as the twin's
