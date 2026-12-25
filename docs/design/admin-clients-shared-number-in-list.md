@@ -120,9 +120,11 @@ client's page, and can list them together.
 - `GET /admin/users`: each row carries `phoneAlsoOn`; a new filter `phone=shared`.
 - The console's list: one muted line in the contact cell; a fourth tab; its empty state; the
   « older server » state.
+- On a client's page, one thing that is not seen: the count in its sentence is glued to the word
+  after it (§3.2).
 
 **Out of scope.**
-- A client's page: unchanged. « Voir ces comptes » is unchanged (question 8).
+- Anything else on a client's page. « Voir ces comptes » is unchanged (question 8).
 - MyWeli Pro accounts (`provider_users`): nothing (decision 433).
 - Any action tied to a shared number.
 - A count on the tab. The tabs show none today **[O]**; the pager under the list gives the total.
@@ -544,8 +546,9 @@ commit message; a break that does not apply is no result.
   carry the mark, a count of three digits beside the shortest valid number included: the table is
   a table or blocks at the same widths as before (§3.2).
 - **Images**, made on Linux and looked at: `admin_clients_list.png` and
-  `admin_clients_list_blocks.png` gain a row with the mark and the fourth tab; no other image may
-  change.
+  `admin_clients_list_blocks.png` gain a row with the mark and the fourth tab. The page's images
+  are expected to stay as they are: a no-break space is drawn as wide as a space. Any other
+  image that changes is looked at and explained, or the change is undone.
 
 ### 8.3 Measured, not a guard
 
