@@ -6,7 +6,10 @@ system's text recognition reads every capture and every composed frame, and
 each image is judged against its screens file:
 
   never   a string of "never" (an address, the review account's name, a
-          sign-in or error screen, a sample salon…) or a phone number;
+          sign-in or error screen, a sample salon…) or a phone number.
+          A string of its "lines" is looked for in one line at a time: a
+          seeded salon's whole address, which place names read one under
+          the other on the map must not make;
   always  the simulator's clock. The status bar is set to 9:41, and a phone
           in French prints the hour on two digits: « 09:41 » is what is in
           the picture, and « 9:41 » is not found in it (seen on 2026-12-25);
@@ -15,7 +18,8 @@ each image is judged against its screens file:
           screen shows the salon that was meant, and not another one;
   addresses  that salon's address, on a frame that shows the address and
           not the name: on « Rendez-vous », with both buttons in view, the
-          name is above the frame (seen the same day);
+          name is above the frame (seen the same day). It is read in one
+          line: two lines of another salon's page can end and begin like it;
   caption on a composed frame, its own caption, as a control: a reader that
           cannot read the caption it was given proves nothing by finding
           nothing.
@@ -150,7 +154,11 @@ def expected(screen: dict, capture: list[str], book: dict) -> list[str]:
         if not has(inside, salon):
             found.append(f"the salon « {salon} » is not read in the capture")
     for address in screen.get("addresses", []):
-        if not has(inside, address):
+        # In one line. The app draws the address, then « commune, ville »
+        # under it when the address does not name the commune: read across
+        # lines, « Rue du Canal, Zone 4 » over « Marcory, Abidjan » would
+        # be another salon passing for the one at « Zone 4, Marcory ».
+        if not any(has(line, address) for line in capture):
             found.append(f"the salon's address « {address} » is not read in the capture")
     return found
 
@@ -160,6 +168,12 @@ def forbidden(lines: list[str], book: dict) -> list[str]:
     never, everything, found = book.get("never", {}), " ".join(lines), []
     for item in never.get("text", []):
         if has(everything, item["text"]):
+            found.append(f"« {item['text']} » is read ({item['why']})")
+    for item in never.get("lines", []):
+        # In one line at a time. Looked for across lines, « Zone 4 »,
+        # « Marcory » and « Abidjan » read one under the other on the map
+        # would make an address that is in no line of the picture.
+        if any(has(text, item["text"]) for text in lines):
             found.append(f"« {item['text']} » is read ({item['why']})")
     for salon in never.get("salons", []):
         if has(everything, salon):

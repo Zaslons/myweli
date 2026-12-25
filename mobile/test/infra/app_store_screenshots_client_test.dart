@@ -22,7 +22,8 @@ import '../support/dart_source.dart';
 ///    beside each one is still in that file.
 /// 4. **What must never be in frame is still what the app would show**: the
 ///    strings `check_frames.py` looks for on the composed images are the app's
-///    own, and every sample or seeded salon is on its list.
+///    own, and every sample or seeded salon is on its list. A seeded salon
+///    whose address would pass for a frame's own has its whole line refused.
 /// 5. **The six salons invented for the shoot are the ones the owner
 ///    approved** (§19, decisions 423–429): `shoot/salons.json` is the spec's
 ///    §19.3 table, word for word; each is a salon the server takes and would
@@ -250,19 +251,30 @@ void main() {
         'Autoriser',
         'Heures affichées',
         'Réessayer',
+        'Votre session a expiré',
       ];
       expect(
         (never['text'] as List).map((t) => (t as Map)['text']),
         containsAll(forbidden),
       );
+      // And the lines refused whole (« lines », §19.12).
+      expect(
+        ((never['lines'] as List?) ?? const []).map((t) => (t as Map)['text']),
+        ['Zone 4, Marcory, Abidjan'],
+      );
     });
 
     test('is still what the app would show', () {
-      final texts = (never['text'] as List).cast<Map<String, dynamic>>();
+      final texts = [
+        ...(never['text'] as List).cast<Map<String, dynamic>>(),
+        // What is refused when one line holds all of it: the server's own
+        // words, held to its source the same way.
+        ...((never['lines'] as List?) ?? const []).cast<Map<String, dynamic>>(),
+      ];
       // Those with no file are not the app's own words: a system prompt, a
       // map tile, a kind of text (« @ »).
       final sourced = texts.where((t) => t['file'] != null).toList();
-      expect(sourced.length, greaterThanOrEqualTo(8));
+      expect(sourced.length, greaterThanOrEqualTo(10));
       for (final t in sourced) {
         final text = t['text'] as String;
         final code = t['code'] as String;
@@ -687,6 +699,100 @@ void main() {
       expect(screens[4].containsKey('salons'), isFalse);
       // No other of the six shares it: the address tells the salon.
       expect(six.where((s) => s['address'] == nala['address']), hasLength(1));
+    });
+
+    test('a seeded or sample salon whose address would pass for a frame\'s '
+        'own has its whole line refused', () {
+      // The reader finds « Zone 4, Marcory » in « Zone 4, Marcory, Abidjan »
+      // too: the address of a salon the development server seeds. A booking
+      // there would pass for frame 05 (found by a second reading of the
+      // rule, spec §19.11). So every such salon's whole line is refused.
+      final seeds = server('lib/src/providers_repository.dart');
+      const head = 'final List<Map<String, dynamic>> seedProviders = [';
+      final start = seeds.indexOf(head);
+      expect(start, isNonNegative);
+      final list = seeds.substring(start, seeds.indexOf('\n];', start));
+      final seeded = [
+        for (final m in RegExp(
+          r"^    'address': '([^']+)',$",
+          multiLine: true,
+        ).allMatches(list))
+          m.group(1)!,
+      ];
+      expect(seeded, isNotEmpty, reason: 'no seeded address read');
+      expect(
+        seeded,
+        hasLength(
+          RegExp(r"^    'id': '", multiLine: true).allMatches(list).length,
+        ),
+        reason: 'an address for each seeded salon',
+      );
+      // And every address the app's sample data writes, a salon's or a
+      // sample account's: a build with no server shows them.
+      final mock = stripDartComments(
+        File('lib/services/mock/mock_data.dart').readAsStringSync(),
+      );
+      final samples = [
+        for (final m in RegExp(
+          r"\baddress:\s*'((?:[^'\\]|\\.)*)'",
+        ).allMatches(mock))
+          m.group(1)!.replaceAll(r"\'", "'"),
+      ];
+      expect(samples, isNotEmpty, reason: 'no sample address read');
+      // Each address written as a text is one this test read: another way
+      // of writing it (double quotes, a raw string) is not skipped in
+      // silence. An address handed over as a variable is not a sample.
+      expect(
+        samples,
+        hasLength(RegExp(r'''\baddress:\s*r?["']''').allMatches(mock).length),
+        reason: 'a sample address this test does not read',
+      );
+      final asked = [
+        for (final s in screens)
+          ...((s['addresses'] as List?) ?? const []).cast<String>(),
+      ];
+      expect(asked, isNotEmpty);
+      final refused = [
+        for (final l in ((never['lines'] as List?) ?? const []).cast<Map>())
+          '${l['text']}',
+      ];
+      // Close to how check_frames.py reads: words, in order, without case
+      // or the accents of French. Stricter than it on two points: a space
+      // the reader dropped is not forgiven here, nor an accent of another
+      // language. The addresses compared are this repository's own.
+      String words(String s) {
+        const from = 'àâäçéèêëîïôöùûü';
+        const to = 'aaaceeeeiioouuu';
+        var t = s.toLowerCase();
+        for (var i = 0; i < from.length; i++) {
+          t = t.replaceAll(from[i], to[i]);
+        }
+        return ' ${RegExp(r'[a-z0-9]+').allMatches(t).map((m) => m[0]).join(' ')} ';
+      }
+
+      bool readIn(String line, String wanted) =>
+          words(line).contains(words(wanted));
+      for (final address in [...seeded, ...samples]) {
+        if (asked.any((a) => readIn(address, a))) {
+          expect(
+            refused,
+            contains(address),
+            reason:
+                'a booking at the seeded or sample salon of « $address » '
+                'would pass for the frame that asks for this address',
+          );
+        }
+      }
+      // And no line refused whole is in the address of one of the six.
+      for (final s in six) {
+        for (final line in refused) {
+          expect(
+            readIn('${s['address']}', line),
+            isFalse,
+            reason: '${s['name']} is at an address the reader refuses',
+          );
+        }
+      }
     });
 
     test('have each a recorded picture for a cover, or are named as still '
