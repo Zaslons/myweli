@@ -22,7 +22,8 @@ void main() {
       'Compte de revue des stores : il ne peut être ni banni ni effacé ici.';
 
   /// Every block of the page at once: the review account, banned, with a
-  /// number nobody proved, two open disputes and four bookings.
+  /// number nobody proved that three other accounts carry, two open disputes
+  /// and four bookings.
   FakeAdminServer full() =>
       FakeAdminServer()
         ..clientDetail['user_1'] = jsonResponse(
@@ -34,6 +35,7 @@ void main() {
               reviewAccount: true,
               status: 'banned',
             ),
+            phoneAlsoOn: 3,
             suspension: suspensionJson(),
             openDisputes: [
               openDisputeJson(),
@@ -81,6 +83,8 @@ void main() {
           'Banni',
           'Compte de revue',
           'Numéro non vérifié',
+          'Ce numéro figure aussi sur 3 autres comptes clients.',
+          'Voir ces comptes',
           'Litiges en cours : 2',
           'Rendez-vous',
           'À venir (3)',
@@ -136,6 +140,7 @@ void main() {
       [
         'Copier l’e-mail',
         'Copier le numéro',
+        'Voir ces comptes qui ont le même numéro',
         'Voir le litige du $first',
         'Voir le litige du $second',
         salon,
@@ -149,6 +154,13 @@ void main() {
         'Effacer le compte',
         'Réactiver',
       ],
+    );
+    // The sentence is heard, once, before the link it explains.
+    const also = 'Ce numéro figure aussi sur 3 autres comptes clients.';
+    expect(words.where((w) => w == also), hasLength(1));
+    expect(
+      words.indexOf(also),
+      words.indexOf('Voir ces comptes qui ont le même numéro') - 1,
     );
     expect(words.where((w) => w == reason), hasLength(1));
     expect(words.indexOf(reason), words.indexOf('Effacer le compte') - 1);

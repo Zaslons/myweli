@@ -5,12 +5,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:myweli/core/theme/app_theme.dart';
+import 'package:myweli/core/utils/client_labels.dart';
+import 'package:myweli/core/utils/text_fit.dart';
 import 'package:myweli/models/admin_client.dart';
+import 'package:myweli/providers/admin/admin_users_provider.dart';
 import 'package:myweli/screens/admin/admin_user_detail_screen.dart';
+import 'package:myweli/screens/admin/admin_users_screen.dart';
 import 'package:myweli/screens/admin/widgets/admin_bookings_card.dart';
 import 'package:myweli/screens/admin/widgets/admin_client_card.dart';
 import 'package:myweli/screens/admin/widgets/admin_detail_widgets.dart';
+import 'package:myweli/screens/admin/widgets/admin_list_shared.dart';
 import 'package:myweli/screens/admin/widgets/admin_owner_card.dart';
+import 'package:myweli/screens/admin/widgets/admin_owner_contact.dart';
 import 'package:myweli/screens/admin/widgets/status_chip.dart';
 import 'package:myweli/widgets/common/app_button.dart';
 import 'package:myweli/widgets/common/app_skeleton.dart';
@@ -22,6 +29,8 @@ import '../support/admin_console.dart';
 import '../support/admin_salons_fixtures.dart';
 import '../support/fonts.dart';
 import '../support/frozen_clock.dart';
+import '../support/pump_app.dart';
+import '../support/surface.dart';
 
 /// A client's page, and what a salon's page says of its bookings' clients
 /// (docs/design/admin-clients-page-erase.md §2.4–§2.6, §2.10, §2.11, §8.5
@@ -197,6 +206,356 @@ void main() {
         expect(card(t).last, drawn);
       });
     }
+  });
+
+  // docs/design/phone-number-one-account.md §3.4 (decision 434).
+  group('« Ce numéro figure aussi sur … »', () {
+    const number = '+2250700000001';
+    const one = 'Ce numéro figure aussi sur 1 autre compte client.';
+    const three = 'Ce numéro figure aussi sur 3 autres comptes clients.';
+
+    Finder see() => inCard(find.widgetWithText(TextButton, 'Voir ces comptes'));
+
+    /// What the card says from « Téléphone » to the row after it.
+    List<String> phoneRow(WidgetTester t) {
+      final words = card(t);
+      return words.sublist(
+        words.indexOf('Téléphone') + 1,
+        words.indexOf('Inscrit le'),
+      );
+    }
+
+    /// The query of each read of the list since the last `clear`.
+    List<Map<String, String>> searches() => [
+      for (final r in server.to(list)) r.url.queryParameters,
+    ];
+    const searched = {'page': '1', 'pageSize': '50', 'q': number};
+
+    TextField field(WidgetTester t) =>
+        t.widget<TextField>(find.byType(TextField));
+
+    for (final (what, detail, said) in [
+      (
+        'nobody else has the number',
+        clientDetailJson(),
+        ['+225 07 00 00 00 01'],
+      ),
+      (
+        'a server that does not count them',
+        clientDetailJson(phoneAlsoOn: null),
+        ['+225 07 00 00 00 01'],
+      ),
+      (
+        'a server from before the page’s bookings',
+        clientDetailJson(old: true),
+        ['+225 07 00 00 00 01'],
+      ),
+      (
+        'no number, whatever the server counts',
+        clientDetailJson(
+          row: clientRow(phone: null, phoneVerified: false),
+          phoneAlsoOn: 3,
+        ),
+        ['Pas de téléphone'],
+      ),
+    ]) {
+      testWidgets('$what: nothing more under the number', (t) async {
+        await open(t, detail: detail);
+        expect(phoneRow(t), said);
+        expect(find.textContaining('figure aussi'), findsNothing);
+        expect(find.text('Voir ces comptes'), findsNothing);
+      });
+    }
+
+    test('what is said is one rule, for the card and for its measure: '
+        'nothing without a number, whatever the count', () {
+      String? said(Map<String, dynamic> json) =>
+          AdminClientCard.alsoOn(AdminClientDetail.fromJson(json));
+      expect(said(clientDetailJson(phoneAlsoOn: 3)), three);
+      expect(said(clientDetailJson(phoneAlsoOn: 1)), one);
+      expect(said(clientDetailJson()), isNull);
+      // A blank number is none: its link would search nothing.
+      for (final blank in ['', '   ']) {
+        expect(
+          said(clientDetailJson(row: clientRow(phone: blank), phoneAlsoOn: 3)),
+          isNull,
+          reason: '«$blank»',
+        );
+      }
+      expect(
+        said(
+          clientDetailJson(
+            row: clientRow(phone: null, phoneVerified: false),
+            phoneAlsoOn: 3,
+          ),
+        ),
+        isNull,
+      );
+    });
+
+    testWidgets('one other account: the sentence, then the link, under the '
+        'number', (t) async {
+      await open(t, detail: clientDetailJson(phoneAlsoOn: 1));
+      expect(phoneRow(t), ['+225 07 00 00 00 01', one, 'Voir ces comptes']);
+      expect(see(), findsOneWidget);
+    });
+
+    testWidgets('several, and nobody proved the number: under « Numéro non '
+        'vérifié »', (t) async {
+      await open(
+        t,
+        detail: clientDetailJson(
+          row: clientRow(phoneVerified: false),
+          phoneAlsoOn: 3,
+        ),
+      );
+      expect(phoneRow(t), [
+        '+225 07 00 00 00 01',
+        'Numéro non vérifié',
+        three,
+        'Voir ces comptes',
+      ]);
+    });
+
+    testWidgets('the link is heard with what it leads to, and Tab reaches it '
+        'after the number’s copy button', (t) async {
+      final handle = t.ensureSemantics();
+      await open(t, detail: clientDetailJson(phoneAlsoOn: 1));
+      expect(
+        t.getSemantics(find.text('Voir ces comptes')),
+        isSemantics(
+          label: 'Voir ces comptes qui ont le même numéro',
+          isButton: true,
+        ),
+      );
+      Focus.of(
+        t.element(
+          find.descendant(
+            of: inCard(find.byTooltip('Copier le numéro')),
+            matching: find.byType(Icon),
+          ),
+        ),
+      ).requestFocus();
+      await t.pump();
+      await t.sendKeyEvent(LogicalKeyboardKey.tab);
+      await t.pump();
+      expect(
+        Focus.of(t.element(find.text('Voir ces comptes'))).hasPrimaryFocus,
+        isTrue,
+      );
+      handle.dispose();
+    });
+
+    testWidgets('pressed over the list: back to it, « Tous », the number '
+        'searched in ONE read, shown in the field, which has the focus', (
+      t,
+    ) async {
+      answer(clientDetailJson(phoneAlsoOn: 1));
+      final p = await open(t, location: list);
+      // The list as the admin left it: another tab, another search.
+      p.users.setTab(AdminUsersTab.banned);
+      p.users.search('awa');
+      await t.pumpAndSettle();
+      await press(t, find.text('Awa Koné'));
+      expect(openPages(t), [list, page]);
+
+      server.requests.clear();
+      await press(t, see());
+      expect(openPages(t), [list]);
+      expect(searches(), [searched]);
+      expect((p.users.tab, p.users.query), (AdminUsersTab.all, number));
+      expect(field(t).controller!.text, number);
+      expect(field(t).focusNode!.hasPrimaryFocus, isTrue);
+      expect(focused(), 'recherche des clients');
+    });
+
+    testWidgets('…over a list that is itself over another page: what is '
+        'under the list stays', (t) async {
+      answer(clientDetailJson(phoneAlsoOn: 1));
+      await open(t, location: '/admin/providers');
+      push(t, list);
+      await t.pumpAndSettle();
+      push(t, page);
+      await t.pumpAndSettle();
+      server.requests.clear();
+      await press(t, see());
+      expect(openPages(t), ['/admin/providers', list]);
+      expect(searches(), [searched]);
+    });
+
+    testWidgets('the list had refused an address typed in its field: the '
+        'field shows the number, and that sentence is gone', (t) async {
+      answer(clientDetailJson(phoneAlsoOn: 1));
+      await open(t, location: list);
+      await t.enterText(find.byType(TextField), kClientEmail);
+      await t.testTextInput.receiveAction(TextInputAction.search);
+      await t.pumpAndSettle();
+      expect(find.text(kSearchHoldsAddress), findsOneWidget, reason: 'set up');
+      expect(field(t).controller!.text, kClientEmail, reason: 'set up');
+
+      await press(t, find.text('Awa Koné'));
+      await press(t, see());
+      expect(openPages(t), [list]);
+      expect(field(t).controller!.text, number);
+      expect(find.text(kSearchHoldsAddress), findsNothing);
+    });
+
+    // The tab and the search are then the ones the list already applies:
+    // nothing changes that the field follows, and it must still go back to
+    // the number.
+    for (final (what, sent) in [
+      ('typed and not sent', false),
+      ('an address, sent and refused', true),
+    ]) {
+      testWidgets('asked again for the same number, from another visit of '
+          'the page, with something else in the field ($what): the field '
+          'shows the number again', (t) async {
+        answer(clientDetailJson(phoneAlsoOn: 1));
+        final p = await open(t, location: list);
+        await press(t, find.text('Awa Koné'));
+        await press(t, see());
+        expect(
+          (p.users.tab, p.users.query, field(t).controller!.text),
+          (AdminUsersTab.all, number, number),
+          reason: 'set up: the list is already searched on the number',
+        );
+
+        await t.enterText(find.byType(TextField), sent ? kClientEmail : 'zzz');
+        if (sent) await t.testTextInput.receiveAction(TextInputAction.search);
+        await t.pumpAndSettle();
+        expect(
+          find.text(kSearchHoldsAddress),
+          sent ? findsOneWidget : findsNothing,
+          reason: 'set up',
+        );
+        expect(p.users.query, number, reason: 'set up: nothing was applied');
+
+        await press(t, find.text('Awa Koné'));
+        server.requests.clear();
+        await press(t, see());
+        expect(openPages(t), [list]);
+        expect(searches(), [searched]);
+        expect(field(t).controller!.text, number);
+        expect(find.text(kSearchHoldsAddress), findsNothing);
+        expect(focused(), 'recherche des clients');
+      });
+    }
+
+    testWidgets('a stored number the list would refuse to send (it holds an '
+        '« @ »): the press moves nothing and sends nothing', (t) async {
+      answer(
+        clientDetailJson(
+          row: clientRow(phone: '+225@0700000001'),
+          phoneAlsoOn: 1,
+        ),
+      );
+      final p = await open(t, location: list);
+      await press(t, find.text('Awa Koné'));
+      server.requests.clear();
+      await press(t, see());
+      expect(openPages(t), [list, page]);
+      expect(searches(), isEmpty);
+      expect((p.users.query, p.users.arrivesSearched), ('', false));
+    });
+
+    testWidgets('pressed with no list underneath: the list takes the place '
+        'of the pages open, searched on the number in ONE read', (t) async {
+      answer(clientDetailJson(phoneAlsoOn: 2));
+      final p = await open(t, location: salon);
+      push(t, page);
+      await t.pumpAndSettle();
+      expect(openPages(t), [salon, page]);
+
+      server.requests.clear();
+      await press(t, see());
+      expect(openPages(t), [list]);
+      // The list that opens does not read again what its store is reading:
+      // the number is sent once.
+      expect(searches(), [searched]);
+      expect((p.users.tab, p.users.query), (AdminUsersTab.all, number));
+      expect(field(t).controller!.text, number);
+      expect(focused(), 'recherche des clients');
+    });
+
+    testWidgets('pressed twice in the same instant, with no list '
+        'underneath: one search, the number sent once', (t) async {
+      answer(clientDetailJson(phoneAlsoOn: 2));
+      await open(t, location: salon);
+      push(t, page);
+      await t.pumpAndSettle();
+      server.requests.clear();
+
+      // After `go` the page is in front until the router has rebuilt: the
+      // second press arrives before that.
+      final link = t.widget<TextButton>(see());
+      link.onPressed!();
+      link.onPressed!();
+      await t.pumpAndSettle();
+      expect(openPages(t), [list]);
+      expect(searches(), [searched]);
+    });
+
+    testWidgets('a list further down, with another client’s page between: '
+        'that list is the one shown, read once', (t) async {
+      answer(clientDetailJson(phoneAlsoOn: 1));
+      answer(
+        clientDetailJson(
+          row: clientRow(id: 'user_2', name: 'Bintou Traoré'),
+          phoneAlsoOn: 1,
+        ),
+        id: 'user_2',
+      );
+      await open(t, location: list);
+      push(t, page);
+      await t.pumpAndSettle();
+      push(t, salon);
+      await t.pumpAndSettle();
+      push(t, other);
+      await t.pumpAndSettle();
+      expect(openPages(t), [list, page, salon, other]);
+      final kept = t.state(find.byType(AdminUsersScreen, skipOffstage: false));
+
+      server.requests.clear();
+      await press(t, see());
+      expect(openPages(t), [list]);
+      // The same list, not a new one in its place.
+      expect(t.state(find.byType(AdminUsersScreen)), same(kept));
+      expect(searches(), [searched]);
+      expect(field(t).controller!.text, number);
+      expect(focused(), 'recherche des clients');
+    });
+
+    testWidgets('a press that arrives while another page is over this one '
+        'moves nothing and searches nothing', (t) async {
+      answer(clientDetailJson(phoneAlsoOn: 1));
+      final p = await open(t, location: list);
+      push(t, page);
+      await t.pumpAndSettle();
+      final link = t.widget<TextButton>(see());
+      push(t, salon);
+      await t.pumpAndSettle();
+      server.requests.clear();
+
+      link.onPressed!();
+      await t.pumpAndSettle();
+      expect(openPages(t), [list, page, salon]);
+      expect(searches(), isEmpty);
+      expect(p.users.query, '');
+    });
+
+    testWidgets('after a ban, whose answer has no count, the line stays', (
+      t,
+    ) async {
+      final p = await open(t, detail: clientDetailJson(phoneAlsoOn: 3));
+      await p.userDetail.ban(
+        const ClientId('user_1'),
+        reason: null,
+        isHere: () => true,
+      );
+      await t.pumpAndSettle();
+      expect(card(t), contains('Banni'), reason: 'the scenario');
+      expect(phoneRow(t), ['+225 07 00 00 00 01', three, 'Voir ces comptes']);
+    });
   });
 
   group('the ban', () {
@@ -997,8 +1356,10 @@ void main() {
             row: clientRow(
               name: 'Marie-Emmanuelle Kouadio-Assoumou',
               email: 'marie-emmanuelle.kouadio@example.com',
+              phoneVerified: false,
               status: 'banned',
             ),
+            phoneAlsoOn: 12,
             suspension: suspensionJson(),
             openDisputes: [openDisputeJson(at: '2027-02-28T18:45:00.000Z')],
           ),
@@ -1023,7 +1384,12 @@ void main() {
           ]) {
             expect(linesOf(t, find.text(date)), [date], reason: at);
           }
-          for (final label in ['Effacer le compte', 'Réactiver']) {
+          for (final label in [
+            'Effacer le compte',
+            'Réactiver',
+            'Voir ces comptes',
+            'Ce numéro figure aussi sur 12 autres comptes clients.',
+          ]) {
             expectNoMidWordBreak(t, label, at);
           }
           counts[scale]!.add(right(t) > left(t) ? 2 : 1);
@@ -1032,6 +1398,150 @@ void main() {
       }
       expect(counts[1], {1, 2});
       expect(counts[2], contains(1));
+    });
+
+    testWidgets('« Voir ces comptes » stays on one line: the columns become '
+        'one before its words would break (a short number, 200 % text)', (
+      t,
+    ) async {
+      // A number shorter than the link: the link is what the left column
+      // must hold.
+      await open(
+        t,
+        size: const Size(840, 4000),
+        scale: 2,
+        detail: clientDetailJson(
+          row: clientRow(
+            name: 'Awa',
+            email: null,
+            emailVerified: false,
+            phone: '+12025550',
+            signInMethods: const ['google'],
+          ),
+          phoneAlsoOn: 3,
+          bookings: bookingsJson(upcoming: [], past: []),
+        ),
+      );
+      final shapes = <int>{};
+      for (var width = 840.0; width <= 1100; width += 4) {
+        final at = '$width dp × 2';
+        t.view.physicalSize = Size(width, 4000);
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull, reason: at);
+        expectNoMidWordBreak(t, 'Voir ces comptes', at);
+        expect(linesOf(t, find.text('Voir ces comptes')), [
+          'Voir ces comptes',
+        ], reason: at);
+        expectNoGluedTokenBreaks(t, context: at);
+        expectNoUndeclaredTruncation(t, context: at);
+        shapes.add(right(t) > left(t) ? 2 : 1);
+      }
+      expect(shapes, {1, 2}, reason: 'the sweep crosses the change of shape');
+    });
+
+    // As `AdminOwnerCard.holdsRetry` is asked
+    // (admin_provider_detail_owner_test.dart): under both themes, because a
+    // button's label is drawn in the theme's `TextButton` style alone.
+    for (final (theme, named) in [
+      (AppTheme.consoleTheme(fontFamily: kRealFont), 'the family pinned'),
+      (AppTheme.consoleTheme(), 'no family named, as production builds it'),
+    ]) {
+      testWidgets('`holds`, $named: the width asked is exactly what the '
+          'card’s box leaves « Voir ces comptes », which has no padding at '
+          'its sides — and the card drawn a dp on either side agrees', (
+        t,
+      ) async {
+        pinSurface(t, size: const Size(1400, 900), scale: 2);
+        // A number shorter than the link: the link is what the card must
+        // hold.
+        final detail = AdminClientDetail.fromJson(
+          clientDetailJson(
+            row: clientRow(
+              name: 'Awa',
+              email: null,
+              emailVerified: false,
+              phone: '+12025550',
+              signInMethods: const ['google'],
+            ),
+            phoneAlsoOn: 3,
+          ),
+        );
+        Future<void> draw(double width) => t.pumpWidget(
+          wrapApp(
+            theme: theme,
+            home: Scaffold(
+              body: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: width,
+                  child: SingleChildScrollView(
+                    child: AdminClientCard(
+                      detail: detail,
+                      onSeePhoneAccounts: (_) {},
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        final link = find.text('Voir ces comptes');
+
+        // The label as it is DRAWN, with all the room it wants.
+        await draw(900);
+        final label = t.getSize(link).width;
+        expect(linesOf(t, link), ['Voir ces comptes']);
+        final floor = label + TextFit.slack + AdminDetailCard.inset;
+
+        final context = t.element(find.byType(AdminClientCard));
+        final fit = TextFit.of(context);
+        expect(
+          AdminClientCard.holds(context, fit, floor + 0.01, detail),
+          isTrue,
+        );
+        expect(AdminClientCard.holds(context, fit, floor - 1, detail), isFalse);
+
+        await draw(floor + 0.01);
+        expect(linesOf(t, link), ['Voir ces comptes']);
+        await draw(floor - 1);
+        expect(linesOf(t, link), hasLength(2));
+        expect(t.takeException(), isNull);
+      });
+    }
+
+    testWidgets('each word of the sentence is narrower than the shortest '
+        'number with its copy button: the card’s measure need not ask about '
+        'them', (t) async {
+      // `+` and eight digits: the shortest number the server stores.
+      const shortest = '+12025550';
+      for (final scale in [1.0, 2.0]) {
+        await open(
+          t,
+          scale: scale,
+          detail: clientDetailJson(
+            row: clientRow(phone: shortest),
+            phoneAlsoOn: 1,
+          ),
+        );
+        final fit = TextFit.of(t.element(find.byType(AdminClientCard)));
+        for (final others in [1, 2, 9999999]) {
+          expect(
+            fit.widestToken(
+              ClientLabels.phoneAlsoOn(others)!,
+              AdminOwnerCard.meaningStyle,
+            ),
+            lessThan(
+              fit.lineWidth(
+                    adminPhoneShown(shortest),
+                    AdminOwnerContact.phoneStyle,
+                  ) +
+                  AdminOwnerContact.buttonExtent,
+            ),
+            reason: '$others at $scale',
+          );
+        }
+        await t.pumpWidget(const SizedBox.shrink());
+      }
     });
 
     testWidgets('Tab: the card, its disputes, the bookings, then the bar', (

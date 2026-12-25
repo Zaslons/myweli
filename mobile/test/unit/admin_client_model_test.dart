@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myweli/core/utils/app_locale.dart';
 import 'package:myweli/core/utils/client_labels.dart';
@@ -168,6 +170,83 @@ void main() {
       expect(AdminBooking.fromJson(bookingJson(salon: null)).salon, isNull);
     });
 
+    group('« ce numéro figure aussi sur … »', () {
+      int read(Map<String, dynamic> json) =>
+          AdminClientDetail.fromJson(json).phoneAlsoOn;
+
+      test('the count of the other accounts, as sent', () {
+        expect(read(clientDetailJson()), 0);
+        expect(read(clientDetailJson(phoneAlsoOn: 1)), 1);
+        expect(read(clientDetailJson(phoneAlsoOn: 3)), 3);
+      });
+
+      test('a server that does not send it: none, and nothing else of the '
+          'page is lost', () {
+        final d = AdminClientDetail.fromJson(
+          clientDetailJson(phoneAlsoOn: null),
+        );
+        expect(d.phoneAlsoOn, 0);
+        expect(d.bookings, isNotNull);
+        expect(read(clientDetailJson(old: true)), 0);
+      });
+
+      test('what is not a count is none: never a sentence about fewer than '
+          'no account, nor about words', () {
+        for (final sent in <Object?>[null, '3', -2, true, <Object>[]]) {
+          expect(
+            read({...clientDetailJson(), 'phoneAlsoOn': sent}),
+            0,
+            reason: '$sent',
+          );
+        }
+      });
+
+      test('a fraction is not rounded into a count, and a number too large '
+          'to be one does not take the page down', () {
+        // As a wrong server would send them: read from JSON text.
+        for (final sent in ['1.9', '0.5', '1e999', '-1e999']) {
+          final json = {...clientDetailJson(), 'phoneAlsoOn': jsonDecode(sent)};
+          expect(read(json), 0, reason: sent);
+          // The rest of the page is read all the same.
+          expect(
+            AdminClientDetail.fromJson(json).bookings,
+            isNotNull,
+            reason: sent,
+          );
+        }
+        expect(
+          read({...clientDetailJson(), 'phoneAlsoOn': jsonDecode('7')}),
+          7,
+        );
+      });
+
+      test('a ban’s answer has no count: the page keeps its own', () {
+        final before = AdminClientDetail.fromJson(
+          clientDetailJson(phoneAlsoOn: 2),
+        );
+        expect(clientStatusJson().containsKey('phoneAlsoOn'), isFalse);
+        final after = before.withStatus(
+          AdminClientStatusChange.fromJson(clientStatusJson()),
+        );
+        expect(after.client.isBanned, isTrue, reason: 'the scenario');
+        expect(after.phoneAlsoOn, 2);
+      });
+
+      test('two pages that differ by it alone are not the same page', () {
+        final one = AdminClientDetail.fromJson(
+          clientDetailJson(phoneAlsoOn: 1),
+        );
+        final two = AdminClientDetail.fromJson(
+          clientDetailJson(phoneAlsoOn: 2),
+        );
+        expect(one == two, isFalse);
+        expect(
+          one,
+          AdminClientDetail.fromJson(clientDetailJson(phoneAlsoOn: 1)),
+        );
+      });
+    });
+
     test('a ban’s answer takes the place of the client and its suspension; '
         'the bookings and the disputes stay', () {
       final before = AdminClientDetail.fromJson(
@@ -247,6 +326,36 @@ void main() {
   });
 
   group('the words', () {
+    test('the other accounts of a number: none says nothing; one; several', () {
+      expect(ClientLabels.phoneAlsoOn(0), isNull);
+      expect(ClientLabels.phoneAlsoOn(-1), isNull);
+      expect(
+        ClientLabels.phoneAlsoOn(1),
+        'Ce numéro figure aussi sur 1 autre compte client.',
+      );
+      expect(
+        ClientLabels.phoneAlsoOn(2),
+        'Ce numéro figure aussi sur 2 autres comptes clients.',
+      );
+      expect(
+        ClientLabels.phoneAlsoOn(3),
+        'Ce numéro figure aussi sur 3 autres comptes clients.',
+      );
+      expect(ClientLabels.seePhoneAccounts, 'Voir ces comptes');
+      expect(
+        ClientLabels.seePhoneAccountsHeard,
+        'Voir ces comptes qui ont le même numéro',
+      );
+    });
+
+    test('what is heard of « Voir ces comptes » begins with the words on '
+        'screen: someone who speaks to their computer says what they see', () {
+      expect(
+        ClientLabels.seePhoneAccountsHeard,
+        startsWith('${ClientLabels.seePhoneAccounts} '),
+      );
+    });
+
     test('a client without a name', () {
       expect(ClientLabels.nameOr('  '), 'Client sans nom');
       expect(ClientLabels.nameOr(null), 'Client sans nom');

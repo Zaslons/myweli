@@ -159,8 +159,9 @@ void main() {
       await expectGolden(t, 'admin_client_page_wide');
     });
 
-    testWidgets('a client’s page, narrow at 200 %: one column, no address, '
-        'and why the erase is disabled', (t) async {
+    testWidgets('a client’s page, narrow at 200 %: one column, no address, a '
+        'number nobody proved that another account carries, and why the erase '
+        'is disabled', (t) async {
       await pumpPage(
         t,
         clientDetailJson(
@@ -169,6 +170,7 @@ void main() {
             phoneVerified: false,
             signInMethods: const ['google'],
           ),
+          phoneAlsoOn: 1,
         ),
         size: const Size(840, 1500),
         scale: 2,
@@ -177,16 +179,23 @@ void main() {
         find.textContaining('Pas d’adresse e-mail sur ce compte'),
         findsOneWidget,
       );
+      expect(
+        find.text('Ce numéro figure aussi sur 1 autre compte client.'),
+        findsOneWidget,
+      );
       expectBookingsWhole(t);
       await expectGolden(t, 'admin_client_page_narrow');
     });
 
     testWidgets('a banned client’s page: when, why, the bookings they cannot '
-        'cancel, « Réactiver »', (t) async {
+        'cancel, « Réactiver »; their number is on three other accounts', (
+      t,
+    ) async {
       await pumpPage(
         t,
         clientDetailJson(
           row: clientRow(status: 'banned'),
+          phoneAlsoOn: 3,
           suspension: suspensionJson(),
         ),
       );
@@ -195,6 +204,11 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Réactiver'), findsOneWidget);
+      expect(
+        find.text('Ce numéro figure aussi sur 3 autres comptes clients.'),
+        findsOneWidget,
+      );
+      expect(find.text('Voir ces comptes'), findsOneWidget);
       expectBookingsWhole(t);
       await expectGolden(t, 'admin_client_page_banned');
     });

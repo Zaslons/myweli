@@ -157,6 +157,7 @@ class AdminClientsPage extends Equatable {
 class AdminClientDetail extends Equatable {
   const AdminClientDetail({
     required this.client,
+    this.phoneAlsoOn = 0,
     this.bookings,
     this.openDisputes = const [],
     this.knowsOpenDisputes = true,
@@ -164,6 +165,13 @@ class AdminClientDetail extends Equatable {
   });
 
   final AdminClient client;
+
+  /// How many OTHER client accounts carry exactly this client's number
+  /// (docs/design/phone-number-one-account.md §3.4): a count, never the
+  /// accounts. 0 when the account has no number, when no other carries it,
+  /// and when the server did not say (one from before the count): nothing is
+  /// drawn from a silence.
+  final int phoneAlsoOn;
 
   /// Null when the server did not send them: an older one, which checks
   /// nothing before an erase.
@@ -184,6 +192,7 @@ class AdminClientDetail extends Equatable {
     final open = _readable(disputes, AdminOpenDispute.fromJson);
     return AdminClientDetail(
       client: AdminClient.fromJson(json),
+      phoneAlsoOn: _others(json['phoneAlsoOn']),
       bookings: AdminBookings.maybe(json['bookings']),
       openDisputes: open,
       knowsOpenDisputes: disputes is List && open.length == disputes.length,
@@ -192,10 +201,11 @@ class AdminClientDetail extends Equatable {
   }
 
   /// This page after a ban or a reactivation, whose answer carries neither
-  /// the bookings nor the disputes: they stay.
+  /// the bookings, nor the disputes, nor [phoneAlsoOn]: they stay.
   AdminClientDetail withStatus(AdminClientStatusChange change) =>
       AdminClientDetail(
         client: change.client,
+        phoneAlsoOn: phoneAlsoOn,
         bookings: bookings,
         openDisputes: openDisputes,
         knowsOpenDisputes: knowsOpenDisputes,
@@ -205,6 +215,7 @@ class AdminClientDetail extends Equatable {
   @override
   List<Object?> get props => [
     client,
+    phoneAlsoOn,
     bookings,
     openDisputes,
     knowsOpenDisputes,
@@ -626,6 +637,11 @@ enum EraseReason {
 String? _text(Object? raw) => raw is String ? raw : null;
 
 int? _count(Object? raw) => raw is num ? raw.toInt() : null;
+
+/// A number of other accounts: a whole number above zero, or 0. Anything
+/// else says nothing: a fraction is not rounded into a count, and a number
+/// too large to be one does not take the page down.
+int _others(Object? raw) => raw is int && raw.isFinite && raw > 0 ? raw : 0;
 
 DateTime? _instant(Object? raw) =>
     raw is String ? DateTime.tryParse(raw) : null;

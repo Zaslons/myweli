@@ -72,6 +72,7 @@ class AdminUsersProvider extends ChangeNotifier {
   int _total = 0;
   bool _answered = false;
   bool _forgotten = false;
+  bool _arrivedSearched = false;
 
   /// A load is out and there is no row to show: the skeleton.
   bool get isLoading => _isLoading;
@@ -158,6 +159,26 @@ class AdminUsersProvider extends ChangeNotifier {
       return true;
     }
     _query = query;
+    _newQuery();
+    return true;
+  }
+
+  /// « Voir ces comptes », on a client's page
+  /// (docs/design/phone-number-one-account.md §3.4): [q] searched over every
+  /// client, whatever the tab and the search the list held. « Tous », page 1,
+  /// one read a call (the page keeps it to one call a press); the rows of
+  /// the list as it was leave before it is asked.
+  /// The list, once in front, gives the search field the focus
+  /// ([takeArrivedSearched]).
+  ///
+  /// False when it is refused and nothing changed: [q] is empty, or holds an
+  /// « @ » ([holdsAddress]) as [search] refuses it.
+  bool searchAllClients(String q) {
+    final query = q.trim();
+    if (query.isEmpty || holdsAddress(query)) return false;
+    _tab = AdminUsersTab.all;
+    _query = query;
+    _arrivedSearched = true;
     _newQuery();
     return true;
   }
@@ -284,6 +305,19 @@ class AdminUsersProvider extends ChangeNotifier {
     return forgotten;
   }
 
+  /// Whether « Voir ces comptes » ([searchAllClients]) asked the search the
+  /// list is about to show, and the list has not been in front since: its
+  /// arrival then reads nothing more.
+  bool get arrivesSearched => _arrivedSearched;
+
+  /// Whether the list is reached by « Voir ces comptes »
+  /// ([searchAllClients]), once.
+  bool takeArrivedSearched() {
+    final arrived = _arrivedSearched;
+    _arrivedSearched = false;
+    return arrived;
+  }
+
   /// The session ended: nothing of it stays, and an answer still out is
   /// nobody's.
   void clear() {
@@ -300,6 +334,7 @@ class AdminUsersProvider extends ChangeNotifier {
     _total = 0;
     _answered = false;
     _forgotten = false;
+    _arrivedSearched = false;
     notifyListeners();
   }
 

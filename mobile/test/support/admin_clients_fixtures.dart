@@ -197,15 +197,22 @@ Map<String, dynamic> openDisputeJson({
 
 /// `GET /admin/users/{id}`. [old]: a server from before round 3, whose answer
 /// has no `bookings`, no disputes and no suspension.
+///
+/// [phoneAlsoOn]: how many OTHER client accounts carry the row's number, 0
+/// as the server sends it for a number nobody else has and for no number.
+/// Null leaves the key out: a server from before the count (B22.1), as
+/// [old] is too.
 Map<String, dynamic> clientDetailJson({
   Map<String, dynamic>? row,
   Object? bookings = kUsualBookings,
   List<Map<String, dynamic>> openDisputes = const [],
   Map<String, dynamic>? suspension,
+  int? phoneAlsoOn = 0,
   bool old = false,
 }) => {
   ...(row ?? clientRow(old: old)),
   if (!old) ...{
+    'phoneAlsoOn': ?phoneAlsoOn,
     'bookings': identical(bookings, kUsualBookings) ? bookingsJson() : bookings,
     'openDisputes': openDisputes,
     'lastSuspension': suspension,

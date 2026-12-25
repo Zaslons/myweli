@@ -14,6 +14,25 @@ abstract final class ClientLabels {
   /// Under a phone number nobody proved.
   static const phoneUnverified = 'Numéro non vérifié';
 
+  /// Under a client's number, on their page, when [others] other client
+  /// accounts carry exactly that number
+  /// (docs/design/phone-number-one-account.md §3.4, decision 434); null when
+  /// none does: nothing is said then.
+  static String? phoneAlsoOn(int others) => switch (others) {
+    <= 0 => null,
+    1 => 'Ce numéro figure aussi sur 1 autre compte client.',
+    _ => 'Ce numéro figure aussi sur $others autres comptes clients.',
+  };
+
+  /// The way from that sentence to the Clients list searched on the number,
+  /// and what a screen reader hears of it: « ces comptes » alone does not say
+  /// which. The heard words begin with the words on screen, as « Voir le
+  /// litige … » does: someone who speaks to their computer says what they
+  /// see.
+  static const seePhoneAccounts = 'Voir ces comptes';
+  static const seePhoneAccountsHeard =
+      '$seePhoneAccounts qui ont le même numéro';
+
   /// Whether an account's address is proven.
   static const emailVerified = 'Adresse vérifiée';
   static const emailNotVerified = 'Adresse non vérifiée';
