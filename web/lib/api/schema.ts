@@ -7123,12 +7123,15 @@ export interface paths {
         /**
          * Consumer management list (B-admin)
          * @description Newest first; a tie broken by the id, descending, in byte order. `q` matches the name, the phone or the e-mail, each on its own, case ignored, with `%`, `_`, `\` and accents taken as typed (B16.4, decision 286; docs/design/auth-store-twins.md §5.3). To find the account at one address, use `POST /admin/users/lookup`: the host's request log keeps a query string. Not audited.
+         *
+         *     `phone=shared` keeps only the accounts whose number another client account holds, whatever that other account's status, and puts the accounts of one number together: by number in byte order, then the order above. It applies with `status` and `q`. Any other value is `400 invalid_input`, never read as « no filter » (docs/design/admin-clients-shared-number-in-list.md §3.1, §4; decisions 454, 456 and 457).
          */
         get: {
             parameters: {
                 query?: {
                     status?: "active" | "banned";
                     q?: string;
+                    phone?: "shared";
                     page?: number;
                     pageSize?: number;
                 };
@@ -7145,11 +7148,20 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            items: components["schemas"]["AdminClientRow"][];
+                            items: components["schemas"]["AdminClientListRow"][];
                             page: number;
                             pageSize: number;
                             total: number;
                         };
+                    };
+                };
+                /** @description `invalid_input` — `phone` is neither absent, nor empty, nor `shared`; or the query holds a control character, which is refused before the admin gate, with or without a token. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
                     };
                 };
                 401: components["responses"]["Unauthorized"];
@@ -8198,10 +8210,13 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
-        /** @description A client's page (docs/design/admin-clients-page-erase.md §3.3). */
-        AdminClientDetail: components["schemas"]["AdminClientRow"] & {
-            /** @description How many OTHER client accounts hold exactly this account's `phoneNumber`, typed or proven; 0 when it has none. A number is a contact detail a person types, so two accounts may hold the same one (decisions 430 and 434, docs/design/phone-number-one-account.md §3.4). A count, never the accounts: the list's `q` on that number returns them. Not in the list's rows. */
+        /** @description A row of the Clients list: the account, and how many other accounts hold its number (docs/design/admin-clients-shared-number-in-list.md §4). The answer of a ban or of its lifting (`AdminClientStatus`) is built on `AdminClientRow` and carries no count. */
+        AdminClientListRow: components["schemas"]["AdminClientRow"] & {
+            /** @description How many OTHER client accounts hold exactly this account's `phoneNumber`, typed or proven, whatever their status; 0 when it has none. A number is a contact detail a person types, so two accounts may hold the same one (decisions 430 and 434, docs/design/phone-number-one-account.md §3.4). A count, never the accounts: `phone=shared` lists every account whose count is above 0, and the list's `q` on a number returns its accounts. */
             phoneAlsoOn: number;
+        };
+        /** @description A client's page (docs/design/admin-clients-page-erase.md §3.3). */
+        AdminClientDetail: components["schemas"]["AdminClientListRow"] & {
             bookings: components["schemas"]["AdminClientBookings"];
             /** @description Over all the client's bookings, not only those shown. Oldest first. */
             openDisputes: components["schemas"]["AdminOpenDispute"][];

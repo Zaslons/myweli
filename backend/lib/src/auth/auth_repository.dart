@@ -393,7 +393,8 @@ abstract interface class AuthRepository {
   /// How many OTHER accounts hold exactly [phoneNumber], typed or proven: the
   /// count behind the console's line on a client's page (decision 434,
   /// docs/design/phone-number-one-account.md §3.4). A count, never the
-  /// accounts.
+  /// accounts. [listUsers] gives the same count for each row of a page, by
+  /// the same rule: `test/auth/user_list_contract.dart` holds the two as one.
   Future<int> othersWithPhone(String phoneNumber, {required String except});
 
   /// Deletes the account, its sessions and its pending codes; false when there
@@ -465,9 +466,21 @@ abstract interface class AuthRepository {
   /// matches name, phone or e-mail **each on its own**, case ignored, with
   /// `%`, `_`, `\` and accents taken as typed. Pinned by
   /// `test/auth/user_list_contract.dart` on both twins.
-  Future<({List<AuthUser> items, int total})> listUsers({
+  ///
+  /// `phoneAlsoOn` gives, for each account of the page and by its id, how many
+  /// OTHER accounts hold exactly its number: [othersWithPhone]'s rule, read
+  /// with the rows and not one read a row. 0 for an account with no number.
+  ///
+  /// [sharedPhone] keeps only the accounts whose number another account
+  /// holds — judged over every account, whatever [status] and [q] keep — and
+  /// puts the accounts of one number together: by number in byte order, then
+  /// the order above (docs/design/admin-clients-shared-number-in-list.md
+  /// §3.1, §5; decisions 454, 456 and 457).
+  Future<({List<AuthUser> items, int total, Map<String, int> phoneAlsoOn})>
+  listUsers({
     String? status,
     String? q,
+    bool sharedPhone,
     int page,
     int pageSize,
   });
@@ -919,15 +932,30 @@ class InMemoryAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<({List<AuthUser> items, int total})> listUsers({
+  Future<({List<AuthUser> items, int total, Map<String, int> phoneAlsoOn})>
+  listUsers({
     String? status,
     String? q,
+    bool sharedPhone = false,
     int page = 1,
     int pageSize = 20,
   }) async {
     final needle = q?.toLowerCase();
+    // How many accounts hold each number, over every account: the count of a
+    // row is not narrowed by the tab or the search it is listed under.
+    final holders = <String, int>{};
+    for (final u in _usersById.values) {
+      if (u.phoneNumber case final number?) {
+        holders[number] = (holders[number] ?? 0) + 1;
+      }
+    }
+    int others(AuthUser u) => switch (u.phoneNumber) {
+      final number? => holders[number]! - 1,
+      null => 0,
+    };
     final all =
         _usersById.values.where((u) {
+          if (sharedPhone && others(u) == 0) return false;
           if (status != null && status.isNotEmpty && u.status != status) {
             return false;
           }
@@ -942,6 +970,12 @@ class InMemoryAuthRepository implements AuthRepository {
           }
           return true;
         }).toList()..sort((a, b) {
+          if (sharedPhone) {
+            // Byte order, as Postgres's `COLLATE "C"`: every account kept
+            // here has a number.
+            final byNumber = a.phoneNumber!.compareTo(b.phoneNumber!);
+            if (byNumber != 0) return byNumber;
+          }
           final byTime = b.createdAt.compareTo(a.createdAt);
           return byTime != 0 ? byTime : b.id.compareTo(a.id);
         });
@@ -949,7 +983,11 @@ class InMemoryAuthRepository implements AuthRepository {
     final items = start >= all.length
         ? <AuthUser>[]
         : all.sublist(start, (start + pageSize).clamp(0, all.length));
-    return (items: items, total: all.length);
+    return (
+      items: items,
+      total: all.length,
+      phoneAlsoOn: {for (final u in items) u.id: others(u)},
+    );
   }
 
   /// Update mutable profile fields. `phone: ''` clears; null leaves.

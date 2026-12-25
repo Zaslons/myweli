@@ -70,6 +70,48 @@ void main() {
       // The console in production still searches by address (§3.2).
       expect(await ids('q=b%40example.test'), [koffi]);
     });
+
+    // docs/design/admin-clients-shared-number-in-list.md §4 (B22.5).
+    test('each row carries `phoneAlsoOn`; `phone=shared` keeps the accounts '
+        'whose number another holds, with `status` and `q`', () async {
+      const x = '+2250700000042';
+      final awa = await w.google(email: 'a@example.test', name: 'Awa');
+      final koffi = await w.google(email: 'b@example.test', name: 'Koffi');
+      final seule = await w.google(email: 'c@example.test', name: 'Seule');
+      await w.auth.updateUser(awa, phone: x);
+      await w.auth.updateUser(koffi, phone: x);
+      await w.auth.updateUser(seule, phone: '+2250700000043');
+      await r.ban(koffi);
+
+      /// The counts by id of the rows `?[query]` answers; its total is [n].
+      Future<Map<Object?, Object?>> asked(String query, int n) async {
+        final (status, body) = await answered(r.list(query: query));
+        expect(status, 200, reason: query);
+        expect(object(body)['total'], n, reason: query);
+        return {
+          for (final i in object(body)['items'] as List)
+            (i as Map)['id']: i['phoneAlsoOn'],
+        };
+      }
+
+      expect(await asked('', 3), {awa: 1, koffi: 1, seule: 0});
+      expect(await asked('phone=shared', 2), {awa: 1, koffi: 1});
+      expect(await asked('phone=', 3), {awa: 1, koffi: 1, seule: 0});
+      expect(await asked('phone=shared&status=active', 1), {awa: 1});
+      expect(await asked('phone=shared&q=koffi', 1), {koffi: 1});
+    });
+
+    test('400 invalid_input for any other `phone`: never read as « no '
+        'filter »', () async {
+      await w.google();
+      for (final wrong in ['all', 'Shared', 'true', 'shared%20', '1']) {
+        expect(
+          await answered(r.list(query: 'phone=$wrong')),
+          invalidInput,
+          reason: wrong,
+        );
+      }
+    });
   });
 
   group('GET /admin/users/{id}', () {
@@ -262,8 +304,8 @@ void main() {
   });
 
   test('REQUIRED 1 (§8.4): no token, an expired admin\'s, a client\'s and a '
-      'Pro\'s are refused on the seven routes; nothing is read or written, '
-      'and the answer is not stored', () async {
+      'Pro\'s are refused on the seven routes, the list with its filter too; '
+      'nothing is read or written, and the answer is not stored', () async {
     final id = await w.google();
     await w.admin();
     final booking = await w.book(id, inDays(-1));
@@ -276,6 +318,7 @@ void main() {
 
     final routes = <(String, String, Handler, Object?)>[
       ('GET', '/admin/users', list_route.onRequest, null),
+      ('GET', '/admin/users?phone=shared', list_route.onRequest, null),
       ('GET', '/admin/users/$id', (c) => page_route.onRequest(c, id), null),
       (
         'POST',
@@ -329,13 +372,26 @@ void main() {
         expect(res.headers['Cache-Control'], 'private, no-store', reason: what);
       }
     }
+    // The gate answers before the route: a wrong `phone` is not a 400 to
+    // someone who may not ask at all (the list's 400 is an admin's).
+    for (final MapEntry(key: who, value: (bearer, status, code))
+        in callers.entries) {
+      final res = await watched.send(
+        'GET',
+        '/admin/users?phone=all',
+        admin_mw.middleware(list_route.onRequest),
+        bearer: bearer,
+      );
+      expect(res.statusCode, status, reason: 'phone=all, $who');
+      expect(await res.json(), {'error': code}, reason: 'phone=all, $who');
+    }
     expect(calls, isEmpty);
     expect(await w.lines(), isEmpty);
     expect((await w.disputes.list()).total, 0);
     expect((await w.auth.userById(id))!.status, 'active');
     expect(w.throttle.counted, isEmpty);
 
-    // The same seven requests, an admin's: each is let through.
+    // The same requests, an admin's: each is let through.
     for (final (method, path, route, body) in routes) {
       final res = await watched.send(
         method,

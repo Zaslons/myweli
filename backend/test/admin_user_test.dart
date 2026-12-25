@@ -54,7 +54,8 @@ void main() {
       'createdAt',
     };
 
-    test('exactly its eleven keys, on the list and on the page', () async {
+    test('exactly its keys: the eleven and the count on the list, the '
+        'page\'s own on the page, the eleven alone after a ban', () async {
       final id = await w.google();
       final list = (await svc.list()).data! as Map;
       expect(
@@ -62,7 +63,11 @@ void main() {
         unorderedEquals(['items', 'page', 'pageSize', 'total']),
       );
       final row = (list['items'] as List).single as Map;
-      expect(row.keys.toSet(), keys);
+      expect(row.keys.toSet(), {...keys, 'phoneAlsoOn'});
+      final banned = (await svc.ban('admin_1', id, 'x')).data! as Map;
+      expect(banned.keys.toSet(), {...keys, 'lastSuspension'});
+      final lifted = (await svc.unban('admin_1', id)).data! as Map;
+      expect(lifted.keys.toSet(), {...keys, 'lastSuspension'});
       expect((await page(id)).keys.toSet(), {
         ...keys,
         'phoneAlsoOn',
@@ -354,6 +359,137 @@ void main() {
     );
   });
 
+  // docs/design/admin-clients-shared-number-in-list.md §3.1, §4 (B22.5,
+  // decisions 454, 456, 457). The stores' own rule is
+  // `test/auth/user_list_contract.dart`, on both.
+  group('the list: the count in each row, and `phone=shared`', () {
+    const x = '+2250700000042';
+    const y = '+2250700000043';
+
+    Future<Map<String, dynamic>> listed({
+      String? phone,
+      String? status,
+      String? q,
+    }) async {
+      final r = await svc.list(phone: phone, status: status, q: q);
+      expect(r.ok, isTrue, reason: '${r.error}');
+      return r.data! as Map<String, dynamic>;
+    }
+
+    Map<Object?, Object?> countsOf(Map<String, dynamic> list) => {
+      for (final row in list['items'] as List)
+        (row as Map)['id']: row['phoneAlsoOn'],
+    };
+
+    test('each row carries the count its page shows', () async {
+      final none = await w.google(email: 'sans@example.test');
+      final a = await w.google(email: 'a@example.test');
+      final b = await w.google(email: 'b@example.test');
+      final alone = await w.google(email: 'seul@example.test');
+      final longer = await w.google(email: 'long@example.test');
+      await w.auth.updateUser(a, phone: x);
+      await w.auth.updateUser(b, phone: x);
+      await w.auth.updateUser(alone, phone: y);
+      await w.auth.updateUser(longer, phone: '${x}9');
+      await svc.ban('admin_1', b, 'x');
+
+      final counts = countsOf(await listed());
+      expect(counts, {none: 0, a: 1, b: 1, alone: 0, longer: 0});
+      for (final id in counts.keys) {
+        expect(
+          counts[id],
+          (await page(id! as String))['phoneAlsoOn'],
+          reason: 'the list and the page of $id',
+        );
+      }
+    });
+
+    test('`shared` keeps the accounts whose number another holds, the '
+        'accounts of one number together, with the filter\'s total', () async {
+      final ids = <String, String>{};
+      for (final (name, number) in [
+        ('h1', y),
+        ('l1', x),
+        ('seul', '+2250700000099'),
+        ('h2', y),
+        ('sans', null),
+        ('l2', x),
+      ]) {
+        final id = await w.google(email: '$name@example.test', name: name);
+        if (number != null) await w.auth.updateUser(id, phone: number);
+        ids[name] = id;
+      }
+      final list = await listed(phone: 'shared');
+      expect(list['total'], 4);
+      expect(countsOf(list), {
+        for (final name in ['l1', 'l2', 'h1', 'h2']) ids[name]: 1,
+      });
+      // By number: both holders of the lower one, then both of the higher.
+      expect(
+        [for (final row in list['items'] as List) (row as Map)['phoneNumber']],
+        [x, x, y, y],
+      );
+    });
+
+    test('`shared` with a status and with a search: an active account whose '
+        'number is on a banned one is among the active', () async {
+      final a = await w.google(email: 'a@example.test', name: 'Awa');
+      final b = await w.google(email: 'b@example.test', name: 'Bintou');
+      await w.auth.updateUser(a, phone: x);
+      await w.auth.updateUser(b, phone: x);
+      await svc.ban('admin_1', b, 'x');
+      expect(countsOf(await listed(phone: 'shared', status: 'active')), {a: 1});
+      expect(countsOf(await listed(phone: 'shared', status: 'banned')), {b: 1});
+      expect(countsOf(await listed(phone: 'shared', q: 'bint')), {b: 1});
+      expect((await listed(phone: 'shared', q: 'personne'))['total'], 0);
+    });
+
+    test('no `phone`, or an empty one: every client. Any other value: '
+        'invalid_input, and nothing is read', () async {
+      final a = await w.google(email: 'a@example.test');
+      final b = await w.google(email: 'b@example.test');
+      await w.auth.updateUser(a, phone: x);
+      expect(countsOf(await listed()), {a: 0, b: 0});
+      expect(countsOf(await listed(phone: '')), {a: 0, b: 0});
+      expect(AdminUserService.sharedPhone, 'shared');
+
+      final calls = <String>[];
+      final counted = w.service(clock: () => now, calls: calls);
+      for (final wrong in [
+        'all',
+        'Shared',
+        ' shared',
+        'shared ',
+        'true',
+        '1',
+      ]) {
+        final r = await counted.list(phone: wrong);
+        expect(
+          (r.ok, r.error, r.data),
+          (false, 'invalid_input', null),
+          reason: '« $wrong »',
+        );
+      }
+      expect(calls, isEmpty, reason: 'a refused filter reads nothing');
+    });
+
+    test('one read of the store for a page, with or without the filter, '
+        'whatever the page holds', () async {
+      for (var i = 0; i < 6; i++) {
+        final id = await w.google(email: 'c$i@example.test');
+        await w.auth.updateUser(id, phone: i.isEven ? x : y);
+      }
+      final calls = <String>[];
+      final counted = w.service(clock: () => now, calls: calls);
+      expect((await counted.list(pageSize: 100)).ok, isTrue);
+      expect(calls, ['listUsers']);
+      calls.clear();
+      final shared = await counted.list(phone: 'shared', pageSize: 100);
+      expect((shared.data! as Map)['total'], 6, reason: 'the premise');
+      expect(calls, ['listUsers']);
+    });
+  });
+
   // Decision 434, docs/design/phone-number-one-account.md §3.4.
   group('« ce numéro figure aussi sur … »: the count on the page', () {
     const x = '+2250700000042';
@@ -401,13 +537,16 @@ void main() {
       }
     });
 
-    test('not in the list\'s rows, nor in the answer of a ban', () async {
-      final a = await w.google();
+    test('not in the answer of a ban, nor of its lifting: a ban changes no '
+        'number, and that answer makes no read for one', () async {
+      final a = await w.google(email: 'a@example.test');
+      final b = await w.google(email: 'b@example.test');
       await w.auth.updateUser(a, phone: x);
-      final rows = ((await svc.list()).data! as Map)['items'] as List;
-      expect((rows.single as Map).containsKey('phoneAlsoOn'), isFalse);
+      await w.auth.updateUser(b, phone: x);
       final banned = (await svc.ban('admin_1', a, 'x')).data! as Map;
       expect(banned.containsKey('phoneAlsoOn'), isFalse);
+      final lifted = (await svc.unban('admin_1', a)).data! as Map;
+      expect(lifted.containsKey('phoneAlsoOn'), isFalse);
     });
 
     test('one read more for an account that holds a number, ten in all, and '

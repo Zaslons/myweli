@@ -2,8 +2,10 @@ import 'package:dart_frog/dart_frog.dart';
 import 'package:myweli_backend/src/admin/admin_user_service.dart';
 import 'package:myweli_backend/src/responses.dart';
 
-/// `GET /admin/users?status=&q=` — consumer management list, paginated.
-/// Design: docs/design/admin-clients-page-erase.md §3.2.
+/// `GET /admin/users?status=&q=&phone=` — consumer management list,
+/// paginated. Design: docs/design/admin-clients-page-erase.md §3.2;
+/// `phone=shared` and each row's `phoneAlsoOn`:
+/// docs/design/admin-clients-shared-number-in-list.md §4.
 Future<Response> onRequest(RequestContext context) async {
   if (context.request.method != HttpMethod.get) return methodNotAllowed();
   final p = context.request.uri.queryParameters;
@@ -13,6 +15,7 @@ Future<Response> onRequest(RequestContext context) async {
     await context.read<AdminUserService>().list(
       status: p['status'],
       q: p['q'],
+      phone: p['phone'],
       page: page,
       pageSize: pageSize,
     ),
