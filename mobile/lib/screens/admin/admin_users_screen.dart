@@ -69,17 +69,26 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
   /// whenever the field goes back to the applied query.
   bool _addressRefused = false;
 
+  /// The list reads itself on arriving — unless « Voir ces comptes » brings
+  /// the admin here: pressed where no list was open, it asked the store the
+  /// search before this screen existed, and a second read would send the
+  /// number twice. Asked of the store's own word, not of « is it loading »:
+  /// the answer may be in before this frame.
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<AdminUsersProvider>().load();
+      if (!mounted) return;
+      final p = context.read<AdminUsersProvider>();
+      if (!p.arrivesSearched) p.load();
     });
   }
 
   /// The list is in front: on arriving, and each time what stood over it
   /// goes. From an erase, whose client has no row left to hold the focus, the
-  /// focus goes to « Rafraîchir ».
+  /// focus goes to « Rafraîchir ». From « Voir ces comptes » of a client's
+  /// page, whose search took every row away, it goes to the search field: it
+  /// holds the number, which is what a screen reader then says.
   ///
   /// Not at the end of [_open]: a page taken away by `go`, not by a pop,
   /// never completes the push that opened it.
@@ -90,7 +99,17 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
     // The frame after: a page that goes gives the focus back to the row that
     // opened it first.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && context.read<AdminUsersProvider>().takeForgotten()) {
+      if (!mounted) return;
+      final p = context.read<AdminUsersProvider>();
+      // Both are taken: one left for later would move the focus on a visit
+      // that has nothing to do with it.
+      final erased = p.takeForgotten();
+      final searched = p.takeArrivedSearched();
+      if (searched) {
+        // An address the list had refused is not what the field holds now.
+        _setAddressRefused(false);
+        _searchFocus.requestFocus();
+      } else if (erased) {
         _refreshFocus.requestFocus();
       }
     });

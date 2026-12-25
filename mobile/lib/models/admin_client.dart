@@ -11,6 +11,8 @@
 /// erase without a check (§3.12).
 library;
 
+import 'dart:math' as math;
+
 import 'package:equatable/equatable.dart';
 
 import '../core/utils/salon_id.dart';
@@ -157,6 +159,7 @@ class AdminClientsPage extends Equatable {
 class AdminClientDetail extends Equatable {
   const AdminClientDetail({
     required this.client,
+    this.phoneAlsoOn = 0,
     this.bookings,
     this.openDisputes = const [],
     this.knowsOpenDisputes = true,
@@ -164,6 +167,13 @@ class AdminClientDetail extends Equatable {
   });
 
   final AdminClient client;
+
+  /// How many OTHER client accounts carry exactly this client's number
+  /// (docs/design/phone-number-one-account.md §3.4): a count, never the
+  /// accounts. 0 when the account has no number, when no other carries it,
+  /// and when the server did not say (one from before the count): nothing is
+  /// drawn from a silence.
+  final int phoneAlsoOn;
 
   /// Null when the server did not send them: an older one, which checks
   /// nothing before an erase.
@@ -184,6 +194,7 @@ class AdminClientDetail extends Equatable {
     final open = _readable(disputes, AdminOpenDispute.fromJson);
     return AdminClientDetail(
       client: AdminClient.fromJson(json),
+      phoneAlsoOn: math.max(0, _count(json['phoneAlsoOn']) ?? 0),
       bookings: AdminBookings.maybe(json['bookings']),
       openDisputes: open,
       knowsOpenDisputes: disputes is List && open.length == disputes.length,
@@ -192,10 +203,11 @@ class AdminClientDetail extends Equatable {
   }
 
   /// This page after a ban or a reactivation, whose answer carries neither
-  /// the bookings nor the disputes: they stay.
+  /// the bookings, nor the disputes, nor [phoneAlsoOn]: they stay.
   AdminClientDetail withStatus(AdminClientStatusChange change) =>
       AdminClientDetail(
         client: change.client,
+        phoneAlsoOn: phoneAlsoOn,
         bookings: bookings,
         openDisputes: openDisputes,
         knowsOpenDisputes: knowsOpenDisputes,
@@ -205,6 +217,7 @@ class AdminClientDetail extends Equatable {
   @override
   List<Object?> get props => [
     client,
+    phoneAlsoOn,
     bookings,
     openDisputes,
     knowsOpenDisputes,

@@ -85,21 +85,25 @@ class AdminReadCard extends StatefulWidget {
   /// ONE line, [before] being what stands beside it (SYSTEM.md §13.3: a
   /// control's label may not break). Measured as the button draws it: in the
   /// theme's `TextButton` style alone — a button's label inherits nothing
-  /// from the text around it — and with the theme's padding. The page stacks
-  /// its two columns when this is false of its left one.
+  /// from the text around it — and with the theme's padding, or with none
+  /// at its sides when the button is drawn [padded] false (a link that
+  /// stands flush with the text above it). The page stacks its two columns
+  /// when this is false of its left one.
   static bool holdsButton(
     BuildContext context,
     TextFit fit,
     double cardWidth,
     String label, {
     double before = 0,
+    bool padded = true,
   }) {
     final button = TextButtonTheme.of(context).style;
     final style =
         button?.textStyle?.resolve(const {}) ?? AppTextStyles.labelLarge;
-    final padding =
-        button?.padding?.resolve(const {}) ??
-        const EdgeInsets.symmetric(horizontal: AppTheme.spacingM);
+    final padding = !padded
+        ? EdgeInsets.zero
+        : button?.padding?.resolve(const {}) ??
+              const EdgeInsets.symmetric(horizontal: AppTheme.spacingM);
     return fit.lineWidth(label, style.copyWith(inherit: false)) +
             padding.horizontal +
             TextFit.slack <=

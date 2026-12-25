@@ -122,6 +122,86 @@ void main() {
     expect((p.query, p.items.length), ('awa', 1));
   });
 
+  group('« Voir ces comptes »', () {
+    const number = '+2250700000001';
+
+    test('ONE read, of every status, at page 1, whatever tab, search and '
+        'page the list held; its rows leave before the answer', () async {
+      paged(() => 120);
+      p.setTab(AdminUsersTab.banned);
+      p.search('awa');
+      await pumpEventQueue();
+      p.nextPage();
+      await pumpEventQueue();
+      expect(
+        (p.tab, p.query, p.page, p.items.length),
+        (AdminUsersTab.banned, 'awa', 2, 50),
+        reason: 'the scenario',
+      );
+
+      final before = asked.length;
+      expect(p.searchAllClients(' $number '), isTrue);
+      expect(
+        (p.tab, p.query, p.page, p.items.length, p.total),
+        (AdminUsersTab.all, number, 1, 0, 0),
+      );
+      expect((p.isLoading, p.hasAnswer), (true, false));
+      await pumpEventQueue();
+      expect(asked, hasLength(before + 1));
+      expect(queries().last, {'page': '1', 'pageSize': '50', 'q': number});
+      // As a host's log holds it: the plus sign is not a space.
+      expect(asked.last.url.query, contains('q=%2B2250700000001'));
+      expect((p.hasAnswer, p.items.length), (true, 50));
+    });
+
+    test('the same number over « Tous » already searched on it: read again, '
+        'once, from no row', () async {
+      p.search(number);
+      await pumpEventQueue();
+      final before = asked.length;
+      expect(p.searchAllClients(number), isTrue);
+      expect((p.items.length, p.isLoading), (0, true));
+      await pumpEventQueue();
+      expect(asked, hasLength(before + 1));
+    });
+
+    test('nothing to search, or an « @ »: refused, nothing changes, and the '
+        'list is told nothing', () async {
+      p.setTab(AdminUsersTab.banned);
+      p.search('awa');
+      await pumpEventQueue();
+      final before = asked.length;
+      for (final refused in ['', '   ', kClientEmail]) {
+        expect(p.searchAllClients(refused), isFalse, reason: '«$refused»');
+      }
+      await pumpEventQueue();
+      expect(asked, hasLength(before));
+      expect(
+        (p.tab, p.query, p.items.length),
+        (AdminUsersTab.banned, 'awa', 1),
+      );
+      expect(p.takeArrivedSearched(), isFalse);
+    });
+
+    test('the list is told once; a plain search tells it nothing', () async {
+      p.search('awa');
+      expect((p.arrivesSearched, p.takeArrivedSearched()), (false, false));
+      p.searchAllClients(number);
+      // Asked without being taken: the arriving list reads nothing more, and
+      // is still owed the focus.
+      expect((p.arrivesSearched, p.arrivesSearched), (true, true));
+      expect(p.takeArrivedSearched(), isTrue);
+      expect((p.arrivesSearched, p.takeArrivedSearched()), (false, false));
+    });
+
+    test('the session ends before the list is in front: nothing is owed', () {
+      p.searchAllClients(number);
+      p.clear();
+      expect(p.takeArrivedSearched(), isFalse);
+      expect((p.tab, p.query), (AdminUsersTab.all, ''));
+    });
+  });
+
   group('an answer that comes too late writes nothing', () {
     for (final (what, move) in <(String, void Function())>[
       ('another tab', () => p.setTab(AdminUsersTab.active)),
