@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Status** | **Approved 2026-12-22** (« Yes, all three steps », decisions 384–387). Step 1 merged (§12, #999), step 2 merged and live in production (§13, #1001, rev `myweli-api-00075-kpd`), step 3 in its pull request (§14) |
+| **Status** | **Approved 2026-12-22** (« Yes, all three steps », decisions 384–387). Step 1 merged (§12, #999), step 2 merged and live in production (§13, #1001, rev `myweli-api-00075-kpd`), step 3 merged and live on `myweli.com` (§14, #1002). The console carries step 1 since 2026-12-22, 22:37 UTC. **Left: the next build of each phone app, then the device checks of §10** |
 | **Owner** | Sadreddine |
-| **Last updated** | 2026-12-22 |
+| **Last updated** | 2026-12-25 (what is live, §9 and §10) |
 | **PRD ref / phase** | Performance and offline tolerance (ROADMAP Part 6) · V1 |
 | **Module** | Platform: MyWeli, MyWeli Pro, the admin console, the website, the backend |
 | **Origin** | The owner's iPhone check of build 960, 2026-12-22: in plane mode « Réessayer » showed the skeleton « for a very long time ». Then: « analyze if it needs such limit in other parts too » |
@@ -246,9 +246,9 @@ Each one is watched failing first (the change removed), and the record goes in t
 ## 9. Order of work
 | Step | What | Reaches people |
 |---|---|---|
-| **1** | The apps and the console: §5.1, §5.2, §5.3. After the console's open pull request (#998), which works on the same payment screen | The next build of each app; the console's next deploy |
+| **1** | The apps and the console: §5.1, §5.2, §5.3. After the console's open pull request (#998), which works on the same payment screen | The next build of each app; ~~the console's next deploy~~ the console, live since 2026-12-22 at 22:37 UTC (`c6e0ee96`, run 51187757914) |
 | **2** | The server: §5.4 | A production deploy, on the owner's yes |
-| **3** | The website: §5.5, and the two new keys on the app and the website | On merge; the app's part in the next build |
+| **3** | The website: §5.5, and the two new keys on the app and the website | ~~On merge~~ live since 2026-12-22 at 20:59 UTC (#1002, `09973910`); the app's part in the next build |
 
 Each step is one pull request and is safe alone, in this order. Build 960 stays online: nothing here
 is broken enough to hurry a build. **Way back:** the previous build, server revision or web deploy.
@@ -258,12 +258,13 @@ fibre line the iPhone connects « slowly » (HTTP/3 spec, R6), and **how slowly 
 Hence 15 s rather than 10 s, and a check on that network before the numbers are called final.
 
 ## 10. Done means
-- [ ] §3's numbers in code, §8's tests green and each watched failing.
+- [x] §3's numbers in code, §8's tests green and each watched failing. *(#999, #1001, #1002.)*
 - [ ] In plane mode with Wi-Fi on, « Réessayer » ends within 15 s on the iPhone and on the Galaxy.
-- [ ] Suspending a salon answers in under 3 s in production, and the site still rebuilds.
-- [ ] `docs/api/openapi.yaml` names the key on the two routes; `docs/BACKEND.md` and `docs/WEB.md`
+- [ ] Suspending a salon answers in under 3 s in production, and the site still rebuilds. *(2026-12-25: waits
+      for the next approval or suspension of a salon.)*
+- [x] `docs/api/openapi.yaml` names the key on the two routes; `docs/BACKEND.md` and `docs/WEB.md`
       state the rule « whoever waits gives up last ».
-- [ ] BACKLOG batch, roadmap entry, this status updated.
+- [x] BACKLOG batch, roadmap entry, this status updated.
 
 ## 11. Questions for the owner — answered 2026-12-22: « Yes, all three steps »
 All four as recommended: decisions **384** (Q1), **385** (Q2), **386** (Q3), **387** (Q4) in

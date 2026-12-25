@@ -4,6 +4,7 @@
 |---|---|
 | **Status** | Living document. Nothing here is done until its box is ticked **with evidence**. |
 | **Pro 0.0.1** | **2026-11-10: approved, and released by the owner — Côte d'Ivoire only (owner-reported; later that day, every country possible: BACKLOG decision 108); Apple's public lookup lists 0.0.1 on `ci`, released 2026-11-10T00:22:17Z, and nothing on `fr` (read here). The Apple keys deployed the same night (`myweli-api-00048-9f4`); their real sign-in test passed the same day (the Pro app, myweli.com); B0.5's iOS update link set the same day, read back** (§6.2, BACKLOG B0.1, B0.5, B0.12). *Before that:* **2026-11-04: resubmitted at 00:02:00 UTC with build 719, in review (`WAITING_FOR_REVIEW`, release `MANUAL`, per the API); B0.1 applies. Still open: Apple's decision; a successful Apple sign-in on an iPad, unobserved; the production backend deploy after Apple's decision, the one that switches on the Apple keys; the release by hand after approval.** Closed later on 2026-11-04 ([app-review-round-2.md](design/app-review-round-2.md) §12): the green scheduled « Production checks » run, `41838514759`, which ran before #730's deploy, so the next one is the first against the new look; and the docs record, on `main` as `bb59b7de`. The record: §6.2 and [design/app-review-round-2.md](design/app-review-round-2.md) §12. |
+| **Pro on Google Play** | **2026-12-22, 15:04 UTC: approved, and published by the owner** — 0.0.2 (build 960), every country and region, for everyone at once. The public page read back without a sign-in; Sentry read on 2026-12-23 and 25, no new kind of problem, with five openings in all ([design/android-play-release.md](design/android-play-release.md) §11). |
 | **Order** | **Web first → iOS → Android last** (§3) — *amended 2026-09-24 (owner): the **Pro app goes to the Apple App Store first** — TestFlight and App Review now, the public release still behind production restored and stable (§3)* |
 | **Related** | [ROADMAP.md](ROADMAP.md) · [BACKLOG.md](BACKLOG.md) (what is left, and how we will solve it) · [DEPLOYMENT.md](DEPLOYMENT.md) · [BACKEND.md](BACKEND.md) · [design/mobile-store-submission.md](design/mobile-store-submission.md) |
 
@@ -1527,8 +1528,9 @@ checking rather than assuming:
       2026-10-29). *(Added 2026-11-11: android-play-release.md §7.1,
       play-store-forms §5.)* *(2026-11-19: no form in the console yet.)*
       *(2026-12-22: the form opened; filled in, read back after a reload and
-      sent with the production release (play-store-forms §5.1, §0.7). Google's
-      review of it is awaited. MyWeli needs none: approximate location only,
+      sent with the production release (play-store-forms §5.1, §0.7). ~~Google's
+      review of it is awaited.~~ The release was approved and published the
+      same day, and the console asks for nothing more. MyWeli needs none: approximate location only,
       decision 272.)*
 - [x] **Play's trader status declaration**, for the account and then the app,
       by **2027-02-01**. Without it, Google may block updates and remove the
