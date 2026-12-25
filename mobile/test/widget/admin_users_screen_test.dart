@@ -266,7 +266,12 @@ void main() {
         ]) {
       testWidgets('the contact — $what', (t) async {
         final handle = t.ensureSemantics();
-        await pumpConsole(t, listOf([row]), location: path);
+        // The older server's row carries no count either.
+        await pumpConsole(
+          t,
+          listOf([row], counts: !what.startsWith('an older server')),
+          location: path,
+        );
         for (final text in texts) {
           expect(find.text(text), findsOneWidget, reason: text);
         }
@@ -368,7 +373,9 @@ void main() {
           // One sentence, the page's last, and no full stop twice.
           final said = t.getSemantics(find.bySemanticsLabel(heard));
           expect(said.label, isNot(contains('..')));
-          // Words, not a control: nothing to press, nothing to focus.
+          // Words, not a control: the sentence is no button and takes no
+          // focus. A press handler under it is not seen from here: « pressed
+          // on the line… », below, holds that.
           final data = said.getSemanticsData();
           expect(data.flagsCollection.isButton, isFalse);
           expect(data.hasAction(SemanticsAction.tap), isFalse);
@@ -443,25 +450,73 @@ void main() {
         });
       }
 
-      testWidgets('each row its own count, on every tab; the rows of the '
-          'three tabs of before carry it too', (t) async {
+      testWidgets('each row its own count, under each of the four tabs: a '
+          'row of « Actifs » or of « Bannis » carries its line too', (t) async {
         await pumpConsole(t, narrowing(), location: path);
-        expect(find.text(two), findsNWidgets(3));
-        expect(find.byType(AdminClientContact), findsNWidgets(5));
-        final marked = [
-          for (final contact in t.widgetList<AdminClientContact>(
-            find.byType(AdminClientContact),
-          ))
-            (contact.client.id, contact.phoneAlsoOn),
-        ];
-        expect(marked, [
-          ('user_1', 2),
-          ('user_2', 2),
-          ('user_3', 2),
-          ('user_4', 0),
-          ('user_5', 0),
-        ]);
+        for (final (tab, rows) in [
+          ('Tous', 5),
+          ('Actifs', 5),
+          ('Bannis', 5),
+          (tabShared, 3),
+        ]) {
+          await t.tap(find.text(tab));
+          await t.pumpAndSettle();
+          expect(
+            t
+                .widget<AdminSegmentedControl>(
+                  find.byType(AdminSegmentedControl),
+                )
+                .selected,
+            ['Tous', 'Actifs', 'Bannis', tabShared].indexOf(tab),
+            reason: tab,
+          );
+          expect(find.text(two), findsNWidgets(3), reason: tab);
+          final marked = [
+            for (final contact in t.widgetList<AdminClientContact>(
+              find.byType(AdminClientContact),
+            ))
+              (contact.client.id, contact.phoneAlsoOn),
+          ];
+          expect(marked, [
+            ('user_1', 2),
+            ('user_2', 2),
+            ('user_3', 2),
+            if (rows == 5) ...[('user_4', 0), ('user_5', 0)],
+          ], reason: tab);
+        }
       });
+
+      for (final (shape, size, scale) in [
+        ('the table', const Size(1400, 900), 1.0),
+        ('blocks', kConsoleNarrow, 2.0),
+      ]) {
+        testWidgets('pressed on the line, the row opens the client’s page: '
+            'the line takes no press of its own — $shape', (t) async {
+          final server = listOf(
+            [clientRow(phoneVerified: false)],
+            alsoOn: {'user_1': 2},
+          );
+          await pumpConsole(
+            t,
+            server,
+            location: path,
+            size: size,
+            scale: scale,
+          );
+          expect(
+            inTable(find.text('Statut')),
+            shape == 'the table' ? findsOneWidget : findsNothing,
+            reason: 'the scenario: $shape',
+          );
+          await t.ensureVisible(find.text(two));
+          await t.pumpAndSettle();
+          await t.tap(find.text(two));
+          await t.pumpAndSettle();
+          expect(find.byType(AdminUserDetailScreen), findsOneWidget);
+          expect(openPages(t), [path, '/admin/users/user_1']);
+          expect(server.to('/admin/users/user_1'), hasLength(1));
+        });
+      }
     });
 
     testWidgets('it opens the client’s page wherever it is pressed: the '
@@ -1064,6 +1119,12 @@ void main() {
         expect(find.byTooltip('Suivant'), findsNothing, reason: reason);
         expect(find.text(kListNotRefreshed), findsNothing, reason: reason);
         expect(find.byType(InlineFeedback), findsNothing, reason: reason);
+        // Said aloud as it appears: rows may have just left for it, away
+        // from what asked for the read. With « Chargement impossible ».
+        final said = t.getSemantics(find.text(olderServer)).getSemanticsData();
+        expect(said.flagsCollection.isLiveRegion, isTrue, reason: reason);
+        expect(said.label, contains('Chargement impossible'), reason: reason);
+        expect(said.hasAction(SemanticsAction.tap), isFalse, reason: reason);
       }
 
       for (final counts in [true, false]) {
@@ -1072,6 +1133,7 @@ void main() {
                     'count'}: the sentence where a load’s failure goes, no row, no '
           'count, no pager',
           (t) async {
+            final handle = t.ensureSemantics();
             await pumpConsole(t, older(counts: counts), location: path);
             expect(find.text('11\u00a0clients'), findsOneWidget);
             await t.tap(find.text(tabShared));
@@ -1082,6 +1144,7 @@ void main() {
             await t.pumpAndSettle();
             expect(find.text(olderServer), findsNothing);
             expect(find.byType(AdminClientContact), findsNWidgets(5));
+            handle.dispose();
           },
         );
       }
@@ -1089,6 +1152,7 @@ void main() {
       testWidgets('« Rafraîchir » over the right rows, answered by an older '
           'server: the rows leave, and « Liste mise à jour » is not '
           'said', (t) async {
+        final handle = t.ensureSemantics();
         final server = narrowing();
         await pumpConsole(t, server, location: path);
         await t.tap(find.text(tabShared));
@@ -1105,10 +1169,12 @@ void main() {
         expectSaid(t, 'after « Rafraîchir »');
         expect(find.byType(SnackBar), findsNothing);
         expect(find.text(kListRefreshed), findsNothing);
+        handle.dispose();
       });
 
       testWidgets('coming back from a client’s page to an older server: the '
           'rows leave too', (t) async {
+        final handle = t.ensureSemantics();
         final server = narrowing();
         await pumpConsole(t, server, location: path);
         await t.tap(find.text(tabShared));
@@ -1127,10 +1193,12 @@ void main() {
         expect(find.byType(AdminUserDetailScreen), findsNothing);
         expect(server.to(path), hasLength(reads + 1), reason: 'read again');
         expectSaid(t, 'back from a page');
+        handle.dispose();
       });
 
       testWidgets('« Réessayer » asks again, with the focus on '
           '« Rafraîchir »; a server that narrows is then listed', (t) async {
+        final handle = t.ensureSemantics();
         final server = older();
         await pumpConsole(t, server, location: path);
         await t.tap(find.text(tabShared));
@@ -1156,6 +1224,7 @@ void main() {
         expect(find.text(olderServer), findsNothing);
         expect(find.byType(AdminClientContact), findsNWidgets(3));
         expect(find.text('3\u00a0clients'), findsOneWidget);
+        handle.dispose();
       });
     });
 
@@ -1191,10 +1260,20 @@ void main() {
 
     testWidgets('the first read fails: « Chargement impossible », the cause, '
         '« Réessayer », which gives the focus to « Rafraîchir »', (t) async {
+      final handle = t.ensureSemantics();
       final server = FakeAdminServer()..unreachable.add(path);
       await pumpConsole(t, server, location: path);
       expect(find.text('Chargement impossible'), findsOneWidget);
       expect(find.text(kNoConnectionMessage), findsOneWidget);
+      expect(
+        t
+            .getSemantics(find.text(kNoConnectionMessage))
+            .getSemanticsData()
+            .flagsCollection
+            .isLiveRegion,
+        isFalse,
+        reason: 'an ordinary load’s failure is not announced, as before',
+      );
       server.unreachable.clear();
       final gate = Completer<void>();
       server.hold(path, gate.future);
@@ -1206,6 +1285,7 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('Awa Koné'), findsOneWidget);
       expect(find.byType(SnackBar), findsNothing);
+      handle.dispose();
     });
 
     testWidgets('« Rafraîchir »: disabled until its answer, the focus on it, '

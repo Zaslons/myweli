@@ -334,8 +334,14 @@ class AdminUsersProvider extends ChangeNotifier {
   /// left before cannot bring it back.
   ///
   /// [arriving]: the console goes from the erased client's page to the list,
-  /// which then takes the focus ([takeForgotten]). False when the page had
-  /// already been left: the focus is somebody else's.
+  /// which then takes the focus ([takeForgotten]) and reads itself again.
+  /// False when the page had already been left: the focus is somebody
+  /// else's, and nothing else reads the list. It is then read here **if a
+  /// row it still holds is on a shared number**: the erased account may be
+  /// one of those it counts, and the row would keep counting an account that
+  /// is gone, under a tab it may no longer belong to
+  /// (docs/design/admin-clients-shared-number-in-list.md §3.5). With no such
+  /// row nothing is read, as before: no count on screen can have changed.
   void forget(ClientId id, {bool arriving = true}) {
     if (arriving) _forgotten = true;
     final kept = [
@@ -349,9 +355,12 @@ class AdminUsersProvider extends ChangeNotifier {
       });
       if (_total > 0) _total--;
     }
-    // A read that is out may still hold the account; and a page left without
-    // a row while others exist is not « Aucun client ».
-    if (_reading || (_answered && _items.isEmpty && _total > 0)) {
+    // A read that is out may still hold the account; a row that nothing else
+    // will read again may still count it; and a page left without a row
+    // while others exist is not « Aucun client ».
+    if (_reading ||
+        (!arriving && _phoneAlsoOn.isNotEmpty) ||
+        (_answered && _items.isEmpty && _total > 0)) {
       unawaited(_read());
     }
     notifyListeners();

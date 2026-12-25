@@ -151,13 +151,28 @@ void main() {
     final one = ClientId('user_1');
     final two = ClientId('user_2');
 
-    test('as the page on screen was answered, on every tab; 0 for a row '
-        'nobody else shares, and for no row', () async {
+    test('as the page on screen was answered, under each of the four tabs; '
+        '0 for a row nobody else shares, and for no row', () async {
+      list = (_) async => _json(
+        clientsPage(items: clientRows(2), alsoOn: {'user_1': 1, 'user_2': 2}),
+      );
+      for (final tab in AdminUsersProvider.tabs) {
+        p.setTab(tab);
+        await pumpEventQueue();
+        await p.load();
+        expect(p.tab, tab);
+        expect(
+          (p.phoneAlsoOn(one), p.phoneAlsoOn(two)),
+          (1, 2),
+          reason: tab.name,
+        );
+        expect(p.phoneAlsoOn(ClientId('user_99')), 0, reason: tab.name);
+      }
       list = (_) async =>
           _json(clientsPage(items: clientRows(2), alsoOn: {'user_2': 2}));
-      await p.load();
+      p.setTab(AdminUsersTab.all);
+      await pumpEventQueue();
       expect((p.phoneAlsoOn(one), p.phoneAlsoOn(two)), (0, 2));
-      expect(p.phoneAlsoOn(ClientId('user_99')), 0);
     });
 
     test('a server that sends none: rows, no count, and no failure under '
@@ -215,14 +230,90 @@ void main() {
       expect((p.phoneAlsoOn(one), p.phoneAlsoOn(two)), (1, 0));
     });
 
-    test('an erased client’s row leaves with its count; the others keep '
-        'theirs until the list is read again', () async {
+    test('an erased client’s row leaves with its count. The console is '
+        'arriving on the list, which reads itself: the store asks nothing, '
+        'and the others keep theirs until then', () async {
       list = (_) async => _json(
         clientsPage(items: clientRows(3), alsoOn: {'user_1': 2, 'user_2': 2}),
       );
       await p.load();
       p.forget(one);
+      await pumpEventQueue();
       expect((p.phoneAlsoOn(one), p.phoneAlsoOn(two)), (0, 2));
+      expect(asked, hasLength(1), reason: 'the list’s own read is to come');
+    });
+
+    group('an erase that ends after its page was left: nothing else reads '
+        'the list', () {
+      for (final tab in [AdminUsersTab.all, AdminUsersTab.sharedNumber]) {
+        test('a row still held is on a shared number, under ${tab.name}: the '
+            'store reads again, quietly, and the counts are the new '
+            'answer’s', () async {
+          list = (_) async => _json(
+            clientsPage(
+              items: clientRows(2),
+              alsoOn: {'user_1': 1, 'user_2': 1},
+            ),
+          );
+          p.setTab(tab);
+          await pumpEventQueue();
+          await p.load();
+          expect(p.phoneAlsoOn(two), 1, reason: 'the scenario');
+          final reads = asked.length;
+          // What the server says once user_1 is gone: user_2 is on no other
+          // account, so « Numéro partagé » no longer lists it.
+          list = (_) async => _json(
+            tab.sharedPhone
+                ? clientsPage(items: [], total: 0)
+                : clientsPage(items: clientRows(1, from: 2)),
+          );
+          p.forget(one, arriving: false);
+          expect(
+            p.isLoading,
+            isFalse,
+            reason: 'quiet: the row stays meanwhile',
+          );
+          expect(p.items.map((c) => c.id), ['user_2']);
+          await pumpEventQueue();
+          expect(asked, hasLength(reads + 1), reason: 'read again, once');
+          expect(p.phoneAlsoOn(two), 0);
+          expect((
+            p.items.length,
+            p.total,
+            p.error,
+            p.refreshError,
+          ), tab.sharedPhone ? (0, 0, null, null) : (1, 1, null, null));
+          expect(p.takeForgotten(), isFalse, reason: 'the list is not told');
+        });
+      }
+
+      test('the erased account is no row of the page held, and a row held is '
+          'on a shared number: read again all the same', () async {
+        list = (_) async =>
+            _json(clientsPage(items: clientRows(2), alsoOn: {'user_1': 1}));
+        await p.load();
+        p.forget(ClientId('user_99'), arriving: false);
+        await pumpEventQueue();
+        expect(asked, hasLength(2));
+        expect(p.items, hasLength(2));
+      });
+
+      for (final (what, alsoOn) in <(String, Map<String, int>)>[
+        ('no row held is on a shared number', {}),
+        ('the erased row was the only one that is', {'user_1': 1}),
+      ]) {
+        test('$what: no count on screen can have changed, and nothing is '
+            'read, as before', () async {
+          list = (_) async =>
+              _json(clientsPage(items: clientRows(3), alsoOn: alsoOn));
+          await p.load();
+          p.forget(one, arriving: false);
+          await pumpEventQueue();
+          expect(asked, hasLength(1));
+          expect(p.items.map((c) => c.id), ['user_2', 'user_3']);
+          expect(p.phoneAlsoOn(one), 0);
+        });
+      }
     });
   });
 
@@ -308,13 +399,26 @@ void main() {
       expect(await p.refresh(), isTrue);
     });
 
-    test('no row at all passes: no shared number, or a search that finds '
-        'none, is not a failure', () async {
+    test('no row at all passes, on a first read and on a quiet one: no '
+        'shared number, or a search that finds none, is not a '
+        'failure', () async {
       list = (_) async => _json(clientsPage(items: [], counts: false));
       p.setTab(AdminUsersTab.sharedNumber);
       await pumpEventQueue();
       expect((p.items.length, p.total, p.error), (0, 0, null));
       expect(p.hasAnswer, isTrue);
+
+      // Quiet: over the right rows, which then leave for the empty list.
+      list = (_) async => _json(right());
+      await p.load();
+      expect(p.items, hasLength(3), reason: 'the scenario');
+      list = (_) async =>
+          _json(clientsPage(items: [], total: 0, counts: false));
+      expect(await p.refresh(), isTrue);
+      expect(
+        (p.items.length, p.total, p.error, p.refreshError),
+        (0, 0, null, null),
+      );
     });
 
     test('from its second page: back to page 1, with nothing to page '
@@ -604,6 +708,8 @@ void main() {
       p.forget(gone, arriving: false);
       expect(p.items, isEmpty);
       expect(p.takeForgotten(), isFalse);
+      await pumpEventQueue();
+      expect(asked, hasLength(1), reason: 'no row held: nothing to read');
     });
 
     test('a read that left before the erase cannot bring it back', () async {

@@ -306,6 +306,10 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
               // read is not an empty list (SYSTEM.md §12.1).
               isLoading: p.isLoading || !p.hasAnswer,
               error: p.error,
+              // Said aloud as it appears: it can take the place of rows,
+              // after « Rafraîchir » or on the way back from a page, where
+              // an ordinary failure would have left them on screen.
+              errorIsLive: p.error == ClientLabels.sharedPhoneOlderServer,
               refreshError: p.refreshError,
               onRetry: _retry,
               emptyIcon: searched ? Icons.search_off : Icons.people_outline,

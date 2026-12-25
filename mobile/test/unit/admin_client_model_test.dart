@@ -116,7 +116,11 @@ void main() {
           expect(page.phoneAlsoOn, isEmpty, reason: '$sent');
           expect(page.items, hasLength(2), reason: '$sent');
         }
-        // As a wrong server would send them: read from JSON text.
+        // As a wrong server would send them: read from JSON text. On the
+        // Dart VM, where these tests run, « 1e999 » is a double and is
+        // refused as one. The console runs compiled to JavaScript, where it
+        // would pass for a whole number: `_others` asks `isFinite` for that,
+        // and no test here runs there. That one check is held by reading.
         for (final sent in ['1.9', '0.5', '1e999', '-1e999']) {
           final page = read(jsonDecode(sent));
           expect(page.phoneAlsoOn, isEmpty, reason: sent);

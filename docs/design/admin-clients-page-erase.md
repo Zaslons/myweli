@@ -171,6 +171,12 @@ start and « Trouver par e-mail » (S20) at the end, under the tabs when both do
 | « Inscrit le » | « 12 nov. 2026 », in Abidjan's day |
 | « Statut » | the pill « Actif » or « Banni » (S104) |
 
+*(Since B22.6, 2026-12-25: a fourth tab, « Numéro partagé », which lists the client accounts whose
+number another client account carries; and in « E-mail et téléphone », under such a number, « Aussi
+sur 1 autre compte » / « Aussi sur n autres comptes » in the grey of « Numéro non vérifié », after it
+and before the marks. Words, not a control.
+[admin-clients-shared-number-in-list.md](admin-clients-shared-number-in-list.md) §3.2, §3.3, §15.)*
+
 There is **no action column**. « Bannir » and « Réactiver » live on the page only, where the reason,
 the upcoming bookings and the disputes are in view (§11, question 396).
 

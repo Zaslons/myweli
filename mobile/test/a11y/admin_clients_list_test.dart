@@ -223,38 +223,53 @@ void main() {
   // same row with the line and without it is a table at the same widths.
   // The hardest case is a count of three digits (« 120 autres » cannot
   // break) beside the shortest number the server accepts.
-  for (final (what, scale, row, others) in [
+  //
+  // The last field is the shapes the row takes WITHOUT the line, over the
+  // widths swept: a case is told what it compares, so that a sweep which saw
+  // less than it says compares less than its name and fails.
+  for (final (what, scale, row, others, shapesWithout) in [
     (
       'a usual number nobody proved, on 2 others',
       1.0,
       clientRow(name: 'Awa', email: null, phoneVerified: false),
       2,
+      {true, false},
     ),
     (
       'the same at 160 %',
       1.6,
       clientRow(name: 'Awa', email: null, phoneVerified: false),
       2,
+      {true, false},
     ),
     (
-      // At 100 % this row is a table at every width swept: at 160 % it is
-      // blocks first, so both shapes are compared.
+      // A table at every width without the line: with it, it must stay one.
+      'the shortest number, on 120 others',
+      1.0,
+      clientRow(name: 'Awa', email: null, phone: '+12025550'),
+      120,
+      {true},
+    ),
+    (
       'the shortest number, on 120 others, at 160 %',
       1.6,
       clientRow(name: 'Awa', email: null, phone: '+12025550'),
       120,
+      {true, false},
     ),
     (
       'the shortest number, on 120 others, at 200 %',
       2.0,
       clientRow(name: 'Awa', email: null, phone: '+12025550'),
       120,
+      {true, false},
     ),
     (
       'an address and a usual number, on 12 others',
       1.0,
       clientRow(name: 'Awa'),
       12,
+      {true, false},
     ),
   ]) {
     testWidgets('table or blocks at the same widths with the line of a '
@@ -319,11 +334,11 @@ void main() {
         reason: 'the line changed where the table becomes blocks',
       );
       expect(without.length, 216, reason: 'every width was seen');
-      // A sweep that saw one shape only would compare nothing.
-      expect(without.values.toSet(), {
-        true,
-        false,
-      }, reason: 'both shapes were seen');
+      expect(
+        without.values.toSet(),
+        shapesWithout,
+        reason: 'the shapes this case says it compares (true: a table)',
+      );
     });
   }
 
