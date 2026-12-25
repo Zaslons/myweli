@@ -4,12 +4,12 @@
 |---|---|
 | **Module** | Admin console (Flutter Web, `mobile/lib/main_admin.dart`) and its API (`backend/routes/admin/`); `clients` |
 | **Surfaces** | « Clients » (`/admin/users`): the row's contact cell and the tabs. On a client's page, one thing that is not seen: the count in its line is glued to the word after it, so the line can no longer break right after the number (§3.2). **Nothing else changes on a client's page; nothing in the two apps or on the website.** |
-| **Status** | **Approved 2026-12-25.** The owner answered the eight questions of §0 with « Approve as recommended » (decisions 454–461). Written the same day on their « Write the plan », after their look at the console's new line: « it shows , but what do you think, maybe it would be good if it also shows in the client list directly ? ». Built in two steps, each its own pull request: B22.5 (the server), then B22.6 (the console). |
+| **Status** | **Approved 2026-12-25.** The owner answered the eight questions of §0 with « Approve as recommended » (decisions 454–461). Written the same day on their « Write the plan », after their look at the console's new line: « it shows , but what do you think, maybe it would be good if it also shows in the client list directly ? ». Built in two steps, each its own pull request: B22.5 (the server), then B22.6 (the console). **Both are built (2026-12-25; §14 the server, §15 the console); neither is merged or deployed.** |
 | **Owner** | the project owner: the answers of §0, each merge, the backend deploy, the console deploy |
 | **Last updated** | 2026-12-25 |
 | **PRD ref / phase** | §11.4 (FR-WEB-AD-*) · V1 |
 | **BACKLOG item** | Batch 22, B22.5 (the server) and B22.6 (the console) · decisions 454–461 (§0, answered 2026-12-25) |
-| **ROADMAP entry** | [2026-12-25-admin-clients-shared-number-in-list-spec.md](../roadmap/entries/2026-12-25-admin-clients-shared-number-in-list-spec.md) |
+| **ROADMAP entry** | [2026-12-25-admin-clients-shared-number-in-list-spec.md](../roadmap/entries/2026-12-25-admin-clients-shared-number-in-list-spec.md) · the server: [2026-12-25-admin-clients-list-shared-number-server.md](../roadmap/entries/2026-12-25-admin-clients-list-shared-number-server.md) · the console: [2026-12-25-admin-clients-list-shared-number-console.md](../roadmap/entries/2026-12-25-admin-clients-list-shared-number-console.md) |
 | **Earlier specs** | [phone-number-one-account.md](phone-number-one-account.md) §3.4 and §15 (the line on a client's page, B22.2; its §3.4 is what left the list out) · [admin-clients-page-erase.md](admin-clients-page-erase.md) §2.2, §2.15, §2.16, §3.1, §3.2, §7 (the list as built in round 3) |
 | **Rules it follows** | [BACKEND.md](../BACKEND.md) §2, §3, §4, §7 (T17, T92) · [SYSTEM.md](SYSTEM.md) §3.2, §4, §11.2, §12, §13 · myweli-dev-guardrails · myweli-backend-guardrails · myweli-verification-guardrails |
 | **Read at** | `main` `1afa7550` (2026-12-25) |
@@ -312,6 +312,9 @@ from a client's page, « Rafraîchir », after a ban):
 - the check is made against the tab the read left with, not the tab on screen when the answer
   arrives.
 
+*(As built, §15.1: the list also goes back to page 1 (point 1), and the sentence is said aloud when
+it appears (point 12).)*
+
 **An empty answer passes the check, and that is right**: a server that ignores the filter answers
 no row only when no client at all matches, and then no shared one does either. « Aucun numéro
 partagé » and « Aucun résultat » are true in that case.
@@ -333,6 +336,10 @@ A row's mark is true at the moment of the read. It can go out of date when anoth
 erased, or when a client changes their number in the app. The list reads itself again when one comes
 back from a client's page, after an erase, on « Rafraîchir », and on any change of tab, search or
 page (§2.2). Nothing more is added: it is the list's rule for every other fact of a row.
+
+*(As built, §15.1, point 11: « after an erase » was true only when the console went from the erased
+page to the list. An erase that ends after its page was left now reads the list again too, when a
+row it still holds is on a shared number.)*
 
 ### 3.6 The words
 
@@ -634,7 +641,7 @@ V1 only. No flag: an admin-only read with a safe way back.
 | That the queries stay inside the budget on Cloud SQL (on this Mac, with 100 000 invented accounts: 17 to 18 ms, §8.3) | Cloud SQL's own timing after the server's deploy, if the list ever feels slow; with 11 accounts today it cannot be seen |
 | The list in a real browser, a real screen reader, text at 200 % in a real browser | The owner's look after the console's deploy |
 | That the shared tab's total is 3 in production | The owner's look after the console's deploy (§9, step 5) |
-| That the fourth segment, when the sideways scroll cuts it at 840 points with text at 200 %, still passes the checks on targets and on cut text | The tests of §8.2, at build time; the Salons list's four tabs are the precedent, and its test was not read |
+| That the fourth segment, when the sideways scroll cuts it at 840 points with text at 200 %, still passes the checks on targets and on cut text | **Checked at build time (§15.1, point 5): they pass.** The segment's right edge is out of view at that size until one scrolls or the keyboard reaches it |
 
 ---
 
@@ -646,9 +653,9 @@ V1 only. No flag: an admin-only read with a safe way back.
 - [x] Contract, threat model (T92), `web/lib/api/schema.ts` and this spec updated in the same pull
       request as the server code. *(The threat model: a new row, T93, beside T92: §14.1, point 5.)*
 - [ ] Server deployed on the owner's word and read back.
-- [ ] Console: `flutter analyze` at 0, tests green, the two images made on Linux and looked at;
-      each new guard seen red, listed in the commit message.
-- [ ] The pointers that say « on the page only » or « three tabs » corrected, each in the pull
+- [x] Console: `flutter analyze` at 0, tests green, the two images made on Linux and looked at;
+      each new guard seen red, listed in the commit message. *(§15.)*
+- [x] The pointers that say « on the page only » or « three tabs » corrected, each in the pull
       request that makes it false. Server: the contract's description;
       `backend/lib/src/auth/auth_repository.dart:393-397` and `:462-467`;
       [phone-number-one-account.md](phone-number-one-account.md) §3.4 (and a pointer from its
@@ -856,3 +863,208 @@ B22.7).
 **Not checked by that reader**, and said so: anything that needs a run; whether the generated
 copy of the contract is the generator's own output (the pull request's check compares it); what
 production holds; the console half.
+
+---
+
+## 15. The console as built (B22.6, 2026-12-25): where it differs from this text, and what was checked
+
+Branch `feat/console-clients-list-shared-number`, cut from the server's branch (§14). Not merged,
+not deployed. No production row was read, and no cloud setting was read or changed. **Nothing here
+was tried against a real server:** in every test the console is answered by a stand-in. Points 10
+to 12 below come from the independent review (§15.5).
+
+### 15.1 Where the build differs from the text above
+
+| # | This text said | What was built, and why |
+|---|---|---|
+| 1 | §3.4: under « Numéro partagé », when a row is not on a shared number, the rows leave and the total goes to 0 | The same, **and the list goes back to page 1.** With no row there is no pager to say which page one is on, and « Réessayer » must ask for the tab's first page, not for a later page of a list that was never shown. |
+| 2 | §3.4, §8.2: the check is made against the tab the read left with; « an answer that arrives after the tab was left is not checked against the new tab » | Both are true of the code, and **no test can tell the first from an older rule of the store**: only the latest read writes, so an answer that arrives after its tab was left writes nothing at all, before it reaches the check. The test holds exactly that (neither its rows nor the sentence appear under the other tab) and its name says so. Fault P19 (§15.3) judges the answer against the tab on screen instead: every test stays green, as expected. The line is held by reading. |
+| 3 | §3.2: the line « is not expected to be the one that turns the table into blocks, and it is not proven » | **Measured, on six rows: the table becomes blocks at the same widths with the line as without it.** Each row is drawn twice, with the line and without, at every width from 840 to 1700 points in steps of 4 (216 widths), and the two shapes are compared width by width. True of these six rows, which include the hardest one the plan named (a count of three digits beside the shortest number the server accepts, `+12025550`); not proven for every row. |
+| 4 | §8.2: the sweeps at 100 % and 200 % | **At 100 %, 160 % and 200 %.** With the shortest number the row is a table at every width swept at 100 %, with the line and without: that case can only say « the line does not make it blocks ». At 160 % the same row is blocks first (the table begins at 1,044 points) and at 200 % at 1,220, with the line and without, so the change of shape itself is compared (measured in a throwaway run, then held by the sweep). Each case states which shapes it compares, and fails if its sweep saw fewer. |
+| 5 | §3.3: the fourth segment « makes it scroll sooner » and must come into view when the keyboard reaches it | Measured at 840 points with text at 200 %: the four segments are 572 points wide in a strip of 551, so **the last segment's right edge is out of view until one scrolls sideways or the keyboard reaches it** (it shows in `admin_clients_list_blocks.png`; its words are whole). The test first checks that premise, then that the whole segment, the area that is pressed and not only its words, is inside the strip once it has the focus. At that size the list's checks on targets (48 points, named) and on cut text pass with the four tabs (§11, last row). With three tabs the strip did not scroll at that size. |
+| 6 | §3.6, §6: the four labels move to `ClientLabels`, so that the labels and the tabs are built from one place | The words are in `ClientLabels`, and the screen gives each tab its label by a `switch` on the tab: a fifth tab without its words does not compile, as for the empty state's title and, now, the line under it. |
+| 7 | §6: the store keeps the counts of the page it holds | The same, **and a count leaves with its row everywhere a row leaves:** a change of tab, of search or of page, a page past the last, the end of the session, and the erase of a client (its row is removed at once, and its count with it). |
+| 8 | §3.2: the page's sentence gains the glue | Done in `ClientLabels.phoneAlsoOn`. Three test files of the client's page quoted the sentence with a plain space and now quote the glued one; two of them also hold that the count stays with « autres » at every width they sweep. **The page's images did not change** (§15.2), which is what the plan expected of a no-break space. |
+| 9 | §8.2, the images: « a row with the mark and the fourth tab » | Two rows carry the line, so that both of §3.2's cases are in the picture: a number nobody proved, on 2 others (« Numéro non vérifié », then the line, then « Relais Apple »); and a proven one, on 1 other (the line alone). |
+| 10 | §4, §6: the service's `clients` gains `phone` | It gains **`sharedPhone`, a yes or no**, and writes `phone=shared` itself. The console has one value to ask for; a text parameter would let a caller send another, which the server refuses with a 400. |
+| 11 | §3.5: the list reads itself again after an erase | True when the console goes from the erased client's page to the list. **An erase that ends after its page was left read nothing**, and the other rows of the same number kept counting the erased account, under « Numéro partagé » too (found by the review, §15.5, point 1). The store now reads the list again, quietly, **when a row it still holds is on a shared number**. With no such row nothing is read, as before (the erase's own tests hold it): no count on screen can have changed. [The erase's plan](admin-clients-page-erase.md) carries a pointer (§2.9, « Told later »). |
+| 12 | §3.4: the sentence goes where a load's failure goes | It does, and **it is said aloud when it appears**, which a load's failure is not on any console table. This one can take the place of rows after « Rafraîchir » or on the way back from a client's page, away from what asked for the read (found by the review, §15.5, point 2). `AdminDataTable` and `AdminStackedTable` gain `errorIsLive`, off unless a screen says so; the Clients list passes it for this sentence only. Nothing is drawn differently. |
+
+Nothing else differs. `AdminClient` and `AdminClientDetail` are unchanged; « Voir ces comptes » still
+opens « Tous » searched on the number; nothing is said for a row with no number, with a count of 0,
+or from a server that sends no count. None of the eight changed files of `mobile/lib` is imported
+outside the console (searched: the two tables by the console's screens only, the six others by its
+entry point and its router only): the client app and MyWeli Pro do not change.
+
+### 15.2 What was checked
+
+- `dart format` (1,000 files, none changed) and `flutter analyze` on the whole app: nothing to
+  report. No raw no-break space in a changed source file (searched by its bytes): each is written
+  as an escape.
+- The nineteen test files around the Clients list, a client's page and the two tables:
+  707 passed, 7 skipped (the images, which a Mac does not compare), none failed.
+- **The whole app suite, run alone:** **8,017 passed, 152 skipped (the images), none failed**, on commit `dbfa2c19`. An earlier whole run, on `473729db` while other runs loaded this Mac, had one failure in a test that builds a throwaway git repository (`test/infra/release_build_test.dart`: git could not write a temporary file); that file alone then passed (110), and the run reported here had none.
+- **The two images**, made on Linux by `goldens.yml` on the branch (run 51808655892, on
+  `473729db`), and looked at: `admin_clients_list.png` and `admin_clients_list_blocks.png` show the
+  four tabs and the grey line on two rows. Of the 152 images of that run, those two differ from the
+  repository's and no other; a client's page draws as before. The review's fixes came after that
+  run and change no drawing (a semantics wrapper, and a read): the pull request's own check draws every image again on Linux, on its last commit, and compares.
+- The app's test files that read the server's sources or the contract are in the whole suite above.
+  The site's test that reads all of `mobile/lib` could not be run here (this checkout has no
+  `node_modules`): the pull request's checks run it.
+
+### 15.3 Each guard, broken on purpose
+
+On commit `dbfa2c19`, in a clean copy of it (a separate checkout, never the work), with the same
+harness as §14.3: a fault whose text does not match once, or changes nothing, is refused and is no
+result; the copy is checked clean before and after each fault; the failed tests are read from the
+runner's own events, of a run that ended by itself. Eleven test files ran under each fault
+(519 tests with none).
+
+**74 faults: each applied; 73 turned at least one test red** (732 test failures in all, on 227 test names). **Every test this step adds or changes (68 names) was seen red at least once.**
+
+A first pass ran on `473729db`, before the review: 59 faults, all red (547 failures on 142 test
+names), then K01 and P19 alone. The review's fixes added thirteen faults (L09, C15, V08 to V10, P20
+to P24, T01 to T03). Seventy-three ran on `dbfa2c19` in two clean copies at once, the first forty
+in one and the rest in the other; L09 was written after reading their results and ran alone, on the
+same commit.
+
+**One fault is green, and is expected to be: P19.** It judges the answer against the tab on screen
+when it arrives, not the tab it was asked under. No test can tell the two apart, because an answer
+that arrives after its tab was left is dropped before it reaches the check (§15.1, point 2). The
+line is held by reading, and by the comment above it.
+
+Where a test was written for one fault, that fault turns it red and no other test: K01 (the keyboard reaching the fourth tab), V08 (the line under « Actifs » and « Bannis », on screen), P22 (the console arriving on the list: the store asks nothing), V10 (an ordinary load's failure is not announced), G01 (the source guard on the tabs' enum); and C15, on the two tests that press the line. C13, which declares the line as one that cannot wrap, is the only fault that turns the with-and-without sweep red on its own property, on its six rows. L09 sends a row with no count at all: it turns red the contact's « older server » test, which a count of 0 in that row had kept out of its reach (§15.5, point 7).
+
+| Fault, introduced alone | Tests red | Among them |
+|---|---|---|
+| L01 model: the list's counts are not read | 48 | « Tab: the search, « Rafraîchir », the tabs, « Trouver par e-mail », then for each row the row and its button; Enter on… » · « a page of the list how many other accounts carry a row’s number a row that cannot be read is dropped with its count » · and 46 more |
+| L02 model: a count of 0 is kept as a count | 8 | « a page of the list how many other accounts carry a row’s number a server that does not send it: none, and the rows ar… » · « a page of the list how many other accounts carry a row’s number as sent, by account id, beside the rows and not in th… » · and 6 more |
+| L03 model: a row that cannot be read leaves its count behind | 1 | « a page of the list how many other accounts carry a row’s number a row that cannot be read is dropped with its count » |
+| L04 model: two pages that differ by a count alone are equal | 1 | « a page of the list how many other accounts carry a row’s number two pages that differ by a count alone are not the sa… » |
+| L05 model: the counts can be changed from outside the page | 1 | « a page of the list how many other accounts carry a row’s number the count cannot be changed from outside the page » |
+| L06 model: a row with no count is said to be on 1 other account | 18 | « a page of the list how many other accounts carry a row’s number a server that does not send it: none, and the rows ar… » · « a page of the list how many other accounts carry a row’s number as sent, by account id, beside the rows and not in th… » · and 16 more |
+| L07 model: a fraction is rounded into a count | 2 | « a client’s page « ce numéro figure aussi sur … » a fraction is not rounded into a count, and a number too large to be… » · « a page of the list how many other accounts carry a row’s number what is not a count is none, and takes neither its ro… » |
+| L08 model: a count written as text is read as a count | 5 | « a client’s page « ce numéro figure aussi sur … » what is not a count is none: never a sentence about fewer than no ac… » · « a page of the list how many other accounts carry a row’s number what is not a count is none, and takes neither its ro… » · and 3 more |
+| L09 model: a row that carries no count at all is read as on 1 other account (a count of 0 stays 0) | 11 | « a page of the list how many other accounts carry a row’s number a server that does not send it: none, and the rows ar… » · « a page of the list how many other accounts carry a row’s number what is not a count is none, and takes neither its ro… » · and 9 more |
+| S01 service: the fourth tab sends no `phone` | 9 | « a row under a number other client accounts carry each row its own count, under each of the four tabs: a row of « Acti… » · « the states « Numéro partagé » on a server that does not narrow the list coming back from a client’s page to an older … » · and 7 more |
+| S02 service: every read of the list sends `phone=shared` | 15 | « a row under a number other client accounts carry each row its own count, under each of the four tabs: a row of « Acti… » · « the tabs are set by what they ask, each at page 1 with its rows gone » · and 13 more |
+| S03 service: `phone` is sent with another value | 9 | « a row under a number other client accounts carry each row its own count, under each of the four tabs: a row of « Acti… » · « the states « Numéro partagé » on a server that does not narrow the list coming back from a client’s page to an older … » · and 7 more |
+| P01 store: the fourth tab does not ask for the shared numbers | 21 | « a row under a number other client accounts carry each row its own count, under each of the four tabs: a row of « Acti… » · « the states « Numéro partagé » on a server that does not narrow the list choosing the tab, the rows at 0: the sentence… » · and 19 more |
+| P02 store: the fourth tab asks a status too | 5 | « the states « Numéro partagé » on a server that does not narrow the list « Réessayer » asks again, with the focus on «… » · « the tabs are set by what they ask, each at page 1 with its rows gone » · and 3 more |
+| P03 store: the tab's flag is not handed to the service | 8 | « a row under a number other client accounts carry each row its own count, under each of the four tabs: a row of « Acti… » · « the states « Numéro partagé » on a server that does not narrow the list coming back from a client’s page to an older … » · and 6 more |
+| P04 store: the answer under the fourth tab is not checked | 16 | « the states « Numéro partagé » on a server that does not narrow the list choosing the tab, the rows at 0: the sentence… » · « the states « Numéro partagé » on a server that does not narrow the list choosing the tab, the rows with no count: the… » · and 14 more |
+| P05 store: only the first row is checked | 4 | « « Numéro partagé » on a server that does not narrow the list on a first read — one row of three carries 0: no row, no… » · « « Numéro partagé » on a server that does not narrow the list on a first read — one row’s count is not a count: no row… » · and 2 more |
+| P06 store: the check is made under every tab | 160 | « a page past the last reads the last one » · « a read that fails over rows keeps them, and says so apart » · and 158 more |
+| P07 store: an answer with no row fails the check | 4 | « how many other accounts carry a row’s number an erase that ends after its page was left: nothing else reads the list … » · « the states empty, « Numéro partagé »: « Aucun numéro partagé », no button » · and 2 more |
+| P08 store: a refused answer leaves the total of before | 7 | « the states « Numéro partagé » on a server that does not narrow the list coming back from a client’s page to an older … » · « the states « Numéro partagé » on a server that does not narrow the list « Rafraîchir » over the right rows, answered … » · and 5 more |
+| P09 store: a refused answer leaves the page of before | 1 | « « Numéro partagé » on a server that does not narrow the list from its second page: back to page 1, with nothing to pa… » |
+| P10 store: a refused answer leaves the rows of before | 7 | « the states « Numéro partagé » on a server that does not narrow the list coming back from a client’s page to an older … » · « the states « Numéro partagé » on a server that does not narrow the list « Rafraîchir » over the right rows, answered … » · and 5 more |
+| P11 store: after a quiet read the sentence goes where a quiet failure goes | 7 | « the states « Numéro partagé » on a server that does not narrow the list coming back from a client’s page to an older … » · « the states « Numéro partagé » on a server that does not narrow the list « Rafraîchir » over the right rows, answered … » · and 5 more |
+| P12 store: a refused answer is reported as a read that worked | 5 | « the states « Numéro partagé » on a server that does not narrow the list « Rafraîchir » over the right rows, answered … » · « « Numéro partagé » on a server that does not narrow the list on a quiet read — every row carries 0: the rows that wer… » · and 3 more |
+| P13 store: a refused answer shows its rows all the same (the sentence over them) | 16 | « the states « Numéro partagé » on a server that does not narrow the list choosing the tab, the rows at 0: the sentence… » · « the states « Numéro partagé » on a server that does not narrow the list choosing the tab, the rows with no count: the… » · and 14 more |
+| P14 store: the counts of the answer are not kept | 31 | « Tab: the search, « Rafraîchir », the tabs, « Trouver par e-mail », then for each row the row and its button; Enter on… » · « a row under a number other client accounts carry both marks and a number nobody proved: said last » · and 29 more |
+| P15 store: a count outlives the rows it came with | 9 | « how many other accounts carry a row’s number a count leaves with its rows: another tab, another search, another page,… » · « how many other accounts carry a row’s number an erase that ends after its page was left: nothing else reads the list … » · and 7 more |
+| P16 store: an erased client's row leaves its count behind | 2 | « how many other accounts carry a row’s number an erase that ends after its page was left: nothing else reads the list … » · « how many other accounts carry a row’s number an erased client’s row leaves with its count. The console is arriving on… » |
+| P17 store: a row with no count is said to be on 1 other account | 32 | « a row the contact — a phone nobody proved » · « a row the contact — an address and a proven phone » · and 30 more |
+| P18 store: an answer that arrives after its tab was left is written | 7 | « an answer that comes too late writes nothing another page » · « an answer that comes too late writes nothing another search » · and 5 more |
+| V01 screen: a row is not given its count | 23 | « Tab: the search, « Rafraîchir », the tabs, « Trouver par e-mail », then for each row the row and its button; Enter on… » · « a row under a number other client accounts carry both marks and a number nobody proved: said last » · and 21 more |
+| V02 screen: the fourth tab has another tab's label | 23 | « Tab: the search, « Rafraîchir », the tabs, « Trouver par e-mail », then for each row the row and its button; Enter on… » · « a row under a number other client accounts carry each row its own count, under each of the four tabs: a row of « Acti… » · and 21 more |
+| V03 screen: the empty fourth tab has the title of « Tous » | 1 | « the states empty, « Numéro partagé »: « Aucun numéro partagé », no button » |
+| V04 screen: the empty fourth tab has no line under its title | 1 | « the states empty, « Numéro partagé »: « Aucun numéro partagé », no button » |
+| V05 screen: the empty fourth tab has the line of « Tous » | 1 | « the states empty, « Numéro partagé »: « Aucun numéro partagé », no button » |
+| V06 screen: « Actifs » and « Bannis », empty, gain a line under their title | 2 | « the states empty, « Actifs »: « Aucun client actif », no button » · « the states empty, « Bannis »: « Aucun client banni », no button » |
+| V07 screen: the labels are not in the order of the tabs | 16 | « Tab: the search, « Rafraîchir », the tabs, « Trouver par e-mail », then for each row the row and its button; Enter on… » · « a row under a number other client accounts carry each row its own count, under each of the four tabs: a row of « Acti… » · and 14 more |
+| C01 cell: the line is not drawn | 23 | « Tab: the search, « Rafraîchir », the tabs, « Trouver par e-mail », then for each row the row and its button; Enter on… » · « a row under a number other client accounts carry both marks and a number nobody proved: said last » · and 21 more |
+| C02 cell: the line is drawn and not declared for the table's measure | 4 | « a row under a number other client accounts carry both marks and a number nobody proved: said last » · « a row under a number other client accounts carry no address: beside the button that copies the number » · and 2 more |
+| C03 cell: the line is not said to a screen reader | 4 | « a row under a number other client accounts carry both marks and a number nobody proved: said last » · « a row under a number other client accounts carry no address: beside the button that copies the number » · and 2 more |
+| C04 cell: a screen reader hears the drawn words, not the page's sentence | 4 | « a row under a number other client accounts carry both marks and a number nobody proved: said last » · « a row under a number other client accounts carry no address: beside the button that copies the number » · and 2 more |
+| C05 cell: the sentence is said with a second full stop | 4 | « a row under a number other client accounts carry both marks and a number nobody proved: said last » · « a row under a number other client accounts carry no address: beside the button that copies the number » · and 2 more |
+| C06 cell: the sentence is said first, not last | 4 | « a row under a number other client accounts carry both marks and a number nobody proved: said last » · « a row under a number other client accounts carry no address: beside the button that copies the number » · and 2 more |
+| C07 cell: the line is drawn above « Numéro non vérifié » | 2 | « a row under a number other client accounts carry both marks and a number nobody proved: said last » · « a row under a number other client accounts carry one other, a number nobody proved » |
+| C08 cell: the line is drawn after the marks | 1 | « a row under a number other client accounts carry both marks and a number nobody proved: said last » |
+| C09 cell: a blank number counts as a number | 1 | « a row under a number other client accounts carry nothing more — a blank number, whatever the count » |
+| C10 cell: the line is drawn with no number at all | 2 | « a row under a number other client accounts carry nothing more — a blank number, whatever the count » · « a row under a number other client accounts carry nothing more — no number, whatever the count » |
+| C11 cell: the line is drawn in the phone's style, not the grey | 1 | « a row under a number other client accounts carry in the grey of « Numéro non vérifié », with no colour, no icon and n… » |
+| C12 cell: the line is drawn as a pill | 1 | « a row under a number other client accounts carry in the grey of « Numéro non vérifié », with no colour, no icon and n… » |
+| C13 cell: the line is declared as one that cannot wrap | 6 | « table or blocks at the same widths with the line of a shared number as without it — a usual number nobody proved, on … » · « table or blocks at the same widths with the line of a shared number as without it — an address and a usual number, on… » · and 4 more |
+| C14 cell: the line is a control (it takes the focus and a press) | 3 | « Tab: the search, « Rafraîchir », the tabs, « Trouver par e-mail », then for each row the row and its button; Enter on… » · « a row under a number other client accounts carry pressed on the line, the row opens the client’s page: the line takes… » · and 1 more |
+| W01 words: in the row the count is not glued to the word after it | 24 | « Tab: the search, « Rafraîchir », the tabs, « Trouver par e-mail », then for each row the row and its button; Enter on… » · « a row under a number other client accounts carry both marks and a number nobody proved: said last » · and 22 more |
+| W02 words: in the page's sentence the count is not glued | 17 | « a row under a number other client accounts carry both marks and a number nobody proved: said last » · « a row under a number other client accounts carry no address: beside the button that copies the number » · and 15 more |
+| W03 words: in the row one account is said in the plural | 11 | « Tab: the search, « Rafraîchir », the tabs, « Trouver par e-mail », then for each row the row and its button; Enter on… » · « a row under a number other client accounts carry no address: beside the button that copies the number » · and 9 more |
+| W04 words: in the row no other account says something | 13 | « a row the contact — a phone nobody proved » · « a row the contact — an address and a proven phone » · and 11 more |
+| W05 words: the fourth tab is worded otherwise | 19 | « Tab: the search, « Rafraîchir », the tabs, « Trouver par e-mail », then for each row the row and its button; Enter on… » · « a row under a number other client accounts carry each row its own count, under each of the four tabs: a row of « Acti… » · and 17 more |
+| W06 words: the empty tab's title is worded otherwise | 2 | « the states empty, « Numéro partagé »: « Aucun numéro partagé », no button » · « the words the list’s fourth tab, its empty state, and a server that does not narrow the list: word for word (decision… » |
+| W07 words: the empty tab's line is worded otherwise | 2 | « the states empty, « Numéro partagé »: « Aucun numéro partagé », no button » · « the words the list’s fourth tab, its empty state, and a server that does not narrow the list: word for word (decision… » |
+| W08 words: the older server's sentence is the lookup's | 6 | « the states « Numéro partagé » on a server that does not narrow the list choosing the tab, the rows at 0: the sentence… » · « the states « Numéro partagé » on a server that does not narrow the list choosing the tab, the rows with no count: the… » · and 4 more |
+| K01 screen: a tab that takes the focus is not brought into view | 1 | « the fourth tab comes into view when the keyboard reaches it: 840 dp, text at 200 % » |
+| P19 store: the answer is judged against the tab on screen when it arrives, not the tab it was asked under | none (expected: see above) | |
+| C15 cell: the line takes a press of its own, with no button under it (a bare handler) | 2 | « a row under a number other client accounts carry pressed on the line, the row opens the client’s page: the line takes… » · « a row under a number other client accounts carry pressed on the line, the row opens the client’s page: the line takes… » |
+| V08 screen: a row of « Actifs » or of « Bannis » is not given its count | 1 | « a row under a number other client accounts carry each row its own count, under each of the four tabs: a row of « Acti… » |
+| P20 store: under « Actifs » and « Bannis » every count is 0 | 2 | « a row under a number other client accounts carry each row its own count, under each of the four tabs: a row of « Acti… » · « how many other accounts carry a row’s number as the page on screen was answered, under each of the four tabs; 0 for a… » |
+| P21 store: an erase that ends after its page was left does not read the list again | 4 | « how many other accounts carry a row’s number an erase that ends after its page was left: nothing else reads the list … » · « how many other accounts carry a row’s number an erase that ends after its page was left: nothing else reads the list … » · and 2 more |
+| P22 store: the store reads the list again when the console arrives on it too (the list reads itself: two reads) | 1 | « how many other accounts carry a row’s number an erased client’s row leaves with its count. The console is arriving on… » |
+| P23 store: after an erase whose page was left, the list is read again whatever its rows carry | 5 | « how many other accounts carry a row’s number an erase that ends after its page was left: nothing else reads the list … » · « how many other accounts carry a row’s number an erase that ends after its page was left: nothing else reads the list … » · and 3 more |
+| P24 store: an empty answer to a quiet read under the fourth tab is refused | 2 | « how many other accounts carry a row’s number an erase that ends after its page was left: nothing else reads the list … » · « « Numéro partagé » on a server that does not narrow the list no row at all passes, on a first read and on a quiet one… » |
+| V09 screen: the older server's sentence is not announced | 5 | « the states « Numéro partagé » on a server that does not narrow the list choosing the tab, the rows at 0: the sentence… » · « the states « Numéro partagé » on a server that does not narrow the list choosing the tab, the rows with no count: the… » · and 3 more |
+| V10 screen: every failure of the list is announced | 1 | « the states the first read fails: « Chargement impossible », the cause, « Réessayer », which gives the focus to « Rafr… » |
+| T01 table: `errorIsLive` is ignored | 7 | « `errorIsLive`: a failure announced as it appears OPT-IN: the page’s error is announced only when the screen says so, … » · « `errorIsLive`: a failure announced as it appears `AdminStackedTable` passes it on » · and 5 more |
+| T02 table: every failure is announced | 3 | « `errorIsLive`: a failure announced as it appears OPT-IN: the page’s error is announced only when the screen says so, … » · « `errorIsLive`: a failure announced as it appears `AdminStackedTable` passes it on » · and 1 more |
+| T03 blocks: `errorIsLive` is not passed on to the table | 6 | « `errorIsLive`: a failure announced as it appears `AdminStackedTable` passes it on » · « the states « Numéro partagé » on a server that does not narrow the list choosing the tab, the rows at 0: the sentence… » · and 4 more |
+| G01 store: the tab's enum gains a brace inside it (a named field) | 1 | « no store of the console has a member named after a password » |
+
+### 15.4 Not checked here
+
+- **The console against a real server.** In every test it is answered by a stand-in. That today's
+  production server ignores `phone` (so the three tabs of before are unchanged, and the fourth
+  says the « older server » sentence until B22.5 is deployed) was read in the server's code at
+  `696d7e40`, not run.
+- **A real browser, a real screen reader, text at 200 % in a real browser.** The owner's look,
+  after the console's deploy.
+- **Production.** No row read. The « 3 clients » expected under the tab is a forecast from the
+  counts of 2026-12-24.
+- **The number too large to be a count**, in the console as it runs. The tests run on the Dart VM,
+  where `1e999` is refused because it is not a whole number; compiled to JavaScript it would pass
+  for one, and the model's check that the number is finite is for that. No test here runs compiled
+  to JavaScript: that one check is held by reading.
+- **P19**, as §15.3 says.
+
+### 15.5 The independent review of the console's code (2026-12-25)
+
+A second reader was given the console's commit (`473729db`) and this plan, with the task of
+refuting the change. It read the code and ran tests of its own in a separate clean checkout.
+
+**It could not refute what the change does.** It found no wrong account under the tab, no count on
+another row, no false « older server » refusal, no race between two reads; the words are the
+approved ones, letter for letter; no raw no-break space; the client app and MyWeli Pro untouched.
+
+Its findings, the first two read again in the code before anything was changed:
+
+| # | Finding | What was done |
+|---|---|---|
+| 1 | **An erase that ends after its page was left leaves the other rows out of date.** The page tells the list to drop the row and nothing reads the list again; a ban, in the same position, does read it. | Fixed (§15.1, point 11). Faults P21, P22, P23; one test drives it through the erase dialog. |
+| 2 | **The « older server » sentence is not said aloud** when it replaces rows after « Rafraîchir » or on the way back from a page: it is drawn where a load's failure is drawn, which is no live region. | Fixed (§15.1, point 12). Faults V09, V10, T01, T02, T03. |
+| 3 | « Words, not a control »: the assertions read a node above an `ExcludeSemantics`, and a bare press handler around the line left every test green. | A test presses the line, in the table and in blocks: the client's page opens. Fault C15. |
+| 4 | Two tests said « on every tab » and used « Tous » only: a count answered as 0 under « Actifs » or « Bannis » left everything green. | Both go through the four tabs. Faults V08, P20. |
+| 5 | The check against the tab the read left with is held by no test. | True, and it cannot be (§15.1, point 2; P19 in §15.3). |
+| 6 | The cases of a number too large to be a count do not exercise the « finite » check on the Dart VM. | The test's comment says so; §15.4. |
+| 7 | In the contact's tests, the « older server » row carried a count of 0, not an absent one. | It is sent with no count at all. Fault L09. |
+| 8 | No test for an empty answer to a quiet read under the fourth tab (it behaved). | Added. Fault P24. |
+| 9 | The plan said the service gains `phone`; it gained a yes or no. | §15.1, point 10. |
+| 10 | The documents and the two images were not in the commit. | In this pull request. |
+
+**Seen by the same reader, and left as they are:**
+
+- At 480 points wide the console's top bar overflows by 105 points. It did before this change
+  (the same at the parent commit), it stops at 588 points, and the console's narrowest supported
+  width is 840.
+- At 840 points with text at 200 %, the fourth tab is 240 points wide and 224 of them are in view
+  until one scrolls sideways or the keyboard reaches it (§15.1, point 5). Arriving with that tab
+  already chosen shows the same cut. Its words are whole; it is whole at 100 %, 130 % and 150 %.
+- A blank number that a right server listed under the tab would sit there with no line (§11, first
+  row).
+- On the way back from a client's page the focus is on the page's frame, not on a control: an
+  older behaviour of the list, not changed here.
+
+**Not checked by that reader**, and said so: a real server, a real browser, a screen reader,
+production.

@@ -478,7 +478,11 @@ is to close the dialog, press « Réactiver », and let the person cancel.
   « L’effacement demandé depuis la fiche que vous avez quittée… » (S96: done, refused, or no answer). S81
   is never said there, not even on the list. An account found already gone is said as done. With no answer
   nothing is read again: the bar sends the admin to « Trouver par e-mail ». While that erase is out,
-  coming back to the same client shows « Effacer le compte » disabled with S102;
+  coming back to the same client shows « Effacer le compte » disabled with S102.
+  *(Since B22.6, 2026-12-25: when the erase is done and the list still holds a row whose number is
+  on another client account, the list is read again once, quietly, so that no row keeps counting
+  the erased account. With no such row nothing is read, as before.
+  [admin-clients-shared-number-in-list.md](admin-clients-shared-number-in-list.md) §15.1, point 11.)*;
 - **the session ended during the request.** The end is kept as an id and one of three words, and said
   once, at the next sign-in, on whichever page of the console opens (S83). It cannot wait for the
   client's page, as a late payment waits for its salon's: that page may no longer exist.

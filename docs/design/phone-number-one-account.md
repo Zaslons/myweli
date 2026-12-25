@@ -488,6 +488,11 @@ least 48 px in height with its own label for screen readers; the line wraps at 2
 carries the meaning ([SYSTEM.md](SYSTEM.md) §13). Loading, failure and « not found » are the page's
 own states: the count comes in the page's answer.
 
+*(Since B22.6, 2026-12-25: in that sentence the count is glued to the word after it, so the line can
+break before « comptes » and never between « 2 » and « autres » (SYSTEM.md §13.3). The page's images
+did not change. [admin-clients-shared-number-in-list.md](admin-clients-shared-number-in-list.md)
+§3.2, §15.1, point 8.)*
+
 **Privacy.** The search puts its text in the request's address, which the host's log keeps for 30
 days; the policy already says so for the console's search (decision 296, P1). The link adds nothing
 new to that: it is the search a team member would type.
