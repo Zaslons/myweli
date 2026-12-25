@@ -2,13 +2,13 @@
 
 | | |
 |---|---|
-| **Status** | **Approved by the owner on 2026-12-23**: « Approve as recommended », on the five questions of §0 (decisions 417–421). The answer was given in the session that started this one, and relayed here. It was not a word to merge, to build or to shoot. **The tool's code and its guards were built on 2026-12-23**, on the owner's « Build the code PR » (§14 step 2; §18 says where the build differs from this spec). The spec's own PR (#1007) was merged on 2026-12-23 at 19:58 UTC, on the owner's « Merge both » (`539c3558`), and the code PR (#1010) at 20:49 UTC on the same word (`d07ffeb9`). **The route changed on 2026-12-24:** the owner said « I think we can use the not real salons ». §19 writes up that route (R3: six salons invented for the shoot, on a server on this Mac) and asks seven questions (decisions 423–429); **§19 was approved the same day** (« yes approved »): decisions 423, 424 and 426 to 429 as recommended. On the photos (decision 425) the owner prefers free-to-use pictures from the internet to generated ones and pointed to the earlier sample salons' pictures; §19.5 says what those four files are. On the owner's « search if we have more pictures », this Mac was searched the same day: five free-licence photographs from Unsplash are in Downloads, each with its page (§19.5). The question was asked again on that footing and **answered the same day: « Go ahead »** (decision 425): the five photographs are the pictures of four salons, and were copied into the shoot's folder. For the two covers still missing the owner then offered: « if you want we can also generate more pictures on chat gpt, you just give me the prompts and I generate them »; a short list of free-licence photographs and two prompts were given to them (§19.5). **The owner picked the free photographs the same day** (« Use the free photos », then « Download both »): the two first choices were downloaded with Unsplash's own button, looked at at full size and recorded as the covers of the nail salon and of the massage studio (§19.5). **The tool that fills the local server was built the same day**, on that « Go ahead », and tried on a development server on this Mac (§19.10). §19's own PR (#1014) was merged on 2026-12-24 at 18:06 UTC, on the owner's « Merge 1014 » (`952a7f3a`), and the tool's PR (#1015) at 18:56 UTC, on the owner's « Merge 1015 » (`527e0cec`). **The dry run was done on 2026-12-25**, on the owner's « Start the dry run » (§19.11): the client app was built from `main` and run in the simulator against a server on this Mac, the six frames were captured and composed, and the frame reader was run on them. None of those images is a store image. It found two of the frame reader's rules wrong, a small written card in one cover, and steps the procedure lacked; the rules are corrected and the dry run recorded on the owner's « Open the PR » of the same day; that PR (#1024) was merged that day at 12:26 UTC, on the owner's « Merge 1024 » (`07e61da7`). **The two refusals the dry run recommended were built the same day**, on the owner's « Build them » (§19.12): the frame reader refuses the line of a session the server ended, and the whole address line of a seeded salon that begins like Maison Nala's. A second reading of the two found that frame 05's address was looked for across lines, where two lines of another salon's page could make it: it is now read in one line. That PR (#1026) was merged the same day at 14:35 UTC, on the owner's « Merge 1026 » (`696d7e40`). Until that day no screenshot of the app had been taken and the app had not been built or run. Still true: no store image exists, the map key was not read, no file was downloaded but those two photographs, nothing was uploaded, no console was opened, and nobody signed in anywhere but on a local server, with addresses that exist only in its database |
+| **Status** | **Approved by the owner on 2026-12-23**: « Approve as recommended », on the five questions of §0 (decisions 417–421). The answer was given in the session that started this one, and relayed here. It was not a word to merge, to build or to shoot. **The tool's code and its guards were built on 2026-12-23**, on the owner's « Build the code PR » (§14 step 2; §18 says where the build differs from this spec). The spec's own PR (#1007) was merged on 2026-12-23 at 19:58 UTC, on the owner's « Merge both » (`539c3558`), and the code PR (#1010) at 20:49 UTC on the same word (`d07ffeb9`). **The route changed on 2026-12-24:** the owner said « I think we can use the not real salons ». §19 writes up that route (R3: six salons invented for the shoot, on a server on this Mac) and asks seven questions (decisions 423–429); **§19 was approved the same day** (« yes approved »): decisions 423, 424 and 426 to 429 as recommended. On the photos (decision 425) the owner prefers free-to-use pictures from the internet to generated ones and pointed to the earlier sample salons' pictures; §19.5 says what those four files are. On the owner's « search if we have more pictures », this Mac was searched the same day: five free-licence photographs from Unsplash are in Downloads, each with its page (§19.5). The question was asked again on that footing and **answered the same day: « Go ahead »** (decision 425): the five photographs are the pictures of four salons, and were copied into the shoot's folder. For the two covers still missing the owner then offered: « if you want we can also generate more pictures on chat gpt, you just give me the prompts and I generate them »; a short list of free-licence photographs and two prompts were given to them (§19.5). **The owner picked the free photographs the same day** (« Use the free photos », then « Download both »): the two first choices were downloaded with Unsplash's own button, looked at at full size and recorded as the covers of the nail salon and of the massage studio (§19.5). **The tool that fills the local server was built the same day**, on that « Go ahead », and tried on a development server on this Mac (§19.10). §19's own PR (#1014) was merged on 2026-12-24 at 18:06 UTC, on the owner's « Merge 1014 » (`952a7f3a`), and the tool's PR (#1015) at 18:56 UTC, on the owner's « Merge 1015 » (`527e0cec`). **The dry run was done on 2026-12-25**, on the owner's « Start the dry run » (§19.11): the client app was built from `main` and run in the simulator against a server on this Mac, the six frames were captured and composed, and the frame reader was run on them. None of those images is a store image. It found two of the frame reader's rules wrong, a small written card in one cover, and steps the procedure lacked; the rules are corrected and the dry run recorded on the owner's « Open the PR » of the same day; that PR (#1024) was merged that day at 12:26 UTC, on the owner's « Merge 1024 » (`07e61da7`). **The two refusals the dry run recommended were built the same day**, on the owner's « Build them » (§19.12): the frame reader refuses the line of a session the server ended, and the whole address line of a seeded salon that begins like Maison Nala's. A second reading of the two found that frame 05's address was looked for across lines, where two lines of another salon's page could make it: it is now read in one line. That PR (#1026) was merged the same day at 14:35 UTC, on the owner's « Merge 1026 » (`696d7e40`). **The owner answered on 2026-12-25** (§0): « I approve but we will submit the latest build of course ». The three pictures stay as they are, frame 05 keeps the word « WhatsApp », and the shoot waits for the tag of the build that will be submitted, which is not cut yet. Until that day no screenshot of the app had been taken and the app had not been built or run. Still true: no store image exists, the map key was not read, no file was downloaded but those two photographs, nothing was uploaded, no console was opened, and nobody signed in anywhere but on a local server, with addresses that exist only in its database |
 | **Owner** | the project owner: the answers of §0, each production write of the shoot, the review account's code, the sign-off on the overview, every upload |
 | **Last updated** | 2026-12-25 |
 | **App** | « MyWeli », `com.myweli.app`, iPhone only (decision 162), French only |
 | **PRD ref / phase** | Store release of the V1 client app · V1 |
 | **BACKLOG item** | B0.10 · [consumer-app-release-audit.md](consumer-app-release-audit.md) §7 row B4 · decisions 417–421 (answered 2026-12-23) · decisions 423–429 (asked and answered 2026-12-24; of 425, the last two covers were picked the same day) · waits on decision 164 (open) |
-| **ROADMAP entry** | [2026-12-23-consumer-app-store-screenshots-spec.md](../roadmap/entries/2026-12-23-consumer-app-store-screenshots-spec.md) · the tool of route R3: [2026-12-24-consumer-app-store-screenshots-shoot-tool.md](../roadmap/entries/2026-12-24-consumer-app-store-screenshots-shoot-tool.md) · the dry run: [2026-12-25-consumer-app-store-screenshots-dry-run.md](../roadmap/entries/2026-12-25-consumer-app-store-screenshots-dry-run.md) · the reader's two extra refusals: [2026-12-25-client-screenshots-reader-two-refusals.md](../roadmap/entries/2026-12-25-client-screenshots-reader-two-refusals.md) |
+| **ROADMAP entry** | [2026-12-23-consumer-app-store-screenshots-spec.md](../roadmap/entries/2026-12-23-consumer-app-store-screenshots-spec.md) · the tool of route R3: [2026-12-24-consumer-app-store-screenshots-shoot-tool.md](../roadmap/entries/2026-12-24-consumer-app-store-screenshots-shoot-tool.md) · the dry run: [2026-12-25-consumer-app-store-screenshots-dry-run.md](../roadmap/entries/2026-12-25-consumer-app-store-screenshots-dry-run.md) · the reader's two extra refusals: [2026-12-25-client-screenshots-reader-two-refusals.md](../roadmap/entries/2026-12-25-client-screenshots-reader-two-refusals.md) · the owner's answers of 2026-12-25: [2026-12-25-client-screenshots-owner-answers.md](../roadmap/entries/2026-12-25-client-screenshots-owner-answers.md) |
 | **Skills checked** | myweli-dev-guardrails · myweli-verification-guardrails |
 | **Model** | [pro-app-store-screenshots.md](pro-app-store-screenshots.md) (Pro's set) · [pro-screenshot-shoot-fixes.md](pro-screenshot-shoot-fixes.md) (what that shoot found) |
 | **Related** | [app-store-forms-client.md](app-store-forms-client.md) §0 item 3, §2, §6, §8 · [consumer-store-packet.md](consumer-store-packet.md) · [client-review-account.md](client-review-account.md) · [client-book-then-deposit.md](client-book-then-deposit.md) (decision 416) · [SYSTEM.md](SYSTEM.md) §1, §3, §17 |
@@ -29,27 +29,44 @@
 
 ## 0. Questions for the owner
 
-### Open after the dry run of 2026-12-25 (§19.11)
+### After the dry run of 2026-12-25 (§19.11): four answered that day, the rest open
 
-Nothing here stops the shoot's preparation; each is the owner's word, and none is taken for them.
+**Answered on 2026-12-25.** The owner was asked: « Approve the four « keep » recommendations (three
+pictures, « WhatsApp »)? ». Their answer: « I approve but we will submit the latest build of course ».
+It is read as a yes to points 1 to 4, each kept as recommended, and as the answer to a point put in
+the same message, which build is submitted (point 7). It is not read as a word on decision 429's
+sentence, which was in that message and not in the question [I]. The photo record
+(`tool/app_store_screenshots/shoot/photos.json`) says « kept » for each of the three pictures.
 
 1. **Maison Nala's cover holds a small written card** (§19.11): in Persian, a wish of success, not a
    brand and not a name. It is in frame 02 and, smaller, in frame 01. *Recommended: keep. Or a cropped
-   copy of the photograph, or the spare picture.*
+   copy of the photograph, or the spare picture.* — ✅ **Kept (2026-12-25).**
 2. **Institut Kéwa's cover:** labels on its boxes read at the cover's size, on the salon's own page,
    which is in none of the six frames. The record said the spare would take its place if one reads.
-   *Recommended: keep, since nothing of it is in the set.*
-3. **The nail photograph,** asked on 2026-12-24 and not answered: at the cover's size, a leaf shape on
-   the bottle and no word. *Recommended: keep.*
+   *Recommended: keep, since nothing of it is in the set.* — ✅ **Kept (2026-12-25):** the record's
+   rule is set aside for this picture, on the owner's word.
+3. **The nail photograph,** asked on 2026-12-24: at the cover's size, a leaf shape on
+   the bottle and no word. *Recommended: keep.* — ✅ **Kept (2026-12-25).**
 4. **Frame 05 shows the word « WhatsApp »,** on one of the app's own buttons, beside a plain speech
    bubble and not that company's logo (§19.11). §7 meant to frame it out « when the layout allows »:
    it does not, with « Reporter » and « Annuler le rendez-vous » in view. *Recommended: keep. The
    other way is a frame 05 taken higher on the page, which loses the two buttons its caption is
-   about.*
+   about.* — ✅ **Kept (2026-12-25).**
+
+Still open. Each is the owner's word, and none is taken for them.
+
 5. **The dry run's database** is stopped and kept on this Mac. *It is removed on the owner's yes;* the
    shoot does not need it.
-6. **Still open from 2026-12-24:** the wording of the review notes' sentence (decision 429, §19.7); the
+6. **From 2026-12-24:** the wording of the review notes' sentence (decision 429, §19.7); the
    map key, read on the day (decision 428); the shoot.
+7. **The build.** Answered on 2026-12-25: « we will submit the latest build of course ». The shoot
+   runs the commit of the build that is submitted (§10.1 step 3). The only tag of the client app
+   today is `store/ios/consumer/978` (`c10966f6`, 2026-12-23) [O: `git tag -l`]. Since that commit
+   `main` has changed 15 files under `mobile/lib` that are not the admin console's, the screen of
+   frame 05 among them (`appointment_detail_screen.dart`, in PRs #1011 and #1018; the booking store
+   under it, in #1013 too) [O: `git diff --name-only`, `git log`]. So the build that will be submitted
+   is not cut yet. *Open:* the owner cuts it; the shoot waits for its tag, and nothing is shot for
+   the store from another commit.
 
 ### Asked on 2026-12-24: the route changes to invented salons (§19) — all seven answered; the last two covers picked the same day
 
@@ -494,7 +511,7 @@ subline line 909 px of 1 000 (frame 03).
 | **The sign-in screen, the splash** (2.3.3) | « Connexion » / « Bienvenue »; the opening animation | no capture before « Accueil » has settled |
 | **A salon's phone number or Mobile Money number** | « Contact » on the salon's page prints it in full (`provider_detail_screen.dart:766`); the deposit window prints the Mobile Money number | frame 02 stops above « Contact »; no deposit window (§8). If one ever shows, it is covered by the tool's `masks` bar, measured on the capture, as on Pro's client card |
 | **A team member's name without the salon's yes** | « Équipe » on the salon's page; « Spécialiste » on a booking | frame 03 uses « Pas de préférence »; the agreement of §10.2 covers the names on that salon's page |
-| **Another company's mark** (2.3.9, 2.3.10) | « Payer avec Wave »; « WhatsApp » buttons | no deposit window; frame 05 is framed without « WhatsApp » when the layout allows, and the word is read on the overview before sign-off. *2026-12-25: the layout does not allow it (§19.11); the word is in frame 05, and it is put to the owner (§0).* |
+| **Another company's mark** (2.3.9, 2.3.10) | « Payer avec Wave »; « WhatsApp » buttons | no deposit window; frame 05 is framed without « WhatsApp » when the layout allows, and the word is read on the overview before sign-off. *2026-12-25: the layout does not allow it (§19.11); the word is in frame 05, and it is put to the owner (§0). 2026-12-25: kept, on the owner's « I approve ».* |
 | **A sample or seeded salon** (under R1) | a build made without `USE_API_BACKEND` shows the samples and looks perfectly healthy | §10.3 step 3, and the frame reader of §11 |
 | **Anything unfinished** | « API KEY REQUIRED » on map tiles; « Code (dev) : … » on the sign-in; « BUILD MISCONFIGURED »; a spinner, a skeleton, a snackbar, « Réessayer » on a photo; « Heures affichées : heure du salon (…) », which shows when the phone's clock is not Abidjan's (`m/widgets/common/salon_time_hint.dart`) | each capture is taken twice, two seconds apart, and kept only if the two are identical; then looked at |
 
@@ -586,6 +603,8 @@ production waits for the owner's yes, given that day for that step.
 2. The tool change and the guards of §11 are merged.
 3. The build to be submitted exists, with its tag `store/ios/consumer/<n>`. The shoot runs that commit:
    `git diff store/ios/consumer/<n> HEAD -- mobile/` prints nothing, or the tag is checked out.
+   *2026-12-25, the owner: « we will submit the latest build of course ». That build is not cut yet
+   (§0 point 7): the shoot waits for its tag.*
 4. **A dry look**, signed out, reads only: frames 01, 02, 03 and 06 on the simulator, to find what is
    wrong on real data while a build can still fix it. Pro's shoot found seven display defects on the day,
    and two frames had to be shot again on a later build
@@ -770,7 +789,9 @@ build draws what the store build draws. The other rows are not R3's, or wait for
    the owner's « Open the PR », merged that day at 12:26 UTC on the owner's « Merge 1024 »
    (`07e61da7`), 13 checks of 13 green on its head `5f90d502`; the two refusals it recommended, built
    the same day on the owner's « Build them » (§19.12), in PR #1026, merged that day at 14:35 UTC on
-   the owner's « Merge 1026 » (`696d7e40`), 13 checks of 13 green on its head `4701194b`; the shoot. None of it touches production.
+   the owner's « Merge 1026 » (`696d7e40`), 13 checks of 13 green on its head `4701194b`; the shoot,
+   from the tag of the build that will be submitted: the owner said on 2026-12-25 that it is the latest
+   build, which is not cut yet (§0 point 7). None of it touches production.
 4. **Route R1, for a later version's set, on the owner's word:** the dry look, then the shoot, when
    §10.1 holds.
 5. **V1 only.** No screen behind a flag is shown; the home « stories » stay off.
@@ -794,7 +815,11 @@ For the shoot, later:
       `952a7f3a`). Each of its guards was seen red that day (§19.10).
 - [x] Route R3's dry run (2026-12-25, §19.11). The two rules of G4 it found wrong are corrected, and
       what the reader read that day is kept as a test.
-- [ ] The owner's word on the three pictures of §0, and on the dry run's database.
+- [x] The owner's word on the three pictures of §0 and on « WhatsApp » in frame 05: kept (2026-12-25,
+      « I approve »).
+- [ ] The owner's word on the dry run's database.
+- [ ] The build that will be submitted is cut and tagged (the owner, 2026-12-25: the latest build);
+      the shoot runs that tag (§10.1 step 3).
 - [ ] G3 and G4 run again on the day.
 - [ ] Each salon's yes, dated. The dry look done, its findings fixed or accepted.
 - [ ] Each frame captured twice and compared; both sizes composed; G4, G5 and G6 passed and recorded.
@@ -847,7 +872,7 @@ No question of this spec is open. The seven of 2026-12-24 (decisions 423 to 429)
 2026-12-23 are answered. One thing waits for the owner and is not a question: **the wording of
 decision 429's sentence** (§19.7), shown to them and not yet approved. The two covers that were still
 to pick were picked on 2026-12-24 (§19.5). One point of that pick was shown to the owner the same hour:
-a printed leaf on the bottle of the nail photograph; the dry run looks at it at the cover's size. Decision 164 (how many salons, and where, before the app is submitted) is
+a printed leaf on the bottle of the nail photograph; the dry run looks at it at the cover's size. It is kept, with the two other pictures of §0 and the word « WhatsApp », on the owner's « I approve » of 2026-12-25. Decision 164 (how many salons, and where, before the app is submitted) is
 still open and is not this spec's. §12 and §19.9 list what only the dry run and the shoot can settle.
 
 ---
@@ -1656,7 +1681,7 @@ marked otherwise.
   the page: the screen's code has one scrolling column and no fixed bar, and the capture shows the
   page at its end. With both in view, « Le salon » and its four buttons are in the frame, whatever the
   reader asks. The button carries a plain speech bubble, not that company's logo. §7 said « when the
-  layout allows »; it is the owner's word (§0).
+  layout allows »; it is the owner's word (§0). *Kept on 2026-12-25 (§0).*
 - **Frame 06 asks for no salon.** §5.1 does not say whose pin is tapped; that day it was Onglerie
   Zaïa's.
 - **A reading kept as a test,** `tests/fixtures/dry-run-2026-12-25.json`: what the reader read in the
@@ -1769,7 +1794,8 @@ date.
   text shows it. It starts Firebase with the real project's settings (19.6). It was built with the
   local server's address and no other, so nothing of the run reached MyWeli's server [I].
 
-**Three pictures, for the owner's eye.** Each stays as it is until the owner says.
+**Three pictures, for the owner's eye.** Each stays as it is until the owner says. *The owner said on
+2026-12-25: each is kept (§0).*
 
 - **Maison Nala's cover holds a small card,** at the lower left, under a paper flower. It is written
   in Persian, a wish of success, as the assistant reads it; it is not a brand and not a name. It was
@@ -1782,7 +1808,7 @@ date.
   record said the spare would take its place if a label reads (19.5). It has not been swapped: that
   page is in none of the six frames, and no capture draws this picture. *Recommended: keep, since
   nothing of it is in the set; the spare if the owner prefers a record without an exception.*
-- **The nail photograph,** asked on 2026-12-24 and not yet answered. At the cover's size, on the
+- **The nail photograph,** asked on 2026-12-24 and answered on 2026-12-25 with the two others. At the cover's size, on the
   salon's own page: a dark leaf shape on the bottle, mostly behind the thumb, and no word. In the set
   it is a thumbnail, in frame 04 and in frame 06. *Recommended: keep.*
 
