@@ -1,8 +1,8 @@
 {
-  "_spec": "docs/design/consumer-app-store-screenshots.md — upload order is the id order; masks are [x, y, w, h] in raw-capture pixels. compose.py reads prefix, id, name, raw, headline, subline and masks. The rest is for the guards: « supports » (sentences of the listing's description, word for word) and « labels » (what the frame must show, with the code that draws it; « file » is relative to mobile/) are read by mobile/test/infra/app_store_screenshots_client_test.dart; « labels », « always », « never » and « salons » are read by check_frames.py, on the captures and on the composed images. « salons » is the salon a frame is taken on, where its name is in frame: one of the six invented for the shoot (§19.3; shoot/salons.json), which the same Dart test checks.",
+  "_spec": "docs/design/consumer-app-store-screenshots.md — upload order is the id order; masks are [x, y, w, h] in raw-capture pixels. compose.py reads prefix, id, name, raw, headline, subline and masks. The rest is for the guards: « supports » (sentences of the listing's description, word for word) and « labels » (what the frame must show, with the code that draws it; « file » is relative to mobile/) are read by mobile/test/infra/app_store_screenshots_client_test.dart; « labels », « always », « never », « salons » and « addresses » are read by check_frames.py, on the captures and on the composed images. « always » is the status bar's clock as a phone in French prints it: set to 9:41, it reads « 09:41 » (seen in the dry run of 2026-12-25, §19.11). « salons » is the salon a frame is taken on, where its name is in frame: one of the six invented for the shoot (§19.3; shoot/salons.json), which the same Dart test checks. « addresses » is that salon's address, on the one frame that shows it and not the name (05).",
   "prefix": "client",
   "always": [
-    "9:41"
+    "09:41"
   ],
   "never": {
     "text": [
@@ -96,6 +96,9 @@
       "id": "01",
       "name": "accueil",
       "raw": "client-01-accueil.png",
+      "salons": [
+        "Maison Nala"
+      ],
       "headline": [
         "Trouvez votre salon",
         "de beauté à Abidjan."
@@ -170,6 +173,9 @@
       "id": "03",
       "name": "reserver",
       "raw": "client-03-reserver.png",
+      "salons": [
+        "Maison Nala"
+      ],
       "headline": [
         "Réservez sans appel,",
         "quand vous voulez."
@@ -216,6 +222,10 @@
       "id": "04",
       "name": "mes-rendez-vous",
       "raw": "client-04-mes-rendez-vous.png",
+      "salons": [
+        "Maison Nala",
+        "Onglerie Zaïa"
+      ],
       "headline": [
         "Vos rendez-vous,",
         "au même endroit."
@@ -264,8 +274,8 @@
       "id": "05",
       "name": "rendez-vous",
       "raw": "client-05-rendez-vous.png",
-      "salons": [
-        "Maison Nala"
+      "addresses": [
+        "Zone 4, Marcory"
       ],
       "headline": [
         "Un empêchement ?",

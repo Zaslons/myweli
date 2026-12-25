@@ -24,7 +24,9 @@ le §10 dit qui peut le vérifier.
    vrais salons publics, chacun avec son accord écrit, et attendre le point 1. Le 2026-12-24 le propriétaire a demandé
    des salons inventés pour le premier jeu : cette voie est le §19 du plan, approuvée le même jour (décisions 423 à 429),
    la source des photos comprise (décision 425, « Go ahead ») ; les deux dernières couvertures sont choisies le même jour. L'outil qui remplit
-   le serveur local est construit et essayé sur ce Mac (§19.10 du plan). Aucune capture n'est prise.
+   le serveur local est construit et essayé sur ce Mac (§19.10 du plan). Un essai à blanc a eu lieu le 2026-12-25
+   (§19.11 du plan) : les six cadres ont été capturés dans le simulateur, sur un serveur de ce Mac, pour essayer la
+   marche à suivre. Aucune capture destinée à la fiche n'est prise.
 4. **La politique de confidentialité en ligne** avec la phrase sur la commune trouvée par « Près de moi »
    (décision 300), **avant** de saisir l'étiquette du §5.
 

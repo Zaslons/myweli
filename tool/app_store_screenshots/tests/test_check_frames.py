@@ -22,6 +22,17 @@ from tests.support import CLIENT, capture
 
 BOOK = json.loads(CLIENT.read_text(encoding="utf-8"))
 W, H = 1320, 2868
+# The status bar's clock as the simulator prints it in French (seen on
+# 2026-12-25). Written here, not read from the screens file: a page built
+# from the rule it is judged by can only ever be green.
+CLOCK = "09:41"
+DRY_RUN = Path(__file__).resolve().parent / "fixtures" / "dry-run-2026-12-25.json"
+
+
+def asked(screen: dict) -> list[str]:
+    """Everything a frame's capture must show, in the order it is asked."""
+    return [CLOCK, *[label["text"] for label in screen["labels"]],
+            *screen.get("salons", []), *screen.get("addresses", [])]
 
 
 def page(caption: list[str], capture: list[str]) -> dict:
@@ -40,15 +51,13 @@ def page(caption: list[str], capture: list[str]) -> dict:
 def clean(screen: dict, *more: str) -> dict:
     """A frame with nothing wrong: its caption, the clock, its labels, and
     the salon it is taken on."""
-    return page(screen["headline"] + screen["subline"],
-                ["9:41", *[label["text"] for label in screen["labels"]], *screen.get("salons", []), *more])
+    return page(screen["headline"] + screen["subline"], [*asked(screen), *more])
 
 
 def raw_page(screen: dict, *more: str) -> dict:
     """A capture with nothing wrong, read at its full size."""
     lines = [{"text": t, "confidence": 1.0, "box": [0.1, 0.9 - 0.03 * i, 0.5, 0.02]}
-             for i, t in enumerate(["9:41", *[label["text"] for label in screen["labels"]],
-                                    *screen.get("salons", []), *more])]
+             for i, t in enumerate([*asked(screen), *more])]
     return {"width": 1206, "height": 2622, "lines": lines}
 
 
@@ -102,8 +111,7 @@ class Never(unittest.TestCase):
                 self.assertIn("a phone number", found[0])
 
     def test_a_forbidden_string_above_the_capture_is_found_too(self):
-        p = page(self.screen["headline"] + self.screen["subline"] + ["Bienvenue"],
-                 ["9:41", *[label["text"] for label in self.screen["labels"]]])
+        p = page(self.screen["headline"] + self.screen["subline"] + ["Bienvenue"], asked(self.screen))
         found = check_frames.judge(self.screen, p, BOOK)
         self.assertEqual(len(found), 1, found)
         self.assertIn("« Bienvenue »", found[0])
@@ -112,37 +120,76 @@ class Never(unittest.TestCase):
 class AlwaysAndLabels(unittest.TestCase):
     def test_a_frame_without_the_clock(self):
         screen = BOOK["screens"][1]
-        p = page(screen["headline"] + screen["subline"],
-                 [*[label["text"] for label in screen["labels"]], *screen["salons"]])
-        self.assertEqual(check_frames.judge(screen, p, BOOK), ["« 9:41 » is not read in the capture"])
+        p = page(screen["headline"] + screen["subline"], asked(screen)[1:])
+        self.assertEqual(check_frames.judge(screen, p, BOOK), ["« 09:41 » is not read in the capture"])
+
+    def test_a_clock_on_one_digit_is_not_the_one_a_french_phone_prints(self):
+        # « 9:41 » is what a phone in English prints, and what this rule asked
+        # for until 2026-12-25. On the shoot's simulator it is in no picture.
+        screen = BOOK["screens"][1]
+        for where, judged in (("composed", check_frames.judge(
+                screen, page(screen["headline"] + screen["subline"], ["9:41", *asked(screen)[1:]]), BOOK)),
+                              ("capture", check_frames.judge_capture(screen, {"width": 1206, "height": 2622, "lines": [
+                                  {"text": t, "confidence": 1.0, "box": [0.1, 0.9 - 0.03 * n, 0.5, 0.02]}
+                                  for n, t in enumerate(["9:41", *asked(screen)[1:]])]}, BOOK))):
+            with self.subTest(where=where):
+                self.assertEqual(judged, ["« 09:41 » is not read in the capture"])
 
     def test_a_frame_that_does_not_show_one_of_its_labels(self):
         screen = BOOK["screens"][4]  # « Reporter » and « Annuler le rendez-vous »
-        p = page(screen["headline"] + screen["subline"], ["9:41", "Reporter", "Maison Nala"])
+        p = page(screen["headline"] + screen["subline"], [CLOCK, "Reporter", "Zone 4, Marcory"])
         self.assertEqual(check_frames.judge(screen, p, BOOK),
                          ["the label « Annuler le rendez-vous » is not read in the capture"])
 
     def test_a_frame_taken_on_another_salon_than_the_one_meant(self):
-        # Frames 02 and 05 are Maison Nala's (spec §19.3). The page of
-        # another of the six has every label of the frame, and is not it.
-        for i in (1, 4):
-            screen = BOOK["screens"][i]
+        # The frames whose capture shows a salon's name (spec §19.11): the
+        # first card of « Accueil », Maison Nala's page, its « Réserver », and
+        # the two bookings of « Mes rendez-vous ». The same screen on another
+        # of the six has every label of the frame, and is not it.
+        self.assertEqual({sc["id"]: sc["salons"] for sc in BOOK["screens"] if "salons" in sc},
+                         {"01": ["Maison Nala"], "02": ["Maison Nala"], "03": ["Maison Nala"],
+                          "04": ["Maison Nala", "Onglerie Zaïa"]})
+        for screen in BOOK["screens"][:4]:
             with self.subTest(frame=screen["id"]):
-                self.assertEqual(screen["salons"], ["Maison Nala"])
                 labels = [label["text"] for label in screen["labels"]]
-                p = page(screen["headline"] + screen["subline"], ["9:41", *labels, "Atelier Tilé"])
-                self.assertEqual(check_frames.judge(screen, p, BOOK),
-                                 ["the salon « Maison Nala » is not read in the capture"])
+                missing = [f"the salon « {name} » is not read in the capture" for name in screen["salons"]]
+                p = page(screen["headline"] + screen["subline"], [CLOCK, *labels, "Atelier Tilé"])
+                self.assertEqual(check_frames.judge(screen, p, BOOK), missing)
                 raw = {"width": 1206, "height": 2622, "lines": [
                     {"text": t, "confidence": 1.0, "box": [0.1, 0.9 - 0.03 * n, 0.5, 0.02]}
-                    for n, t in enumerate(["9:41", *labels, "Atelier Tilé"])]}
-                self.assertEqual(check_frames.judge_capture(screen, raw, BOOK),
-                                 ["the salon « Maison Nala » is not read in the capture"])
+                    for n, t in enumerate([CLOCK, *labels, "Atelier Tilé"])]}
+                self.assertEqual(check_frames.judge_capture(screen, raw, BOOK), missing)
+
+    def test_one_of_two_bookings_missing_is_said(self):
+        # « Mes rendez-vous » is taken with two bookings, one at each salon.
+        screen = BOOK["screens"][3]
+        labels = [label["text"] for label in screen["labels"]]
+        p = page(screen["headline"] + screen["subline"], [CLOCK, *labels, "Maison Nala"])
+        self.assertEqual(check_frames.judge(screen, p, BOOK), ["the salon « Onglerie Zaïa » is not read in the capture"])
+
+    def test_the_frame_that_shows_no_name_is_known_by_its_salon_s_address(self):
+        # « Rendez-vous », with « Reporter » and « Annuler le rendez-vous » in
+        # view: the salon's name is above the frame, and « Le salon » shows
+        # its address (seen on 2026-12-25). The pending booking, at Onglerie
+        # Zaïa, has the same two labels and another address.
+        screen = BOOK["screens"][4]
+        self.assertEqual(screen.get("addresses"), ["Zone 4, Marcory"])
+        self.assertNotIn("salons", screen)
+        labels = [label["text"] for label in screen["labels"]]
+        other = [CLOCK, *labels, "Quartier France-Amérique, Treichville"]
+        missing = ["the salon's address « Zone 4, Marcory » is not read in the capture"]
+        self.assertEqual(check_frames.judge(screen, page(screen["headline"] + screen["subline"], other), BOOK), missing)
+        raw = {"width": 1206, "height": 2622, "lines": [
+            {"text": t, "confidence": 1.0, "box": [0.1, 0.9 - 0.03 * n, 0.5, 0.02]} for n, t in enumerate(other)]}
+        self.assertEqual(check_frames.judge_capture(screen, raw, BOOK), missing)
+        # Another quarter of the same commune is not it either.
+        near = page(screen["headline"] + screen["subline"], [CLOCK, *labels, "Zone 3, Marcory"])
+        self.assertEqual(check_frames.judge(screen, near, BOOK), missing)
 
     def test_a_salon_s_name_read_only_in_the_caption_is_not_in_the_capture(self):
         screen = BOOK["screens"][1]
         p = page(screen["headline"] + screen["subline"] + ["Maison Nala"],
-                 ["9:41", *[label["text"] for label in screen["labels"]]])
+                 [CLOCK, *[label["text"] for label in screen["labels"]]])
         self.assertEqual(check_frames.judge(screen, p, BOOK),
                          ["the salon « Maison Nala » is not read in the capture"])
 
@@ -151,7 +198,8 @@ class AlwaysAndLabels(unittest.TestCase):
         # tabs must be read in the capture, not in our own words above it.
         screen = BOOK["screens"][3]
         self.assertIn("annulés", " ".join(screen["subline"]))
-        p = page(screen["headline"] + screen["subline"], ["9:41", "Mes rendez-vous", "Confirmé", "En attente"])
+        p = page(screen["headline"] + screen["subline"],
+                 [CLOCK, "Mes rendez-vous", "Confirmé", "En attente", *screen["salons"]])
         found = check_frames.judge(screen, p, BOOK)
         self.assertEqual(sorted(found), sorted(f"the label « {t} » is not read in the capture"
                                                for t in ("À venir", "Passés", "Annulés")))
@@ -160,7 +208,7 @@ class AlwaysAndLabels(unittest.TestCase):
 class Control(unittest.TestCase):
     def test_a_reader_that_cannot_read_the_caption_proves_nothing(self):
         screen = BOOK["screens"][0]
-        p = page([], ["9:41", *[label["text"] for label in screen["labels"]]])
+        p = page([], asked(screen))
         found = check_frames.judge(screen, p, BOOK)
         self.assertEqual(len(found), 4, found)  # two headline lines, two subline lines
         for f in found:
@@ -169,7 +217,12 @@ class Control(unittest.TestCase):
     def test_a_reader_that_read_nothing_is_red_on_everything_it_was_asked(self):
         screen = BOOK["screens"][0]
         found = check_frames.judge(screen, {"width": W, "height": H, "lines": []}, BOOK)
-        self.assertEqual(len(found), 4 + 1 + len(screen["labels"]), found)
+        self.assertEqual(len(found), 4 + len(asked(screen)), found)
+        # And on the one frame that is asked for an address.
+        screen = BOOK["screens"][4]
+        found = check_frames.judge(screen, {"width": W, "height": H, "lines": []}, BOOK)
+        self.assertEqual(len(found), 4 + len(asked(screen)), found)
+        self.assertIn("the salon's address « Zone 4, Marcory » is not read in the capture", found)
 
 
 class Capture(unittest.TestCase):
@@ -193,11 +246,113 @@ class Capture(unittest.TestCase):
     def test_no_clock_and_no_label(self):
         page = {"width": 1206, "height": 2622, "lines": [{"text": "Voir le salon", "confidence": 1.0, "box": [0, 0, 1, 1]}]}
         self.assertEqual(check_frames.judge_capture(self.screen, page, BOOK),
-                         ["« 9:41 » is not read in the capture", "the label « Y aller » is not read in the capture"])
+                         ["« 09:41 » is not read in the capture", "the label « Y aller » is not read in the capture"])
 
     def test_a_reader_that_read_nothing_is_red(self):
         found = check_frames.judge_capture(self.screen, {"width": 1206, "height": 2622, "lines": []}, BOOK)
-        self.assertEqual(len(found), 1 + len(self.screen["labels"]) + len(self.screen.get("salons", [])), found)
+        self.assertEqual(len(found), len(asked(self.screen)), found)
+        for screen in BOOK["screens"]:
+            with self.subTest(frame=screen["id"]):
+                found = check_frames.judge_capture(screen, {"width": 1206, "height": 2622, "lines": []}, BOOK)
+                self.assertEqual(len(found), len(asked(screen)), found)
+
+
+class DryRun(unittest.TestCase):
+    """The rules, tried on what the reader really read in the app's own
+    screens: the 18 images of the dry run of 2026-12-25 (spec §19.11).
+
+    Why it is here. Until that day every page in this file was built from the
+    screens file, so a rule the app cannot satisfy was green. Two were found:
+    the clock was asked as « 9:41 », and a phone in French prints « 09:41 »;
+    frame 05 was asked for a salon's name that is above the frame. This is
+    where a rule meets a real capture without a simulator.
+
+    What is tried: the clock, the salon a frame is taken on, and what must
+    never be in frame. Not the labels: they are the app's own words, the Dart
+    guard follows each to the code that draws it, and a label renamed in the
+    app would turn this red for a reading that is only older.
+
+    If this is red and the rule is right, the reading is too old: run the dry
+    run again (spec §19.6) and make a new fixture from its --json record: for
+    each image, under "read", its size and the lines read, without the file's
+    path. A reading taken with the map's key no longer holds « API KEY
+    REQUIRED »: the last test below then changes with it. A rule is never
+    loosened to fit a reading.
+    """
+
+    READ = json.loads(DRY_RUN.read_text(encoding="utf-8"))["read"]
+
+    def wanted(self):
+        """The 18 images of a whole set, by name: a capture and two composed
+        sizes for each frame."""
+        prefix = BOOK["prefix"]
+        for screen in BOOK["screens"]:
+            yield f"raw/{screen['raw']}"
+            for size in Cli.SIZES:
+                yield f"{size}/{prefix}-{screen['id']}-{screen['name']}.png"
+
+    def images(self):
+        """(name, screen, what was read in the capture, what was read in the
+        whole image) for each of the 18."""
+        prefix = BOOK["prefix"]
+        for screen in BOOK["screens"]:
+            page = self.READ[f"raw/{screen['raw']}"]
+            lines = [line["text"] for line in page["lines"]]
+            yield f"raw/{screen['raw']}", screen, lines, lines
+            for size in Cli.SIZES:
+                name = f"{size}/{prefix}-{screen['id']}-{screen['name']}.png"
+                caption, capture = check_frames.zones(self.READ[name])
+                yield name, screen, capture, caption + capture
+
+    def test_the_reading_is_the_whole_set_and_its_captions_were_read(self):
+        # The control: a reading with holes in it would prove nothing below.
+        # Asked by name first, so that a missing image is said as a failure.
+        self.assertEqual(sorted(self.wanted()), sorted(self.READ))
+        seen = list(self.images())
+        self.assertEqual(len(seen), 18)
+        for name, screen, capture, everything in seen:
+            with self.subTest(image=name):
+                self.assertGreater(len(capture), 10)
+                if not name.startswith("raw/"):
+                    above = " ".join(everything[:len(everything) - len(capture)])
+                    for line in screen["headline"] + screen["subline"]:
+                        self.assertTrue(check_frames.has(above, line), line)
+
+    def test_the_clock_asked_for_is_the_one_the_simulator_printed(self):
+        self.assertEqual(BOOK["always"], [CLOCK])
+        for name, _, capture, _ in self.images():
+            with self.subTest(image=name):
+                for text in BOOK["always"]:
+                    self.assertTrue(check_frames.has(" ".join(capture), text), f"« {text} » was not read")
+                # And the clock asked for until that day is in none of them.
+                self.assertFalse(check_frames.has(" ".join(capture), "9:41"))
+
+    def test_a_frame_asks_for_a_salon_only_where_the_dry_run_read_it(self):
+        for name, screen, capture, _ in self.images():
+            with self.subTest(image=name):
+                for text in screen.get("salons", []) + screen.get("addresses", []):
+                    self.assertTrue(check_frames.has(" ".join(capture), text), f"« {text} » was not read")
+        # The control, and the reason frame 05 asks for an address: its
+        # salon's name was read in none of its three images.
+        for name, screen, capture, _ in self.images():
+            if screen["id"] == "05":
+                with self.subTest(image=name):
+                    self.assertFalse(check_frames.has(" ".join(capture), "Maison Nala"))
+        # Every frame but the map says which salon it is taken on.
+        self.assertEqual([sc["id"] for sc in BOOK["screens"] if not sc.get("salons") and not sc.get("addresses")],
+                         ["06"])
+
+    def test_nothing_forbidden_is_read_but_the_map_s_missing_key(self):
+        # No map key was given that day, on purpose: the map's tiles say so,
+        # and the reader must find it in all three images of frame 06.
+        for name, screen, _, everything in self.images():
+            with self.subTest(image=name):
+                found = check_frames.forbidden(everything, BOOK)
+                if screen["id"] == "06":
+                    self.assertEqual(len(found), 1, found)
+                    self.assertIn("« API KEY REQUIRED » is read", found[0])
+                else:
+                    self.assertEqual(found, [])
 
 
 class Cli(unittest.TestCase):
@@ -378,6 +533,8 @@ class Reading(unittest.TestCase):
     def test_a_word_is_a_whole_word(self):
         self.assertFalse(check_frames.has("Totalement", "Total"))
         self.assertFalse(check_frames.has("09:41", "9:41"))
+        self.assertFalse(check_frames.has("9:41", "09:41"))
+        self.assertTrue(check_frames.has("09:41 100 %", "09:41"))
         self.assertFalse(check_frames.has("le salon confirme votre demande", "Confirmer"))
         self.assertTrue(check_frames.has("Ne pas autoriser", "Autoriser"))
 
