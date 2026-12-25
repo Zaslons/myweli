@@ -616,6 +616,13 @@ V1 only. No flag: an admin-only read with a safe way back.
   [SYSTEM.md](SYSTEM.md) §13.2 asks for 8 points between adjacent targets. True of the three tabs of
   today and of the Salons list's four. A fourth segment does not change it.
 - **Four rows of the threat model still say « not deployed »** (T17, T59, T83, T91). Not checked.
+- **A query with a malformed percent-escape makes the server's own query check throw** (found by
+  the reviewer of B22.5's code, §14.5). `?q=%FF` is not valid UTF-8: `hasControlCharacters`
+  (`backend/lib/src/query_sanity.dart`) reads the decoded parameters, and decoding throws a
+  `FormatException`, where `?q=%C3%A9` answers « no control character » (seen in a throwaway run,
+  with that control). It is the first check of every route, before any gate. What then leaves the
+  server was not run: by reading, the root's 500 and an error report, where a 400 is meant.
+  Backlog B22.7.
 
 ---
 
@@ -633,11 +640,11 @@ V1 only. No flag: an admin-only read with a safe way back.
 
 ## 12. Definition of done
 
-- [ ] The owner's answers to §0 recorded here and in the backlog.
-- [ ] Server: `dart format`, `dart analyze --fatal-infos --fatal-warnings` at 0, the suite green on
-      both stores; each new guard seen red, listed in the commit message.
-- [ ] Contract, threat model (T92), `web/lib/api/schema.ts` and this spec updated in the same pull
-      request as the server code.
+- [x] The owner's answers to §0 recorded here and in the backlog.
+- [x] Server: `dart format`, `dart analyze --fatal-infos --fatal-warnings` at 0, the suite green on
+      both stores; each new guard seen red, listed in the commit message. *(§14.)*
+- [x] Contract, threat model (T92), `web/lib/api/schema.ts` and this spec updated in the same pull
+      request as the server code. *(The threat model: a new row, T93, beside T92: §14.1, point 5.)*
 - [ ] Server deployed on the owner's word and read back.
 - [ ] Console: `flutter analyze` at 0, tests green, the two images made on Linux and looked at;
       each new guard seen red, listed in the commit message.
@@ -678,3 +685,174 @@ the text above. The ones that changed the plan:
 
 **Not checked by that reader**, and said so: anything that needs a run (tests, the timing of §8.3,
 the images), what production holds, the page in a browser.
+
+---
+
+## 14. The server as built (B22.5, 2026-12-25): where it differs from this text, and what was checked
+
+Branch `feat/admin-clients-list-shared-number`, cut from this plan's branch. Not merged, not
+deployed. No production row was read, and no cloud setting was read or changed.
+
+### 14.1 Where the build differs from the text above
+
+| # | This text said | What was built, and why |
+|---|---|---|
+| 1 | §4: the contract gains « a `400` » | Written out on the route, with its code named (`invalid_input`), as the lookup's and the ban's are, and not through the shared `BadRequest`. It also says the second way this route answers 400: a control character in the query, refused before the admin gate. The contract test holds that the description names the code. |
+| 2 | §8.1, the order: by number, then newest, then the id | The same, and **one case more: numbers come in byte order on both stores.** A number stored with a space (« +225 08… ») sorts after « +22507… » under `en_US.utf8`, where a space is ignored at the first level, and before it in byte order, which is the in-memory store's. The case fails on Postgres without `COLLATE "C"` (fault P10 below). **It cannot fail on a cluster whose default is already byte order**: CI's is (`C.UTF-8`), as the existing « [tie, collation] » case says of itself. It discriminates on the local database, and on production's if its default is not byte order (§11). |
+| 3 | §8.1, the service: `phone` empty, `shared`, another value | The same, and: a refused value **reads nothing** from the store (the test counts the store's calls); « Shared », « ␠shared » and « shared␠ » are refused, so the value is neither trimmed nor read without its case. |
+| 4 | §8.1, the required negatives: no token, a client's token, a Pro's token with `phone=shared`; no token with `phone=all` | The list with its filter is one more route in the existing loop, so it is also asked with an **expired admin token** (401); and `phone=all` is asked by all four callers, not only without a token. Each is refused by the gate, never by the route's own 400. |
+| 5 | §12: the threat model, row T92 | **A new row, T93**, placed after T92, whose line is left as it is: the records pull request [#1027](https://github.com/Zaslons/myweli/pull/1027) changes that one line, and a second change to it would collide. The two rows touch, so whichever of the two pull requests is merged second needs main merged into it first. |
+| 6 | §4: any other value of `phone` is `400 invalid_input` | The same, and **a `phone` given more than once is refused too** (§14.5, point 3). The route read the last value of a repeated parameter, so `phone=all&phone=` was « no filter ». The contract's 400 says it. The other parameters keep the last value, as on every route. |
+| 7 | §4: `web/lib/api/schema.ts` is regenerated | Regenerated with the generator the site's lock file pins (`openapi-typescript` 7.13.0), run from the main checkout's installed copy: this worktree has no `node_modules`. 19 lines added, 4 removed, and one line changed again with the 400's description. The pull request's check « API types match the contract » regenerates it and compares. |
+
+Nothing else differs: one store call (`listUsers`) and two queries for a page; no migration, no new
+index; `AuthUser` is unchanged; `AdminClientRow` keeps its eleven keys and a ban's answer carries no
+count.
+
+### 14.2 What was checked
+
+- `dart format` (596 files, none changed) and `dart analyze --fatal-infos --fatal-warnings`:
+  nothing to report.
+- The shared cases of `test/auth/user_list_contract.dart` on both stores: 20 in memory, and the
+  same 20 on a local Postgres 16 (default collation `en_US.utf8`), on a database of this session's
+  own.
+- **The whole server suite** with that Postgres: **4,330 passed, 6 skipped, none failed** on
+  commit `f22f498a`, which holds the review's fixes (§14.5); 4,326 passed on `1a1ff1f1`, before
+  them. Before this step: 4,293 passed, 6 skipped.
+- The app's twelve test files that read the server's sources or the contract: 214 passed. None of
+  them names a file this step changes.
+- The site uses nothing of the changed part of the contract: `AdminClient` and `admin/users`
+  appear in `web/` only in the generated copy (searched).
+- **Today's console, in production, keeps reading the list:** its model takes the keys it knows
+  from a row and ignores the others (`mobile/lib/models/admin_client.dart:79-99`, read; not run
+  against this server).
+
+### 14.3 Each guard, broken on purpose
+
+On commit `f22f498a`, in a clean copy of it (a separate checkout, never the work). Each fault below
+was introduced alone. The harness refuses a fault whose text does not match the file or changes
+nothing, checks that the copy is clean before and after each one, and reads the names of the failed
+tests from the runner's own events. Faults on the database store ran against a local Postgres 16, on
+a database of their own.
+
+**51 faults: each applied, each turned at least one test red** (172 test failures in all, on 52
+test names, a case that runs on both stores counted once for each). **Every test this step adds or
+changes was seen red at least once, and each shared case on each of the two stores.**
+
+A first pass ran on `1a1ff1f1`, before the review: 47 faults, all red (159 failures). The review's
+fixes added four (P14, M12, S11, R02), and all 51 ran again on `f22f498a`. **One of them did not
+apply on that second pass** (M06): its text matched a comment the review had corrected. It was no
+result. Its text was corrected and it ran again alone: red, five tests. P14 and M12, which leave
+the creation time out of the order, turned red the one new case and no other, which is what the
+reviewer had said of the tests before it.
+
+G01 and G02 are contrived on purpose: they open the admin gate for a request that carries
+`phone=shared`, or `phone=all`, so that the two new refusals are the lines that fail, and not the
+older ones before them in the same test. Each failed on its own line: « GET
+/admin/users?phone=shared, no token », 200 where 401 is expected; « phone=all, no token », 400 where
+401 is expected.
+
+Some runs waited up to two minutes before ending where the others took seconds. Seen while one
+waited: the test runner's process used no processor and held one open connection to a Google
+address; `dart --help` waited the same way; with the Dart tool's usage report switched off
+(`--suppress-analytics`) the same run ended in two seconds. The second pass ran with it off. No
+result was read from a run that was cut short: each result comes from the test events of a run
+that ended by itself.
+
+| Fault, introduced alone | Tests red | Among them |
+|---|---|---|
+| P01 postgres: an account counts itself (and so is « shared » with itself) | 9 | « [count] each row: how many OTHER accounts hold exactly its number, typed or proven, banned or no… » · « [count, one rule] for every row, its count is `othersWithPhone` of its number and id » · and 7 more |
+| P02 postgres: every row says 0 | 5 | « [count] each row: how many OTHER accounts hold exactly its number, typed or proven, banned or no… » · « [count, one rule] for every row, its count is `othersWithPhone` of its number and id » · and 3 more |
+| P03 postgres: a banned holder is not counted | 2 | « [count] each row: how many OTHER accounts hold exactly its number, typed or proven, banned or no… » · « [count, not narrowed] under a status or a search a row still counts every other account, listed … » |
+| P04 postgres: the count is taken among the accounts of the row's status | 2 | « [count] each row: how many OTHER accounts hold exactly its number, typed or proven, banned or no… » · « [count, not narrowed] under a status or a search a row still counts every other account, listed … » |
+| P05 postgres: phone=shared is judged among the accounts of the same status | 1 | « [shared + status] an active account whose number is on a banned one is listed among the active, … » |
+| P06 postgres: phone=shared keeps every account that has a number | 5 | « [shared] only the accounts whose number another account holds; an account with no number never, … » · « [shared + status] an active account whose number is on a banned one is listed among the active, … » · and 3 more |
+| P07 postgres: phone=shared filters nothing | 5 | « [shared] only the accounts whose number another account holds; an account with no number never, … » · « [shared + status] an active account whose number is on a banned one is listed among the active, … » · and 3 more |
+| P08 postgres: under the filter the accounts are not put by number | 3 | « [shared, order] the accounts of one number together: by number in byte order, then newest first » · « [shared, order, bytes] numbers come in byte order, not in the database's own » · and 1 more |
+| P09 postgres: every list is sorted by number, the filter or not | 5 | « [order] newest first » · « [tie] accounts created at the same instant come by id, descending, in byte order » · and 3 more |
+| P10 postgres: numbers in the database's own order (no COLLATE "C") | 2 | « [shared, order, bytes] numbers come in byte order, not in the database's own » · « the user list — [shared, order, collation] under the filter the numbers come in byte order, not … » |
+| P11 postgres: under the filter, oldest first within a number | 5 | « [shared, order] the accounts of one number together: by number in byte order, then newest first » · « [order, time] newest first is by the creation time, not by the id: an account made first and dat… » · and 3 more |
+| P12 postgres: a tie by id ascending | 3 | « [tie] accounts created at the same instant come by id, descending, in byte order » · « [shared, tie] one number, one instant: by id, descending » · and 1 more |
+| P13 postgres: numbers in descending order under the filter | 3 | « [shared, order] the accounts of one number together: by number in byte order, then newest first » · « [shared, order, bytes] numbers come in byte order, not in the database's own » · and 1 more |
+| P14 postgres: the creation time is left out of the order (the id alone) | 1 | « [order, time] newest first is by the creation time, not by the id: an account made first and dat… » |
+| M01 memory: an account counts itself | 15 | « the list: the count in each row, and `phone=shared` each row carries the count its page shows » · « the list: the count in each row, and `phone=shared` `shared` keeps the accounts whose number ano… » · and 13 more |
+| M02 memory: every row says 0 | 10 | « the list: the count in each row, and `phone=shared` each row carries the count its page shows » · « the list: the count in each row, and `phone=shared` `shared` keeps the accounts whose number ano… » · and 8 more |
+| M03 memory: the holders are counted among the accounts of the status listed | 4 | « the list: the count in each row, and `phone=shared` `shared` with a status and with a search: an… » · « [count, not narrowed] under a status or a search a row still counts every other account, listed … » · and 2 more |
+| M04 memory: phone=shared keeps every account that has a number | 8 | « the list: the count in each row, and `phone=shared` `shared` keeps the accounts whose number ano… » · « [shared] only the accounts whose number another account holds; an account with no number never, … » · and 6 more |
+| M05 memory: under the filter the accounts are not put by number | 3 | « the list: the count in each row, and `phone=shared` `shared` keeps the accounts whose number ano… » · « [shared, order] the accounts of one number together: by number in byte order, then newest first » · and 1 more |
+| M06 memory: every list is sorted by number, the filter or not | 5 | « [order] newest first » · « [tie] accounts created at the same instant come by id, descending, in byte order » · and 3 more |
+| M07 memory: numbers compared with their spaces left out (a linguistic order) | 1 | « [shared, order, bytes] numbers come in byte order, not in the database's own » |
+| M08 memory: under the filter, oldest first within a number | 4 | « [shared, order] the accounts of one number together: by number in byte order, then newest first » · « [order, time] newest first is by the creation time, not by the id: an account made first and dat… » · and 2 more |
+| M09 memory: a tie by id ascending | 2 | « [tie] accounts created at the same instant come by id, descending, in byte order » · « [shared, tie] one number, one instant: by id, descending » |
+| M10 memory: a page answers the counts of every account kept, not of its rows | 1 | « [count, page] a page carries the counts of its own rows » |
+| M11 memory: numbers in descending order under the filter | 3 | « the list: the count in each row, and `phone=shared` `shared` keeps the accounts whose number ano… » · « [shared, order] the accounts of one number together: by number in byte order, then newest first » · and 1 more |
+| M12 memory: the creation time is left out of the order (the id alone) | 1 | « [order, time] newest first is by the creation time, not by the id: an account made first and dat… » |
+| S01 service: any other `phone` is read as « no filter » | 4 | « the list: the count in each row, and `phone=shared` no `phone`, or an empty one: every client. A… » · « GET /admin/users 400 invalid_input for any other `phone`: never read as « no filter » » · and 2 more |
+| S02 service: `shared` is not passed on to the store | 3 | « the list: the count in each row, and `phone=shared` `shared` keeps the accounts whose number ano… » · « GET /admin/users each row carries `phoneAlsoOn`; `phone=shared` keeps the accounts whose number … » · and 1 more |
+| S03 service: a row leaves without its count | 7 | « a client's row exactly its keys: the eleven and the count on the list, the page's own on the pag… » · « the list: the count in each row, and `phone=shared` each row carries the count its page shows » · and 5 more |
+| S04 service: every row says 0 | 5 | « the list: the count in each row, and `phone=shared` each row carries the count its page shows » · « the list: the count in each row, and `phone=shared` `shared` keeps the accounts whose number ano… » · and 3 more |
+| S05 service: the count joins the shared row, so a ban's answer carries one | 3 | « a client's row exactly its keys: the eleven and the count on the list, the page's own on the pag… » · « « ce numéro figure aussi sur … »: the count on the page not in the answer of a ban, nor of its l… » · and 1 more |
+| S06 service: one more read of the store for each row that has a number | 1 | « the list: the count in each row, and `phone=shared` one read of the store for a page, with or wi… » |
+| S07 service: the filter's word is another one | 8 | « the list: the count in each row, and `phone=shared` `shared` keeps the accounts whose number ano… » · « GET /admin/users each row carries `phoneAlsoOn`; `phone=shared` keeps the accounts whose number … » · and 6 more |
+| S08 service: `phone` is read without its case or its spaces | 2 | « the list: the count in each row, and `phone=shared` no `phone`, or an empty one: every client. A… » · « GET /admin/users 400 invalid_input for any other `phone`: never read as « no filter » » |
+| S09 service: an empty `phone` is refused | 3 | « the list: the count in each row, and `phone=shared` no `phone`, or an empty one: every client. A… » · « GET /admin/users each row carries `phoneAlsoOn`; `phone=shared` keeps the accounts whose number … » · and 1 more |
+| S10 service: the refusal comes after the read of the store | 1 | « the list: the count in each row, and `phone=shared` no `phone`, or an empty one: every client. A… » |
+| S11 service: a ban's answer reads the count of the number, and drops it | 1 | « « ce numéro figure aussi sur … »: the count on the page not in the answer of a ban, nor of its l… » |
+| R01 route: `phone` is not passed on to the service | 4 | « GET /admin/users each row carries `phoneAlsoOn`; `phone=shared` keeps the accounts whose number … » · « GET /admin/users 400 invalid_input for any other `phone`: never read as « no filter » » · and 2 more |
+| R02 route: of a `phone` given more than once, the last value decides | 1 | « GET /admin/users 400 invalid_input for a `phone` given more than once: the last value does not d… » |
+| G01 gate: a request with phone=shared goes through without an admin token | 1 | « REQUIRED 1 (§8.4): no token, an expired admin's, a client's and a Pro's are refused on the seven… » |
+| G02 gate: a request with phone=all goes through without an admin token | 1 | « REQUIRED 1 (§8.4): no token, an expired admin's, a client's and a Pro's are refused on the seven… » |
+| C01 contract: the list declares no 400 | 3 | « the document every status each route answers, and no other » · « the list's rows and its `phone` the document's values for `phone` are the service's, and its 400… » · and 1 more |
+| C02 contract: `phone` takes a second value the service does not | 1 | « the list's rows and its `phone` the document's values for `phone` are the service's, and its 400… » |
+| C03 contract: the list's rows are the plain row, with no count | 2 | « the list's rows and its `phone` the count is described once: the list's row is the account's row… » · « the routes answer what the document says the list, the lookup, the ban and its lifting: every ki… » |
+| C04 contract: a ban's answer is built on the list's row | 2 | « the list's rows and its `phone` the count is described once: the list's row is the account's row… » · « the routes answer what the document says the list, the lookup, the ban and its lifting: every ki… » |
+| C05 contract: the count is optional in a row of the list | 2 | « the list's rows and its `phone` the count is described once: the list's row is the account's row… » · « the routes answer what the document says the check is not blind: a key more, or one less, is ref… » |
+| C06 contract: the page describes the count a second time | 1 | « the list's rows and its `phone` the count is described once: the list's row is the account's row… » |
+| C07 contract: the list's row lets any key through | 2 | « the document the closed schemas are closed: none lets any key through » · « the routes answer what the document says the check is not blind: a key more, or one less, is ref… » |
+| C08 contract: the page is built on the plain row, and loses the count | 4 | « the list's rows and its `phone` the count is described once: the list's row is the account's row… » · « the routes answer what the document says the list, the lookup, the ban and its lifting: every ki… » · and 2 more |
+| C09 contract: `phone` is required | 1 | « the list's rows and its `phone` the document's values for `phone` are the service's, and its 400… » |
+| C10 contract: the list's 400 names no code | 1 | « the list's rows and its `phone` the document's values for `phone` are the service's, and its 400… » |
+
+### 14.4 Not checked here
+
+- **Production.** No row read; the form of the numbers stored there, and whether any is blank,
+  stay as §11 says.
+- **The deploy.** Nothing is deployed. After it, a session can read the serving revision and the
+  gate only (§9); the first proof of this step in production is the owner's look, after the
+  console's deploy.
+- **The time on Cloud SQL.** §8.3's 17 to 18 ms were measured on this Mac.
+- **The byte-order case on CI**, which cannot fail there (§14.1, point 2); the database's own
+  case says « skipped » there (§14.5, point 4).
+- **A console against this server.** The console of B22.6 is not built; today's ignores the new key.
+
+### 14.5 The independent review of the code (2026-12-25)
+
+A second reader was given the two commits of the build and this plan, with the task of refuting
+the change. It read only: it ran nothing.
+
+**It could not refute it.** Through the routes it found no input and no state where the two
+stores answer differently (order, counts, totals, no number, an empty number, ties, a page past
+the end); no fault in the SQL (every column written without the table's name sits in the outer
+query, and nothing from the request is put into the statement's text); no path where a wrong
+`phone` reads the store; no count in a ban's answer; no other caller or implementer of the store
+that the change breaks; and today's console reads the new answer unchanged.
+
+Seven smaller findings, each read again in the code before anything was changed:
+
+| # | Finding | What was done |
+|---|---|---|
+| 1 | **« Newest first » was held by no test against the id.** An account's id holds the instant it was made at (`_newId` in both stores), so a list sorted by the id alone passed every case, with the filter and without. In production the review account's id (`user_revue_client`) would then come first whatever its age. The gap was there before this step for the plain list; the filter's order extended it. | One case more, on both stores: an account made first and dated later comes first, with the filter and without (« [order, time] »). Faults P14 and M12. |
+| 2 | The test of a ban's answer said « makes no read for one » and counted no read. | It counts the store's calls: neither `othersWithPhone` nor `listUsers` is made. Fault S11. |
+| 3 | **A parameter given twice: the route read the last value.** `phone=all&phone=` was « no filter », and `phone=all&phone=shared` the filter; the wrong value was refused in neither. The console builds its query from a map and cannot send this. | A `phone` given more than once is `400 invalid_input`: the route joins the values, and the service refuses the result like any other wrong value. The contract's 400 says so. Fault R02. |
+| 4 | The byte-order case is reported « passed » on CI, where it cannot tell. | The database file gains the same question asked of the database alone (« [shared, order, collation] »), which says « skipped » where the cluster already sorts in byte order, as « [tie, collation] » does. The shared case stays: it holds the in-memory store. CI's count of skipped tests goes from 6 to 7. |
+| 5 | Two comments said more than the code does: Dart's `compareTo` is code-unit order, which is byte order only below U+E000 (no number holds a character above it); and the database store's comment cited this plan's §7, which is security. | Both corrected. |
+| 6 | One assertion sat after the checks of its case and could not fail. | Removed. |
+| 7 | `r.phoneAlsoOn[u.id] ?? 0`: a store that left an id out would answer 0 without a sound. | Left as it is: both stores fill every row, and the shared cases hold the answer's keys to the page's ids (fault M10). |
+
+**Outside this change**, found by the same reader, checked, and not changed here: a query with a
+malformed percent-escape makes the server's own query check throw, on every route (§10, backlog
+B22.7).
+
+**Not checked by that reader**, and said so: anything that needs a run; whether the generated
+copy of the contract is the generator's own output (the pull request's check compares it); what
+production holds; the console half.
