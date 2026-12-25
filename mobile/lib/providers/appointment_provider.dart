@@ -45,6 +45,7 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     _listError = null;
     _timePassedByServer.clear();
     _depositsLeaving.clear();
+    _changesLeaving.clear();
     // The same form under the next account is another submission.
     _bookingKey.settle();
     notifyListeners();
@@ -118,6 +119,13 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
   /// that read, the word would sit under a page still holding the later time,
   /// and give its button back on the time the server had just refused — one
   /// upload and one refusal per press.
+  ///
+  /// Two cases beside that rule. A read of the page that crossed her accepted
+  /// move is laid with her move's time put back on it ([_answersTakenFor]),
+  /// and the word follows the read as the server answered it
+  /// ([loadAppointmentById]). And a quiet read brings the word down when the
+  /// page shown is another booking's: nothing of this booking is on a page
+  /// then.
   void _serverShows(Appointment booking) {
     final kept = _timePassedByServer[booking.id];
     if (kept != null && booking.appointmentDate.isBefore(kept)) {
@@ -136,6 +144,114 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
   /// leaving read its booking, and the end of that read gave the button back
   /// over a sending still out.
   bool depositLeaving(String id) => (_depositsLeaving[id] ?? 0) > 0;
+
+  /// How many moves and cancellations are leaving for each booking, right now.
+  final Map<String, int> _changesLeaving = {};
+
+  /// Whether a write about booking [id] is out — a move, a cancellation or a
+  /// deposit proof: its page keeps « Reporter », « Annuler le rendez-vous »
+  /// and « Envoyer l’acompte » busy until it has come back
+  /// (docs/design/booking-reads-and-answers.md §3, item 3).
+  ///
+  /// Not [isLoading], for the reason [depositLeaving] gives: the end of any
+  /// other request cleared it, and the page gave « Reporter » back while a
+  /// move was still out. A second move then left, and of the two the one
+  /// answered last showed, whichever the server held (BACKLOG B12.18).
+  bool writeLeaving(String id) =>
+      depositLeaving(id) || (_changesLeaving[id] ?? 0) > 0;
+
+  static void _leaves(Map<String, int> out, String id) =>
+      out[id] = (out[id] ?? 0) + 1;
+
+  static void _isBack(Map<String, int> out, String id) {
+    final still = (out[id] ?? 1) - 1;
+    if (still > 0) {
+      out[id] = still;
+    } else {
+      out.remove(id);
+    }
+  }
+
+  /// What each write the server ACCEPTED changed of its booking — a move its
+  /// time, a deposit proof its proof, a cancellation its status — in the order
+  /// the answers were taken here. A read notes how many there are when it
+  /// leaves.
+  ///
+  /// **A read that crossed an accepted write is laid with that write's own
+  /// change put back on it** (docs/design/booking-reads-and-answers.md §3,
+  /// item 2). Asked before the write's answer was taken and answered after
+  /// it, the read may be the older of the two, served before the write was
+  /// recorded, and nothing in it says so. Laid as it came, it showed a proof
+  /// just recorded as not sent and offered « Envoyer l’acompte » again, gave a
+  /// booking just cancelled back as « en attente », and put one just moved
+  /// back at its old time.
+  ///
+  /// It may as well be the NEWER of the two, served after the write: then it
+  /// holds that change already, and putting it back changes nothing — unless
+  /// the same thing was written again after hers by a write this store does
+  /// not count (the salon's, one of hers nobody answered or sent under the
+  /// sign-in before): her change then covers that one until the read asked
+  /// after is laid (docs/design/booking-reads-and-answers.md §10, limit 3).
+  /// Either way the read is laid as it always was, in the page as in the
+  /// list, and what she just did is not undone. This is what [_takeAnswer] already does
+  /// when the two come the other way round, the read first and the answer
+  /// after it: the read, and the write's own change on it.
+  ///
+  /// Then the booking is read again, quietly, by a request asked once that
+  /// read is back ([_readAgainAfter]): served after both, it brings what
+  /// neither could say — a time the salon gave the booking after her move,
+  /// which her own change had just covered.
+  ///
+  /// **Nothing here depends on what is held, nothing is asked in a loop, and
+  /// no failure is made here.** Two earlier builds did otherwise. One threw
+  /// the read away and asked again, up to three times: when the next ask
+  /// reached nobody, a page ended on « Chargement impossible » and a list on
+  /// nothing, over a read that had come back whole and right. The other kept
+  /// what was held instead of the read: but what is held may be an older read
+  /// laid a moment before, or a booking just made, which carries none of the
+  /// salon's facts — and the read that had them was passed over.
+  ///
+  /// **By booking.** A proof accepted for one booking says nothing about
+  /// another's: counted in one sum, it made the page of another booking throw
+  /// away a read that had come back whole.
+  final Map<String, List<Appointment Function(Appointment)>> _answersTakenFor =
+      {};
+
+  /// How many accepted writes about booking [id] have been taken here.
+  int _taken(String id) => _answersTakenFor[id]?.length ?? 0;
+
+  /// [read] as it is laid: itself when no accepted write about its booking
+  /// was taken since it left — [taken] were, then — and else with the own
+  /// change of each one taken since, in order ([_answersTakenFor]).
+  Appointment _withAnswersSince(Appointment read, int taken) {
+    final since = _answersTakenFor[read.id]?.skip(taken);
+    if (since == null) return read;
+    var booking = read;
+    for (final itsOwn in since) {
+      booking = itsOwn(booking);
+    }
+    return booking;
+  }
+
+  /// The server accepted a write about booking [id], and its answer has been
+  /// taken: the booking is read again behind its page, saying nothing — as
+  /// after a refused write, and as the website does after each write
+  /// (docs/design/booking-reads-and-answers.md §0, answer 1).
+  ///
+  /// The answer shows at once, and stays if this read fails. What the read
+  /// adds is what no answer can say. Asked once the answer is taken, it is
+  /// served after the write was recorded: it brings the time the salon gave
+  /// the booking while a move was out, the second of two moves, a fact the
+  /// salon removed since the last read. It is laid only where no read was
+  /// laid since it left ([_listLaid]), and on the booking's page only if
+  /// that page was not asked for since ([_pageAsks]).
+  ///
+  /// [itsOwn] is what this write changed of the booking, and nothing else:
+  /// put back on a read that crossed its answer ([_answersTakenFor]).
+  void _accepted(String id, Appointment Function(Appointment) itsOwn) {
+    (_answersTakenFor[id] ??= []).add(itsOwn);
+    unawaited(_readAgainQuietly(id, afterAnAcceptedWrite: true));
+  }
 
   /// The booking held here under [id]: the open one first, the list's else.
   Appointment? _held(String id) {
@@ -180,14 +296,20 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
   /// moved since back at its old time, and one she had cancelled back to « en
   /// attente ».
   ///
-  /// **Two things this does not do**
+  /// **Two things this does not do, and what does them**
   /// (docs/design/booking-write-answers.md §10). The stored booking carries
   /// no stamp that says which of two answers is the newer, so:
   /// - what the write changed is taken even where a read brought a newer one
   ///   since: a move's late answer sets its time over a time the salon
-  ///   changed meanwhile, as before this work;
+  ///   changed meanwhile;
   /// - a place replaced by an OLDER read while the write was out takes that
-  ///   one thing only, and shows the rest of the answer at its next read.
+  ///   one thing only.
+  ///
+  /// Both last until the read behind the accepted write is laid
+  /// ([_accepted]): asked once the answer is taken, it is served after the
+  /// write was recorded. Where it fails, or is kept off a place
+  /// ([_listLaid]), they stay until the next read laid there
+  /// (docs/design/booking-reads-and-answers.md §3, §10).
   void _takeAnswer(
     String id,
     Appointment answer, {
@@ -271,6 +393,7 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
 
   Future<void> loadAppointments({AppointmentStatus? status}) async {
     final account = _account;
+    final taken = {for (final id in _answersTakenFor.keys) id: _taken(id)};
     _isLoading = true;
     _error = null;
     notifyListeners();
@@ -290,11 +413,25 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
       error = kGenericErrorMessage;
     }
     if (account != _account) return;
-    _appointments = loaded ?? [];
+    // Each booking an accepted write was taken for while this list was out
+    // is laid with that write's own change on it, and read again
+    // ([_answersTakenFor]). The others are laid as they came.
+    final crossed = <String>[];
+    final laid = <Appointment>[];
+    for (final read in loaded ?? const <Appointment>[]) {
+      final before = taken[read.id] ?? 0;
+      if (before != _taken(read.id)) crossed.add(read.id);
+      laid.add(_withAnswersSince(read, before));
+    }
+    _appointments = laid;
+    _listLaid++;
     _error = error;
     _listError = error;
     _isLoading = false;
     notifyListeners();
+    for (final id in crossed) {
+      unawaited(_readAgainAfter(id));
+    }
   }
 
   /// The booking made, or null when it was refused or nothing answered. The
@@ -374,10 +511,9 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
   }) async {
     final account = _account;
     final leftWith = _holding(appointmentId);
-    _bookingTurn++;
+    _writeLeaves(appointmentId);
     _isLoading = true;
-    _depositsLeaving[appointmentId] =
-        (_depositsLeaving[appointmentId] ?? 0) + 1;
+    _leaves(_depositsLeaving, appointmentId);
     _error = null;
     // The code of an earlier action — a refused booking's — is not this one's.
     _errorCode = null;
@@ -398,12 +534,7 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     // The account changed while it was out: that account's sendings were
     // forgotten with the rest ([resetForAccountChange]), this one included.
     if (account != _account) return result;
-    final stillLeaving = (_depositsLeaving[appointmentId] ?? 1) - 1;
-    if (stillLeaving > 0) {
-      _depositsLeaving[appointmentId] = stillLeaving;
-    } else {
-      _depositsLeaving.remove(appointmentId);
-    }
+    _isBack(_depositsLeaving, appointmentId);
     if (sent) {
       // The proof, and with it whatever else the stored booking says now: a
       // time the salon changed since the last read shows at once, where
@@ -416,24 +547,23 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
       // The page reads the selection, not the list: left as it was, its row
       // kept « Acompte à envoyer » and its button over a proof just sent.
       final answer = response.data!;
-      _takeAnswer(
-        appointmentId,
-        answer,
-        leftWith: leftWith,
-        itsOwn: (held) =>
-            held.copyWith(depositScreenshotUrl: answer.depositScreenshotUrl),
-      );
+      Appointment itsOwn(Appointment held) =>
+          held.copyWith(depositScreenshotUrl: answer.depositScreenshotUrl);
+      _takeAnswer(appointmentId, answer, leftWith: leftWith, itsOwn: itsOwn);
       _error = null;
+      _accepted(appointmentId, itsOwn);
     } else {
       _error = response == null
           ? kGenericErrorMessage
           : response.error ?? 'Erreur lors de l’envoi de l’acompte';
       _errorCode = response?.code;
       if (response?.code == kDepositTimePassedCode) {
-        // With the time it was refused for — the one held here, which the
-        // sending was offered on. Should the server hold a later one, the
-        // read below brings it and the next refusal records it; an earlier
-        // one, and the read brings the word down to it ([_serverShows]).
+        // With the time held here when the refusal comes back: the one the
+        // sending was offered on, unless a read was laid while it was out.
+        // It is not always the time the server refused. Should the server
+        // hold a later one, the read below brings it and the next refusal
+        // records it; an earlier one, and the read brings the word down to
+        // it ([_serverShows]).
         final held = _held(appointmentId);
         if (held != null) {
           _timePassedByServer[appointmentId] = held.appointmentDate;
@@ -455,7 +585,9 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     if (_selectedAppointment?.id != id) _selectedAppointment = null;
     final account = _account;
     _selectedId = id;
-    _bookingTurn++;
+    final taken = _taken(id);
+    _pageAsks[id] = (_pageAsks[id] ?? 0) + 1;
+    _storeTurn++;
     _isLoading = true;
     _error = null;
     notifyListeners();
@@ -477,42 +609,172 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     // it when the account changed, even for the same id: a push of A's
     // replayed under B opens A's id (consumer-account-scope.md §9).
     if (_selectedId != id || account != _account) return;
+    // An accepted write about this booking was taken while this read was
+    // out: the read is laid with that write's own change on it, and the
+    // booking is read again ([_answersTakenFor]).
+    final crossed = found != null && taken != _taken(id);
+    final shown = found == null ? null : _withAnswersSince(found, taken);
+    // The word follows the read as the SERVER answered it, not as it is laid
+    // with her move put back on it. A time the server showed, earlier than
+    // the one the word is kept on, may be the one it refused: the word comes
+    // down to it, as it did when this read was laid as it came. Brought down
+    // to her move's later time instead, it stayed on a time the server had
+    // never refused, and « Reporter » and « Envoyer l’acompte » were withheld
+    // on a booking still ahead once the salon moved it under that time.
     if (found != null) _serverShows(found);
-    _selectedAppointment = found;
+    _selectedAppointment = shown;
+    _pageLaid[id] = (_pageLaid[id] ?? 0) + 1;
     _error = error;
     _isLoading = false;
     notifyListeners();
+    if (crossed) unawaited(_readAgainAfter(id));
   }
 
-  /// Moved by whatever settles a booking's state here, so that
-  /// [_readAgainQuietly] never lays an older answer over a newer one.
-  int _bookingTurn = 0;
+  /// Each booking's turn: moved when a write about it leaves and when a
+  /// quiet read of it leaves — and so when a write is answered, by the read
+  /// that follows it ([_accepted]). A quiet read whose turn has moved is
+  /// dropped ([_readAgainQuietly]): what left since settles the booking, and
+  /// a quiet read follows it.
+  ///
+  /// A read of the booking's PAGE does not move it: [_pageAsks].
+  ///
+  /// **By booking.** It was one turn for the whole store. The read behind an
+  /// accepted proof of one booking then dropped the read behind a failed
+  /// cancellation of ANOTHER, which stayed « en attente » on its page while
+  /// the server held it cancelled; and opening another booking dropped the
+  /// read that would have put a card right.
+  final Map<String, int> _turns = {};
 
-  /// A save about [id] failed, perhaps only by its answer: the booking is read
-  /// again behind the message, so that its page shows what is true
-  /// (docs/design/network-time-limits.md §4.2). Nothing is said, and a failed
-  /// read changes nothing.
-  Future<void> _readAgainQuietly(String id) async {
+  int _nextTurn(String id) => _turns[id] = (_turns[id] ?? 0) + 1;
+
+  /// The ONE turn the whole store had before each booking got its own: moved
+  /// when a read of any booking's page leaves, when any write leaves, and
+  /// when the quiet read behind a write that FAILED leaves. Kept for one
+  /// thing: [_listLaid].
+  int _storeTurn = 0;
+
+  /// A write about booking [id] leaves.
+  void _writeLeaves(String id) {
+    _nextTurn(id);
+    _storeTurn++;
+  }
+
+  /// How many reads of each booking's PAGE have left
+  /// ([loadAppointmentById]). A quiet read notes it when it leaves: where
+  /// the page was asked for since, that read is the one to lay there, and
+  /// this one stays off the page.
+  ///
+  /// **Off the page, and nowhere else.** A page's read used to move the
+  /// booking's turn, and the quiet read was dropped whole. But a page's read
+  /// never lays the booking's card: that card then waited for the next read
+  /// of the list for what this read had brought it — a time the salon gave
+  /// the booking after her move, which her own change still covered on the
+  /// card ([_answersTakenFor]).
+  final Map<String, int> _pageAsks = {};
+
+  /// How many reads have been LAID in the list, and on each booking's page.
+  /// A quiet read notes both when it leaves.
+  ///
+  /// **Where no read was laid since it left, a quiet read is laid.** What is
+  /// there was already there when it left, and this read is newer than that:
+  /// it was asked after that came back.
+  ///
+  /// **Where a read was laid since, nothing says which of the two was served
+  /// last.**
+  /// - The read that follows an ACCEPTED write, which the store did not ask
+  ///   before, is left out of that place. So it never makes a place older
+  ///   than it would have been without it.
+  /// - The read behind a write that FAILED, which the store always asked, is
+  ///   laid there as it always was: only when nothing else has left since
+  ///   ([_storeTurn]). Laid whatever left, it put a card back to « en
+  ///   attente » over a list that had just said « confirmé ». Never laid, it
+  ///   left a booking « en attente » whose cancellation, which nobody had
+  ///   answered, was recorded after the list was read.
+  int _listLaid = 0;
+  final Map<String, int> _pageLaid = {};
+
+  /// The last quiet read asked for each booking, out or back:
+  /// [_readAgainAfter] lets it come back before it asks another.
+  final Map<String, Future<void>> _quietReads = {};
+
+  /// A save about [id] failed, perhaps only by its answer — or the server
+  /// accepted it ([_accepted]): the booking is read again behind its page, so
+  /// that the page shows what is true (docs/design/network-time-limits.md
+  /// §4.2, docs/design/booking-reads-and-answers.md §3). Nothing is said, and
+  /// a failed read changes nothing.
+  Future<void> _readAgainQuietly(
+    String id, {
+    bool afterAnAcceptedWrite = false,
+  }) => _quietReads[id] = _quietRead(
+    id,
+    afterAnAcceptedWrite: afterAnAcceptedWrite,
+  );
+
+  /// A read of booking [id] came back after an accepted write's answer it
+  /// had left before ([_answersTakenFor]): the booking is read again, quietly,
+  /// by a request asked FROM NOW ON. Whichever of that read and the write's
+  /// answer was the older, this one is served after both.
+  ///
+  /// A quiet read still out for the booking comes back first. Asked at once,
+  /// this one would move the booking's turn and drop that one's answer
+  /// ([_turns]); should this one then fail, a good answer had been thrown
+  /// away for nothing.
+  Future<void> _readAgainAfter(String id) async {
     final account = _account;
-    final turn = ++_bookingTurn;
+    final out = _quietReads[id];
+    if (out != null) {
+      final turn = _turns[id];
+      await out;
+      // Something left for the booking meanwhile, and moved its turn: a
+      // write, which a quiet read follows whatever the server answers, or a
+      // quiet read. Asked after this point, that read is the one wanted
+      // here. A read of the booking's PAGE is not: it lays no card.
+      if (account != _account || turn != _turns[id]) return;
+    }
+    await _readAgainQuietly(id, afterAnAcceptedWrite: true);
+  }
+
+  Future<void> _quietRead(
+    String id, {
+    required bool afterAnAcceptedWrite,
+  }) async {
+    final account = _account;
+    final turn = _nextTurn(id);
+    final storeTurn = afterAnAcceptedWrite ? _storeTurn : ++_storeTurn;
+    final pageAsks = _pageAsks[id];
+    final pageLaid = _pageLaid[id];
+    final listLaid = _listLaid;
     final Appointment? booking;
     try {
       booking = (await _appointmentService.getAppointmentById(id)).data;
     } catch (_) {
       return;
     }
-    if (booking == null || account != _account || turn != _bookingTurn) return;
-    _serverShows(booking);
-    final index = _appointments.indexWhere((a) => a.id == id);
-    if (index != -1) _appointments[index] = booking;
-    if (_selectedAppointment?.id == id) _selectedAppointment = booking;
+    if (booking == null || account != _account || turn != _turns[id]) return;
+    // A place where a read was laid since this one left ([_listLaid]).
+    bool keptOff(bool laidSince) =>
+        laidSince && (afterAnAcceptedWrite || storeTurn != _storeTurn);
+    // Its page, unless that page was asked for since this read left: that
+    // read is the one to lay there ([_pageAsks]). Kept off the page, this
+    // read leaves the server's word where the page's time is
+    // ([_serverShows]).
+    final open = _selectedAppointment?.id == id;
+    final offThePage =
+        pageAsks != _pageAsks[id] || keptOff(pageLaid != _pageLaid[id]);
+    if (!(open && offThePage)) _serverShows(booking);
+    if (!keptOff(listLaid != _listLaid)) {
+      final index = _appointments.indexWhere((a) => a.id == id);
+      if (index != -1) _appointments[index] = booking;
+    }
+    if (open && !offThePage) _selectedAppointment = booking;
     notifyListeners();
   }
 
   Future<bool> cancelAppointment(String id) async {
     final account = _account;
-    _bookingTurn++;
+    _writeLeaves(id);
     _isLoading = true;
+    _leaves(_changesLeaving, id);
     _error = null;
     notifyListeners();
 
@@ -523,22 +785,22 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
       response = null;
     }
     final cancelled = response != null && response.success;
+    // The account changed while it was out: that account's writes were
+    // forgotten with the rest ([resetForAccountChange]), this one included.
     if (account != _account) return cancelled;
+    _isBack(_changesLeaving, id);
     if (cancelled) {
+      // A cancellation answers no body: its status is all it says.
+      Appointment itsOwn(Appointment held) =>
+          held.copyWith(status: AppointmentStatus.cancelled);
       final index = _appointments.indexWhere((a) => a.id == id);
-      if (index != -1) {
-        _appointments[index] = _appointments[index].copyWith(
-          status: AppointmentStatus.cancelled,
-        );
-      }
+      if (index != -1) _appointments[index] = itsOwn(_appointments[index]);
       // Its page may still be there, under another: not with « Annuler le
       // rendez-vous » on it.
-      if (_selectedAppointment?.id == id) {
-        _selectedAppointment = _selectedAppointment?.copyWith(
-          status: AppointmentStatus.cancelled,
-        );
-      }
+      final open = _selectedAppointment;
+      if (open != null && open.id == id) _selectedAppointment = itsOwn(open);
       _error = null;
+      _accepted(id, itsOwn);
     } else {
       _error = response == null
           ? kGenericErrorMessage
@@ -558,8 +820,9 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
   }) async {
     final account = _account;
     final leftWith = _holding(id);
-    _bookingTurn++;
+    _writeLeaves(id);
     _isLoading = true;
+    _leaves(_changesLeaving, id);
     _error = null;
     notifyListeners();
 
@@ -574,16 +837,25 @@ class AppointmentProvider extends ChangeNotifier implements AccountScoped {
     }
     final moved = response != null && response.success && response.data != null;
     if (account != _account) return moved;
+    _isBack(_changesLeaving, id);
     if (moved) {
       final answer = response.data!;
-      _takeAnswer(
-        id,
-        answer,
-        leftWith: leftWith,
-        itsOwn: (held) =>
-            held.copyWith(appointmentDate: answer.appointmentDate),
-      );
+      // The server accepts a client's move only to a time still ahead
+      // (`slot_service.dart`, the earliest start). Its word « this booking's
+      // time has come », kept on that time or on a later one, is therefore
+      // wrong: it was kept with the time the app held at a refusal, which
+      // can be out of date ([_serverShows]). Brought down to the new time
+      // instead of forgotten, it made a booking just moved read as passed,
+      // with « Reporter » and « Envoyer l’acompte » withheld until the app
+      // was closed (docs/design/booking-reads-and-answers.md §3, item 1).
+      if (timePassedByServer(id, answer.appointmentDate)) {
+        _timePassedByServer.remove(id);
+      }
+      Appointment itsOwn(Appointment held) =>
+          held.copyWith(appointmentDate: answer.appointmentDate);
+      _takeAnswer(id, answer, leftWith: leftWith, itsOwn: itsOwn);
       _error = null;
+      _accepted(id, itsOwn);
     } else {
       _error = response == null
           ? kGenericErrorMessage

@@ -129,6 +129,18 @@ class Appointment extends Equatable {
   final String? providerCity;
   final String? providerPhotoUrl;
   final String? artistName;
+
+  /// The specialist's name **kept with the booking** (`artistNameKept` in the
+  /// contract): written by the server with [artistId], when the booking was
+  /// made or given to them. Not [artistName], the LIVE roster name a read
+  /// adds.
+  ///
+  /// The stored row carries it, so a write's answer does. It is read for one
+  /// thing: a write's answer that says ANOTHER specialist than the booking
+  /// held here, where the live name is not known yet ([completedFrom]). No
+  /// screen reads it: a read shows the live name, as before
+  /// (docs/design/booking-reads-and-answers.md §0, answer 2).
+  final String? artistNameKept;
   final List<String> serviceNames;
   final String? depositMobileMoneyOperator;
   final String? depositMobileMoneyNumber;
@@ -201,6 +213,7 @@ class Appointment extends Equatable {
     this.providerCity,
     this.providerPhotoUrl,
     this.artistName,
+    this.artistNameKept,
     this.serviceNames = const [],
     this.depositMobileMoneyOperator,
     this.depositMobileMoneyNumber,
@@ -248,6 +261,7 @@ class Appointment extends Equatable {
     providerCity,
     providerPhotoUrl,
     artistName,
+    artistNameKept,
     serviceNames,
     depositMobileMoneyOperator,
     depositMobileMoneyNumber,
@@ -296,6 +310,7 @@ class Appointment extends Equatable {
     String? providerCity,
     String? providerPhotoUrl,
     String? artistName,
+    String? artistNameKept,
     List<String>? serviceNames,
     String? depositMobileMoneyOperator,
     String? depositMobileMoneyNumber,
@@ -344,6 +359,7 @@ class Appointment extends Equatable {
       providerCity: providerCity ?? this.providerCity,
       providerPhotoUrl: providerPhotoUrl ?? this.providerPhotoUrl,
       artistName: artistName ?? this.artistName,
+      artistNameKept: artistNameKept ?? this.artistNameKept,
       serviceNames: serviceNames ?? this.serviceNames,
       depositMobileMoneyOperator:
           depositMobileMoneyOperator ?? this.depositMobileMoneyOperator,
@@ -374,7 +390,11 @@ class Appointment extends Equatable {
   ///   the facts on a write, or all of them, is believed for each one it
   ///   says.
   /// - **The specialist's name stays only while the specialist is the same.**
-  ///   Given to someone else meanwhile, no name is better than the wrong one.
+  ///   Given to someone else meanwhile, the name is the one the answer KEEPS
+  ///   with the booking ([artistNameKept], written with the new specialist's
+  ///   id), until a read brings the live one; and none where the answer
+  ///   keeps none. No name is better than the wrong one. The row
+  ///   « Spécialiste » went from the page there (BACKLOG B12.18).
   /// - **The duration is the answer's when it has one:** a read fills it in
   ///   from the catalogue only where the row stores none.
   ///
@@ -409,7 +429,10 @@ class Appointment extends Equatable {
       depositMobileMoneyNumber:
           depositMobileMoneyNumber ?? held.depositMobileMoneyNumber,
       artistName:
-          artistName ?? (artistId == held.artistId ? held.artistName : null),
+          artistName ??
+          (artistId == held.artistId
+              ? held.artistName
+              : (artistId == null ? null : artistNameKept)),
       serviceNames: serviceNames.isNotEmpty ? serviceNames : held.serviceNames,
       providerBookingHorizonDays:
           providerBookingHorizonDays ?? held.providerBookingHorizonDays,
@@ -460,6 +483,7 @@ class Appointment extends Equatable {
       if (providerCity != null) 'providerCity': providerCity,
       if (providerPhotoUrl != null) 'providerPhotoUrl': providerPhotoUrl,
       if (artistName != null) 'artistName': artistName,
+      if (artistNameKept != null) 'artistNameKept': artistNameKept,
       if (serviceNames.isNotEmpty) 'serviceNames': serviceNames,
       if (depositMobileMoneyOperator != null)
         'depositMobileMoneyOperator': depositMobileMoneyOperator,
@@ -517,6 +541,7 @@ class Appointment extends Equatable {
       providerCity: json['providerCity'] as String?,
       providerPhotoUrl: json['providerPhotoUrl'] as String?,
       artistName: json['artistName'] as String?,
+      artistNameKept: json['artistNameKept'] as String?,
       serviceNames: List<String>.from(
         (json['serviceNames'] as List?) ?? const [],
       ),
