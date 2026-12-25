@@ -116,6 +116,69 @@ class Never(unittest.TestCase):
         self.assertEqual(len(found), 1, found)
         self.assertIn("« Bienvenue »", found[0])
 
+    def test_a_session_the_server_ended_is_not_a_frame(self):
+        # The line the app shows over « Accueil » for ten seconds when a
+        # sign-in left on the simulator is refused by a new server: seen at
+        # the dry run's first launch (spec §19.11). On one line, wrapped
+        # over two, or read without its accent.
+        for read in (["Votre session a expiré. Reconnectez-vous."],
+                     ["Votre session a", "expiré. Reconnectez-vous."],
+                     ["VOTRE SESSION A EXPIRE"]):
+            with self.subTest(read=read):
+                found = self.findings(*read)
+                self.assertEqual(len(found), 1, found)
+                self.assertIn("« Votre session a expiré »", found[0])
+                self.assertIn("left on the simulator", found[0])
+        # The control: its button's own words, and a sentence that is not it.
+        self.assertEqual(self.findings("Se connecter", "Votre rendez-vous a expiré"), [])
+
+
+class Lines(unittest.TestCase):
+    """What is refused when ONE line holds all of it: a seeded salon's
+    whole address (spec §19.12). The texts are written here, not read from
+    the screens file."""
+
+    SAMPLE = "Zone 4, Marcory, Abidjan"   # « Nails & Co », seeded by the development server
+    booking = BOOK["screens"][4]          # « Rendez-vous », known by its salon's address
+    the_map = BOOK["screens"][5]
+
+    def test_a_booking_at_the_seeded_salon_whose_address_begins_like_maison_nala_s(self):
+        labels = [label["text"] for label in self.booking["labels"]]
+        capture = [CLOCK, *labels, self.SAMPLE]
+        # What made this rule: the frame's own address is read in that line,
+        # so nothing else said the booking was not Maison Nala's.
+        self.assertEqual(check_frames.expected(self.booking, capture, BOOK), [])
+        p = page(self.booking["headline"] + self.booking["subline"], capture)
+        for found in (check_frames.judge(self.booking, p, BOOK),
+                      check_frames.judge_capture(self.booking, raw_page(self.booking, self.SAMPLE), BOOK)):
+            self.assertEqual(len(found), 1, found)
+            self.assertIn(f"« {self.SAMPLE} » is read", found[0])
+            self.assertIn("a salon the development server seeds", found[0])
+
+    def test_maison_nala_s_own_address_is_not_it_even_with_abidjan_under_it(self):
+        # « Zone 4, Marcory » on one line and « Abidjan » on the next are two
+        # lines: looked for across lines, this frame would be red.
+        self.assertEqual(check_frames.judge(self.booking, clean(self.booking), BOOK), [])
+        self.assertEqual(check_frames.judge(self.booking, clean(self.booking, "Abidjan"), BOOK), [])
+
+    def test_place_names_read_one_under_the_other_on_the_map_are_not_an_address(self):
+        names = ["Zone 4", "Marcory", "Abidjan"]
+        self.assertEqual(check_frames.judge(self.the_map, clean(self.the_map, *names), BOOK), [])
+        self.assertEqual(check_frames.judge_capture(self.the_map, raw_page(self.the_map, *names), BOOK), [])
+
+    def test_a_reader_that_drops_the_commas_or_changes_case_hides_nothing(self):
+        for read in ("Zone 4 Marcory Abidjan", "ZONE 4, MARCORY, ABIDJAN", "Zone 4, Marcory, Abidjan."):
+            with self.subTest(read=read):
+                found = check_frames.judge(self.the_map, clean(self.the_map, read), BOOK)
+                self.assertEqual(len(found), 1, found)
+
+    def test_every_refused_line_is_found_alone_and_says_why(self):
+        self.assertIn(self.SAMPLE, [item["text"] for item in BOOK["never"]["lines"]])
+        for item in BOOK["never"]["lines"]:
+            with self.subTest(line=item["text"]):
+                found = check_frames.judge(self.the_map, clean(self.the_map, item["text"]), BOOK)
+                self.assertEqual(found, [f"« {item['text']} » is read ({item['why']})"])
+
 
 class AlwaysAndLabels(unittest.TestCase):
     def test_a_frame_without_the_clock(self):

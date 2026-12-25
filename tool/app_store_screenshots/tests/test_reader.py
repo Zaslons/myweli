@@ -144,6 +144,58 @@ class Trial(unittest.TestCase):
             with self.subTest(planted=text):
                 self.assertIn(f"« {text} »", said)
 
+    def bar(self, lines: list[tuple[int, str]], action_y: int) -> Image.Image:
+        """The app's message bar, as its theme draws it: white on ink, body
+        text, floating above the bottom, its button in white beside or
+        below the message. `lines` are (top, text) inside the bar."""
+        im, d = blank()
+        d.text((72, 400), "Maison Nala", font=inter(51, 600), fill=INK)
+        d.rounded_rectangle((45, 2200, 1161, 2460), radius=36, fill=INK)
+        for top, text in lines:
+            d.text((165, 2200 + top), text, font=inter(BODY), fill=WHITE)
+        d.text((831, 2200 + action_y), "Se connecter", font=inter(BODY, 600), fill=WHITE)
+        return im
+
+    def test_the_ended_session_s_bar_is_found_however_its_sentence_wraps(self):
+        # « Votre session a expiré. Reconnectez-vous. » with « Se connecter »:
+        # what the first launch shows over « Accueil » when the simulator
+        # still holds a sign-in a new server refuses (spec §19.11). The reader
+        # gives its lines in its own order, and the sentence is looked for
+        # across them: a button read between two halves would hide it.
+        layouts = {
+            "on one line, its button below": ([(48, "Votre session a expiré. Reconnectez-vous.")], 160),
+            "wrapped after its first sentence, its button beside": (
+                [(70, "Votre session a expiré."), (130, "Reconnectez-vous.")], 100),
+            "wrapped inside the words looked for, its button beside": (
+                [(70, "Votre session a"), (130, "expiré. Reconnectez-vous.")], 100),
+        }
+        for layout, (lines, action_y) in layouts.items():
+            for where, found in read_all(self.bar(lines, action_y)).items():
+                with self.subTest(layout=layout, where=where):
+                    self.assertEqual(len(found), 1, found)
+                    self.assertIn("« Votre session a expiré »", found[0])
+        # The control: the same bar with another message is not a finding.
+        for where, found in read_all(self.bar([(48, "Ajouté à vos favoris.")], 160)).items():
+            with self.subTest(where=where, control=True):
+                self.assertEqual(found, [])
+
+    def test_a_refused_line_is_found_whole_and_is_not_made_of_its_words(self):
+        # « never.lines »: a seeded salon's whole address (spec §19.12).
+        line = "Zone 4, Marcory, Abidjan"
+        self.assertIn(line, [item["text"] for item in BOOK["never"]["lines"]])
+        self.assertEqual(read_all(rows([line], SMALLEST))["capture"],
+                         [f"« {line} » is read ({BOOK['never']['lines'][0]['why']})"])
+        for where, found in read_all(rows([line], BODY)).items():
+            with self.subTest(where=where):
+                self.assertEqual(len(found), 1, found)
+                self.assertIn(f"« {line} »", found[0])
+        # The control, and why it is looked for in one line at a time: place
+        # names one under the other, as a map prints them, and Maison Nala's
+        # own address.
+        for where, found in read_all(rows(["Zone 4", "Marcory", "Abidjan", "Zone 4, Marcory"], BODY)).items():
+            with self.subTest(where=where, control=True):
+                self.assertEqual(found, [])
+
     def test_a_file_the_reader_cannot_open_stops_the_check(self):
         # Exit 2, not a finding: nothing was read, so nothing is green.
         with dies(self, "the text reader failed: cannot open /nowhere/frame.png", code=2):

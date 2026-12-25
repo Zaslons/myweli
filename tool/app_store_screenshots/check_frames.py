@@ -6,7 +6,10 @@ system's text recognition reads every capture and every composed frame, and
 each image is judged against its screens file:
 
   never   a string of "never" (an address, the review account's name, a
-          sign-in or error screen, a sample salon…) or a phone number;
+          sign-in or error screen, a sample salon…) or a phone number.
+          A string of its "lines" is looked for in one line at a time: a
+          seeded salon's whole address, which place names read one under
+          the other on the map must not make;
   always  the simulator's clock. The status bar is set to 9:41, and a phone
           in French prints the hour on two digits: « 09:41 » is what is in
           the picture, and « 9:41 » is not found in it (seen on 2026-12-25);
@@ -160,6 +163,12 @@ def forbidden(lines: list[str], book: dict) -> list[str]:
     never, everything, found = book.get("never", {}), " ".join(lines), []
     for item in never.get("text", []):
         if has(everything, item["text"]):
+            found.append(f"« {item['text']} » is read ({item['why']})")
+    for item in never.get("lines", []):
+        # In one line at a time. Looked for across lines, « Zone 4 »,
+        # « Marcory » and « Abidjan » read one under the other on the map
+        # would make an address that is in no line of the picture.
+        if any(has(text, item["text"]) for text in lines):
             found.append(f"« {item['text']} » is read ({item['why']})")
     for salon in never.get("salons", []):
         if has(everything, salon):

@@ -1,5 +1,5 @@
 {
-  "_spec": "docs/design/consumer-app-store-screenshots.md — upload order is the id order; masks are [x, y, w, h] in raw-capture pixels. compose.py reads prefix, id, name, raw, headline, subline and masks. The rest is for the guards: « supports » (sentences of the listing's description, word for word) and « labels » (what the frame must show, with the code that draws it; « file » is relative to mobile/) are read by mobile/test/infra/app_store_screenshots_client_test.dart; « labels », « always », « never », « salons » and « addresses » are read by check_frames.py, on the captures and on the composed images. « always » is the status bar's clock as a phone in French prints it: set to 9:41, it reads « 09:41 » (seen in the dry run of 2026-12-25, §19.11). « salons » is the salon a frame is taken on, where its name is in frame: one of the six invented for the shoot (§19.3; shoot/salons.json), which the same Dart test checks. « addresses » is that salon's address, on the one frame that shows it and not the name (05).",
+  "_spec": "docs/design/consumer-app-store-screenshots.md — upload order is the id order; masks are [x, y, w, h] in raw-capture pixels. compose.py reads prefix, id, name, raw, headline, subline and masks. The rest is for the guards: « supports » (sentences of the listing's description, word for word) and « labels » (what the frame must show, with the code that draws it; « file » is relative to mobile/) are read by mobile/test/infra/app_store_screenshots_client_test.dart; « labels », « always », « never », « salons » and « addresses » are read by check_frames.py, on the captures and on the composed images. « always » is the status bar's clock as a phone in French prints it: set to 9:41, it reads « 09:41 » (seen in the dry run of 2026-12-25, §19.11). « salons » is the salon a frame is taken on, where its name is in frame: one of the six invented for the shoot (§19.3; shoot/salons.json), which the same Dart test checks. « addresses » is that salon's address, on the one frame that shows it and not the name (05). In « never », « text » is looked for across the lines of an image, and « lines » in one line at a time: an address is one line, and place names read one under the other on the map are not one.",
   "prefix": "client",
   "always": [
     "09:41"
@@ -69,6 +69,20 @@
         "why": "the update line",
         "file": "lib/widgets/common/update_available_banner.dart",
         "code": "child: Text( 'Une nouvelle version est disponible',"
+      },
+      {
+        "text": "Votre session a expiré",
+        "why": "a sign-in left on the simulator, which the server refused",
+        "file": "lib/core/constants/failure_messages.dart",
+        "code": "const String kSessionEndedMessage = 'Votre session a expiré. Reconnectez-vous.';"
+      }
+    ],
+    "lines": [
+      {
+        "text": "Zone 4, Marcory, Abidjan",
+        "why": "the address of a salon the development server seeds, which begins like Maison Nala's",
+        "file": "../backend/lib/src/providers_repository.dart",
+        "code": "'address': 'Zone 4, Marcory, Abidjan',"
       }
     ],
     "salons": [
