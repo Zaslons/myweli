@@ -173,7 +173,7 @@ class AlwaysAndLabels(unittest.TestCase):
         # its address (seen on 2026-12-25). The pending booking, at Onglerie
         # Zaïa, has the same two labels and another address.
         screen = BOOK["screens"][4]
-        self.assertEqual(screen["addresses"], ["Zone 4, Marcory"])
+        self.assertEqual(screen.get("addresses"), ["Zone 4, Marcory"])
         self.assertNotIn("salons", screen)
         labels = [label["text"] for label in screen["labels"]]
         other = [CLOCK, *labels, "Quartier France-Amérique, Treichville"]
@@ -273,11 +273,23 @@ class DryRun(unittest.TestCase):
     app would turn this red for a reading that is only older.
 
     If this is red and the rule is right, the reading is too old: run the dry
-    run again (spec §19.6) and put its --json record in the fixture's place.
-    A rule is never loosened to fit it.
+    run again (spec §19.6) and make a new fixture from its --json record: for
+    each image, under "read", its size and the lines read, without the file's
+    path. A reading taken with the map's key no longer holds « API KEY
+    REQUIRED »: the last test below then changes with it. A rule is never
+    loosened to fit a reading.
     """
 
     READ = json.loads(DRY_RUN.read_text(encoding="utf-8"))["read"]
+
+    def wanted(self):
+        """The 18 images of a whole set, by name: a capture and two composed
+        sizes for each frame."""
+        prefix = BOOK["prefix"]
+        for screen in BOOK["screens"]:
+            yield f"raw/{screen['raw']}"
+            for size in Cli.SIZES:
+                yield f"{size}/{prefix}-{screen['id']}-{screen['name']}.png"
 
     def images(self):
         """(name, screen, what was read in the capture, what was read in the
@@ -294,9 +306,10 @@ class DryRun(unittest.TestCase):
 
     def test_the_reading_is_the_whole_set_and_its_captions_were_read(self):
         # The control: a reading with holes in it would prove nothing below.
+        # Asked by name first, so that a missing image is said as a failure.
+        self.assertEqual(sorted(self.wanted()), sorted(self.READ))
         seen = list(self.images())
         self.assertEqual(len(seen), 18)
-        self.assertEqual({name for name, *_ in seen}, set(self.READ))
         for name, screen, capture, everything in seen:
             with self.subTest(image=name):
                 self.assertGreater(len(capture), 10)
