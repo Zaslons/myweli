@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show Tristate;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -13,6 +14,7 @@ import 'package:myweli/screens/admin/admin_user_detail_screen.dart';
 import 'package:myweli/screens/admin/admin_users_screen.dart';
 import 'package:myweli/screens/admin/widgets/admin_client_contact.dart';
 import 'package:myweli/screens/admin/widgets/admin_data_table.dart';
+import 'package:myweli/screens/admin/widgets/admin_list_shared.dart';
 import 'package:myweli/screens/admin/widgets/admin_owner_contact.dart';
 import 'package:myweli/screens/admin/widgets/admin_scaffold.dart';
 import 'package:myweli/screens/admin/widgets/admin_segmented_control.dart';
@@ -39,12 +41,48 @@ void main() {
   const phoneShown = '+225 07 00 00 00 01';
   const serverFailed = 'Une erreur est survenue. Réessayez.';
 
-  /// A server whose list is [rows], whatever is asked.
-  FakeAdminServer listOf(List<Map<String, dynamic>> rows, {int? total}) =>
-      FakeAdminServer()
-        ..users = jsonResponse(clientsPage(items: rows, total: total));
+  /// A server whose list is [rows], whatever is asked. [alsoOn] and [counts]
+  /// are `clientsPage`'s: each row's count of the other accounts on its
+  /// number, or no count at all.
+  FakeAdminServer listOf(
+    List<Map<String, dynamic>> rows, {
+    int? total,
+    Map<String, int> alsoOn = const {},
+    bool counts = true,
+  }) => FakeAdminServer()
+    ..users = jsonResponse(
+      clientsPage(items: rows, total: total, alsoOn: alsoOn, counts: counts),
+    );
 
   bool isList(http.Request r) => r.url.path == path;
+  bool asksShared(http.Request r) => r.url.queryParameters['phone'] == 'shared';
+
+  /// A server that narrows the list as B22.5's does: under `phone=shared`,
+  /// the three accounts of one number, each on two others; otherwise those
+  /// three and two more, with their counts.
+  FakeAdminServer narrowing({int sharedTotal = 3, int allTotal = 5}) {
+    const alsoOn = {'user_1': 2, 'user_2': 2, 'user_3': 2};
+    return FakeAdminServer()
+      ..respond = (r) {
+        if (!isList(r)) return null;
+        return jsonResponse(
+          asksShared(r)
+              ? clientsPage(
+                  items: clientRows(3),
+                  total: sharedTotal,
+                  alsoOn: alsoOn,
+                )
+              : clientsPage(
+                  items: clientRows(5),
+                  total: allTotal,
+                  alsoOn: alsoOn,
+                ),
+        );
+      };
+  }
+
+  const tabShared = 'Numéro partagé';
+  const olderServer = 'Le serveur ne gère pas encore cette liste.';
   int pageOf(http.Request r) => int.parse(r.url.queryParameters['page'] ?? '1');
 
   /// Answers each page of a list of [total] clients, 50 a page.
@@ -92,6 +130,25 @@ void main() {
       find.descendant(of: find.byType(AdminDataTable), matching: f);
   Finder bar(IconData icon) =>
       find.descendant(of: find.byType(SnackBar), matching: find.byIcon(icon));
+
+  /// What the table measures is what the one contact cell on screen draws.
+  void expectMeasuredAsDrawn(WidgetTester t) {
+    final contact = t.widget<AdminClientContact>(
+      find.byType(AdminClientContact),
+    );
+    expect(
+      [for (final cell in contact.cellTexts) cell.text]..sort(),
+      [
+        for (final drawn in t.widgetList<Text>(
+          find.descendant(
+            of: find.byType(AdminClientContact),
+            matching: find.byType(Text),
+          ),
+        ))
+          drawn.data!.replaceAll('\u200B', ''),
+      ]..sort(),
+    );
+  }
 
   // ------------------------------------------------------------ the rows
 
@@ -217,25 +274,195 @@ void main() {
           expect(find.text(text), findsNothing, reason: text);
         }
         expect(find.bySemanticsLabel(heard), findsOneWidget);
-        // What the table measures is what the cell draws.
-        final contact = t.widget<AdminClientContact>(
-          find.byType(AdminClientContact),
-        );
-        expect(
-          [for (final cell in contact.cellTexts) cell.text]..sort(),
-          [
-            for (final drawn in t.widgetList<Text>(
-              find.descendant(
-                of: find.byType(AdminClientContact),
-                matching: find.byType(Text),
-              ),
-            ))
-              drawn.data!.replaceAll('\u200B', ''),
-          ]..sort(),
-        );
+        expect(find.textContaining('Aussi sur'), findsNothing);
+        expectMeasuredAsDrawn(t);
         handle.dispose();
       });
     }
+
+    group('under a number other client accounts carry', () {
+      const one = 'Aussi sur 1\u00a0autre compte';
+      const two = 'Aussi sur 2\u00a0autres comptes';
+      const heardOne = 'Ce numéro figure aussi sur 1\u00a0autre compte client.';
+      const heardTwo =
+          'Ce numéro figure aussi sur 2\u00a0autres comptes clients.';
+
+      for (final (what, row, others, texts, absent, heard)
+          in <
+            (
+              String,
+              Map<String, dynamic>,
+              int,
+              List<String>,
+              List<String>,
+              String,
+            )
+          >[
+            (
+              'one other, a number nobody proved',
+              clientRow(phoneVerified: false),
+              1,
+              [phoneShown, 'Numéro non vérifié', one],
+              [two],
+              'Client : Awa Koné. E-mail : $kClientEmail. '
+                  'Téléphone : $phoneShown. Numéro non vérifié. $heardOne',
+            ),
+            (
+              'several, a proven number: the line without « Numéro non '
+                  'vérifié »',
+              clientRow(),
+              2,
+              [phoneShown, two],
+              ['Numéro non vérifié', one],
+              'Client : Awa Koné. E-mail : $kClientEmail. '
+                  'Téléphone : $phoneShown. $heardTwo',
+            ),
+            (
+              'both marks and a number nobody proved: said last',
+              clientRow(
+                email: kRelayAddress,
+                reviewAccount: true,
+                phoneVerified: false,
+              ),
+              2,
+              [
+                phoneShown,
+                'Numéro non vérifié',
+                two,
+                'Relais Apple',
+                'Compte de revue',
+              ],
+              [one],
+              'Client : Awa Koné. E-mail : $kRelayAddress. '
+                  'Téléphone : $phoneShown. Relais Apple. Compte de revue. '
+                  'Numéro non vérifié. $heardTwo',
+            ),
+            (
+              'no address: beside the button that copies the number',
+              clientRow(email: null),
+              1,
+              ['Pas d’e-mail', phoneShown, one],
+              [two],
+              'Client : Awa Koné. Pas d’e-mail. Téléphone : $phoneShown. '
+                  '$heardOne',
+            ),
+          ]) {
+        testWidgets(what, (t) async {
+          final handle = t.ensureSemantics();
+          await pumpConsole(
+            t,
+            listOf([row], alsoOn: {'user_1': others}),
+            location: path,
+          );
+          for (final text in texts) {
+            expect(find.text(text), findsOneWidget, reason: text);
+          }
+          for (final text in absent) {
+            expect(find.text(text), findsNothing, reason: text);
+          }
+          // Drawn in this order, top to bottom.
+          final tops = [
+            for (final text in texts) t.getTopLeft(find.text(text)).dy,
+          ];
+          expect(tops, [...tops]..sort(), reason: 'the order drawn');
+          // One sentence, the page's last, and no full stop twice.
+          final said = t.getSemantics(find.bySemanticsLabel(heard));
+          expect(said.label, isNot(contains('..')));
+          // Words, not a control: nothing to press, nothing to focus.
+          final data = said.getSemanticsData();
+          expect(data.flagsCollection.isButton, isFalse);
+          expect(data.hasAction(SemanticsAction.tap), isFalse);
+          expect(
+            data.flagsCollection.isFocused,
+            Tristate.none,
+            reason: 'no stop of its own: it cannot take the focus',
+          );
+          expectMeasuredAsDrawn(t);
+          handle.dispose();
+        });
+      }
+
+      testWidgets('in the grey of « Numéro non vérifié », with no colour, no '
+          'icon and no pill of its own', (t) async {
+        await pumpConsole(
+          t,
+          listOf([clientRow(phoneVerified: false)], alsoOn: {'user_1': 2}),
+          location: path,
+        );
+        final mark = t.widget<Text>(find.text(two));
+        final unproven = t.widget<Text>(find.text('Numéro non vérifié'));
+        expect(mark.style, unproven.style);
+        expect(mark.style, AdminOwnerContact.mutedStyle);
+        expect(mark.style?.color, AppColors.textTertiary);
+        expect(find.byType(AdminOwnerMark), findsNothing);
+        expect(
+          find.descendant(
+            of: find.byType(AdminClientContact),
+            matching: find.byType(Icon),
+          ),
+          findsOneWidget,
+          reason: 'the copy button’s, and no other',
+        );
+      });
+
+      for (final (what, server) in <(String, FakeAdminServer Function())>[
+        ('a count of 0', () => listOf([clientRow(phoneVerified: false)])),
+        (
+          'a server that sends none',
+          () => listOf([clientRow(phoneVerified: false)], counts: false),
+        ),
+        (
+          'what is not a count',
+          () => listOf([
+            {...clientRow(phoneVerified: false), 'phoneAlsoOn': '2'},
+          ]),
+        ),
+        (
+          'no number, whatever the count',
+          () => listOf(
+            [clientRow(phone: null, phoneVerified: false)],
+            alsoOn: {'user_1': 2},
+          ),
+        ),
+        (
+          'a blank number, whatever the count',
+          () => listOf(
+            [clientRow(phone: '  ', phoneVerified: false)],
+            alsoOn: {'user_1': 2},
+          ),
+        ),
+      ]) {
+        testWidgets('nothing more — $what', (t) async {
+          final handle = t.ensureSemantics();
+          await pumpConsole(t, server(), location: path);
+          expect(find.text('Awa Koné'), findsOneWidget, reason: 'the row');
+          expect(find.textContaining('Aussi sur'), findsNothing);
+          expect(find.bySemanticsLabel(RegExp('figure aussi')), findsNothing);
+          expectMeasuredAsDrawn(t);
+          handle.dispose();
+        });
+      }
+
+      testWidgets('each row its own count, on every tab; the rows of the '
+          'three tabs of before carry it too', (t) async {
+        await pumpConsole(t, narrowing(), location: path);
+        expect(find.text(two), findsNWidgets(3));
+        expect(find.byType(AdminClientContact), findsNWidgets(5));
+        final marked = [
+          for (final contact in t.widgetList<AdminClientContact>(
+            find.byType(AdminClientContact),
+          ))
+            (contact.client.id, contact.phoneAlsoOn),
+        ];
+        expect(marked, [
+          ('user_1', 2),
+          ('user_2', 2),
+          ('user_3', 2),
+          ('user_4', 0),
+          ('user_5', 0),
+        ]);
+      });
+    });
 
     testWidgets('it opens the client’s page wherever it is pressed: the '
         'name, the day, the pill, the contact', (t) async {
@@ -400,23 +627,25 @@ void main() {
   // ------------------------------------------------------------ the tabs
 
   group('the tabs', () {
-    testWidgets('« Tous · Actifs · Bannis », each by its status, at page 1, '
-        'with the search kept', (t) async {
-      final server = paged(() => 120);
+    testWidgets('« Tous · Actifs · Bannis · Numéro partagé », each by what '
+        'it asks, at page 1, with the search kept', (t) async {
+      final server = narrowing(allTotal: 120);
       await pumpConsole(t, server, location: path);
       expect(
         t
             .widget<AdminSegmentedControl>(find.byType(AdminSegmentedControl))
             .labels,
-        ['Tous', 'Actifs', 'Bannis'],
+        ['Tous', 'Actifs', 'Bannis', tabShared],
       );
       await submit(t, 'awa');
       await t.tap(find.byTooltip('Suivant'));
       await t.pumpAndSettle();
-      for (final (label, status) in [
-        ('Bannis', 'banned'),
-        ('Actifs', 'active'),
-        ('Tous', null),
+      for (final (label, asks) in <(String, Map<String, String>)>[
+        ('Bannis', {'status': 'banned'}),
+        (tabShared, {'phone': 'shared'}),
+        ('Actifs', {'status': 'active'}),
+        (tabShared, {'phone': 'shared'}),
+        ('Tous', {}),
       ]) {
         await t.tap(find.text(label));
         await t.pumpAndSettle();
@@ -424,9 +653,55 @@ void main() {
           'page': '1',
           'pageSize': '50',
           'q': 'awa',
-          'status': ?status,
-        });
+          ...asks,
+        }, reason: label);
+        expect(typed(t), 'awa', reason: label);
+        expect(
+          t
+              .widget<AdminSegmentedControl>(find.byType(AdminSegmentedControl))
+              .selected,
+          ['Tous', 'Actifs', 'Bannis', tabShared].indexOf(label),
+          reason: label,
+        );
       }
+    });
+
+    testWidgets('« Numéro partagé »: the shared accounts and no other, the '
+        'status pill of each, its own count under the table, and no count on '
+        'the tab', (t) async {
+      final server = FakeAdminServer()
+        ..respond = (r) {
+          if (!isList(r)) return null;
+          return jsonResponse(
+            asksShared(r)
+                ? clientsPage(
+                    items: [
+                      clientRow(name: 'La Première'),
+                      clientRow(
+                        id: 'user_2',
+                        name: 'Le Banni',
+                        status: 'banned',
+                      ),
+                      clientRow(id: 'user_3', name: 'La Troisième'),
+                    ],
+                    alsoOn: {'user_1': 2, 'user_2': 2, 'user_3': 2},
+                  )
+                : clientsPage(items: clientRows(5), total: 11),
+          );
+        };
+      await pumpConsole(t, server, location: path);
+      expect(find.text('11\u00a0clients'), findsOneWidget);
+      await t.tap(find.text(tabShared));
+      await t.pumpAndSettle();
+      expect(find.byType(AdminClientContact), findsNWidgets(3));
+      expect(find.text('Aussi sur 2\u00a0autres comptes'), findsNWidgets(3));
+      expect(find.widgetWithText(StatusChip, 'Banni'), findsOneWidget);
+      expect(find.widgetWithText(StatusChip, 'Actif'), findsNWidgets(2));
+      expect(find.text('3\u00a0clients'), findsOneWidget);
+      expect(find.text('11\u00a0clients'), findsNothing);
+      expect(find.text(tabShared), findsOneWidget);
+      expect(find.textContaining(RegExp(r'Numéro partagé.*\d')), findsNothing);
+      expect(find.text(olderServer), findsNothing);
     });
 
     testWidgets('another tab: the rows leave at once for the skeleton, and '
@@ -725,25 +1000,164 @@ void main() {
       expect(find.text('Aucun client'), findsOneWidget);
     });
 
+    const emptySentences = [
+      'Aucun client n’est encore inscrit.',
+      'Aucun numéro ne figure sur plusieurs comptes clients.',
+    ];
     for (final (tab, title, sentence) in [
-      ('Tous', 'Aucun client', 'Aucun client n’est encore inscrit.'),
+      ('Tous', 'Aucun client', emptySentences[0]),
       ('Actifs', 'Aucun client actif', null),
       ('Bannis', 'Aucun client banni', null),
+      (tabShared, 'Aucun numéro partagé', emptySentences[1]),
     ]) {
       testWidgets('empty, « $tab »: « $title », no button', (t) async {
         await pumpConsole(t, listOf([]), location: path);
         await t.tap(find.text(tab));
         await t.pumpAndSettle();
-        // The icon, the title, and the sentence of « Tous » alone.
+        // The icon, the title, and the tab's own sentence if it has one.
         expect(find.text(title), findsOneWidget);
-        expect(
-          find.text('Aucun client n’est encore inscrit.'),
-          sentence == null ? findsNothing : findsOneWidget,
-        );
+        for (final other in emptySentences) {
+          expect(
+            find.text(other),
+            other == sentence ? findsOneWidget : findsNothing,
+            reason: other,
+          );
+        }
         expect(find.textContaining('filtre'), findsNothing);
         expect(find.text('Effacer la recherche'), findsNothing);
+        expect(find.text(olderServer), findsNothing);
+        expect(find.text('Chargement impossible'), findsNothing);
       });
     }
+
+    testWidgets('« Numéro partagé » searched and empty: « Aucun résultat », '
+        'as on the other tabs, never « Aucun numéro partagé »', (t) async {
+      await pumpConsole(t, listOf([]), location: path);
+      await t.tap(find.text(tabShared));
+      await t.pumpAndSettle();
+      await submit(t, 'zoé');
+      expect(find.text('Aucun résultat'), findsOneWidget);
+      expect(
+        find.text('Aucun client ne correspond à « zoé ».'),
+        findsOneWidget,
+      );
+      expect(find.text('Aucun numéro partagé'), findsNothing);
+      expect(find.text(emptySentences[1]), findsNothing);
+    });
+
+    group('« Numéro partagé » on a server that does not narrow the list', () {
+      /// Every client under the fourth tab, as a server from before the
+      /// filter answers; [counts] false as one from before the count too.
+      FakeAdminServer older({bool counts = true}) => FakeAdminServer()
+        ..users = jsonResponse(
+          clientsPage(items: clientRows(5), total: 11, counts: counts),
+        );
+
+      void expectSaid(WidgetTester t, String reason) {
+        expect(find.text(olderServer), findsOneWidget, reason: reason);
+        expect(find.text('Chargement impossible'), findsOneWidget);
+        expect(find.byType(AdminClientContact), findsNothing, reason: reason);
+        expect(find.textContaining('Client '), findsNothing, reason: reason);
+        // Neither « 11 clients » nor a page to turn stays under the sentence.
+        expect(find.textContaining('clients'), findsNothing, reason: reason);
+        expect(find.textContaining('Page'), findsNothing, reason: reason);
+        expect(find.byTooltip('Suivant'), findsNothing, reason: reason);
+        expect(find.text(kListNotRefreshed), findsNothing, reason: reason);
+        expect(find.byType(InlineFeedback), findsNothing, reason: reason);
+      }
+
+      for (final counts in [true, false]) {
+        testWidgets(
+          'choosing the tab, the rows ${counts ? 'at 0' : 'with no '
+                    'count'}: the sentence where a load’s failure goes, no row, no '
+          'count, no pager',
+          (t) async {
+            await pumpConsole(t, older(counts: counts), location: path);
+            expect(find.text('11\u00a0clients'), findsOneWidget);
+            await t.tap(find.text(tabShared));
+            await t.pumpAndSettle();
+            expectSaid(t, 'the tab chosen');
+            // The three other tabs still list.
+            await t.tap(find.text('Tous'));
+            await t.pumpAndSettle();
+            expect(find.text(olderServer), findsNothing);
+            expect(find.byType(AdminClientContact), findsNWidgets(5));
+          },
+        );
+      }
+
+      testWidgets('« Rafraîchir » over the right rows, answered by an older '
+          'server: the rows leave, and « Liste mise à jour » is not '
+          'said', (t) async {
+        final server = narrowing();
+        await pumpConsole(t, server, location: path);
+        await t.tap(find.text(tabShared));
+        await t.pumpAndSettle();
+        expect(find.byType(AdminClientContact), findsNWidgets(3));
+        expect(find.text('3\u00a0clients'), findsOneWidget);
+
+        server.respond = null;
+        server.users = jsonResponse(
+          clientsPage(items: clientRows(5), total: 11),
+        );
+        await t.tap(find.byTooltip('Rafraîchir'));
+        await t.pumpAndSettle();
+        expectSaid(t, 'after « Rafraîchir »');
+        expect(find.byType(SnackBar), findsNothing);
+        expect(find.text(kListRefreshed), findsNothing);
+      });
+
+      testWidgets('coming back from a client’s page to an older server: the '
+          'rows leave too', (t) async {
+        final server = narrowing();
+        await pumpConsole(t, server, location: path);
+        await t.tap(find.text(tabShared));
+        await t.pumpAndSettle();
+        await t.tap(find.text('Client 1'));
+        await t.pumpAndSettle();
+        expect(find.byType(AdminUserDetailScreen), findsOneWidget);
+
+        server.respond = null;
+        server.users = jsonResponse(
+          clientsPage(items: clientRows(5), total: 11),
+        );
+        final reads = server.to(path).length;
+        await t.tap(find.byTooltip('Retour'));
+        await t.pumpAndSettle();
+        expect(find.byType(AdminUserDetailScreen), findsNothing);
+        expect(server.to(path), hasLength(reads + 1), reason: 'read again');
+        expectSaid(t, 'back from a page');
+      });
+
+      testWidgets('« Réessayer » asks again, with the focus on '
+          '« Rafraîchir »; a server that narrows is then listed', (t) async {
+        final server = older();
+        await pumpConsole(t, server, location: path);
+        await t.tap(find.text(tabShared));
+        await t.pumpAndSettle();
+        expectSaid(t, 'the scenario');
+
+        final asked = server.to(path).length;
+        server.users = jsonResponse(
+          clientsPage(
+            items: clientRows(3),
+            alsoOn: {'user_1': 2, 'user_2': 2, 'user_3': 2},
+          ),
+        );
+        await t.tap(find.text('Réessayer'));
+        await t.pumpAndSettle();
+        expect(server.to(path), hasLength(asked + 1));
+        expect(server.to(path).last.url.queryParameters, {
+          'page': '1',
+          'pageSize': '50',
+          'phone': 'shared',
+        });
+        expect(focusOf(t, Icons.refresh).hasPrimaryFocus, isTrue);
+        expect(find.text(olderServer), findsNothing);
+        expect(find.byType(AdminClientContact), findsNWidgets(3));
+        expect(find.text('3\u00a0clients'), findsOneWidget);
+      });
+    });
 
     testWidgets('a search that finds nothing, on any tab: « Aucun '
         'résultat », announced; « Effacer la recherche » reads the whole '
@@ -1007,7 +1421,13 @@ void main() {
   testWidgets('Tab: the search, « Rafraîchir », the tabs, « Trouver par '
       'e-mail », then for each row the row and its button; Enter on a row '
       'opens it', (t) async {
-    await pumpConsole(t, listOf(clientRows(2)), location: path);
+    // Each row under a number others carry: its line is no stop.
+    await pumpConsole(
+      t,
+      listOf(clientRows(2), alsoOn: {'user_1': 1, 'user_2': 1}),
+      location: path,
+    );
+    expect(find.text('Aussi sur 1\u00a0autre compte'), findsNWidgets(2));
     field(t).focusNode!.requestFocus();
     await t.pump();
 
@@ -1027,7 +1447,7 @@ void main() {
     }
 
     final order = <String>[];
-    for (var i = 0; i < 9; i++) {
+    for (var i = 0; i < 10; i++) {
       await t.sendKeyEvent(LogicalKeyboardKey.tab);
       await t.pump();
       order.add(focused());
@@ -1038,6 +1458,7 @@ void main() {
       'Tous',
       'Actifs',
       'Bannis',
+      'Numéro partagé',
       'Trouver par e-mail',
       'Client 1',
       'Copier l’e-mail',
