@@ -246,7 +246,7 @@ Then the rows (S25):
 | Row | What it draws |
 |---|---|
 | « E-mail » | the address and « Copier l’e-mail »; under it « Adresse vérifiée » or « Adresse non vérifiée » (S28). A relay address has its mark and what it means (S29); the review account its mark and what it means (S30). With no address: « Pas d’e-mail » (S8) and nothing under it |
-| « Téléphone » | the number grouped, and « Copier le numéro »; « Numéro non vérifié » (S10) under one nobody proved. With none: « Pas de téléphone » (S9) |
+| « Téléphone » | the number grouped, and « Copier le numéro »; « Numéro non vérifié » (S10) under one nobody proved. With none: « Pas de téléphone » (S9). **Since B22.2 (2026-12-25):** under those, when other client accounts carry the same number, « Ce numéro figure aussi sur … » and the link « Voir ces comptes »; its sentences, its states and its way to the list are in [phone-number-one-account.md](phone-number-one-account.md) §3.4 and §15 |
 | « Inscrit le » | « 12 nov. 2026 ». These words here and on the list, « Compte créé le » in the lookup (§11, question 399) |
 | « Connexion » | the ways in, in this order, only those that work for this account: « Google · Apple · Code par e-mail · Numéro vérifié » (S26); with none, « Aucun moyen de connexion vérifié » (S27) |
 

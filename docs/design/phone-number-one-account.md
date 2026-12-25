@@ -3,20 +3,21 @@
 | | |
 |---|---|
 | **Module** | Cross-cutting foundation « identity & auth » ([MODULES.md](../MODULES.md)); `clients` for the two features that read a proven number. Backend (the account stores, one migration, the contract, the threat model); the admin console (one line on a client's page). **No change to the two apps or the website under the recommended answers.** |
-| **Status** | **Signed off 2026-12-24: the seven answers as recommended (« Keep the plan », decisions 430–436; §0, « Your answers »).** Written 2026-12-24 on the owner's remark of the same day: « I noticed that two different accounts can have the same phone number, and I guess it is wrong ». Read the same day by an independent reviewer told to refute it: no blocker, fifteen findings, each checked in the code and folded in (§13). No production row was read. **The server is built (B22.1, branch `feat/phone-proven-one-account`): §14 says where the build differs from this text and what was checked.** Not deployed; the console's line (B22.2) follows in its own pull request. |
+| **Status** | **Signed off 2026-12-24: the seven answers as recommended (« Keep the plan », decisions 430–436; §0, « Your answers »).** Written 2026-12-24 on the owner's remark of the same day: « I noticed that two different accounts can have the same phone number, and I guess it is wrong ». Read the same day by an independent reviewer told to refute it: no blocker, fifteen findings, each checked in the code and folded in (§13). **The server (B22.1) is merged ([#1019](https://github.com/Zaslons/myweli/pull/1019), `e5e8a0df`) and in production since 2026-12-24, 22:59 UTC (revision `myweli-api-00079-r8v`), after the counts-only read of §9.2, each on the owner's word: §9.2 and §9.3 say what was read and what was run, §14 where the build differs from this text.** **The console's line (B22.2) is built on branch `feat/console-phone-also-on`: §15 says where it differs and what was checked.** The console is not deployed with it. No production row was read; six counts were (§9.2). |
 | **Owner** | the project owner: the answers of §0, each merge, the counts-only read, the production deploy, the console deploy |
-| **Last updated** | 2026-12-24 |
+| **Last updated** | 2026-12-25 |
 | **PRD ref / phase** | FR-AUTH-001, FR-AUTH-002 (sign-in by phone code, dormant since the auth overhaul) · FR-AUTH-004 (the profile) · FR-APPT-008 (a salon-entered booking shown to its client, matched on a proven number) · V1 |
 | **BACKLOG item** | Batch 22 (B22.1 to B22.4), decisions 430–436; follows decision 28 (B8.2, « nothing now ») and decision 31 (B8.5, the Pro phone sign-in removed) |
-| **ROADMAP entry** | [2026-12-24-phone-number-one-account-spec.md](../roadmap/entries/2026-12-24-phone-number-one-account-spec.md) (the plan) · [2026-12-24-phone-proven-one-account-server.md](../roadmap/entries/2026-12-24-phone-proven-one-account-server.md) (the server, B22.1) |
+| **ROADMAP entry** | [2026-12-24-phone-number-one-account-spec.md](../roadmap/entries/2026-12-24-phone-number-one-account-spec.md) (the plan) · [2026-12-24-phone-proven-one-account-server.md](../roadmap/entries/2026-12-24-phone-proven-one-account-server.md) (the server, B22.1) · [2026-12-25-console-phone-also-on.md](../roadmap/entries/2026-12-25-console-phone-also-on.md) (the console's line, B22.2) |
 | **Skills checked** | myweli-dev-guardrails · myweli-backend-guardrails · myweli-verification-guardrails · [BACKEND.md](../BACKEND.md) §3, §7 · [SYSTEM.md](SYSTEM.md) §12, §13 for the console line |
 | **Related** | [auth-social-email.md](auth-social-email.md) §17 (the uniqueness dropped, on purpose) · [pro-auth-social.md](pro-auth-social.md) (the same for MyWeli Pro) · [product-questions-batch8.md](product-questions-batch8.md) §2.2, §2.5 (decisions 28 and 31) · [account-email-change.md](account-email-change.md) (B16.3: the same fault, for an e-mail address, repaired) · [client-phone-for-salon.md](client-phone-for-salon.md) (decision 297: the salon reads the number, marked not verified) · [appointment-auto-sync.md](appointment-auto-sync.md) · [clients-c1.md](clients-c1.md) (T49) · [admin-clients-page-erase.md](admin-clients-page-erase.md) (the console's Clients pages) · [auth-store-twins.md](auth-store-twins.md) (the two stores must agree) |
 | **Read at** | `main` `b8f9f490` (2026-12-24) |
-| **Governs** | `backend/lib/src/auth/auth_repository.dart` and `backend/lib/src/db/postgres_auth_repository.dart` (`verifyOtp`, `_findOrCreateByPhone`, `updateUser`) · `backend/lib/src/db/migrations.dart` (`0056`) · `docs/api/openapi.yaml` (`/auth/otp/verify`, `/me`, the admin client's page) · `docs/BACKEND.md` §7 (T34, a new T92) · `backend/test/infra/service_files_test.dart` (the tripwires of §3.5) · `backend/lib/src/admin/admin_user_service.dart` and `mobile/lib/screens/admin/widgets/admin_client_card.dart` (§3.4) |
+| **Governs** | `backend/lib/src/auth/auth_repository.dart` and `backend/lib/src/db/postgres_auth_repository.dart` (`verifyOtp`, `_findOrCreateByPhone`, `updateUser`) · `backend/lib/src/db/migrations.dart` (`0056`) · `docs/api/openapi.yaml` (`/auth/otp/verify`, `/me`, the admin client's page) · `docs/BACKEND.md` §7 (T34, a new T92) · `backend/test/infra/service_files_test.dart` (the tripwires of §3.5) · `backend/lib/src/admin/admin_user_service.dart` and `mobile/lib/screens/admin/widgets/admin_client_card.dart` (§3.4) · for the link of §3.4: `mobile/lib/providers/admin/admin_users_provider.dart` (`searchAllClients`), `mobile/lib/screens/admin/admin_user_detail_screen.dart`, `mobile/lib/screens/admin/admin_users_screen.dart`, `mobile/lib/core/utils/client_labels.dart` (§15) |
 
 **The marks.** **[O]** observed on 2026-12-24: read in the code at `b8f9f490` at the place named, or seen
 by the run or the request the line describes. **[I]** inferred from what was observed. **[U]** unverified:
-§11 says who can check it. Nothing here was seen on a phone, and no production row was read.
+§11 says who can check it. Nothing here was seen on a phone, and no production row was read: the six
+counts of §9.2 were, later the same day, on the owner's word.
 
 **Size.** Under the recommended answers: one backend pull request of medium size (two store functions,
 one migration, the contract, tests on both stores), one counts-only read, one production deploy, then
@@ -720,6 +721,31 @@ ROLLBACK;
 - **Lines 2 and 5** answer the owner's remark with a number. They change nothing in the build.
 - The two store-review accounts are in these counts; their numbers are fictional.
 
+**As run, 2026-12-24, 22:42 UTC, on the owner's word « Run the read ».** The six statements above,
+unchanged, inside `BEGIN READ ONLY … ROLLBACK`, through the Cloud SQL Auth Proxy on this machine with
+the owner's own sign-in; the proxy was stopped afterwards and its port read free. The session was
+read-only by default, and a write was tried first and **refused** (`UPDATE users SET id = id WHERE
+false`). The database's address was never printed. The script was rehearsed first on a throwaway
+local database (every migration; 13 client rows and 8 Pro rows, each count checked by hand; and a
+control without the read-only session, where the write passes and the script refuses to read).
+
+| Line | What | Read |
+|---|---|---|
+| 1 | client accounts: all, with a number, holding it as proven | 11, 7, **0** |
+| 2 | numbers on more than one client account: numbers, accounts concerned, the largest group | 1, 3, 3 |
+| 3 | **numbers proven on more than one account (the condition of `0056`)** | **0** |
+| 4 | proven with no number | 0 |
+| 5 | Pro accounts: numbers on more than one account, accounts concerned, the largest group | 1, 2, 2 |
+| 6 | **accounts holding a proven number, by the way they were made** | **no row** |
+
+- **Lines 3 and 6 pass.** No account holds a proven number, so the index of `0056` went in with
+  nothing in it, and the fault of §2.4 never fired in production.
+- **The owner's remark, in numbers:** one number is carried by three client accounts, and one by two
+  MyWeli Pro accounts. Which accounts they are was not read: counts only. On the console, each of
+  those three client pages is where the line of §3.4 shows (« … sur 2 autres comptes clients. »);
+  nothing shows for the Pro accounts (decision 434).
+- Nothing was changed. The counts are those of that minute.
+
 ### 9.3 The order
 
 1. This spec, merged on the owner's word.
@@ -733,6 +759,37 @@ ROLLBACK;
 
 **Rollback.** Serve the image before; the index stays (§3.3). That image runs against it unchanged
 while phone sign-in is closed: nothing it can then write is refused.
+
+**As run.** Each step on the owner's own word.
+
+| Step | What happened |
+|---|---|
+| 1 | The plan: [#1017](https://github.com/Zaslons/myweli/pull/1017), merged 2026-12-24, 20:35 UTC (`60b07e2e`), on « Merge 1017 ». |
+| 2 | The server: [#1019](https://github.com/Zaslons/myweli/pull/1019), merged 2026-12-24, 22:16 UTC (`e5e8a0df`), on « Merge 1019 when green ». |
+| 3 | The read: 2026-12-24, 22:42 UTC, on « Run the read » (§9.2, « As run »). The gate passed. |
+| 4 | The deploy: run `51682208943` of `deploy-backend.yml` (`environment=production`, `image_tag=e5e8a0d`), started 22:57 UTC on « Deploy it now », approved 22:58 UTC through the production review on « Yes, approve it ». Its log names the image it shipped: `e5e8a0d`. Revision `myweli-api-00079-r8v`, created 22:59 UTC, takes 100 % of the traffic and serves another image than the revision before it. |
+| 5 | The console's line: built (§15). Its pull request and the console's deploy each wait for the owner's word. |
+| 6 | The records of steps 1 to 4: in the console's pull request, with this text. Those of step 5: a next records pull request. |
+
+**Read back after the deploy:**
+- **Health:** 200, three times at the deploy, and three times on 2026-12-25 at 07:38 UTC.
+- **The two phone routes, still closed** (asked on 2026-12-25 at 07:40 UTC, not at the deploy): a
+  `POST` with an empty body answers `404 {"error":"auth_method_disabled"}` on `/auth/otp/request`
+  and on `/auth/otp/verify`. The controls answer differently: `400 {"error":"invalid_email"}` on
+  `/auth/email/otp/request`, which is open, and `404 Route not found` on a path that does not exist.
+  The revision carries `AUTH_METHODS=google,apple,email` and `MESSAGING_PROVIDER=disabled`.
+- **Errors:** none. On 2026-12-25 at 07:38 UTC, eight and a half hours after the deploy, the same
+  revision still took 100 %; it had answered 1,529 requests with 200 and 4 with 404 (a salon address
+  that does not exist, two scans for a WordPress file, `/robots.txt`); no log line at ERROR or
+  above; no 5xx on any revision. The daily production check ran green at 06:00 UTC, its first run
+  since the deploy.
+- **The migrations `0056` and `0057`: inferred, not read.** The server runs its migrations before
+  it serves, nothing catches a failure there, and the revision is ready and answers. The server
+  writes no log line for a migration, so « the migration in the boot log » of step 4 could not be
+  read, and the database was not read again after the counts. How many stored notices `0057`
+  rewrote, if any, is not known.
+- **Not done:** no signed-in request, no account opened, the console not opened.
+- **Rollback, as it stands:** `myweli-api-00078-b64`. The index of `0056` would stay; it is empty.
 
 **No app build is needed**, and nothing changes on myweli.com.
 
@@ -787,10 +844,11 @@ while phone sign-in is closed: nothing it can then write is refused.
 
 | What | Who, how |
 |---|---|
-| How many accounts share a number in production; whether any number is proven twice; whether any is proven at all | The read of §9.2, on the owner's word |
+| ~~How many accounts share a number in production; whether any number is proven twice; whether any is proven at all~~ | **Read on 2026-12-24** (§9.2, « As run »): one number on three client accounts, one on two Pro accounts; none proven, so none proven twice |
 | ~~The fault of §2.4 on Postgres (which account a shared number opens there)~~ | **Seen on 2026-12-24** (§14.3): with the old sign-in function put back on a copy of the commit, six tests go red on a local Postgres 16 (M02), as eight do on the in-memory store with its old code (M04) |
 | Where the owner saw two accounts with one number (the console's Clients list is the likely place: it is the only screen that shows two accounts side by side) | The owner |
-| That the console's « Clients » search by a full number returns exactly the accounts of §3.4's count on real data | Seen at the console's deploy, on the owner's own accounts |
+| That the console's « Clients » search by a full number returns the accounts of §3.4's count on real data. It lists the account the admin came from too, and any account whose number, name or address **contains** the text (§15.1) | Seen at the console's deploy, on the owner's own accounts: one of the three pages of §9.2 should say « … sur 2 autres comptes clients. », and its link should list three rows |
+| That migrations `0056` and `0057` ran in production (§9.3, « As run »: inferred from a revision that is ready and answers) | A read of `schema_migrations`, on the owner's word; or the next counts-only read |
 
 ---
 
@@ -800,11 +858,12 @@ while phone sign-in is closed: nothing it can then write is refused.
 - [x] Server: `dart format`, `dart analyze --fatal-infos --fatal-warnings` at 0, the suite green on
       both stores; every guard of §9.1 seen red, each listed in the commit message (§14.3).
 - [x] Contract, threat model and this spec updated in the same pull request as the code.
-- [ ] The read of §9.2 done and written down before the deploy; line 3 at zero.
-- [ ] Deployed and read back (§9.3, step 4).
-- [ ] Console: `flutter analyze` at 0, tests green, changed goldens looked at; deployed on the
-      owner's word.
-- [ ] Feature branches and pull requests; no push to `main`; authored as the owner.
+- [x] The read of §9.2 done before the deploy, line 3 at zero; written down here (§9.2, « As run »).
+- [x] Deployed and read back (§9.3, « As run »), except the migration's own line, which the server
+      does not log.
+- [x] Console: `flutter analyze` at 0, tests green, changed goldens looked at (§15).
+- [ ] Console: deployed on the owner's word.
+- [x] Feature branches and pull requests; no push to `main`; authored as the owner.
 
 ---
 
@@ -849,6 +908,9 @@ leaves no half-built index.
 ## 14. The server as built (B22.1, 2026-12-24): where it differs from this text, and what was checked
 
 Branch `feat/phone-proven-one-account`. Not deployed. No production row was read.
+
+*(This section is the record of the build as it stood on 2026-12-24, before its merge. Since then:
+merged, the counts read, deployed. §9.2 and §9.3, « As run ».)*
 
 **The commit ids named below.** They are those of the branch as it stood when each check ran. After
 the plan was merged (2026-12-24, 20:35 UTC) the branch was rebased onto `main`, which gives every
@@ -980,9 +1042,10 @@ no concurrency.
 
 ### 14.4 Not checked here
 
-- **Production's rows.** The read of §9.2, on the owner's word, before the deploy.
+- **Production's rows.** The read of §9.2, on the owner's word, before the deploy. *(Done since:
+  §9.2, « As run ».)*
 - **The deploy.** Nothing is deployed; production still runs the old sign-in function behind its
-  closed switch.
+  closed switch. *(Done since: §9.3, « As run ».)*
 - **The second run of the notice corrections on real notices.** Its statements were tested with
   `0055` (`postgres_notices_true_sentences_test.dart`); how many notices it changes in production,
   if any, is not known from here.
@@ -1007,3 +1070,173 @@ corrections are commit `4182f6b3`, which changes no behaviour.
 | 5 | The erase-crossing test rewritten in `d8d86553` checked its outcome on one branch only. | The other branch is checked: when the erase is the one Postgres stops, the account is there and the sign-in opened it. |
 
 **Not done by the review:** it ran no test and no service, and it did not read production.
+
+---
+
+## 15. The console's line as built (B22.2, 2026-12-25): what it adds to this text, and what was checked
+
+Branch `feat/console-phone-also-on`, from `main` at `1fc38142`. Not merged. The console is not
+deployed with it: the line shows once the console is deployed, on the owner's word. The server it
+reads has been in production since 2026-12-24 (§9.3).
+
+**The commit ids named below.** They are those of the branch as it stood when each check ran. The
+branch was then rebased onto `main`, which had gained two commits (the client app's booking store,
+#1018; records, #1022), and that gives every commit a new id: `ccd4c0c2` is `987edb9b`, `7458f6a6`
+is `b3e53f49`, `7cffbb53` is `acf9eb8f`. Each pair was compared after the rebase: the 28 files that
+differ are those of `main`'s two commits, and none is a file of the console, one of its tests, or
+a file those tests use. The faults of §15.3 were therefore not introduced again on the new ids. The
+whole app suite was: §15.2.
+
+The four states of §3.4 are built as written, with their two sentences and « Voir ces comptes ».
+
+### 15.1 What the build adds to §3.4, and where it differs
+
+| # | §3.4 says | The build | Why |
+|---|---|---|---|
+| 1 | The link has « its own label for screen readers ». No words are given. | It is heard as **« Voir ces comptes qui ont le même numéro »**. **This sentence is new: the owner has not read it yet.** | « Voir ces comptes » alone says nothing in a list of links. The heard words begin with the words on screen, as « Voir le litige … » does (S47 of [admin-clients-page-erase.md](admin-clients-page-erase.md)): someone who speaks to their computer says what they see. |
+| 2 | The link « opens Clients, tab Tous, with the search filled with the number ». | One request for the tab and the search together, page 1, whatever tab, search and page the list held; the list's rows leave before the request is made. When the list opens because of the link, it does not read a second time. | The first build read twice where no list was open under the page: the number went out twice. A test found it before the first commit. |
+| 3 | Not said. | Where the list is: back to it when it is right under the page; otherwise the list takes the place of the pages open. A list further down the pages is kept, not made again. | The console's own way to a list (« Voir les clients » does the same). |
+| 4 | Not said. | On arriving, the search field shows the number and takes the focus. A second press for the same number, from another visit of the page, puts the field back to the number too, whatever was typed in it meanwhile. | Every row has just left, so the focus has no row to go back to; the field holds what was asked. After an erase the focus still goes to « Rafraîchir », as before. |
+| 5 | Not said. | The number goes into the list's own state, never into the console's address. | The console's address carries no search today; the browser's history would keep the number. What §3.4 says of the request's address is unchanged: it is the search a team member would type. |
+| 6 | « The existing search, which lists them ». | **Not changed, and worth knowing:** the search looks for the text **inside** a name, a number or an address, and the count is of numbers **exactly** equal. So the list shows the account the admin came from as well, and would show an account whose number contains this one (`+2250700000001` contains `+225070000000`), or whose name or address contains those digits. « 1 autre compte client » leads to a list of two rows at least. | Decision 434 asked for the existing search. An exact search would be a change to the server's list. |
+| 7 | « The line wraps at 200 % text ». | It does. And the page's two columns become one before « Voir ces comptes » would break inside a word: the card's measure asks about the link, which has no padding at its sides. The sentence's own words are not asked about: each is narrower than the shortest number with its copy button, and a test says so. | A short number at 200 % text is where the link is the widest thing that may not break. |
+| 8 | « `phoneAlsoOn` is 0, or absent » → nothing more. | Also nothing more for a value that is not a whole number above zero: text, a negative number, a fraction, a number too large to be a count, `true`, a list, `null`. And for a blank number, whatever the count. A ban or a reactivation, whose answer carries no count, keeps the page's own. | A wrong answer must not draw a sentence, and must not take the page down. |
+| 9 | Not said. | One press, one search: a second press in the same instant, before the page has left, is not taken. A press while another page is over this one is not taken either. | The reviewer's finding 2 (§15.5). |
+| 10 | « A text button of at least 48 px in height ». | 48 dp from the console's theme for every text button; no padding at its sides, so it starts under the sentence's first letter. | |
+
+**Not built, as decided:** nothing in the list's rows; nothing for MyWeli Pro accounts (decision 434).
+
+### 15.2 What was checked
+
+- `dart format` and `flutter analyze lib test`: nothing to report.
+- The model, the list's store, the client's page and its accessibility tests: 151 passed. The
+  fifteen other test files around the Clients list and a client's page, the console's two tests
+  that read its source among them: 552 passed. Both on the last commit that changes code,
+  `7458f6a6`.
+- The whole app suite, on `7cffbb53`: **7,856 passed, 152 skipped, none failed**. And again after
+  the rebase onto `main`, on the same code as `acf9eb8f`: **7,950 passed, 152 skipped, none
+  failed** (the 94 more are `main`'s own new tests). The 152 skipped are the image comparisons,
+  which run on Linux only: the pull request's own check runs them.
+- The website's test that reads the app's source (`web/tests/store-linked-pages.test.tsx`): 195
+  passed.
+- **The images.** Two test fixtures gained the line, so two images changed. They were made on Linux
+  by the goldens workflow on the branch (run `51749394445`, at `ccd4c0c2`), and looked at:
+  `admin_client_page_narrow.png` (840 dp wide, text at 200 %: « Numéro non vérifié », the sentence
+  for one other account on two lines, « Voir ces comptes » on one) and
+  `admin_client_page_banned.png` (1440 dp wide: the sentence for three other accounts and the link,
+  under the number). Of the run's 152 images, those two differ from the repository's and no other
+  does; in each, the pixels that differ are inside the client's card, from the new line down. The
+  commit after them (`7458f6a6`) changes nothing that is drawn; the pull request's own check
+  compares all 152 again on Linux.
+
+### 15.3 Each guard, broken on purpose
+
+On commit `7cffbb53`, in a clean copy of it (a separate checkout, never the work). Each fault below
+was introduced alone. The harness refuses a fault whose text does not match the file, checks that the
+copy is clean before and after each one, and reads the names of the failed tests from the runner. A
+control ran first, with no fault, on the seven test files concerned: 297 passed.
+
+**41 faults: each applied, each compiled, each turned at least one test red** (156 test failures in
+all, on 60 distinct tests).
+
+A first round ran the same way on `ccd4c0c2`, before the review: 34 faults, each applied, each red
+(119 test failures on 55 distinct tests). The round below is the whole list again on the corrected
+code, with seven faults more for what the review changed.
+
+| Fault, introduced alone | Tests red | Among them |
+|---|---|---|
+| M01 model: the count is not read | 30 | « a client’s page « ce numéro figure aussi sur … » a ban’s answer has no count: the page keeps its own » · « a client’s page « ce numéro figure aussi sur … » a fraction is not rounded into a count, and a number too large to be… » · and 28 more |
+| M02 model: a count below zero is kept | 1 | « a client’s page « ce numéro figure aussi sur … » what is not a count is none: never a sentence about fewer than no ac… » |
+| M03 model: a ban or a reactivation loses the count | 2 | « a client’s page « ce numéro figure aussi sur … » a ban’s answer has no count: the page keeps its own » · « « Ce numéro figure aussi sur … » after a ban, whose answer has no count, the line stays » |
+| M04 model: two pages that differ by the count are equal | 1 | « a client’s page « ce numéro figure aussi sur … » two pages that differ by it alone are not the same page » |
+| M05 words: one account is said in the plural | 3 | « the words the other accounts of a number: none says nothing; one; several » · « « Ce numéro figure aussi sur … » one other account: the sentence, then the link, under the number » · and 1 more |
+| M06 words: no other account is said | 17 | « the ban active, and a date nobody can read: [] » · « the ban active, and the last ban never seen lifted: [Banni le 1 déc. 2026., Motif : Rendez-vous non honorés] » · and 15 more |
+| M07 words: the link is heard as « Voir ces comptes » only | 4 | « heard: one first-level heading and its parts at the second; the card, its disputes, the bookings, then the bar, whose… » · « the words the other accounts of a number: none says nothing; one; several » · and 2 more |
+| M08 card: what is said does not ask whether there is a number | 1 | « « Ce numéro figure aussi sur … » what is said is one rule, for the card and for its measure: nothing without a number… » |
+| M09 card: the sentence above « Numéro non vérifié » | 2 | « heard: one first-level heading and its parts at the second; the card, its disputes, the bookings, then the bar, whose… » · « « Ce numéro figure aussi sur … » several, and nobody proved the number: under « Numéro non vérifié » » |
+| M10 card: the link has no words of its own for a screen reader | 2 | « heard: one first-level heading and its parts at the second; the card, its disputes, the bookings, then the bar, whose… » · « « Ce numéro figure aussi sur … » the link is heard with what it leads to, and Tab reaches it after the number’s copy … » |
+| M11 card: the link hands over the number as drawn, spaces included | 9 | « « Ce numéro figure aussi sur … » a list further down, with another client’s page between: that list is the one shown,… » · « « Ce numéro figure aussi sur … » a stored number the list would refuse to send (it holds an « @ »): the press moves n… » · and 7 more |
+| M12 card: the link keeps the theme's padding at its sides | 3 | « the layout `holds`, no family named, as production builds it: the width asked is exactly what the card’s box leaves «… » · « the layout `holds`, the family pinned: the width asked is exactly what the card’s box leaves « Voir ces comptes », wh… » · and 1 more |
+| M13 card: the measure does not ask the link | 3 | « the layout `holds`, no family named, as production builds it: the width asked is exactly what the card’s box leaves «… » · « the layout `holds`, the family pinned: the width asked is exactly what the card’s box leaves « Voir ces comptes », wh… » · and 1 more |
+| M14 card: the measure asks the link with padding it does not have | 2 | « the layout `holds`, no family named, as production builds it: the width asked is exactly what the card’s box leaves «… » · « the layout `holds`, the family pinned: the width asked is exactly what the card’s box leaves « Voir ces comptes », wh… » |
+| M15 measure: « no padding » is ignored | 2 | « the layout `holds`, no family named, as production builds it: the width asked is exactly what the card’s box leaves «… » · « the layout `holds`, the family pinned: the width asked is exactly what the card’s box leaves « Voir ces comptes », wh… » |
+| M16 page: a press is taken while the page is not in front | 1 | « « Ce numéro figure aussi sur … » a press that arrives while another page is over this one moves nothing and searches … » |
+| M17 page: a search the store refuses still leaves the page | 1 | « « Ce numéro figure aussi sur … » a stored number the list would refuse to send (it holds an « @ »): the press moves n… » |
+| M18 page: the list always takes the place of the pages open | 1 | « « Ce numéro figure aussi sur … » …over a list that is itself over another page: what is under the list stays » |
+| M19 page: the list is opened as it was, not searched | 9 | « « Ce numéro figure aussi sur … » a list further down, with another client’s page between: that list is the one shown,… » · « « Ce numéro figure aussi sur … » a stored number the list would refuse to send (it holds an « @ »): the press moves n… » · and 7 more |
+| M20 store: the tab the list held is kept | 2 | « « Ce numéro figure aussi sur … » pressed over the list: back to it, « Tous », the number searched in ONE read, shown … » · « « Voir ces comptes » ONE read, of every status, at page 1, whatever tab, search and page the list held; its rows leav… » |
+| M21 store: the tab, then the search: two reads | 5 | « « Ce numéro figure aussi sur … » asked again for the same number, from another visit of the page, with something else… » · « « Ce numéro figure aussi sur … » asked again for the same number, from another visit of the page, with something else… » · and 3 more |
+| M22 store: the rows and the page of the list as it was stay | 5 | « « Ce numéro figure aussi sur … » asked again for the same number, from another visit of the page, with something else… » · « « Ce numéro figure aussi sur … » asked again for the same number, from another visit of the page, with something else… » · and 3 more |
+| M23 store: a search with an « @ » is taken | 2 | « « Ce numéro figure aussi sur … » a stored number the list would refuse to send (it holds an « @ »): the press moves n… » · « « Voir ces comptes » nothing to search, or an « @ »: refused, nothing changes, and the list is told nothing » |
+| M24 store: an empty search is taken | 1 | « « Voir ces comptes » nothing to search, or an « @ »: refused, nothing changes, and the list is told nothing » |
+| M25 store: the search is not trimmed | 2 | « « Voir ces comptes » ONE read, of every status, at page 1, whatever tab, search and page the list held; its rows leav… » · « « Voir ces comptes » nothing to search, or an « @ »: refused, nothing changes, and the list is told nothing » |
+| M26 store: the list is not told | 8 | « « Ce numéro figure aussi sur … » a list further down, with another client’s page between: that list is the one shown,… » · « « Ce numéro figure aussi sur … » asked again for the same number, from another visit of the page, with something else… » · and 6 more |
+| M27 store: the list is told for ever | 1 | « « Voir ces comptes » the list is told once; a plain search tells it nothing » |
+| M28 store: the word survives the session's end | 1 | « « Voir ces comptes » the session ends before the list is in front: nothing is owed » |
+| M29 list: it reads again on arriving, whatever brought the admin | 2 | « « Ce numéro figure aussi sur … » pressed twice in the same instant, with no list underneath: one search, the number s… » · « « Ce numéro figure aussi sur … » pressed with no list underneath: the list takes the place of the pages open, searche… » |
+| M30 list: it asks « is it loading » instead of the store's word | 2 | « « Ce numéro figure aussi sur … » pressed twice in the same instant, with no list underneath: one search, the number s… » · « « Ce numéro figure aussi sur … » pressed with no list underneath: the list takes the place of the pages open, searche… » |
+| M31 list: the search field is not given the focus | 5 | « « Ce numéro figure aussi sur … » a list further down, with another client’s page between: that list is the one shown,… » · « « Ce numéro figure aussi sur … » asked again for the same number, from another visit of the page, with something else… » · and 3 more |
+| M32 list: the focus goes to « Rafraîchir » instead | 5 | « « Ce numéro figure aussi sur … » a list further down, with another client’s page between: that list is the one shown,… » · « « Ce numéro figure aussi sur … » asked again for the same number, from another visit of the page, with something else… » · and 3 more |
+| M33 list: the refused address's sentence stays over the number | 2 | « « Ce numéro figure aussi sur … » asked again for the same number, from another visit of the page, with something else… » · « « Ce numéro figure aussi sur … » the list had refused an address typed in its field: the field shows the number, and … » |
+| M34 list: after an erase the focus is no longer sent on | 7 | « erased 204: the list, read again, its bar, the focus on « Rafraîchir »; the row is gone » · « erased already gone: the list, read again, its bar, the focus on « Rafraîchir »; the row is gone » · and 5 more |
+| M35 model: a fraction is rounded into a count | 1 | « a client’s page « ce numéro figure aussi sur … » a fraction is not rounded into a count, and a number too large to be… » |
+| M36 model: a number too large to be a count is converted all the same | 1 | « a client’s page « ce numéro figure aussi sur … » a fraction is not rounded into a count, and a number too large to be… » |
+| M37 words: what is heard does not begin with the words on screen | 4 | « heard: one first-level heading and its parts at the second; the card, its disputes, the bookings, then the bar, whose… » · « the words the other accounts of a number: none says nothing; one; several » · and 2 more |
+| M38 card: a blank number counts as a number | 1 | « « Ce numéro figure aussi sur … » what is said is one rule, for the card and for its measure: nothing without a number… » |
+| M39 page: a second press in the same instant is taken | 1 | « « Ce numéro figure aussi sur … » pressed twice in the same instant, with no list underneath: one search, the number s… » |
+| M40 list: the field follows the tab and the search only, not each arrival | 2 | « « Ce numéro figure aussi sur … » asked again for the same number, from another visit of the page, with something else… » · « « Ce numéro figure aussi sur … » asked again for the same number, from another visit of the page, with something else… » |
+| M41 list: an arrival is not counted | 2 | « « Ce numéro figure aussi sur … » asked again for the same number, from another visit of the page, with something else… » · « « Ce numéro figure aussi sur … » asked again for the same number, from another visit of the page, with something else… » |
+
+**Two lines no fault could turn red, said here and not counted above:**
+- `isFinite` in the count's reading. It is there for the browser, where a number too large passes
+  for a whole number; the tests run outside a browser, where it does not, so taking the word away
+  changes nothing they can see.
+- The line that lets « Voir ces comptes » be pressed again from the next frame on. No test can keep
+  the page on screen after a press that was taken: the page always leaves. It is there so that a
+  future change which keeps the page cannot leave a link that does nothing.
+
+### 15.4 Not checked here
+
+- **The console in a browser, on the real server.** It was not opened: it sits behind the owner's
+  sign-in, and no test account exists. After the console's deploy, the owner's look: one of the
+  three client accounts that share a number (§9.2) should say « Ce numéro figure aussi sur 2 autres
+  comptes clients. », and its link should open « Clients », « Tous », with three rows.
+- **A real screen reader, and a real voice-control tool.** The tests read the names the page gives
+  to the browser; nobody listened to them.
+- **Text at 200 % in a real browser.** The tests and one image draw it; no browser was zoomed.
+- **A list of more than three rows for one number** (row 6 of §15.1): read in the server's code, not
+  seen on data.
+
+### 15.5 The independent review of the code (2026-12-25)
+
+One reviewer, told to refute the change and not to agree with it, read the two commits at
+`ccd4c0c2`. It read the code, ran single test files, and wrote its own throwaway tests outside the
+repository. **It could not break what the change does** on any way into the page it tried: one
+request for each way in (the list underneath, a list further down, from « Journal », from a salon's
+page, by the address); no list left waiting for a read that never comes; nothing of the number in
+the console's address, its history, a log, a message on screen, the screen reader's words or the
+clipboard; the sentences right for 0, 1, 2, 3, a negative count, text, `true` and a missing key. It
+found six smaller things. Each was read in the code by the author before being taken; the
+corrections are commit `7458f6a6`.
+
+| # | What it found | What was done |
+|---|---|---|
+| 1 | The list already applies « Tous » and the number (a first press), something else is typed in the search field and not sent, or an address is sent and refused; then « Voir ces comptes » is pressed again from another visit of the page. Nothing changes that the field follows, so it kept the other text, with the focus, over rows that were the number's. Seen in a test of its own. | **Corrected.** On each arrival from the link the field goes back to the applied search. Two tests, one for each text. |
+| 2 | Two presses in the same instant, where no list is underneath: the page is still in front until the console has moved, so the number was sent twice. In real use it needs a double click across a frozen frame. | **Corrected.** One press, one search (§15.1, row 9). One test. |
+| 3 | What a screen reader heard of the link, « Voir les comptes clients qui ont ce numéro », did not contain the words on screen, « Voir ces comptes ». The author had seen it too, while the review ran. | **Corrected** (§15.1, row 1): a new sentence, for the owner to read. A test says the heard words begin with the words on screen. |
+| 4 | A count that is not a whole number: `1.9` was read as 1, and `1e999` took the whole page down. Only a wrong server sends either. | **Corrected.** Neither says anything now, and the page is read all the same. One test, on the values as JSON text. |
+| 5 | A number stored blank, with a count of 1 or more: the sentence was drawn with a link that did nothing. The server refuses a blank number today. | **Corrected.** A blank number is no number: no sentence, no link. The card's own phone line for a blank number, which is from before this change, is left as it is. |
+| 6 | The search finds text inside a value, the count is of exact numbers (row 6 of §15.1). | **Written down, not changed** (decision 434: the existing search). In §15.1, in the backlog and in the pull request, so the owner is not surprised by a list longer than the sentence's count. |
+
+**Where the text said more than the code did,** each corrected: two comments in the list that
+finding 1 made false; « in ONE read », true for one call and not for one press; a test named « that
+list is the one shown », which did not compare the list with the one that was there (it does now);
+and the two images, which were not committed yet when it read.
+
+**One path it named and that is left as it is:** a press in the single frame after the session has
+ended. The console then goes to the sign-in page; at the next sign-in, the Clients list shows that
+search and its failure, with « Réessayer », where it would otherwise have read by itself. Pressing
+« Réessayer » reads it.
+
+**Not done by the review:** it did not run the tests that sweep the page's widths, it opened no
+browser, and it did not read production.
