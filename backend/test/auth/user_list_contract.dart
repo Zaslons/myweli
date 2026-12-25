@@ -352,6 +352,30 @@ void userListContract({
     ], reason: '[shared, order]');
   });
 
+  test('[shared, order, bytes] numbers come in byte order, not in the '
+      'database\'s own', () async {
+    final r = repo();
+    // A number stored with a space (nothing at the store refuses one; the
+    // route's check does). In byte order the space comes before a digit;
+    // under en_US.utf8 a space is ignored at the first level, so « +225 08… »
+    // sorts AFTER « +22507… ». The twin's compareTo is byte order. On a
+    // cluster whose default is already byte order (CI's, C.UTF-8) the two
+    // agree and this case cannot fail: it discriminates where the default is
+    // not, as docker-compose.yml's database is, and as production's may be.
+    final tail = phone().substring(6);
+    final (spaced, plain) = ('+225 08$tail', '+22507$tail');
+    await typer(r, 'P1', plain);
+    await typer(r, 'S1', spaced);
+    await typer(r, 'P2', plain);
+    await typer(r, 'S2', spaced);
+    expect((await shared(r)).$1, [
+      'S2',
+      'S1',
+      'P2',
+      'P1',
+    ], reason: '[shared, order, bytes]');
+  });
+
   test('[shared, tie] one number, one instant: by id, descending', () async {
     final r = repo();
     final x = phone();
