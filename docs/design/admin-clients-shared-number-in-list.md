@@ -4,11 +4,11 @@
 |---|---|
 | **Module** | Admin console (Flutter Web, `mobile/lib/main_admin.dart`) and its API (`backend/routes/admin/`); `clients` |
 | **Surfaces** | « Clients » (`/admin/users`): the row's contact cell and the tabs. On a client's page, one thing that is not seen: the count in its line is glued to the word after it, so the line can no longer break right after the number (§3.2). **Nothing else changes on a client's page; nothing in the two apps or on the website.** |
-| **Status** | **Draft, 2026-12-25: waits for the owner's answers to §0.** Written on the owner's « Write the plan », after their look at the console's new line: « it shows , but what do you think, maybe it would be good if it also shows in the client list directly ? ». Nothing is built. |
+| **Status** | **Approved 2026-12-25.** The owner answered the eight questions of §0 with « Approve as recommended » (decisions 454–461). Written the same day on their « Write the plan », after their look at the console's new line: « it shows , but what do you think, maybe it would be good if it also shows in the client list directly ? ». Built in two steps, each its own pull request: B22.5 (the server), then B22.6 (the console). |
 | **Owner** | the project owner: the answers of §0, each merge, the backend deploy, the console deploy |
 | **Last updated** | 2026-12-25 |
 | **PRD ref / phase** | §11.4 (FR-WEB-AD-*) · V1 |
-| **BACKLOG item** | Batch 22, B22.5 (the server) and B22.6 (the console) · questions 454–461 (§0) |
+| **BACKLOG item** | Batch 22, B22.5 (the server) and B22.6 (the console) · decisions 454–461 (§0, answered 2026-12-25) |
 | **ROADMAP entry** | [2026-12-25-admin-clients-shared-number-in-list-spec.md](../roadmap/entries/2026-12-25-admin-clients-shared-number-in-list-spec.md) |
 | **Earlier specs** | [phone-number-one-account.md](phone-number-one-account.md) §3.4 and §15 (the line on a client's page, B22.2; its §3.4 is what left the list out) · [admin-clients-page-erase.md](admin-clients-page-erase.md) §2.2, §2.15, §2.16, §3.1, §3.2, §7 (the list as built in round 3) |
 | **Rules it follows** | [BACKEND.md](../BACKEND.md) §2, §3, §4, §7 (T17, T92) · [SYSTEM.md](SYSTEM.md) §3.2, §4, §11.2, §12, §13 · myweli-dev-guardrails · myweli-backend-guardrails · myweli-verification-guardrails |
@@ -27,6 +27,12 @@ deploy. No migration. No session reads production's database.
 ---
 
 ## 0. Questions for the owner
+
+> **Answered on 2026-12-25: « Approve as recommended ».** Each recommendation below is the
+> decision (454–461, in the order of the questions): the short words in the row; plain text, not a
+> link; a fourth tab named « Numéro partagé »; sorted by number; the two sentences for an empty
+> tab; the sentence for an older server; the server first, then the console, each step on the
+> owner's word; and the three things that stay as they are.
 
 ### What is true today, in plain words
 
