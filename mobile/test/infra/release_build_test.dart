@@ -474,7 +474,7 @@ void main() {
       expect(
         o,
         contains(
-          'releases -o myweli -p myweli-app new "com.myweli.pro@0.0.1+1"',
+          'releases -o myweli -p myweli-app new "com.myweli.pro@2.7.18+1"',
         ),
         reason: 'the app release',
       );
@@ -485,7 +485,7 @@ void main() {
       final o = out(r);
       expect(r.exitCode, 0, reason: o);
       expect(repo.xcrunCalls, isEmpty);
-      expect(o, contains('new "com.myweli.app@0.0.1+1"'));
+      expect(o, contains('new "com.myweli.app@3.1.4+1"'));
       expect(o, isNot(contains('dSYMs')));
     });
   });
@@ -550,6 +550,251 @@ void main() {
       final r = repo.run('android', 'consumer', env: {'STUB_AAB': 'none'});
       expect(r.exitCode, 1, reason: out(r));
       expect(out(r), isNot(contains('carries the eMudhra blocklist')));
+    });
+  });
+
+  // docs/design/store-version-per-app.md §8 (decisions 462–465) — run for
+  // real. Both apps are one Flutter project, so `pubspec.yaml` has one version
+  // line for the two: raised to 0.0.2 for MyWeli Pro's second release, it made
+  // MyWeli's first store builds say 0.0.2 as well (978, 1005). A store build
+  // now takes its app's own line of `mobile/store_versions.yaml`, and the
+  // numbers are read back from the file that goes to the store.
+  //
+  // The throwaway repository's versions file says 3.1.4 for consumer and
+  // 2.7.18 for pro, its pubspec 9.8.7, and this repository's own file other
+  // numbers again. Every assertion reads what the stub `flutter` was GIVEN or
+  // what the script PRINTED, never the script's text: its closing notes are
+  // written inside it, and a search of the file would find the words there.
+  group('each app carries its own version in the stores', () {
+    late _ReleaseRepo repo;
+    setUp(() => repo = _ReleaseRepo());
+    tearDown(() => repo.dispose());
+
+    String out(ProcessResult r) => '${r.stdout}${r.stderr}';
+    const versions = {'consumer': '3.1.4', 'pro': '2.7.18'};
+    const bundles = {'consumer': 'com.myweli.app', 'pro': 'com.myweli.pro'};
+
+    /// The `--build-name` the newest build was given.
+    String? buildName() => RegExp(r'--build-name (\S+)')
+        .firstMatch(repo.flutterCalls.lastWhere((c) => c.contains('build ')))
+        ?.group(1);
+
+    /// The versions file as [content] (null: no file at all), MERGED: the
+    /// script refuses a tree that is not clean, or a commit that is not
+    /// origin/main, with the same exit code and no secret read — so a file
+    /// only written here would prove nothing about the version's own refusal.
+    void versionsFile(String? content) {
+      final f = File('${repo.work.path}/mobile/store_versions.yaml');
+      content == null ? f.deleteSync() : f.writeAsStringSync(content);
+      repo.advance(1);
+    }
+
+    /// Refused by the versions file's own check, [sentence] and all, before a
+    /// secret is read or anything is built.
+    void expectRefused(ProcessResult r, String sentence) {
+      final o = out(r);
+      expect(r.exitCode, 1, reason: o);
+      expect(o, contains('mobile/store_versions.yaml $sentence'), reason: o);
+      expect(repo.gcloudCalls, isEmpty, reason: 'a secret was read first');
+      expect(o, isNot(contains('STUB_FLUTTER_REACHED')));
+    }
+
+    for (final platform in ['ios', 'android']) {
+      for (final flavour in ['consumer', 'pro']) {
+        test('V1, V2, V5: $platform $flavour is built with its own line of the '
+            'versions file, and its release is named with it', () {
+          final r = repo.run(platform, flavour);
+          final o = out(r);
+          expect(r.exitCode, 0, reason: o);
+          expect(
+            buildName(),
+            versions[flavour],
+            reason:
+                'the build was not handed this app\'s number: without the '
+                'flag Flutter takes the pubspec\'s line (9.8.7 here), the one '
+                'both apps share',
+          );
+          expect(
+            o,
+            contains('new "${bundles[flavour]}@${versions[flavour]}+1"'),
+            reason: 'a release named from another number: no phone reports it',
+          );
+          expect(o, isNot(contains('9.8.7')), reason: 'the pubspec\'s number');
+          expect(
+            o,
+            contains('carries the numbers it was built for'),
+            reason: 'the built file was not read back',
+          );
+        });
+      }
+    }
+
+    test('V3: no versions file is a refusal, never the pubspec\'s number', () {
+      versionsFile(null);
+      expectRefused(repo.run('ios', 'consumer'), 'is missing.');
+      expectRefused(repo.run('android', 'pro'), 'is missing.');
+    });
+
+    test('V4, the control: comments, a blank line and no final line break '
+        'are a well-formed file', () {
+      versionsFile('# the apps\n\npro: 2.7.18\n# the client\nconsumer: 3.1.4');
+      final r = repo.run('android', 'consumer');
+      expect(r.exitCode, 0, reason: out(r));
+      expect(buildName(), '3.1.4');
+    });
+
+    // what → (the file, the refusal's own sentence), for `android consumer`.
+    const malformed = <String, (String, String)>{
+      'no line for the app': ('pro: 2.7.18\n', 'holds no line for consumer.'),
+      'no line for the other app': (
+        'consumer: 3.1.4\n',
+        'holds no line for pro.',
+      ),
+      'two lines for the app': (
+        'consumer: 3.1.4\npro: 2.7.18\nconsumer: 3.1.5\n',
+        'holds two lines for consumer.',
+      ),
+      'two lines for the other app': (
+        'pro: 2.7.18\nconsumer: 3.1.4\npro: 2.7.18\n',
+        'holds two lines for pro.',
+      ),
+      'two numbers only': (
+        '# apps\nconsumer: 0.0\npro: 2.7.18\n',
+        'line 2 is not a version line.',
+      ),
+      'four numbers': (
+        '# apps\nconsumer: 0.0.1.2\npro: 2.7.18\n',
+        'line 2 is not a version line.',
+      ),
+      'a zero in front of a number': (
+        '# apps\nconsumer: 0.0.01\npro: 2.7.18\n',
+        'line 2 is not a version line.',
+      ),
+      'a letter in front': (
+        '# apps\nconsumer: v0.0.1\npro: 2.7.18\n',
+        'line 2 is not a version line.',
+      ),
+      'a build number after': (
+        '# apps\nconsumer: 0.0.1+3\npro: 2.7.18\n',
+        'line 2 is not a version line.',
+      ),
+      'nothing after the colon': (
+        '# apps\nconsumer: \npro: 2.7.18\n',
+        'line 2 is not a version line.',
+      ),
+      'no space after the colon': (
+        '# apps\nconsumer:3.1.4\npro: 2.7.18\n',
+        'line 2 is not a version line.',
+      ),
+      'quotes around the number': (
+        '# apps\nconsumer: "3.1.4"\npro: 2.7.18\n',
+        'line 2 is not a version line.',
+      ),
+      'a comment after the number': (
+        '# apps\nconsumer: 3.1.4 # the client\npro: 2.7.18\n',
+        'line 2 is not a version line.',
+      ),
+      'a space after the number': (
+        '# apps\nconsumer: 3.1.4 \npro: 2.7.18\n',
+        'line 2 is not a version line.',
+      ),
+      'a space in front of the line': (
+        '# apps\n consumer: 3.1.4\npro: 2.7.18\n',
+        'line 2 is not a version line.',
+      ),
+      'Windows line endings': (
+        'consumer: 3.1.4\r\npro: 2.7.18\r\n',
+        'line 1 is not a version line.',
+      ),
+      'a third app': (
+        'consumer: 3.1.4\npro: 2.7.18\nadmin: 1.0.0\n',
+        'line 3 is not a version line.',
+      ),
+      'the other app\'s line malformed': (
+        'consumer: 3.1.4\npro: 2.7\n',
+        'line 2 is not a version line.',
+      ),
+    };
+    for (final e in malformed.entries) {
+      test('V4: ${e.key} is refused, and the refusal says which', () {
+        versionsFile(e.value.$1);
+        expectRefused(repo.run('android', 'consumer'), e.value.$2);
+      });
+    }
+
+    for (final (platform, flavour, artifact) in [
+      ('ios', 'consumer', 'build/ios/ipa/MyWeli-consumer.ipa'),
+      (
+        'android',
+        'pro',
+        'build/app/outputs/bundle/proRelease/app-pro-release.aab',
+      ),
+    ]) {
+      final faults = <String, (Map<String, String>, String)>{
+        'another version': (
+          {'STUB_VERSION': 'other'},
+          'holds version 9.9.9, not ${versions[flavour]}',
+        ),
+        'another build number': (
+          {'STUB_BUILD': 'other'},
+          'holds build 424242, not 1',
+        ),
+        'no version at all': ({'STUB_VERSION': 'none'}, 'holds no version'),
+        'no build number at all': ({'STUB_BUILD': 'none'}, 'holds no build'),
+      };
+      for (final e in faults.entries) {
+        test('${platform == 'ios' ? 'V6' : 'V7'}: $platform, a file that holds '
+            '${e.key} is refused, renamed, and nothing says how to send '
+            'it', () {
+          final r = repo.run(platform, flavour, env: e.value.$1);
+          final o = out(r);
+          expect(r.exitCode, 1, reason: o);
+          expect(o, contains(e.value.$2), reason: o);
+          final file = File('${repo.work.path}/mobile/$artifact');
+          expect(file.existsSync(), isFalse, reason: 'left uploadable');
+          expect(File('${file.path}.refused').existsSync(), isTrue);
+          expect(o, isNot(contains('--upload-package')));
+          expect(o, isNot(contains('debug-files upload')));
+          expect(o, isNot(contains('git tag store/')));
+          expect(
+            repo.xcrunCalls,
+            isEmpty,
+            reason: 'Apple was asked to validate a file already refused',
+          );
+        });
+      }
+    }
+
+    test('V8: this repository\'s own versions file names exactly the two apps, '
+        'and the script reads each', () {
+      final real = File('store_versions.yaml').readAsStringSync();
+      final line = RegExp(r'^(consumer|pro): (\d+\.\d+\.\d+)$');
+      final lines = real
+          .split('\n')
+          .where((l) => l.isNotEmpty && !l.startsWith('#'))
+          .toList();
+      expect(lines.map((l) => line.firstMatch(l)?.group(1)).toList()..sort(), [
+        'consumer',
+        'pro',
+      ], reason: 'one line per app, the two apps and nothing else: $lines');
+      versionsFile(real);
+      for (final l in lines) {
+        final m = line.firstMatch(l)!;
+        final r = repo.run('android', m.group(1)!);
+        expect(r.exitCode, 0, reason: out(r));
+        expect(buildName(), m.group(2), reason: 'for ${m.group(1)}');
+      }
+    });
+
+    test('the reader of the built file gives every verdict it can, on files '
+        'it builds itself', () {
+      final r = Process.runSync('python3', [
+        '-I',
+        '../tool/store_artifact_version.py',
+        '--self-test',
+      ]);
+      expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
+      expect(r.stdout, contains('verdicts as expected'));
     });
   });
 
@@ -1119,7 +1364,7 @@ void main() {
       expect(
         o,
         contains(
-          'releases -o myweli -p myweli-app new "com.myweli.pro@0.0.1+4"',
+          'releases -o myweli -p myweli-app new "com.myweli.pro@2.7.18+4"',
         ),
       );
       expect(o, contains('No set-commits'));
@@ -1389,6 +1634,8 @@ void main() {
 /// with `gcloud`, `node`, `flutter`, `xcrun` and `sentry-cli` stubbed on PATH.
 /// The stubs log what reached them; `flutter build ipa` leaves an IPA and an
 /// archive behind, and both builds an obfuscation map and their debug files.
+/// Its versions file says 3.1.4 for consumer and 2.7.18 for pro; its pubspec
+/// says 9.8.7, which no store build may carry.
 class _ReleaseRepo {
   _ReleaseRepo() {
     root = Directory.systemTemp.createTempSync('release-repo-');
@@ -1408,10 +1655,23 @@ class _ReleaseRepo {
     File(
       '${work.path}/tool/dart_symbol_map.py',
     ).writeAsStringSync(File('../tool/dart_symbol_map.py').readAsStringSync());
+    // The real reader of the built file too (store-version-per-app.md §3.3):
+    // it judges the IPA or the bundle the stub `flutter` wrote, which its own
+    // --stamp filled with the numbers that build was given.
+    File('${work.path}/tool/store_artifact_version.py').writeAsStringSync(
+      File('../tool/store_artifact_version.py').readAsStringSync(),
+    );
     Directory('${work.path}/mobile').createSync();
+    // Three numbers that are nobody else's: the versions file's two differ
+    // from the pubspec's, and from this repository's own file, so a script
+    // that reads the wrong place gives a wrong answer, not the right one by
+    // luck (store-version-per-app.md §8).
     File(
       '${work.path}/mobile/pubspec.yaml',
-    ).writeAsStringSync('name: myweli\nversion: 0.0.1+1\n');
+    ).writeAsStringSync('name: myweli\nversion: 9.8.7+1\n');
+    File(
+      '${work.path}/mobile/store_versions.yaml',
+    ).writeAsStringSync('# one line per app\nconsumer: 3.1.4\npro: 2.7.18\n');
     Directory('${work.path}/infra/mobile').createSync(recursive: true);
     File(
       '${work.path}/infra/mobile/96-verify-google-identity.mjs',
@@ -1454,13 +1714,17 @@ exit "${STUB_NODE_EXIT:-0}"
     // build fails without it (store-build-sentry.md §2.1, measured), and so
     // does this stub. Otherwise it writes what a build leaves for Sentry —
     // the map, one `.symbols` per ABI, the iOS dSYM — and a zip IPA, through
-    // stub_outputs.py below.
+    // stub_outputs.py below. Last, it writes into the IPA or the bundle the
+    // `--build-name` and `--build-number` it was given, with the real reader's
+    // own --stamp (STUB_VERSION and STUB_BUILD ask for a fault instead).
     _stub('flutter', r'''
 echo STUB_FLUTTER_REACHED
 echo "$*" >> "$STUB_LOG/flutter"
 map=''
 symbols=''
 flavor=''
+name=''
+number=''
 prev=''
 for a in "$@"; do
   case "$a" in
@@ -1469,8 +1733,21 @@ for a in "$@"; do
     --split-debug-info=*) symbols="${a#--split-debug-info=}" ;;
   esac
   [ "$prev" = '--flavor' ] && flavor="$a"
+  [ "$prev" = '--build-name' ] && name="$a"
+  [ "$prev" = '--build-number' ] && number="$a"
   prev="$a"
 done
+# What the artifact will hold: the numbers this build was GIVEN, as a real
+# build writes them. With no --build-name a real build takes the pubspec's
+# version, so this one does too: a script that drops the flag then ships
+# the number both apps share, which is the fault the read-back is for.
+# A test can ask for a fault instead: `other` is another well-formed number,
+# `none` no number at all.
+if [ -z "$name" ]; then
+  name="$(sed -n 's/^version:[[:space:]]*\([^+[:space:]]*\).*/\1/p' pubspec.yaml)"
+fi
+case "${STUB_VERSION:-given}" in other) name='9.9.9' ;; none) name='' ;; esac
+case "${STUB_BUILD:-given}" in other) number='424242' ;; none) number='' ;; esac
 if [ -n "$map" ] && [ ! -d "$(dirname "$map")" ]; then
   echo "Error: Unable to write file: $map" >&2
   echo "Dart snapshot generator failed with exit code 255" >&2
@@ -1484,6 +1761,8 @@ case "$*" in
       mkdir -p build/ios/archive/Runner.xcarchive/dSYMs
     fi
     python3 -I "$(dirname "$0")/stub_outputs.py" ios "$map" "$symbols" "$flavor"
+    python3 -I ../tool/store_artifact_version.py --stamp \
+      build/ios/ipa/MyWeli.ipa "$name" "$number"
     ;;
   *"build appbundle"*)
     if [ "${STUB_AAB:-fixed}" != none ]; then
@@ -1497,6 +1776,10 @@ case "$*" in
       printf '# R8 mapping\n' > "build/app/outputs/mapping/${flavor}Release/mapping.txt"
     fi
     python3 -I "$(dirname "$0")/stub_outputs.py" android "$map" "$symbols" "$flavor"
+    aab="build/app/outputs/bundle/${flavor}Release/app-$flavor-release.aab"
+    if [ -f "$aab" ]; then
+      python3 -I ../tool/store_artifact_version.py --stamp "$aab" "$name" "$number"
+    fi
     ;;
 esac
 ''');

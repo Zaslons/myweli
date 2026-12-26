@@ -99,6 +99,12 @@ The same version as iOS's next build. One `pubspec.yaml` bump, after #758
 (spec O4 there), serves both stores. The build number stays the commit count,
 so one commit built for both stores carries the same number on both.
 
+*(2026-12-26, decisions 462–465:)* a store build no longer takes its version
+from the pubspec. Each app has its own line in `mobile/store_versions.yaml`,
+the same on both stores: `pro: 0.0.2`, `consumer: 0.0.1`
+([store-version-per-app.md](store-version-per-app.md)). The script reads the version and the
+build number back from the bundle before it prints anything about sending it.
+
 ### 3.3 Decision 112 — keep R8, verify it on a device
 
 R8 is on in release builds (§2). The decision is to keep it and

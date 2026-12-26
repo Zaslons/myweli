@@ -2,13 +2,13 @@
 
 | | |
 |---|---|
-| **Status** | **Draft, 2026-12-26: waits for the owner's answers to §11** (four questions, each with a recommendation). Nothing is built, and no build is cut. Read against the code the same day by an independent reader: ten findings, none blocking, each checked in the files and taken in (§13). |
+| **Status** | **Approved by the owner on 2026-12-26 (« Approve as recommended », the four questions of §11 = decisions 462–465), and built the same day on the branch `chore/store-version-per-app`** (§14 says what was built, where it differs from the plan, and which fault each guard was seen red on). **No store build is cut yet**: the first build that carries its own number is the owner's next client build (§9 step 3), and Apple's answer to a 0.0.1 is seen there. Read against the code before the answers by an independent reader: ten findings, none blocking, each checked in the files and taken in (§13). |
 | **Owner** | the project owner: the answers of §11, each store build, each upload, each change on a store's page |
 | **Last updated** | 2026-12-26 |
 | **Apps** | « MyWeli », `com.myweli.app` (never released to the public) · « MyWeli Pro », `com.myweli.pro` (App Store: 0.0.1 public, 0.0.2 approved and waiting; Google Play: 0.0.2 public) |
 | **PRD ref / phase** | Store release of the V1 apps · V1 |
-| **BACKLOG item** | B0.10 · B3 · decisions 462–465 (asked 2026-12-26) · replaces decision 163 if 462 is answered yes |
-| **ROADMAP entry** | [2026-12-26-store-version-per-app-plan.md](../roadmap/entries/2026-12-26-store-version-per-app-plan.md) |
+| **BACKLOG item** | B0.10 · B3 · decisions 462–465 (asked and answered 2026-12-26) · replaces decision 163 |
+| **ROADMAP entry** | [2026-12-26-store-version-per-app.md](../roadmap/entries/2026-12-26-store-version-per-app.md) |
 | **Skills checked** | myweli-dev-guardrails · myweli-verification-guardrails |
 | **Related** | [consumer-store-packet.md](consumer-store-packet.md) (decision 163) · [app-store-forms-client.md](app-store-forms-client.md) §1 · [app-store-forms.md](app-store-forms.md) §11 (the build's runbook) · [store-build-sentry.md](store-build-sentry.md) · [client-version-gate.md](client-version-gate.md) · [consumer-app-store-screenshots.md](consumer-app-store-screenshots.md) §19.14 |
 
@@ -109,10 +109,12 @@ A new file, `mobile/store_versions.yaml`:
 
 ```yaml
 # The version each app carries in the stores: one number per app, the same on
-# the App Store and on Google Play. tool/release_build.sh reads it and refuses
-# to build without it (docs/design/store-version-per-app.md).
-# A release raises ONE line here. The build number is not here: it is the
-# count of commits of main.
+# the App Store and on Google Play. tool/release_build.sh reads this file and
+# refuses to build without it (docs/design/store-version-per-app.md).
+#
+# A release raises ONE line here, and the listing's document with it. The
+# build number is not here: it is the count of commits of main.
+# One line per app, « name: X.Y.Z », and nothing after the number.
 consumer: 0.0.1
 pro: 0.0.2
 ```
@@ -125,8 +127,10 @@ pro: 0.0.2
   dots, with no zero in front (`0.0.1`, `1.12.0`). Anything else on the line is refused (§3.2).
 - It is not an asset: it is not listed in the pubspec's `assets`, so it is in no app.
 
-**The pubspec's line stays as it is**, `version: 0.0.2+1`, with one comment added above it: a store
-build does not take its version from this line. A local run or a CI build still does, and shows
+**The pubspec's line stays as it is**, `version: 0.0.2+1`, with one comment: a store build does not
+take its version from this line. *(As built: the comment is at the end of the line itself, not above
+it. A line added above would move the version off line 4 and every line after it, and several
+documents cite this file by line number.)* A local run or a CI build still takes the line, and shows
 « Version 0.0.2 (1) » in « À propos »; build 1 is how one tells it is not a store build. Changing
 the value would change a file every build and several tests read, for no gain.
 
@@ -137,10 +141,15 @@ In `tool/release_build.sh`:
 1. **Read early, by the repository's path.** Right after the checks on the commit (its lines 50 to
    67) and before any secret is read (line 212), the script reads the app's line in
    `$REPO/mobile/store_versions.yaml`. Not a path relative to the folder it was started from: the
-   script only moves into `mobile/` at its line 282, after the secrets [O].
+   script only moves into `mobile/` at its line 282, after the secrets [O]. *(As built: the read
+   comes just after the build number is counted, so that one progress line can say both numbers;
+   still before the store tags are read and before any secret.)*
 2. **Refuse, never default.** No file, no line for the app, two lines for it, or a value that is not
    in the form of §3.1: the script stops and says which. It never falls back to the pubspec: a silent
-   fallback is how MyWeli would ship as 0.0.2 again without anybody noticing.
+   fallback is how MyWeli would ship as 0.0.2 again without anybody noticing. *(As built: the file
+   is judged whole. A build of one app is refused too when the other app's line is missing, doubled
+   or malformed, and when any line is neither a comment, nor blank, nor a version line: a file half
+   wrong is fixed before a build, not found at the other app's next one.)*
 3. **Hand it to the build.** `--build-name "$VERSION"` joins the arguments both platforms share, next
    to `--build-number`.
 4. **Name the release with the same variable.** The Sentry release printed at the end,
@@ -159,11 +168,14 @@ printed, as the script's other checks do.
 | Platform | Where the numbers are | Seen on a real build |
 |---|---|---|
 | iOS | in the IPA, the app's own `Payload/Runner.app/Info.plist`: `CFBundleShortVersionString` and `CFBundleVersion`. Read before Apple is asked to validate the IPA | build 1005's IPA: `0.0.2` and `1005` [O]. The runbook reads this file by hand today ([app-store-forms.md](app-store-forms.md) §11.3) |
-| Android | in the bundle, `base/manifest/AndroidManifest.xml`: `versionName` and `versionCode`, each written in clear after its attribute's name | MyWeli Pro's build 960's bundle: `0.0.2` and `960` [O] |
+| Android | in the bundle, `base/manifest/AndroidManifest.xml`: `versionName` and `versionCode`, each written in clear after its attribute's name. *(As built: the manifest is not text but the Android build tools' compact binary form of it; the reader decodes that form and takes the two attributes of the root `<manifest>` element, in Android's own namespace, and no other's.)* Read after the bundle's existing check of its Flutter engine | MyWeli Pro's build 960's bundle: `0.0.2` and `960` [O] |
 
 The reader is a small Python tool in the manner of `tool/verify_android_tls.py`, which already opens
 the bundle: run with `python3 -I`, standard library only, with its own self-test and a way to write
-the test files. The tests run it for real, on Linux too.
+the test files. The tests run it for real, on Linux too. *(As built:
+`tool/store_artifact_version.py <file> <version> <build>`. It takes the app's own `Info.plist`, one
+level under `Payload/`, never a framework's; a value that is a number where a string is expected, two
+apps in one IPA, or a file that is neither an `.ipa` nor an `.aab` are refusals.)*
 
 Why the IPA and not the archive: the IPA is what Apple receives. Flutter's export options say
 `manageAppVersionAndBuildNumber: True` [O, the file build 1005 left]; on build 1005 the exported IPA
@@ -173,7 +185,7 @@ changed them.
 ### 3.4 What a release becomes
 
 Raising a version is a small pull request: the app's line in `store_versions.yaml`, and the listing's
-document that names it (guard V8), as #797 did with the pubspec. The runbook
+document that names it (guard V9, for the client app), as #797 did with the pubspec. The runbook
 ([app-store-forms.md](app-store-forms.md) §11.2) says so.
 
 ---
@@ -288,7 +300,7 @@ goes in the commit message.**
 | V5 | the Sentry release in what the script prints carries the file's number | the release named from the pubspec |
 | V6 | iOS: an IPA that holds another well-formed version, another build number, or no version at all is refused, renamed, and no upload command is printed | the read-back removed; a value compared with itself; a missing value let through |
 | V7 | Android: the same, on the bundle's manifest | the same |
-| V8 | the real file, read by the script's own reader: exactly the two apps, each a well-formed number | a third line, a missing app |
+| V8 | the real file, read by the script's own reader: exactly the two apps, each a well-formed number. *(As built: the real file is committed into the copy and the real script is run once per app; each build is handed the number the file gives that app)* | a third line, a missing app |
 | V9 | the listing's document names the number of the file for the client app's page: the one cell of [app-store-forms-client.md](app-store-forms-client.md) §1, read by `app_store_forms_client_test.dart` | the file raised and the document left behind |
 
 **How they are written, so that none passes on the fault it names:**
@@ -355,7 +367,7 @@ would then have said 0.0.3.
 
 ## 10. Definition of done
 
-- [ ] The owner's answers to §11, recorded in the BACKLOG.
+- [x] The owner's answers to §11, recorded in the BACKLOG (2026-12-26, « Approve as recommended »).
 - [ ] `mobile/store_versions.yaml`, the script, the reader and the tests of §8; each guard seen red,
       the list in the commit message.
 - [ ] `flutter analyze` at 0, format clean, `flutter test test/infra` green; the backend tests that
@@ -368,7 +380,10 @@ would then have said 0.0.3.
 
 ---
 
-## 11. Questions for the owner
+## 11. Questions for the owner — answered on 2026-12-26
+
+**The owner's answer, for the four: « Approve as recommended ».** Each is recorded in the BACKLOG as
+decisions 462 to 465, and decision 163 is marked replaced there.
 
 462. **MyWeli's first release is 0.0.1, and each app counts its own versions from now on; MyWeli Pro
      stays at 0.0.2 and goes on from there?** It replaces decision 163.
