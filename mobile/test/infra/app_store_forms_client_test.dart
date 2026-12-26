@@ -19,7 +19,7 @@ import '../support/pro_closure.dart';
 /// docs/design/app-store-forms-client.md — what the owner types into App Store
 /// Connect for the client app (B3, docs/design/consumer-store-packet.md §9.1).
 ///
-/// Four things are held here, each because a copy of it can drift:
+/// Five things are held here, each because a copy of it can drift:
 ///
 /// 1. **The listing (§2)** fits Apple's limits, its stated counts are real, and
 ///    the two claims a test can read are the app's: the trades and the city.
@@ -33,6 +33,10 @@ import '../support/pro_closure.dart';
 ///    lines are read again with it.
 /// 4. **The check of the IPA (§9)**: what it looks for is in the app, what it
 ///    must not find is not. The binary itself is read by that script, by hand.
+/// 5. **The record's version (§1)** is the client app's own line of
+///    `mobile/store_versions.yaml`, the number its store builds carry
+///    (docs/design/store-version-per-app.md, decision 462). App Store Connect
+///    offers a version only the builds of the same number.
 ///
 /// **What it cannot see, said plainly.** Whether any other sentence of the
 /// listing is true: §2 of the packet lists what makes each one so, to read again
@@ -92,6 +96,39 @@ void main() {
       bytes: number(row.single.group(3)!),
     );
   }
+
+  group('§1 — the record', () {
+    // docs/design/store-version-per-app.md §8, guard V9. The owner renames the
+    // record's version by hand, from this row; the build takes its number from
+    // the versions file. Raise one without the other and the record is named
+    // for builds that will never be offered to it.
+    test('the version to type is the one the client app\'s builds carry', () {
+      final rows = RegExp(
+        r'^\| \*\*Version\*\* \| (.+) \|$',
+        multiLine: true,
+      ).allMatches(section(1)).toList();
+      expect(rows, hasLength(1), reason: 'the row « Version » of §1');
+      // The row names other numbers too (the pubspec's, the builds set
+      // aside): only the one the owner is told to type is read.
+      final asked = RegExp(
+        r'La renommer en « (\d+\.\d+\.\d+) »',
+      ).allMatches(rows.single.group(1)!).toList();
+      expect(asked, hasLength(1), reason: 'one number to type, said once');
+
+      final lines = RegExp(
+        r'^consumer: (\d+\.\d+\.\d+)$',
+        multiLine: true,
+      ).allMatches(File('store_versions.yaml').readAsStringSync()).toList();
+      expect(lines, hasLength(1), reason: 'mobile/store_versions.yaml');
+      expect(
+        asked.single.group(1),
+        lines.single.group(1),
+        reason:
+            'the listing\'s document and mobile/store_versions.yaml name two '
+            'versions for the client app: raise both in the same change',
+      );
+    });
+  });
 
   group('§2 — the listing', () {
     test('each field fits, and its counts are the real ones', () {

@@ -71,7 +71,7 @@ Play packet with its guards. Nothing is typed into a console here: that is Track
 | Decision | What it fixes here |
 |---|---|
 | 162 (2026-12-01) | iPhone only for the first release: no 13-inch iPad screenshots |
-| 163 (2026-12-01) | the first release is 0.0.x from the shared pubspec; the record's « 1.0 » is renamed to the binary's version, as Pro's was (app-store-forms §3) |
+| 163 (2026-12-01) | the first release is 0.0.x from the shared pubspec; the record's « 1.0 » is renamed to the binary's version, as Pro's was (app-store-forms §3). **Replaced on 2026-12-26 by decision 462:** each app carries its own number, and the client's first release is 0.0.1 ([store-version-per-app.md](store-version-per-app.md)) |
 | 51 | the client app goes to the stores only once salons are public; 164 says how many |
 | 108 | Pro is offered in every country possible; the client's availability is §12 Q7 |
 | 113 | Play's description is the App Store's published text, word for word |
@@ -193,6 +193,9 @@ notes of §4.6 may now say why the number is asked. What follows is the state th
 - **The version:** decision 163 renames « 1.0 » to the version of the binary submitted. App Store
   Connect offers a version only the builds of the same number. Today that is 0.0.2 (`pubspec.yaml:4`),
   or whatever the pubspec reads at the build.
+  **Since 2026-12-26 (decision 462) that number is 0.0.1**, the client app's own line of
+  `mobile/store_versions.yaml`: a store build no longer takes its version from the pubspec
+  ([store-version-per-app.md](store-version-per-app.md)).
 - **The language:** French primary, as Pro (`CFBundleLocalizations = [fr]`).
 
 ### 4.2 The listing
