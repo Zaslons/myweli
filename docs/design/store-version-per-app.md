@@ -289,7 +289,7 @@ Nothing here runs in an app or on the server.
 In `mobile/test/infra/release_build_test.dart`, which runs the real script in a copy of a repository
 with stand-ins for `flutter`, `gcloud`, `xcrun`, `sentry-cli` and `node`, and reads what each was
 given. **Each guard is seen red once, on committed work, before the pull request is opened; the list
-goes in the commit message.**
+goes in the commit message.** *(Done: §14.4.)*
 
 | # | The guard | The fault it must catch |
 |---|---|---|
@@ -368,11 +368,11 @@ would then have said 0.0.3.
 ## 10. Definition of done
 
 - [x] The owner's answers to §11, recorded in the BACKLOG (2026-12-26, « Approve as recommended »).
-- [ ] `mobile/store_versions.yaml`, the script, the reader and the tests of §8; each guard seen red,
-      the list in the commit message.
-- [ ] `flutter analyze` at 0, format clean, `flutter test test/infra` green; the backend tests that
-      read these files green.
-- [ ] The documents of §9 step 2 updated in the same pull request; this plan's status updated.
+- [x] `mobile/store_versions.yaml`, the script, the reader and the tests of §8; each guard seen red,
+      the list in the commit message (§14.4).
+- [x] `flutter analyze` at 0, format clean, `flutter test test/infra` green; the backend tests that
+      read these files green (§14.6).
+- [x] The documents of §9 step 2 updated in the same pull request; this plan's status updated.
 - [ ] Feature branch and pull request; CI green; no attribution line.
 - [ ] A client build cut by the owner whose IPA says 0.0.1, read back by the script; Apple's
       validation seen.
@@ -436,3 +436,147 @@ was checked in the files before it was taken in.
 | 8 | Several statements stronger than their evidence | marks added in §5.1 and §5.2; Sentry's ordering read in Sentry's pages (§5.3) |
 | 9 | Three small facts of §2 (the user agent is Android's only; the Xcode value is the test target's; the console's build takes the pubspec's line) | read in the files. §2, §4 |
 | 10 | The roadmap entry said « documents only » where question 465 puts the code in the same pull request | the entry says « at this stage »; §9 step 2 names the branch |
+
+---
+
+## 14. The build (2026-12-26): what was built, where it differs, each guard seen red
+
+Built on the branch `chore/store-version-per-app`, on the owner's « Approve as recommended ». Three
+commits after the plan's: the change (`0f9ff515`), two fixes found while checking it (`8065b981`),
+and this record.
+
+### 14.1 What was built
+
+| File | What it is |
+|---|---|
+| `mobile/store_versions.yaml` (new) | `consumer: 0.0.1`, `pro: 0.0.2` |
+| `tool/release_build.sh` | reads the file before any secret and refuses a missing or malformed one; `--build-name`; the Sentry release named with the same number; the read-back on both platforms |
+| `tool/store_artifact_version.py` (new) | reads the version and the build number in an IPA or an Android bundle; its own self-test, 37 verdicts |
+| `mobile/pubspec.yaml` | a comment at the end of the version line; the value does not change |
+| `mobile/test/infra/release_build_test.dart` | 34 new tests (guards V1 to V8); the tests' copy of a repository gets its own versions file and a pubspec that says a third number |
+| `mobile/test/infra/app_store_forms_client_test.dart` | 1 new test (guard V9) |
+| The documents of §9 step 2 | updated in the same pull request |
+
+No file under `mobile/lib`, `mobile/ios`, `mobile/android` or `backend` changed [O, the diff].
+
+### 14.2 Where the build differs from the plan
+
+Each is also noted where the plan says otherwise (« As built »).
+
+1. **The pubspec's comment is at the end of the version line**, not above it: documents cite this
+   file by line number (§3.1).
+2. **The file is read just after the build number is counted**, so one progress line says both;
+   still before any secret (§3.2).
+3. **The file is judged whole.** A build of one app is refused when the other app's line is wrong
+   too (§3.2).
+4. **The Android manifest is not text.** The reader decodes the build tools' binary form of it. The
+   build number is there twice, as text and as a compiled whole number, and the reader refuses a
+   bundle where the two differ. A bundle with two manifests is refused (§3.3).
+5. **V8 runs the real file through the real script**, once per app (§8).
+6. **The tests' stand-in `flutter` takes the pubspec's version when it is given none**, as a real
+   build does: a script that drops the flag then produces a file with the shared number, and the
+   read-back refuses it.
+7. **One assertion more than planned:** after a refusal of the built file, nothing more is printed
+   (§14.4 says why).
+
+### 14.3 Tried on real files of this Mac, read only
+
+| File | Asked for | Answer |
+|---|---|---|
+| the client app's IPA, build 1005 | 0.0.2 and 1005 | accepted [O] |
+| the same | 0.0.1 and 1005 | refused: « holds version 0.0.2, not 0.0.1 » [O] |
+| the same | 0.0.2 and 1006 | refused: « holds build 1005, not 1006 » [O] |
+| MyWeli Pro's Android bundle, build 960 | 0.0.2 and 960 | accepted, text and compiled number agree [O] |
+| the same | 0.0.3 and 960; 0.0.2 and 96; 0.0.2 and 961 | refused, each [O] |
+| MyWeli Pro's IPA, build 960 | 0.0.2 and 960 | accepted [O] |
+
+So the reader reads real store files. What it has not seen is a real build made **with** the new
+flag: that is the owner's next client build (§12).
+
+### 14.4 Each guard seen red
+
+34 faults, put in one at a time on committed work (`8065b981`), each checked to have changed the
+file, the tests run, the file restored, the tree checked clean. **34 of 34 turned red, and each time
+the tests written for that fault were among the red ones.** « Tests red » counts every test of the
+group that failed: one fault often breaks several.
+
+| # | Guard | The fault put in | Tests red |
+|---|---|---|---|
+| 1 | V1 | the flag --build-name removed from the real command | 10 |
+| 2 | V1 | the flag removed AND the read-back switched off (the flag's own assertion) | 14 |
+| 3 | V1 | the other app's line taken (the two lines swapped) | 12 |
+| 4 | V2 | the script takes the pubspec's number again | 8 |
+| 5 | V2 | the file read relative to the folder the script was started from | 26 |
+| 6 | V3 | no file: a fallback to the pubspec's number | 1 |
+| 7 | V3, V4 | a secret read before the versions file is judged | 19 |
+| 8 | V4 | a loose pattern (no anchors, any run of digits and dots) | 9 |
+| 9 | V4 | a line that is not a version line is skipped, not refused | 14 |
+| 10 | V4 | two lines for the app: the last one taken | 1 |
+| 11 | V4 | two lines for the other app let through | 1 |
+| 12 | V4 | no line for the app: the build goes on with no number | 1 |
+| 13 | V4 | no line for the other app let through | 1 |
+| 14 | V4 (control) | comments and blank lines refused as malformed | 25 |
+| 15 | V5 | the Sentry release named from the pubspec | 4 |
+| 16 | V6 | iOS: the IPA is not read back | 6 |
+| 17 | V7 | Android: the bundle is not read back | 6 |
+| 18 | V6, V7 | the reader compares a value with itself | 5 |
+| 19 | V6, V7 | the reader lets a missing value through | 5 |
+| 20 | V6, V7 | a refused file is not renamed: it stays where an upload finds it | 8 |
+| 21 | V6, V7 | a refused file does not stop the script | 8 |
+| 22 | V6 | iOS: the IPA is read back only after Apple was asked to validate it | 4 |
+| 23 | V8 | a third line in the real versions file | 1 |
+| 24 | V8 | an app missing from the real versions file | 1 |
+| 25 | V9 | the real file raised, the listing's document left behind | 1 |
+| 26 | V9 | the listing's document changed, the file left behind | 1 |
+| 27 | V9 | the listing's document no longer says which number to type | 1 |
+| 28 | reader | a number field (a resource id) cannot be read | 1 |
+| 29 | reader | every length-delimited field of an attribute read as text | 1 |
+| 30 | reader | every top-level field taken for a root element | 1 |
+| 31 | reader | the compiled versionCode is not compared with the text | 1 |
+| 32 | reader | two manifests in a bundle: the last one judged | 1 |
+| 33 | reader | two android:versionName: the last one judged | 1 |
+| 34 | V3, V4 | the refusal does not name the app being built | 19 |
+
+**The first run found a guard that could not fail.** On the change's first commit (`0f9ff515`), 26
+of 27 faults were red. Fault 21 was not: with the script no longer stopping after it refused a built
+file, all 34 tests still passed. The script went on, and ended in an error only two steps later,
+when another step could not rename a file already renamed. The V6 and V7 tests now check that the
+read-back's own line is the last one printed, and that the refusal is the last thing said. Fault 21
+then turns 8 tests red.
+
+### 14.5 The second independent reading (2026-12-26, of the code)
+
+One reader, given the committed files and asked to refute them. It rebuilt the tests' copy of a
+repository by hand, ran the script under the Mac's own bash 3.2, and put its own faults in.
+**No blocking finding**: it found no way for a wrong version to ship, and both real files read
+right. Each finding was checked before it was taken in.
+
+| # | The finding | What was done |
+|---|---|---|
+| 1 | The reader's self-test built Android manifests simpler than a real one: three one-line faults in the decoder left it at 30 of 30 and refused the real bundle with its true numbers | the self-test builds a manifest shaped like build 960's; faults 28 to 30 are those three, now red |
+| 2 | The plan cited this section and a list in the commit message before either existed | this section; the list is in this commit's message |
+| 3 | The read-back's own stop was held by no test | the same finding as fault 21; fixed as above |
+| 4 | The reader judged the build number's text, not its compiled number | it compares the two (fault 31) |
+| 5 | A bundle with two manifests was judged on the last one | refused (fault 32) |
+| 6 | Small gaps: no self-test for two `versionName`; a refusal of the versions file not checked to name the app; V8 failing on a type error instead of its reason; a wrong call printing one line of help | each fixed (faults 33 and 34 for the first two) |
+
+**Left as they are, with the reason:**
+
+- a versions file that holds a NUL byte is read by bash up to that byte. Guard V8 refuses such a
+  file before it can be merged, and a store build is only made from `main`;
+- two lines of the V7 tests (Apple not called, no upload command for Apple) cannot fail on Android.
+  They are shared with the iOS tests, where they can;
+- which of the two forms of the build number Google Play reads is not verified [U]. The reader now
+  refuses a bundle where they differ, so the question no longer decides anything.
+
+It also confirmed, on its own: the versions file under bash 3.2 (a BOM, a tab, two spaces, a
+Windows line ending, a no-break space are refused; no final line break and trailing blank lines are
+accepted); the reader under three Python versions; IPA shapes that hold an extension, a watch app
+or a `Symbols/` folder.
+
+### 14.6 Checks
+
+`flutter analyze`: 0. Format: clean. `flutter test test/infra`: 471 pass (436 before, 35 new).
+The backend tests that read the pubspec, the script or these documents: 57 pass. `git diff --check`:
+clean. The roadmap log builds. Not run here: the other test folders of the app (no file of the app
+changed) and CI, which runs on the pull request.
