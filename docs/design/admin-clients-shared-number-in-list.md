@@ -4,12 +4,12 @@
 |---|---|
 | **Module** | Admin console (Flutter Web, `mobile/lib/main_admin.dart`) and its API (`backend/routes/admin/`); `clients` |
 | **Surfaces** | « Clients » (`/admin/users`): the row's contact cell and the tabs. On a client's page, one thing that is not seen: the count in its line is glued to the word after it, so the line can no longer break right after the number (§3.2). **Nothing else changes on a client's page; nothing in the two apps or on the website.** |
-| **Status** | **Approved 2026-12-25.** The owner answered the eight questions of §0 with « Approve as recommended » (decisions 454–461). Written the same day on their « Write the plan », after their look at the console's new line: « it shows , but what do you think, maybe it would be good if it also shows in the client list directly ? ». Built in two steps, each its own pull request: B22.5 (the server), then B22.6 (the console). **Both are built (2026-12-25; §14 the server, §15 the console); neither is merged or deployed.** |
+| **Status** | **Approved 2026-12-25.** The owner answered the eight questions of §0 with « Approve as recommended » (decisions 454–461). Written the same day on their « Write the plan », after their look at the console's new line: « it shows , but what do you think, maybe it would be good if it also shows in the client list directly ? ». Built in two steps, each its own pull request: B22.5 (the server), then B22.6 (the console). **Both are built (2026-12-25; §14 the server, §15 the console), merged and deployed the same day, and the owner has looked at the list: « It shows » (§16).** |
 | **Owner** | the project owner: the answers of §0, each merge, the backend deploy, the console deploy |
 | **Last updated** | 2026-12-25 |
 | **PRD ref / phase** | §11.4 (FR-WEB-AD-*) · V1 |
 | **BACKLOG item** | Batch 22, B22.5 (the server) and B22.6 (the console) · decisions 454–461 (§0, answered 2026-12-25) |
-| **ROADMAP entry** | [2026-12-25-admin-clients-shared-number-in-list-spec.md](../roadmap/entries/2026-12-25-admin-clients-shared-number-in-list-spec.md) · the server: [2026-12-25-admin-clients-list-shared-number-server.md](../roadmap/entries/2026-12-25-admin-clients-list-shared-number-server.md) · the console: [2026-12-25-admin-clients-list-shared-number-console.md](../roadmap/entries/2026-12-25-admin-clients-list-shared-number-console.md) |
+| **ROADMAP entry** | [2026-12-25-admin-clients-shared-number-in-list-spec.md](../roadmap/entries/2026-12-25-admin-clients-shared-number-in-list-spec.md) · the server: [2026-12-25-admin-clients-list-shared-number-server.md](../roadmap/entries/2026-12-25-admin-clients-list-shared-number-server.md) · the console: [2026-12-25-admin-clients-list-shared-number-console.md](../roadmap/entries/2026-12-25-admin-clients-list-shared-number-console.md) · live: [2026-12-25-admin-clients-list-shared-number-live.md](../roadmap/entries/2026-12-25-admin-clients-list-shared-number-live.md) |
 | **Earlier specs** | [phone-number-one-account.md](phone-number-one-account.md) §3.4 and §15 (the line on a client's page, B22.2; its §3.4 is what left the list out) · [admin-clients-page-erase.md](admin-clients-page-erase.md) §2.2, §2.15, §2.16, §3.1, §3.2, §7 (the list as built in round 3) |
 | **Rules it follows** | [BACKEND.md](../BACKEND.md) §2, §3, §4, §7 (T17, T92) · [SYSTEM.md](SYSTEM.md) §3.2, §4, §11.2, §12, §13 · myweli-dev-guardrails · myweli-backend-guardrails · myweli-verification-guardrails |
 | **Read at** | `main` `1afa7550` (2026-12-25) |
@@ -605,6 +605,8 @@ code's.
    one of B22.5, or it filters wrongly.
 6. **The records.**
 
+**All six steps are done (2026-12-25). §16 says how each one ran.**
+
 **Between 3 and 5** the console is older than the server: it ignores the new key and shows what it
 shows today (§2.2). **If the server is taken back after 5**: no mark, and the tab says W6 (§3.4).
 
@@ -639,8 +641,8 @@ V1 only. No flag: an admin-only read with a safe way back.
 |---|---|
 | That every number already stored is in the canonical form, so that the same number is never written two ways, and that none is blank (two blank numbers would count as shared, and the console draws nothing for a blank one) | A counts-only read of production, on the owner's word; not needed to build |
 | That the queries stay inside the budget on Cloud SQL (on this Mac, with 100 000 invented accounts: 17 to 18 ms, §8.3) | Cloud SQL's own timing after the server's deploy, if the list ever feels slow; with 11 accounts today it cannot be seen |
-| The list in a real browser, a real screen reader, text at 200 % in a real browser | The owner's look after the console's deploy |
-| That the shared tab's total is 3 in production | The owner's look after the console's deploy (§9, step 5) |
+| The list in a real browser, a real screen reader, text at 200 % in a real browser | The owner's look after the console's deploy. **Looked at on 2026-12-25: « It shows » (§16). The answer says nothing of a screen reader or of text at 200 %: those two stay unverified** |
+| That the shared tab's total is 3 in production | The owner's look after the console's deploy (§9, step 5). **Asked on 2026-12-25 in these words: « Does « Clients » show the tab « Numéro partagé » with 3 clients? ». Answer: « It shows » (§16)** |
 | That the fourth segment, when the sideways scroll cuts it at 840 points with text at 200 %, still passes the checks on targets and on cut text | **Checked at build time (§15.1, point 5): they pass.** The segment's right edge is out of view at that size until one scrolls or the keyboard reaches it |
 
 ---
@@ -652,7 +654,7 @@ V1 only. No flag: an admin-only read with a safe way back.
       both stores; each new guard seen red, listed in the commit message. *(§14.)*
 - [x] Contract, threat model (T92), `web/lib/api/schema.ts` and this spec updated in the same pull
       request as the server code. *(The threat model: a new row, T93, beside T92: §14.1, point 5.)*
-- [ ] Server deployed on the owner's word and read back.
+- [x] Server deployed on the owner's word and read back. *(§16.)*
 - [x] Console: `flutter analyze` at 0, tests green, the two images made on Linux and looked at;
       each new guard seen red, listed in the commit message. *(§15.)*
 - [x] The pointers that say « on the page only » or « three tabs » corrected, each in the pull
@@ -665,8 +667,10 @@ V1 only. No flag: an admin-only read with a safe way back.
       `mobile/lib/providers/admin/admin_users_provider.dart:12-15` and `:27-29`;
       `mobile/lib/core/utils/client_labels.dart:40-41`;
       [admin-clients-page-erase.md](admin-clients-page-erase.md) §2.2.
-- [ ] Console deployed on the owner's word; the owner's look.
-- [ ] Feature branches and pull requests; no push to `main`; authored as the owner.
+- [x] Console deployed on the owner's word; the owner's look. *(§16.)*
+- [x] Feature branches and pull requests; no push to `main`; authored as the owner. *(Three pull
+      requests merged by squash, each on the owner's word: #1028, #1029, #1031; the records in a
+      fourth. §16.)*
 
 ---
 
@@ -824,13 +828,15 @@ that ended by itself.
 
 - **Production.** No row read; the form of the numbers stored there, and whether any is blank,
   stay as §11 says.
-- **The deploy.** Nothing is deployed. After it, a session can read the serving revision and the
+- **The deploy.** Nothing is deployed *(when this was written; deployed since, on 2026-12-25 at
+  19:59 UTC: §16)*. After it, a session can read the serving revision and the
   gate only (§9); the first proof of this step in production is the owner's look, after the
   console's deploy.
 - **The time on Cloud SQL.** §8.3's 17 to 18 ms were measured on this Mac.
 - **The byte-order case on CI**, which cannot fail there (§14.1, point 2); the database's own
   case says « skipped » there (§14.5, point 4).
 - **A console against this server.** The console of B22.6 is not built; today's ignores the new key.
+  *(Built and deployed since: §15, §16.)*
 
 ### 14.5 The independent review of the code (2026-12-25)
 
@@ -869,7 +875,7 @@ production holds; the console half.
 ## 15. The console as built (B22.6, 2026-12-25): where it differs from this text, and what was checked
 
 Branch `feat/console-clients-list-shared-number`, cut from the server's branch (§14). Not merged,
-not deployed. No production row was read, and no cloud setting was read or changed. **Nothing here
+not deployed *(when this was written; both since, on 2026-12-25: §16)*. No production row was read, and no cloud setting was read or changed. **Nothing here
 was tried against a real server:** in every test the console is answered by a stand-in. Points 10
 to 12 below come from the independent review (§15.5).
 
@@ -1020,7 +1026,8 @@ Where a test was written for one fault, that fault turns it red and no other tes
   says the « older server » sentence until B22.5 is deployed) was read in the server's code at
   `696d7e40`, not run.
 - **A real browser, a real screen reader, text at 200 % in a real browser.** The owner's look,
-  after the console's deploy.
+  after the console's deploy. *(Looked at on 2026-12-25, « It shows »: §16. Nothing was said of
+  a screen reader or of text at 200 %.)*
 - **Production.** No row read. The « 3 clients » expected under the tab is a forecast from the
   counts of 2026-12-24.
 - **The number too large to be a count**, in the console as it runs. The tests run on the Dart VM,
@@ -1068,3 +1075,93 @@ Its findings, the first two read again in the code before anything was changed:
 
 **Not checked by that reader**, and said so: a real server, a real browser, a screen reader,
 production.
+
+---
+
+## 16. After the builds: the three merges, the two deploys and the owner's look, as run (2026-12-25)
+
+All times UTC. Each step on the owner's own word, quoted. No production row was read at any step,
+and no test account, booking or payment was made.
+
+| When | What | The owner's word |
+|---|---|---|
+| 18:32 | `main` had gained #1030 (documents). It is merged into the plan's branch with no conflict (`5d44e9a9`), and its twelve checks pass again. | « Merge 1028 and 1029 » |
+| 19:08 | The plan, #1028, is merged by squash: `f19ef264` on `main`. Its tree is the tree of the head `5d44e9a9`. | the same |
+| 19:09 | The server's branch is put on the new `main` (`git rebase --onto origin/main 4d8cc58c`: its head `887ad516` becomes `716ed428`). No file differs between the two heads under `backend/`, `web/`, `mobile/`, `infra/`, `docs/api/` or `.github/`. Its twelve checks pass on the new head. | the same |
+| 19:44 | The server, #1029, is merged by squash: `3779a880` on `main`, the tree of `716ed428`. The push builds the image `api:3779a88` (run 51838413847, index `sha256:fc72c878…cecb`) and deploys nothing: staging is absent. | the same |
+| 19:45 | The console's branch is put on that `main` (`git rebase --onto origin/main 887ad516`: `92355bee` becomes `3035f56b`; no file differs under the same folders). It stays a draft. | |
+| 19:55 | `deploy-backend.yml` is started on `main` (run 51839640028: `environment=production`, `confirm=deploy`, `image_tag=3779a88`). It waits on the environment `backend-production`. | « Deploy it now » |
+| 19:57 | The approval is sent through the API and read back: approved, for `backend-production`. | « Yes, approve it » |
+| 19:59 | The run ends in success; its job took 90 seconds. `myweli-api-00079-r8v` gives way to `myweli-api-00080-jrt`. | |
+| 20:06 | The server being merged and deployed (decision 460), the console's pull request is taken out of draft. Its thirteen checks pass on `3035f56b`; the iOS build had first found no macOS runner and was run again. | « Merge when green » |
+| 20:18 | The console, #1031, is merged by squash: `9047330d` on `main`, the tree of `3035f56b`. | the same |
+| 20:29 | `deploy-admin.yml` is started on `main` (run 51843740891, `confirm=deploy`). It waits on the environment `admin-production`. | « Deploy the console » |
+| 20:31 | The approval is sent through the API and read back: approved, for `admin-production`. | « Yes, approve it » |
+| 20:33 | The run ends in success; its job took 118 seconds. | |
+| 20:41 | The owner's answer, after their look at « Clients ». | « It shows » |
+
+**The server's deploy, read in the run's log.** `IMAGE_TAG: 3779a88`, « promoting existing »: the
+image the push had built is taken as it is, not built again (index `sha256:fc72c878…cecb`).
+`infra/gcp/service.yaml` is applied. The run's own checks pass: that digest serves, `/health`,
+`ENV=prod`, `/providers` (the database answers). The log holds no error line.
+
+**Read from a session afterwards.** At 20:00: `myweli-api-00080-jrt` takes 100 % of the traffic and
+was created at 19:58:41; its image, `sha256:b29af476…20a2`, is the linux/amd64 manifest of that
+index (read in the registry); `myweli-api-00079-r8v`, the way back, is still there and ready;
+health `200`. Counted, and nothing else read, over the twenty minutes before: the new revision
+had answered 11 times `200` and twice `401` (this session's two calls without a token), with no
+log line at ERROR or above and no answer `5xx` on the service; the control, the revision before
+it, shows 126 answers `200` in the same window, so the count reads what it says. At 20:34, half
+an hour after the deploy: still 100 %, health `200`, 183 times `200`, the same two `401`, no
+ERROR line, no `5xx`.
+
+**What that deploy carries.** The image production served before was built from `e5e8a0df`
+(B22.1). Between the two, #1029 is the only commit that changes a file under `backend/` or
+`infra/gcp/`. No migration.
+
+**What a session could not tell, as §9 said.** `GET /admin/users?phone=shared` without a token
+answers `401` before the deploy and after it (both read). No authenticated read was made: no
+session has read that the rows carry `phoneAlsoOn` in production, or that the filter lists the
+shared numbers there.
+
+**The console's deploy, read in the run's log.** The checkout took `9047330d`. The build was
+`lib/main_admin.dart` with `USE_API_BACKEND=true` and `API_BASE_URL=https://api.myweli.com`. 329
+files, of which 2 were sent and 327 were already there; then « Deployment complete ». The log
+holds three error lines, all from the one step that is allowed to fail, in its own words: « A
+project with this name already exists » (code 8000002).
+
+**What that deploy carries.** The console's deploy before this one had built `1afa7550` (B22.2, the
+same morning). Between the two, #1031 is the only commit that changes a file under `mobile/lib`,
+`mobile/web`, `mobile/assets` or the two `pubspec` files: eight files, all of the console. One
+other commit touches `mobile/` at all: #1026, one test file.
+
+**Not read from a session: the live console.** It stands behind the owner's sign-in, and that was
+not worked around. That the row and the tab are in what is served, and that they are answered by
+the server of B22.5, is the owner's look and only that.
+
+**The owner's look.** The question put was: « Does « Clients » show the tab « Numéro
+partagé » with 3 clients? », with three things to look at: the tab counting 3 clients, side by
+side; under each of the three numbers the grey line « Aussi sur 2 autres comptes »; the three
+older tabs as before, with that line under those three clients. The answer: « It shows ». It
+answers the question as put. It does not say apart that the second and the third were looked at,
+and it says nothing of a screen reader or of text at 200 % (§11).
+
+**`main`'s own checks, and a mistake of the session that ran these steps.** `main`'s run on
+`3779a880` had one red check: « Web — Lighthouse », on `/connexion`, a largest contentful paint
+of 2,915.5 ms against a limit of 2,900 (three measures: 2,490, 2,925 and 2,915.5; the middle one
+counts). #1029 changes one file of `web/`, `web/lib/api/schema.ts`, which exports types only, and
+the same tree had passed that check on the pull request's head minutes before. Run again at 20:20,
+it passed. But `ci.yml` puts the runs of one ref in one group and cancels the one in progress:
+that second run **cancelled `main`'s run on `9047330d`**, started 83 seconds earlier, with
+seven jobs unfinished. The cancelled jobs were run again at 20:25, once nothing else was in
+progress, and nine of the ten ended green. The tenth, « Analyze & Test », was thirty minutes
+in when the next push to `main` (`1a0d3c3f`, #1032, at 20:56: another session's documents and
+one data file of the screenshots tool) cancelled it by the same rule. **So on `main`,
+« Analyze & Test » never ended on `9047330d`.** It had passed on the same tree on the pull
+request's head (`3035f56b`). `main`'s next run, on `1a0d3c3f`, holds the same code (#1032 changes nothing under `mobile/`,
+`backend/` or `web/`) and ended green at 21:29, ten jobs of ten, « Analyze & Test » among them.
+`main`'s iOS build on `9047330d` first found no macOS runner; run again at 20:37, it passed at
+20:51.
+
+**Left as it is:** the measure of `/connexion` sits within 1 % of its limit and can fail again on
+a slow runner.
