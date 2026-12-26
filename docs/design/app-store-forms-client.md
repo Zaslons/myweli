@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | **Textes prêts, rien n'est saisi.** Écrit le 2026-12-04 d'après la spec [consumer-store-packet.md](consumer-store-packet.md) (approuvée le 2026-12-01, décisions 297 à 305). **Les notes de revue attendent un nom :** celui du salon où le relecteur réserve (§6, décision 302). Rien de ce dossier n'est à saisir avant les salons publics (décision 164) et le feu vert du propriétaire |
 | **Owner** | le propriétaire : chaque saisie dans App Store Connect, et le code du compte de revue |
-| **Last updated** | 2026-12-26 (le bloc `SCREENSHOTS` des notes de revue, décision 429 ; le texte de la fiche date du 2026-12-04) |
+| **Last updated** | 2026-12-26 (le bloc `SCREENSHOTS` des notes de revue, décision 429 ; les captures envoyées, §0 point 3 ; l'Apple ID de la fiche, §1 ; le texte de la fiche date du 2026-12-04) |
 | **App** | « MyWeli », `com.myweli.app`, iPhone seulement (§8) |
 | **BACKLOG** | B0.10, B3 |
 | **Le dossier de MyWeli Pro** | [app-store-forms.md](app-store-forms.md). Deux apps, deux dossiers : ne rien recopier de l'un dans l'autre |
@@ -19,7 +19,8 @@ le §10 dit qui peut le vérifier.
 
 1. **Des salons publics** (décision 164), et l'accord de l'un d'eux pour la revue (décision 302).
 2. **Le build client signé**, lu avec le §9, puis essayé sur un iPhone.
-3. **Les captures d'écran** (lot B4) : iPhone seulement, aucune d'iPad. Leur plan est écrit et approuvé (2026-12-23,
+3. **Les captures d'écran** (lot B4) — **fait le 2026-12-26 : envoyées et relues, ce point est fermé** (la fin de ce
+   point dit comment). iPhone seulement, aucune d'iPad. Leur plan est écrit et approuvé (2026-12-23,
    décisions 417 à 421) : [consumer-app-store-screenshots.md](consumer-app-store-screenshots.md). Elles devaient montrer de
    vrais salons publics, chacun avec son accord écrit, et attendre le point 1. Le 2026-12-24 le propriétaire a demandé
    des salons inventés pour le premier jeu : cette voie est le §19 du plan, approuvée le même jour (décisions 423 à 429),
@@ -28,8 +29,13 @@ le §10 dit qui peut le vérifier.
    (§19.11 du plan) : les six cadres ont été capturés dans le simulateur, sur un serveur de ce Mac, pour essayer la
    marche à suivre. **La prise de vue a eu lieu le 2026-12-26** (§19.13 du plan), sur le mot du propriétaire : six
    cadres, pris depuis `main` `6dfde615`, sur un serveur de ce Mac, avec les six salons inventés et la vraie carte. Le
-   propriétaire a validé le jeu le même jour (« Approve the set »). **Rien n'est envoyé :** l'envoi attend son accord, et
-   ce point reste ouvert jusque-là.
+   propriétaire a validé le jeu le même jour (« Approve the set »). L'envoi attendait son accord. Le build 1005 (`main` `b46194ae`) est fait le 2026-12-26 et comparé au commit de
+   la prise de vue : aucun fichier de l'app ne diffère, aucun cadre n'est repris (§19.14 du plan). **Les captures sont envoyées le même
+   jour**, sur le mot du propriétaire (« Upload the frames ») : six à chacune des deux tailles (1206 × 2622, la seule
+   qu'App Store Connect exige, et 1320 × 2868), dans l'ordre 01 → 06, sur la version en préparation, en français.
+   Chacune est relue dans App Store Connect (nom du fichier, taille en octets, somme MD5, dimensions, état
+   `COMPLETE`) et comparée au fichier validé : **douze sur douze** (§19.15 du plan). Rien d'autre n'est écrit sur la
+   fiche, et rien n'est soumis. Pour les retirer : « Remove All » sur chaque jeu.
 4. **La politique de confidentialité en ligne** avec la phrase sur la commune trouvée par « Près de moi »
    (décision 300), **avant** de saisir l'étiquette du §5.
 
@@ -41,7 +47,7 @@ Le compte de revue est en production depuis le 2026-12-04 ([client-review-accoun
 
 | Champ | Valeur |
 |---|---|
-| Fiche | « MyWeli », créée avant le 2026-10-05, état « Prepare for Submission ». Son Apple ID (10 chiffres) n'est noté nulle part : **le lire et l'écrire ici** à la première étape dans la console (UNVERIFIED) |
+| Fiche | « MyWeli », créée avant le 2026-10-05, état « Prepare for Submission ». Son Apple ID : **6805271863**, lu dans App Store Connect le 2026-12-26, à l'envoi des captures ; l'état lu ce jour-là est le même, et la version y porte encore « 1.0 » |
 | **Version** | la fiche dit « 1.0 ». **La renommer au numéro du binaire** (décision 163) : App Store Connect ne propose à une version que les builds du même numéro. `mobile/pubspec.yaml` dit 0.0.2 le 2026-12-04 |
 | Langue principale | **Français** (fr-FR) |
 | Identifiant de lot | `com.myweli.app` |
@@ -448,7 +454,7 @@ Un seul écart : on ne l'envoie pas.
 
 | Quoi | Comment |
 |---|---|
-| L'Apple ID de la fiche et son état | App Store Connect, par le propriétaire |
+| ~~L'Apple ID de la fiche et son état~~ | lus le 2026-12-26 dans App Store Connect, à l'envoi des captures (§1) |
 | La classification qu'Apple calcule | à la saisie du questionnaire |
 | Ce que le SDK natif de Sentry met dans un plantage | un plantage natif sur un build d'essai, lu dans Sentry |
 | Que les apps de réservation du métier sont dans « Lifestyle » | leurs fiches, à la saisie |

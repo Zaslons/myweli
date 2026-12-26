@@ -2,13 +2,13 @@
 
 | | |
 |---|---|
-| **Status** | **Approved by the owner on 2026-12-23**: « Approve as recommended », on the five questions of §0 (decisions 417–421). The answer was given in the session that started this one, and relayed here. It was not a word to merge, to build or to shoot. **The tool's code and its guards were built on 2026-12-23**, on the owner's « Build the code PR » (§14 step 2; §18 says where the build differs from this spec). The spec's own PR (#1007) was merged on 2026-12-23 at 19:58 UTC, on the owner's « Merge both » (`539c3558`), and the code PR (#1010) at 20:49 UTC on the same word (`d07ffeb9`). **The route changed on 2026-12-24:** the owner said « I think we can use the not real salons ». §19 writes up that route (R3: six salons invented for the shoot, on a server on this Mac) and asks seven questions (decisions 423–429); **§19 was approved the same day** (« yes approved »): decisions 423, 424 and 426 to 429 as recommended. On the photos (decision 425) the owner prefers free-to-use pictures from the internet to generated ones and pointed to the earlier sample salons' pictures; §19.5 says what those four files are. On the owner's « search if we have more pictures », this Mac was searched the same day: five free-licence photographs from Unsplash are in Downloads, each with its page (§19.5). The question was asked again on that footing and **answered the same day: « Go ahead »** (decision 425): the five photographs are the pictures of four salons, and were copied into the shoot's folder. For the two covers still missing the owner then offered: « if you want we can also generate more pictures on chat gpt, you just give me the prompts and I generate them »; a short list of free-licence photographs and two prompts were given to them (§19.5). **The owner picked the free photographs the same day** (« Use the free photos », then « Download both »): the two first choices were downloaded with Unsplash's own button, looked at at full size and recorded as the covers of the nail salon and of the massage studio (§19.5). **The tool that fills the local server was built the same day**, on that « Go ahead », and tried on a development server on this Mac (§19.10). §19's own PR (#1014) was merged on 2026-12-24 at 18:06 UTC, on the owner's « Merge 1014 » (`952a7f3a`), and the tool's PR (#1015) at 18:56 UTC, on the owner's « Merge 1015 » (`527e0cec`). **The dry run was done on 2026-12-25**, on the owner's « Start the dry run » (§19.11): the client app was built from `main` and run in the simulator against a server on this Mac, the six frames were captured and composed, and the frame reader was run on them. None of those images is a store image. It found two of the frame reader's rules wrong, a small written card in one cover, and steps the procedure lacked; the rules are corrected and the dry run recorded on the owner's « Open the PR » of the same day; that PR (#1024) was merged that day at 12:26 UTC, on the owner's « Merge 1024 » (`07e61da7`). **The two refusals the dry run recommended were built the same day**, on the owner's « Build them » (§19.12): the frame reader refuses the line of a session the server ended, and the whole address line of a seeded salon that begins like Maison Nala's. A second reading of the two found that frame 05's address was looked for across lines, where two lines of another salon's page could make it: it is now read in one line. That PR (#1026) was merged the same day at 14:35 UTC, on the owner's « Merge 1026 » (`696d7e40`). **The owner answered on 2026-12-25** (§0): « I approve but we will submit the latest build of course ». The three pictures stay as they are, frame 05 keeps the word « WhatsApp », and the build submitted is the latest one. **The shoot was done on 2026-12-26**, on the owner's « Start the shoot » (§19.13): told that the latest version of the app is that day's `main` and asked « Start the shoot from today's main, with the map key read for it? », they said yes. The six frames were captured from `main` `6dfde615` against a server on this Mac, composed in both sizes and read green by the frame reader; frame 06 has the real map. **The owner signed the set off the same day** (§0): shown the overview and the six frames and asked « Do you approve these six frames as the set to upload? », they answered « Approve the set ». That word is not the upload, which waits for its own yes. **The sentence of decision 429 was approved the same day** (« Approve the sentence ») and is written into the review notes of the listing's forms (§19.7); nothing is pasted into App Store Connect. The commit the frames were shot from is compared with the build's when the build is cut (§0). Until 2026-12-25 no screenshot of the app had been taken and the app had not been built or run. Still true: nothing was uploaded, no console was opened, no file was downloaded but those two photographs, the map key was read once into a build command and never printed, and nobody signed in anywhere but on a local server, with addresses that exist only in its database |
+| **Status** | **Approved by the owner on 2026-12-23**: « Approve as recommended », on the five questions of §0 (decisions 417–421). The answer was given in the session that started this one, and relayed here. It was not a word to merge, to build or to shoot. **The tool's code and its guards were built on 2026-12-23**, on the owner's « Build the code PR » (§14 step 2; §18 says where the build differs from this spec). The spec's own PR (#1007) was merged on 2026-12-23 at 19:58 UTC, on the owner's « Merge both » (`539c3558`), and the code PR (#1010) at 20:49 UTC on the same word (`d07ffeb9`). **The route changed on 2026-12-24:** the owner said « I think we can use the not real salons ». §19 writes up that route (R3: six salons invented for the shoot, on a server on this Mac) and asks seven questions (decisions 423–429); **§19 was approved the same day** (« yes approved »): decisions 423, 424 and 426 to 429 as recommended. On the photos (decision 425) the owner prefers free-to-use pictures from the internet to generated ones and pointed to the earlier sample salons' pictures; §19.5 says what those four files are. On the owner's « search if we have more pictures », this Mac was searched the same day: five free-licence photographs from Unsplash are in Downloads, each with its page (§19.5). The question was asked again on that footing and **answered the same day: « Go ahead »** (decision 425): the five photographs are the pictures of four salons, and were copied into the shoot's folder. For the two covers still missing the owner then offered: « if you want we can also generate more pictures on chat gpt, you just give me the prompts and I generate them »; a short list of free-licence photographs and two prompts were given to them (§19.5). **The owner picked the free photographs the same day** (« Use the free photos », then « Download both »): the two first choices were downloaded with Unsplash's own button, looked at at full size and recorded as the covers of the nail salon and of the massage studio (§19.5). **The tool that fills the local server was built the same day**, on that « Go ahead », and tried on a development server on this Mac (§19.10). §19's own PR (#1014) was merged on 2026-12-24 at 18:06 UTC, on the owner's « Merge 1014 » (`952a7f3a`), and the tool's PR (#1015) at 18:56 UTC, on the owner's « Merge 1015 » (`527e0cec`). **The dry run was done on 2026-12-25**, on the owner's « Start the dry run » (§19.11): the client app was built from `main` and run in the simulator against a server on this Mac, the six frames were captured and composed, and the frame reader was run on them. None of those images is a store image. It found two of the frame reader's rules wrong, a small written card in one cover, and steps the procedure lacked; the rules are corrected and the dry run recorded on the owner's « Open the PR » of the same day; that PR (#1024) was merged that day at 12:26 UTC, on the owner's « Merge 1024 » (`07e61da7`). **The two refusals the dry run recommended were built the same day**, on the owner's « Build them » (§19.12): the frame reader refuses the line of a session the server ended, and the whole address line of a seeded salon that begins like Maison Nala's. A second reading of the two found that frame 05's address was looked for across lines, where two lines of another salon's page could make it: it is now read in one line. That PR (#1026) was merged the same day at 14:35 UTC, on the owner's « Merge 1026 » (`696d7e40`). **The owner answered on 2026-12-25** (§0): « I approve but we will submit the latest build of course ». The three pictures stay as they are, frame 05 keeps the word « WhatsApp », and the build submitted is the latest one. **The shoot was done on 2026-12-26**, on the owner's « Start the shoot » (§19.13): told that the latest version of the app is that day's `main` and asked « Start the shoot from today's main, with the map key read for it? », they said yes. The six frames were captured from `main` `6dfde615` against a server on this Mac, composed in both sizes and read green by the frame reader; frame 06 has the real map. **The owner signed the set off the same day** (§0): shown the overview and the six frames and asked « Do you approve these six frames as the set to upload? », they answered « Approve the set ». That word is not the upload, which waits for its own yes. **The sentence of decision 429 was approved the same day** (« Approve the sentence ») and is written into the review notes of the listing's forms (§19.7); nothing is pasted into App Store Connect. **The build was cut the same day and compared** (§19.14): asked when to upload, the owner answered « After the build », then cut build 1005 from `main` `b46194ae`. No file of the app differs from the commit the frames were shot from, so no frame is shot again. **The twelve frames were uploaded the same day** (§19.15), on the owner's « Upload the frames »: six at each size, in file-name order, on the version in preparation. Each was read back in App Store Connect and agrees with the approved file. Nothing is submitted. Until 2026-12-25 no screenshot of the app had been taken and the app had not been built or run. Still true: nothing was uploaded, no console was opened, no file was downloaded but those two photographs, the map key was read once into a build command and never printed, and nobody signed in anywhere but on a local server, with addresses that exist only in its database |
 | **Owner** | the project owner: the answers of §0, each production write of the shoot, the review account's code, the sign-off on the overview, every upload |
 | **Last updated** | 2026-12-26 |
 | **App** | « MyWeli », `com.myweli.app`, iPhone only (decision 162), French only |
 | **PRD ref / phase** | Store release of the V1 client app · V1 |
 | **BACKLOG item** | B0.10 · [consumer-app-release-audit.md](consumer-app-release-audit.md) §7 row B4 · decisions 417–421 (answered 2026-12-23) · decisions 423–429 (asked and answered 2026-12-24; of 425, the last two covers were picked the same day) · waits on decision 164 (open) |
-| **ROADMAP entry** | [2026-12-23-consumer-app-store-screenshots-spec.md](../roadmap/entries/2026-12-23-consumer-app-store-screenshots-spec.md) · the tool of route R3: [2026-12-24-consumer-app-store-screenshots-shoot-tool.md](../roadmap/entries/2026-12-24-consumer-app-store-screenshots-shoot-tool.md) · the dry run: [2026-12-25-consumer-app-store-screenshots-dry-run.md](../roadmap/entries/2026-12-25-consumer-app-store-screenshots-dry-run.md) · the reader's two extra refusals: [2026-12-25-client-screenshots-reader-two-refusals.md](../roadmap/entries/2026-12-25-client-screenshots-reader-two-refusals.md) · the owner's answers of 2026-12-25: [2026-12-25-client-screenshots-owner-answers.md](../roadmap/entries/2026-12-25-client-screenshots-owner-answers.md) · the shoot: [2026-12-26-client-screenshots-shoot.md](../roadmap/entries/2026-12-26-client-screenshots-shoot.md) |
+| **ROADMAP entry** | [2026-12-23-consumer-app-store-screenshots-spec.md](../roadmap/entries/2026-12-23-consumer-app-store-screenshots-spec.md) · the tool of route R3: [2026-12-24-consumer-app-store-screenshots-shoot-tool.md](../roadmap/entries/2026-12-24-consumer-app-store-screenshots-shoot-tool.md) · the dry run: [2026-12-25-consumer-app-store-screenshots-dry-run.md](../roadmap/entries/2026-12-25-consumer-app-store-screenshots-dry-run.md) · the reader's two extra refusals: [2026-12-25-client-screenshots-reader-two-refusals.md](../roadmap/entries/2026-12-25-client-screenshots-reader-two-refusals.md) · the owner's answers of 2026-12-25: [2026-12-25-client-screenshots-owner-answers.md](../roadmap/entries/2026-12-25-client-screenshots-owner-answers.md) · the shoot: [2026-12-26-client-screenshots-shoot.md](../roadmap/entries/2026-12-26-client-screenshots-shoot.md) · the build compared, the frames uploaded: [2026-12-26-client-screenshots-build-and-upload.md](../roadmap/entries/2026-12-26-client-screenshots-build-and-upload.md) |
 | **Skills checked** | myweli-dev-guardrails · myweli-verification-guardrails |
 | **Model** | [pro-app-store-screenshots.md](pro-app-store-screenshots.md) (Pro's set) · [pro-screenshot-shoot-fixes.md](pro-screenshot-shoot-fixes.md) (what that shoot found) |
 | **Related** | [app-store-forms-client.md](app-store-forms-client.md) §0 item 3, §2, §6, §8 · [consumer-store-packet.md](consumer-store-packet.md) · [client-review-account.md](client-review-account.md) · [client-book-then-deposit.md](client-book-then-deposit.md) (decision 416) · [SYSTEM.md](SYSTEM.md) §1, §3, §17 |
@@ -38,8 +38,17 @@ at `overview.png` and at each frame, and to say whether this is the set to uploa
 « Do you approve these six frames as the set to upload? », with « Change frame 06 » as the other
 choice, the owner answered **« Approve the set »**. It is read as step 14 of §10.5, the sign-off on
 the overview, and as frame 06 kept as shot. It is not read as the yes of step 15: the same message
-told them that the upload and decision 429's sentence each wait for their own word. Nothing is
-uploaded.
+told them that the upload and decision 429's sentence each wait for their own word. Nothing was
+uploaded then.
+
+**The order, asked the same day.** Asked « When should the six frames be uploaded to App Store
+Connect? », with « Upload now » as the other choice, the owner answered **« After the build »**. They
+cut the build that day and it was compared (§19.14): no frame is shot again.
+
+**The upload, the same day.** Told the result of the comparison and asked « Shall I upload the twelve
+frames to App Store Connect now? », with « Not yet » as the other choice, the owner answered
+**« Upload the frames »**. Six frames were uploaded at each of the two sizes and read back: twelve of
+twelve agree with the approved files (§19.15). Nothing is submitted.
 
 The three things they were given for that look:
 
@@ -49,7 +58,8 @@ The three things they were given for that look:
    second line is about the sheet's two buttons.* The other way is the bright map with its six pins and
    no sheet, which changes that line and the reader's rule for the frame. — ✅ **Kept (2026-12-26).**
 2. **The frames are from `main` `6dfde615`, not from a tag** (point 7 below): when the build is cut,
-   its commit is compared with that one.
+   its commit is compared with that one. — ✅ **Compared (2026-12-26):** build 1005 is cut from `main`
+   `b46194ae`; no file of the app differs; no frame is shot again (§19.14).
 3. **Decision 429's sentence** is still to approve before the upload (point 6 below). — ✅ **Approved
    (2026-12-26):** « Approve the sentence »; written into the forms the same day (§19.7).
 
@@ -100,6 +110,10 @@ Still open. Each is the owner's word, and none is taken for them.
    are from `main` `6dfde615` (§19.13). *Open:* the owner cuts the build; then
    `git diff 6dfde615 store/ios/consumer/<n> -- mobile/` is read, and a frame whose screen changed is
    shot again.
+   ✅ **Done on 2026-12-26 (§19.14).** The owner cut build 1005 from `main` `b46194ae`. Its tag does
+   not exist yet (it is made once Apple has accepted the upload of the build), so the comparison was
+   read against the commit the build number names: `git diff 6dfde615 b46194ae -- mobile/` lists one
+   file, a test. No frame is shot again.
 
 ### Asked on 2026-12-24: the route changes to invented salons (§19) — all seven answered; the last two covers picked the same day
 
@@ -640,7 +654,8 @@ production waits for the owner's yes, given that day for that step.
    *2026-12-25, the owner: « we will submit the latest build of course ». That build is not cut yet
    (§0 point 7): the shoot waited for its tag.* *2026-12-26, on the owner's « Start the shoot »: it
    was shot from `main` `6dfde615` instead, and that commit is compared with the build's when the
-   build is cut (§0 point 7, §19.13).*
+   build is cut (§0 point 7, §19.13).* *Compared on 2026-12-26 with build 1005 (`b46194ae`): no file of
+   the app differs (§19.14).*
 4. **A dry look**, signed out, reads only: frames 01, 02, 03 and 06 on the simulator, to find what is
    wrong on real data while a build can still fix it. Pro's shoot found seven display defects on the day,
    and two frames had to be shot again on a later build
@@ -720,8 +735,9 @@ The last sentence rests on §2's reading of when a set can change [I].
     each image processed, in order, with the dimensions, the size in bytes and the checksum of the
     approved file. Pro's upload was read back that way, on MD5
     ([app-store-forms.md](app-store-forms.md) §13.1) [O]; that the console still reports MD5 is [I].
+    *Done on 2026-12-26 (§19.15): twelve of twelve agree, and the console does report an MD5 [O].*
 16. [app-store-forms-client.md](app-store-forms-client.md) §0 item 3 is closed, and this spec's status
-    says what was uploaded.
+    says what was uploaded. *Done on 2026-12-26.*
 
 ---
 
@@ -794,7 +810,10 @@ build draws what the store build draws. The other rows are not R3's, or wait for
 **After the shoot of 2026-12-26** (§19.13). *Settled:* on an app just installed, the first opening of
 « Carte » shows a card, « Voir les salons autour de vous ? », and the second does not; the map draws
 with its key. *Not settled:* that a debug build draws what the store build draws; the two rows about
-App Store Connect, which wait for the upload.
+App Store Connect, which wait for the upload. *Settled since (§19.14):* the build that was cut, 1005,
+changes no screen of a frame. *Settled by the upload (§19.15):* App Store Connect asks only for the
+medium size and takes the large one as an optional set; the page's « Upload » fills the same two sets
+as Pro's upload did; the console reports an MD5 for each file.
 
 ---
 
@@ -839,9 +858,10 @@ App Store Connect, which wait for the upload.
    **done on 2026-12-26** on the owner's « Start the shoot », from `main` `6dfde615` and not from a
    tag (§0 point 7, §19.13); the owner's sign-off on the overview, given the same day (« Approve the
    set »); decision 429's sentence, approved and written into the forms the same day (« Approve the
-   sentence », §19.7); then, each on the owner's word: the upload, and the comparison with the build
-   when it is cut. None of it touches
-   production.
+   sentence », §19.7); the build, cut by the owner the same day and compared (build
+   1005, no frame shot again, §19.14); the upload, on the owner's « Upload the frames » the same day,
+   read back (§19.15). The upload writes to App Store Connect, on a version in preparation that is not
+   public. None of it touches the server or its data.
 4. **Route R1, for a later version's set, on the owner's word:** the dry look, then the shoot, when
    §10.1 holds.
 5. **V1 only.** No screen behind a flag is shown; the home « stories » stay off.
@@ -868,21 +888,25 @@ For the shoot, later:
 - [x] The owner's word on the three pictures of §0 and on « WhatsApp » in frame 05: kept (2026-12-25,
       « I approve »).
 - [ ] The owner's word on the dry run's database, and on the shoot's.
-- [ ] The build that will be submitted is cut and tagged (the owner, 2026-12-25: the latest build),
-      and its commit is compared with the shoot's, `6dfde615`: a frame whose screen changed is shot
-      again (§0 point 7).
+- [x] The build is cut (build 1005, `main` `b46194ae`; the owner, 2026-12-26) and its commit is
+      compared with the shoot's, `6dfde615`: no file of the app differs, no frame is shot again
+      (§19.14).
+- [ ] The build's tag, `store/ios/consumer/1005`: made by the owner once Apple has accepted the upload
+      of the build. If a later build is the one submitted, the comparison is read again against it.
 - [x] G3 and G4 run again on the day (2026-12-26, §19.13): G3's 158 tests pass; G4 is green on 18
       images of 18, and was seen red that day on two controls.
 - [ ] Each salon's yes, dated. The dry look done, its findings fixed or accepted.
 - [x] Each frame captured twice and compared; both sizes composed; G4 and G5 passed and recorded
       (2026-12-26, §19.13). G6's first half is done, the checksums of the files; its second half is
-      the read-back after the upload.
+      the read-back after the upload *(done on 2026-12-26, §19.15)*.
 - [x] The owner's sign-off on the overview (2026-12-26: « Approve the set », §0).
 - [x] Decision 429's sentence: its wording approved by the owner, written into the review notes, and
       held by the forms' test, seen red on eighteen faults (2026-12-26, §19.7).
-- [ ] The upload, on the owner's yes; the read-back.
+- [x] The upload, on the owner's yes (« Upload the frames », 2026-12-26), and the read-back: twelve
+      of twelve agree with the approved files (§19.15).
 - [ ] The bookings of the shoot cancelled, and read as cancelled.
-- [ ] [app-store-forms-client.md](app-store-forms-client.md) §0 updated.
+- [x] [app-store-forms-client.md](app-store-forms-client.md) §0 updated: its item 3 is closed
+      (2026-12-26).
 
 ---
 
@@ -2145,11 +2169,13 @@ permission was asked for. No legal link was tapped. The server, the photos and t
 `127.0.0.1`.
 
 **Not verified.** That the store build draws what this debug build drew [U]. That the build the owner
-will cut changes no screen of a frame: it does not exist yet [U]. A first launch on a phone that
-never had the app [U]. What App Store Connect asks for and reports on the day of the upload [U].
+will cut changes no screen of a frame: it does not exist yet [U] *(settled the same day: it changes
+none, §19.14)*. A first launch on a phone that
+never had the app [U]. What App Store Connect asks for and reports on the day of the upload [U] *(read on the day:
+§19.15)*.
 
 **Signed off by the owner on 2026-12-26** (§0): the set approved is the twelve frames of the table
-below, as these checksums name them. The upload is not done and waits for its own yes.
+below, as these checksums name them. The upload was done the same day, on its own yes (§19.15).
 
 **The files,** in `build/app-store/client/`, which git ignores. `checksums.txt` there holds the same
 lines, and `read.json` what the reader read.
@@ -2175,3 +2201,135 @@ lines, and `read.json` what the reader read.
 | `1320x2868/client-05-rendez-vous.png` | `10e8dd70ebafc30bbaae2a47949471ce6f955e548b2b4b663974f78d82117989` | `f7893d65f7d8ef0a994eb9f80937bc44` |
 | `1320x2868/client-06-carte.png` | `a5cab2f348b7b91d160d838b2715998bb84040c847ed327d1acb8d26b9d895ee` | `83685148b36ef14a4ca0eac4d1f04308` |
 | `overview.png` | `9505fd61565880ff2f25a2e7f2bc509da6e5de5a0a254e43efa8edf0b93b83b3` | `fca144381360a91a1174d8f417cc7f1c` |
+
+### 19.14 The build (2026-12-26): build 1005, compared with the commit the frames were shot from
+
+**The order.** Asked « When should the six frames be uploaded to App Store Connect? », with « Upload
+now » as the other choice, the owner answered **« After the build »**. It was the recommendation: if
+the comparison showed a changed screen, that frame would be shot again, and an upload made first would
+be replaced and read back a second time.
+
+**The first try was refused, because the instruction given to the owner was incomplete.** They were
+told « from a clean and up-to-date `main`: `./tool/release_build.sh ios consumer` », and nothing more.
+They ran it in the folder of the session that writes this spec: a worktree still on the merged branch
+of #1034, with the files of `main` and another commit. The script refused (« HEAD is …, origin/main is
+… ») before reading any secret; nothing was built. A store build is cut in the main checkout, with the
+two App Store Connect identifiers and the path of `sentry-cli` set in the same shell:
+[app-store-forms.md](app-store-forms.md) §11.2 and §11.4, [store-build-sentry.md](store-build-sentry.md).
+The owner was then given that whole sequence, and where each identifier is found.
+
+**What was cut,** read in the main checkout on the owner's « I've cut the build » [O]:
+
+- the checkout is on `main` at `b46194ae`, its tree clean;
+- `mobile/build/ios/ipa/MyWeli-consumer.ipa`, written at 11:42 UTC, 28 204 989 bytes;
+- its `Info.plist` says `com.myweli.app`, « MyWeli », version `0.0.2`, build `1005`;
+- `mobile/build/ios/archive/Runner-consumer-1005.xcarchive`, written the same minute;
+- 1005 is the number of commits of `main` up to `b46194ae` (`git rev-list --count`), which is how the
+  script numbers a build.
+
+**The comparison** [O]. The tag `store/ios/consumer/1005` does not exist: the script prints the two
+commands, and the owner runs them once Apple has accepted the upload of the build. So the comparison
+was read against the commit instead of the tag. Between `6dfde615`, which the frames were shot from,
+and `b46194ae` there is one commit, the merge of #1034. `git diff --name-only 6dfde615 b46194ae --
+mobile/` lists one file, `mobile/test/infra/app_store_forms_client_test.dart`. Nothing differs under
+`mobile/lib`, `mobile/ios` or `mobile/assets`, nor in the pubspec. **No frame is shot again.**
+
+**Not verified.** What the script printed: it ran in the owner's Terminal, and whether Apple
+validated the file was not read here [U]. Whether the build is uploaded to App Store Connect [U]. That
+this file draws what the debug build of the shoot drew: it was installed nowhere from here [U]. That
+1005 is the build that will be submitted: if a later one is, the comparison is read again against it.
+The check of the file in [app-store-forms-client.md](app-store-forms-client.md) §9 belongs to the
+listing's lot and was not run here.
+
+**Still to do:** the build's tag, which is the owner's. The upload of the twelve frames and its
+read-back followed the same day, on the owner's word (§19.15).
+
+### 19.15 The upload (2026-12-26): twelve frames, each read back
+
+**The yes.** Told that build 1005 changes no screen of a frame, and asked « Shall I upload the twelve
+frames to App Store Connect now? », with « Not yet » as the other choice, the owner answered
+**« Upload the frames »**. The same message told them the steps: the frames at each of the two sizes,
+in file-name order, then the read-back.
+
+**Where.** App Store Connect, the app « MyWeli » (Apple ID 6805271863, read that day), its only
+version, in preparation, in French. The page labels that version « 1.0 »: the owner had been told
+« the page of version 0.0.2 », and was told of the difference before the first file was sent. The
+frames belong to the version whatever its label; renaming it is decision 163, in the listing's lot,
+and was left alone.
+
+**How.** In the session's browser pane. The owner was already signed in there, from reading the two
+identifiers of the build earlier that day: no sign-in was made and nothing was typed. A new tab was
+opened and theirs was left as it was. Before the first file, the twelve files were read again on
+disk: sizes, dimensions and both checksums as in §19.13 [O]. Each file was then given, one at a time
+and in file-name order, to the file input of the page's own « Upload »; the page sent each one at
+once.
+
+- **Medium size**, 1206 × 2622: the version page, « App Previews and Screenshots », the set « iPhone
+  with Dynamic Island (medium display) ». The page says it is for 6.1-inch and 6.3-inch displays; in
+  Media Manager it is the only set under « Required ». On the first file a notice opened: the
+  medium-size frames are used for every iPhone size and language chosen in Media Manager, unless
+  others are added there. It has one button, « OK », which was clicked.
+- **Large size**, 1320 × 2868: Media Manager, under « Optional », the set « iPhone with Dynamic Island
+  (large display) », for 6.5-inch, 6.7-inch and 6.9-inch displays. Before the upload it showed the
+  medium frames greyed, as « Using Existing Assets ». While the six files went in, the medium set's
+  count stayed at 6 and this one went from 0 to 6.
+
+**The read-back** [O]. After the last file the page was loaded again, and the answer to its own
+request for the screenshot sets of the French page was read: two sets, `APP_IPHONE_61` with six
+screenshots and `APP_IPHONE_67` with six. For each screenshot it gives the file name, the size in
+bytes, a checksum (`sourceFileChecksum`, an MD5), the width and the height, and a state. A script
+compared the twelve lines with the files on disk, read again (size, MD5 computed again, dimensions
+from the PNG header, file-name order), and with the MD5 written at the shoot: **twelve of twelve
+agree, in order, each `COMPLETE`, no error, no warning.** The script was then seen red on six faults
+made on purpose: one digit of a checksum, one byte of a size, one file not processed, two frames at
+the same place, one frame missing, a medium file in the large set. Both sets were also looked at on
+the page: six frames each, in order 01 → 06.
+
+| Size | # | File | Bytes | MD5 recorded with the upload | Dimensions | State |
+|---|---|---|---|---|---|---|
+| medium | 1 | `client-01-accueil.png` | 748 261 | `fd53012767eac1eff6aa1ea643f28c36` | 1206 × 2622 | `COMPLETE` |
+| medium | 2 | `client-02-salon.png` | 913 830 | `16ce35e335a08fec14df698cd1e20d9c` | 1206 × 2622 | `COMPLETE` |
+| medium | 3 | `client-03-reserver.png` | 288 318 | `ee5c10e6d14ccd5f0a33449cd0db8c48` | 1206 × 2622 | `COMPLETE` |
+| medium | 4 | `client-04-mes-rendez-vous.png` | 356 241 | `a70f3b5de0a2fe1947c732edf3bcd946` | 1206 × 2622 | `COMPLETE` |
+| medium | 5 | `client-05-rendez-vous.png` | 232 804 | `cbceac476d421eb9da7a6f2dd196f45d` | 1206 × 2622 | `COMPLETE` |
+| medium | 6 | `client-06-carte.png` | 520 016 | `45c1ff25467aaa0bbfc390b3dff91044` | 1206 × 2622 | `COMPLETE` |
+| large | 1 | `client-01-accueil.png` | 868 570 | `9745fed5fb589694b8095e3ba48bbb91` | 1320 × 2868 | `COMPLETE` |
+| large | 2 | `client-02-salon.png` | 1 065 806 | `e584cc392aa20b32b201cb99161b97f7` | 1320 × 2868 | `COMPLETE` |
+| large | 3 | `client-03-reserver.png` | 323 558 | `fe3528eb224431a80beed9fd88b043aa` | 1320 × 2868 | `COMPLETE` |
+| large | 4 | `client-04-mes-rendez-vous.png` | 405 752 | `50d0a035ce11f6a4c95c05665515a8d2` | 1320 × 2868 | `COMPLETE` |
+| large | 5 | `client-05-rendez-vous.png` | 258 484 | `f7893d65f7d8ef0a994eb9f80937bc44` | 1320 × 2868 | `COMPLETE` |
+| large | 6 | `client-06-carte.png` | 591 917 | `83685148b36ef14a4ca0eac4d1f04308` | 1320 × 2868 | `COMPLETE` |
+
+**What the checksum proves, and what it does not.** It is the MD5 recorded with the upload, and it is
+the approved file's: the right file went to each place, in order, and Apple processed each one. That
+Apple computes it again on its side is [I]. The pictures Apple will serve are its own copies, made
+from these files; they were seen as thumbnails, not compared pixel by pixel.
+
+**Not touched.** No text field: promotional text, description, keywords, the two addresses and the
+copyright were read empty after the upload, as before. Not the version's label, the build, the review
+information or the release option. « Save » never became active and was not clicked; « Add for
+Review » was not clicked. Nothing is submitted, and nothing is public: the version is in
+preparation.
+
+**Seen on the page, and left to the listing's lot** ([app-store-forms-client.md](app-store-forms-client.md)):
+
+- the version is labelled « 1.0 » (decision 163: rename it to the build's number);
+- the release option reads « Automatically release this version », where the forms ask for a manual
+  release;
+- « Sign-in required » is ticked, as the forms ask, and its fields are empty;
+- no build is attached. Whether build 1005 is uploaded to Apple was not read: TestFlight was not
+  opened;
+- two notices about distribution in mainland China, one on a security assessment and one on a
+  declaration about content made by AI, each with 31 January 2027 as the date for existing apps. They
+  matter if the app is sold there (decision 108);
+- a new optional set, « iPhone Duo », and a section « Header and Search Results » that takes a header
+  image. Neither has a plan here.
+
+**§12's two rows are settled** [O]: App Store Connect asks only for the medium size and takes the
+large one as an optional set, scaled from the medium one otherwise; the page's « Upload » fills the
+same two sets that Pro's upload filled; the console reports an MD5 for each file.
+
+**To undo.** « Remove All » on each set, or one image at a time. Nothing else was written.
+
+**Not verified.** How the frames look on the store page: nothing is public [U]. That Apple checks the
+checksum on its side [I]. Whether build 1005 is uploaded [U].
