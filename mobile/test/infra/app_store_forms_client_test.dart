@@ -25,7 +25,8 @@ import '../support/pro_closure.dart';
 ///    the two claims a test can read are the app's: the trades and the city.
 /// 2. **The review notes (§6)** weigh what they say, quote only labels that the
 ///    file they name shows, and wait for a salon's name. The review account is
-///    the server's, and its code is in no document.
+///    the server's, and its code is in no document. They say that the store
+///    page's frames show invented salons for as long as the frames do.
 /// 3. **The privacy label (§5)** rests on code: the search carries neither a
 ///    position nor the account, and the app declares no tracking. A change to
 ///    either turns this red, and the label's « Non lié » and « non déclaré »
@@ -305,6 +306,81 @@ void main() {
         contains('The salon above asks for no deposit.'),
       );
       expect(section(6), contains("**il ne demande pas d'acompte**"));
+    });
+
+    test('the frames show invented salons, and the notes say so', () {
+      // Decision 429, the owner's wording (2026-12-26). The store page's frames
+      // are shot on six salons made for them (the screenshots' spec, §19), and
+      // a reviewer opens the app on other salons. The block is owed for as
+      // long as the frames name those salons, and it is false from the day
+      // they are shot on real ones: each of the two turns this red.
+      //
+      // What it cannot see: the images that are in App Store Connect, which
+      // are uploaded by hand; a frame that names no salon (05 and 06 today);
+      // and whether the salons of the app are real ones, which is decision
+      // 164.
+      //
+      // Seen green with the block written twice (2026-12-26): two blocks in a
+      // row share the blank line between them, so a match from blank line to
+      // blank line counted one. The heading is counted on its own.
+      const heading = 'SCREENSHOTS';
+      const said =
+          '$heading\n'
+          'The screenshots on the store page show demonstration salons made '
+          'for them. The salons you will find in the app are real.';
+      List<dynamic> listOf(String file, String key) =>
+          (jsonDecode(File(file).readAsStringSync())
+                  as Map<String, dynamic>)[key]
+              as List<dynamic>;
+      final invented = {
+        for (final salon in listOf(
+          '../tool/app_store_screenshots/shoot/salons.json',
+          'salons',
+        ))
+          (salon as Map<String, dynamic>)['name'] as String,
+      };
+      final framed = {
+        for (final screen in listOf(
+          '../tool/app_store_screenshots/screens-client.json',
+          'screens',
+        ))
+          ...?((screen as Map<String, dynamic>)['salons'] as List<dynamic>?)
+              ?.cast<String>(),
+      };
+      expect(invented, isNotEmpty, reason: 'the salons file was not read');
+      expect(framed, isNotEmpty, reason: 'no frame names its salon');
+      final allInvented = framed.every(invented.contains);
+      expect(
+        allInvented || !framed.any(invented.contains),
+        isTrue,
+        reason: 'some frames name invented salons and some do not: $framed',
+      );
+      final notes = block(notesAnchor);
+      if (allInvented) {
+        // From blank line to blank line: a paragraph of its own, its heading
+        // a whole line, and nothing added after the second sentence.
+        expect(
+          notes,
+          contains('\n\n$said\n\n'),
+          reason: 'the frames show invented salons and the notes do not say so',
+        );
+        expect(
+          heading.allMatches(notes),
+          hasLength(1),
+          reason: 'the block is in the notes more than once',
+        );
+      } else {
+        // Reworded and left there, it is still the claim: neither its heading
+        // nor its two words may stay.
+        expect(
+          notes,
+          allOf(
+            isNot(contains(heading)),
+            isNot(contains('demonstration salons')),
+          ),
+          reason: 'the frames are shot on other salons: the block is not true',
+        );
+      }
     });
 
     test('a forgotten booking is gone « by the next morning in Abidjan »', () {
