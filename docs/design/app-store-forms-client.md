@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | **Textes prêts, rien n'est saisi.** Écrit le 2026-12-04 d'après la spec [consumer-store-packet.md](consumer-store-packet.md) (approuvée le 2026-12-01, décisions 297 à 305). **Les notes de revue attendent un nom :** celui du salon où le relecteur réserve (§6, décision 302). Rien de ce dossier n'est à saisir avant les salons publics (décision 164) et le feu vert du propriétaire |
 | **Owner** | le propriétaire : chaque saisie dans App Store Connect, et le code du compte de revue |
-| **Last updated** | 2026-12-04 |
+| **Last updated** | 2026-12-26 (le bloc `SCREENSHOTS` des notes de revue, décision 429 ; le texte de la fiche date du 2026-12-04) |
 | **App** | « MyWeli », `com.myweli.app`, iPhone seulement (§8) |
 | **BACKLOG** | B0.10, B3 |
 | **Le dossier de MyWeli Pro** | [app-store-forms.md](app-store-forms.md). Deux apps, deux dossiers : ne rien recopier de l'un dans l'autre |
@@ -26,7 +26,10 @@ le §10 dit qui peut le vérifier.
    la source des photos comprise (décision 425, « Go ahead ») ; les deux dernières couvertures sont choisies le même jour. L'outil qui remplit
    le serveur local est construit et essayé sur ce Mac (§19.10 du plan). Un essai à blanc a eu lieu le 2026-12-25
    (§19.11 du plan) : les six cadres ont été capturés dans le simulateur, sur un serveur de ce Mac, pour essayer la
-   marche à suivre. Aucune capture destinée à la fiche n'est prise.
+   marche à suivre. **La prise de vue a eu lieu le 2026-12-26** (§19.13 du plan), sur le mot du propriétaire : six
+   cadres, pris depuis `main` `6dfde615`, sur un serveur de ce Mac, avec les six salons inventés et la vraie carte. Le
+   propriétaire a validé le jeu le même jour (« Approve the set »). **Rien n'est envoyé :** l'envoi attend son accord, et
+   ce point reste ouvert jusque-là.
 4. **La politique de confidentialité en ligne** avec la phrase sur la commune trouvée par « Près de moi »
    (décision 300), **avant** de saisir l'étiquette du §5.
 
@@ -250,9 +253,12 @@ Le Terminal peut afficher un `%` après le code : il n'en fait pas partie.
 1. le salon est public, il est d'accord, et **il ne demande pas d'acompte** : sinon, la réservation faite, l'app demande
    au relecteur un acompte à verser à ce salon, et lui laisse une réservation dont l'acompte est dû (décision 416) ;
 2. remplacer `<SALON>` par son nom, tel qu'il s'affiche dans l'app, **dans App Store Connect, pas dans ce fichier** ;
-3. se connecter avec ce compte sur le build de TestFlight, et faire le chemin des notes jusqu'au bout.
+3. se connecter avec ce compte sur le build de TestFlight, et faire le chemin des notes jusqu'au bout ;
+4. relire le bloc `SCREENSHOTS` : il n'est vrai que si les captures de la fiche sont celles des salons inventés pour
+   elles ([plan des captures](consumer-app-store-screenshots.md) §19) **et** si les salons que montre l'app sont de vrais
+   salons publics (décision 164, §0 point 1).
 
-**Notes** (à coller une fois `<SALON>` remplacé). Poids : **2 845 octets** (2 790 caractères) sur 4 000,
+**Notes** (à coller une fois `<SALON>` remplacé). Poids : **2 979 octets** (2 924 caractères) sur 4 000,
 `<SALON>` compris :
 
 ```text
@@ -260,6 +266,9 @@ MyWeli is a booking app for beauty salons in Abidjan, Côte d'Ivoire (hair, barb
 
 NO ACCOUNT NEEDED TO BROWSE
 Salons, services, prices in FCFA, team, reviews and the map are all visible signed out. The tabs are « Accueil », « Carte », « Rendez-vous » and « Actu »; the profile is the person icon at the top right of « Accueil ».
+
+SCREENSHOTS
+The screenshots on the store page show demonstration salons made for them. The salons you will find in the app are real.
 
 SIGN-IN (to book, keep favourites, see bookings)
 Tap the person icon at the top right of « Accueil », then « Se connecter ». Enter the user name above under « Votre e-mail », tap « Continuer avec e-mail », enter the password above in « Code à 6 chiffres », tap « Se connecter ». The code is fixed and reusable; no e-mail is sent. This account cannot change its e-mail address or publish a review: the app answers « Compte de démonstration — cette action est désactivée. » Everything else works. « Continuer avec Apple » and « Continuer avec Google » open an ordinary account; the app then asks for a phone number, which the booked salon uses to reach the client. No SMS is sent.
@@ -281,6 +290,11 @@ Profil (the person icon) > « Supprimer mon compte », then type SUPPRIMER and t
 ```
 
 Chaque « … » de ces notes est comparé au bouton, au champ ou à l'onglet de l'app qui le porte. Renommé, il fait échouer l'essai.
+
+Le bloc `SCREENSHOTS` est la phrase de la décision 429, approuvée par le propriétaire le 2026-12-26 (« Approve the
+sentence »). L'essai le tient mot pour mot tant que les cadres des captures portent les salons inventés du plan (§19),
+et il échoue aussi dans l'autre sens : des cadres pris sur de vrais salons, et le bloc resté là. Il ne voit ni les
+images réellement envoyées à App Store Connect, ni si les salons de l'app sont publics.
 
 ---
 
