@@ -29,7 +29,8 @@ le §10 dit qui peut le vérifier.
    marche à suivre. **La prise de vue a eu lieu le 2026-12-26** (§19.13 du plan), sur le mot du propriétaire : six
    cadres, pris depuis `main` `6dfde615`, sur un serveur de ce Mac, avec les six salons inventés et la vraie carte. Le
    propriétaire a validé le jeu le même jour (« Approve the set »). **Rien n'est envoyé :** l'envoi attend son accord, et
-   ce point reste ouvert jusque-là.
+   ce point reste ouvert jusque-là. Le build 1005 (`main` `b46194ae`) est fait le 2026-12-26 et comparé au commit de
+   la prise de vue : aucun fichier de l'app ne diffère, aucun cadre n'est repris (§19.14 du plan).
 4. **La politique de confidentialité en ligne** avec la phrase sur la commune trouvée par « Près de moi »
    (décision 300), **avant** de saisir l'étiquette du §5.
 
