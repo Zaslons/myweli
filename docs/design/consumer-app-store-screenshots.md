@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Approved by the owner on 2026-12-23**: « Approve as recommended », on the five questions of §0 (decisions 417–421). The answer was given in the session that started this one, and relayed here. It was not a word to merge, to build or to shoot. **The tool's code and its guards were built on 2026-12-23**, on the owner's « Build the code PR » (§14 step 2; §18 says where the build differs from this spec). The spec's own PR (#1007) was merged on 2026-12-23 at 19:58 UTC, on the owner's « Merge both » (`539c3558`), and the code PR (#1010) at 20:49 UTC on the same word (`d07ffeb9`). **The route changed on 2026-12-24:** the owner said « I think we can use the not real salons ». §19 writes up that route (R3: six salons invented for the shoot, on a server on this Mac) and asks seven questions (decisions 423–429); **§19 was approved the same day** (« yes approved »): decisions 423, 424 and 426 to 429 as recommended. On the photos (decision 425) the owner prefers free-to-use pictures from the internet to generated ones and pointed to the earlier sample salons' pictures; §19.5 says what those four files are. On the owner's « search if we have more pictures », this Mac was searched the same day: five free-licence photographs from Unsplash are in Downloads, each with its page (§19.5). The question was asked again on that footing and **answered the same day: « Go ahead »** (decision 425): the five photographs are the pictures of four salons, and were copied into the shoot's folder. For the two covers still missing the owner then offered: « if you want we can also generate more pictures on chat gpt, you just give me the prompts and I generate them »; a short list of free-licence photographs and two prompts were given to them (§19.5). **The owner picked the free photographs the same day** (« Use the free photos », then « Download both »): the two first choices were downloaded with Unsplash's own button, looked at at full size and recorded as the covers of the nail salon and of the massage studio (§19.5). **The tool that fills the local server was built the same day**, on that « Go ahead », and tried on a development server on this Mac (§19.10). §19's own PR (#1014) was merged on 2026-12-24 at 18:06 UTC, on the owner's « Merge 1014 » (`952a7f3a`), and the tool's PR (#1015) at 18:56 UTC, on the owner's « Merge 1015 » (`527e0cec`). **The dry run was done on 2026-12-25**, on the owner's « Start the dry run » (§19.11): the client app was built from `main` and run in the simulator against a server on this Mac, the six frames were captured and composed, and the frame reader was run on them. None of those images is a store image. It found two of the frame reader's rules wrong, a small written card in one cover, and steps the procedure lacked; the rules are corrected and the dry run recorded on the owner's « Open the PR » of the same day; that PR (#1024) was merged that day at 12:26 UTC, on the owner's « Merge 1024 » (`07e61da7`). **The two refusals the dry run recommended were built the same day**, on the owner's « Build them » (§19.12): the frame reader refuses the line of a session the server ended, and the whole address line of a seeded salon that begins like Maison Nala's. A second reading of the two found that frame 05's address was looked for across lines, where two lines of another salon's page could make it: it is now read in one line. That PR (#1026) was merged the same day at 14:35 UTC, on the owner's « Merge 1026 » (`696d7e40`). **The owner answered on 2026-12-25** (§0): « I approve but we will submit the latest build of course ». The three pictures stay as they are, frame 05 keeps the word « WhatsApp », and the build submitted is the latest one. **The shoot was done on 2026-12-26**, on the owner's « Start the shoot » (§19.13): told that the latest version of the app is that day's `main` and asked « Start the shoot from today's main, with the map key read for it? », they said yes. The six frames were captured from `main` `6dfde615` against a server on this Mac, composed in both sizes and read green by the frame reader; frame 06 has the real map. They wait for the owner's sign-off on the overview, and the commit they were shot from is compared with the build's when the build is cut (§0). Until 2026-12-25 no screenshot of the app had been taken and the app had not been built or run. Still true: nothing was uploaded, no console was opened, no file was downloaded but those two photographs, the map key was read once into a build command and never printed, and nobody signed in anywhere but on a local server, with addresses that exist only in its database |
+| **Status** | **Approved by the owner on 2026-12-23**: « Approve as recommended », on the five questions of §0 (decisions 417–421). The answer was given in the session that started this one, and relayed here. It was not a word to merge, to build or to shoot. **The tool's code and its guards were built on 2026-12-23**, on the owner's « Build the code PR » (§14 step 2; §18 says where the build differs from this spec). The spec's own PR (#1007) was merged on 2026-12-23 at 19:58 UTC, on the owner's « Merge both » (`539c3558`), and the code PR (#1010) at 20:49 UTC on the same word (`d07ffeb9`). **The route changed on 2026-12-24:** the owner said « I think we can use the not real salons ». §19 writes up that route (R3: six salons invented for the shoot, on a server on this Mac) and asks seven questions (decisions 423–429); **§19 was approved the same day** (« yes approved »): decisions 423, 424 and 426 to 429 as recommended. On the photos (decision 425) the owner prefers free-to-use pictures from the internet to generated ones and pointed to the earlier sample salons' pictures; §19.5 says what those four files are. On the owner's « search if we have more pictures », this Mac was searched the same day: five free-licence photographs from Unsplash are in Downloads, each with its page (§19.5). The question was asked again on that footing and **answered the same day: « Go ahead »** (decision 425): the five photographs are the pictures of four salons, and were copied into the shoot's folder. For the two covers still missing the owner then offered: « if you want we can also generate more pictures on chat gpt, you just give me the prompts and I generate them »; a short list of free-licence photographs and two prompts were given to them (§19.5). **The owner picked the free photographs the same day** (« Use the free photos », then « Download both »): the two first choices were downloaded with Unsplash's own button, looked at at full size and recorded as the covers of the nail salon and of the massage studio (§19.5). **The tool that fills the local server was built the same day**, on that « Go ahead », and tried on a development server on this Mac (§19.10). §19's own PR (#1014) was merged on 2026-12-24 at 18:06 UTC, on the owner's « Merge 1014 » (`952a7f3a`), and the tool's PR (#1015) at 18:56 UTC, on the owner's « Merge 1015 » (`527e0cec`). **The dry run was done on 2026-12-25**, on the owner's « Start the dry run » (§19.11): the client app was built from `main` and run in the simulator against a server on this Mac, the six frames were captured and composed, and the frame reader was run on them. None of those images is a store image. It found two of the frame reader's rules wrong, a small written card in one cover, and steps the procedure lacked; the rules are corrected and the dry run recorded on the owner's « Open the PR » of the same day; that PR (#1024) was merged that day at 12:26 UTC, on the owner's « Merge 1024 » (`07e61da7`). **The two refusals the dry run recommended were built the same day**, on the owner's « Build them » (§19.12): the frame reader refuses the line of a session the server ended, and the whole address line of a seeded salon that begins like Maison Nala's. A second reading of the two found that frame 05's address was looked for across lines, where two lines of another salon's page could make it: it is now read in one line. That PR (#1026) was merged the same day at 14:35 UTC, on the owner's « Merge 1026 » (`696d7e40`). **The owner answered on 2026-12-25** (§0): « I approve but we will submit the latest build of course ». The three pictures stay as they are, frame 05 keeps the word « WhatsApp », and the build submitted is the latest one. **The shoot was done on 2026-12-26**, on the owner's « Start the shoot » (§19.13): told that the latest version of the app is that day's `main` and asked « Start the shoot from today's main, with the map key read for it? », they said yes. The six frames were captured from `main` `6dfde615` against a server on this Mac, composed in both sizes and read green by the frame reader; frame 06 has the real map. **The owner signed the set off the same day** (§0): shown the overview and the six frames and asked « Do you approve these six frames as the set to upload? », they answered « Approve the set ». That word is not the upload, which waits for its own yes. The commit the frames were shot from is compared with the build's when the build is cut (§0). Until 2026-12-25 no screenshot of the app had been taken and the app had not been built or run. Still true: nothing was uploaded, no console was opened, no file was downloaded but those two photographs, the map key was read once into a build command and never printed, and nobody signed in anywhere but on a local server, with addresses that exist only in its database |
 | **Owner** | the project owner: the answers of §0, each production write of the shoot, the review account's code, the sign-off on the overview, every upload |
 | **Last updated** | 2026-12-26 |
 | **App** | « MyWeli », `com.myweli.app`, iPhone only (decision 162), French only |
@@ -29,17 +29,25 @@
 
 ## 0. Questions for the owner
 
-### After the shoot of 2026-12-26 (§19.13): the owner's look, then the upload
+### After the shoot of 2026-12-26 (§19.13): the owner's look — signed off the same day; then the upload
 
-The six frames exist, in `build/app-store/client/`, a folder git ignores. The owner is asked to look at
-`overview.png` and at each frame, and to say whether this is the set to upload. Nothing is uploaded
-before that word. Three things to know for that look:
+The six frames exist, in `build/app-store/client/`, a folder git ignores. The owner was asked to look
+at `overview.png` and at each frame, and to say whether this is the set to upload.
+
+**Answered on 2026-12-26.** Shown the overview, the six frames and the three points below, and asked
+« Do you approve these six frames as the set to upload? », with « Change frame 06 » as the other
+choice, the owner answered **« Approve the set »**. It is read as step 14 of §10.5, the sign-off on
+the overview, and as frame 06 kept as shot. It is not read as the yes of step 15: the same message
+told them that the upload and decision 429's sentence each wait for their own word. Nothing is
+uploaded.
+
+The three things they were given for that look:
 
 1. **Frame 06's map is dim.** When a pin is tapped the app moves the map onto it and darkens the map
    behind the salon's sheet: one pin and the edges of two others are in view, not six [O]. It is what
    the app shows, and the dry run's frame was framed the same way. *Recommended: keep; the caption's
    second line is about the sheet's two buttons.* The other way is the bright map with its six pins and
-   no sheet, which changes that line and the reader's rule for the frame.
+   no sheet, which changes that line and the reader's rule for the frame. — ✅ **Kept (2026-12-26).**
 2. **The frames are from `main` `6dfde615`, not from a tag** (point 7 below): when the build is cut,
    its commit is compared with that one.
 3. **Decision 429's sentence** is still to approve before the upload (point 6 below).
@@ -821,8 +829,9 @@ App Store Connect, which wait for the upload.
    the same day on the owner's « Build them » (§19.12), in PR #1026, merged that day at 14:35 UTC on
    the owner's « Merge 1026 » (`696d7e40`), 13 checks of 13 green on its head `4701194b`; the shoot,
    **done on 2026-12-26** on the owner's « Start the shoot », from `main` `6dfde615` and not from a
-   tag (§0 point 7, §19.13); then, each on the owner's word: the sign-off on the overview, decision
-   429's sentence, the upload, and the comparison with the build when it is cut. None of it touches
+   tag (§0 point 7, §19.13); the owner's sign-off on the overview, given the same day (« Approve the
+   set »); then, each on the owner's word: decision 429's sentence, the upload, and the comparison
+   with the build when it is cut. None of it touches
    production.
 4. **Route R1, for a later version's set, on the owner's word:** the dry look, then the shoot, when
    §10.1 holds.
@@ -859,7 +868,8 @@ For the shoot, later:
 - [x] Each frame captured twice and compared; both sizes composed; G4 and G5 passed and recorded
       (2026-12-26, §19.13). G6's first half is done, the checksums of the files; its second half is
       the read-back after the upload.
-- [ ] The owner's sign-off on the overview; the upload; the read-back.
+- [x] The owner's sign-off on the overview (2026-12-26: « Approve the set », §0).
+- [ ] The upload, on the owner's yes; the read-back.
 - [ ] The bookings of the shoot cancelled, and read as cancelled.
 - [ ] [app-store-forms-client.md](app-store-forms-client.md) §0 updated.
 
@@ -904,8 +914,8 @@ Each was read in the code at `c10966f6`; none was seen on a device.
 
 ## 17. Open questions
 
-One point is put to the owner with the shoot's overview (2026-12-26, §0): frame 06 as shot, its map
-dim behind the sheet. No other question of this spec is open. The seven of 2026-12-24 (decisions 423 to 429) and the five of
+No question of this spec is open. The point put to the owner with the shoot's overview, frame 06 as
+shot with its map dim behind the sheet, was answered the same day: « Approve the set » (§0). The seven of 2026-12-24 (decisions 423 to 429) and the five of
 2026-12-23 are answered. One thing waits for the owner and is not a question: **the wording of
 decision 429's sentence** (§19.7), shown to them and not yet approved. The two covers that were still
 to pick were picked on 2026-12-24 (§19.5). One point of that pick was shown to the owner the same hour:
@@ -2071,7 +2081,8 @@ stand.
 
 **What the shoot found.**
 
-- *Frame 06 is dim,* and holds one whole pin: §0 puts it to the owner. The bright map with the six
+- *Frame 06 is dim,* and holds one whole pin: §0 put it to the owner, who kept it as shot
+  (« Approve the set », the same day). The bright map with the six
   pins is kept beside the set (`extra/map-with-key-no-sheet.png`), as a picture to look at and not as
   a frame.
 - *Removing the app does not remove its sign-in.* The first launch after the reinstall showed « Votre
@@ -2096,6 +2107,9 @@ permission was asked for. No legal link was tapped. The server, the photos and t
 **Not verified.** That the store build draws what this debug build drew [U]. That the build the owner
 will cut changes no screen of a frame: it does not exist yet [U]. A first launch on a phone that
 never had the app [U]. What App Store Connect asks for and reports on the day of the upload [U].
+
+**Signed off by the owner on 2026-12-26** (§0): the set approved is the twelve frames of the table
+below, as these checksums name them. The upload is not done and waits for its own yes.
 
 **The files,** in `build/app-store/client/`, which git ignores. `checksums.txt` there holds the same
 lines, and `read.json` what the reader read.

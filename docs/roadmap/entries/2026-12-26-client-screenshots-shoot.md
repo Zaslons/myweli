@@ -5,8 +5,9 @@
   - **Les six cadres.** Chacun capturé deux fois, fichiers identiques ; composés en 1206 × 2622 et en 1320 × 2868, sans transparence ; le lecteur d’images est au vert sur 18 images sur 18, et il a été vu au rouge le même jour sur deux témoins (la ligne d’une session expirée ; l’écran sans serveur).
   - **Le cadre 06 a la vraie carte** de Treichville. La carte y est sombre : l’app l’assombrit derrière la fiche d’un salon. C’est le point à regarder.
   - **Les cadres 01 à 05 sont, pixel pour pixel, ceux de l’essai à blanc** du 2026-12-25, que le propriétaire a regardés, alors que la page du cadre 05 a changé dans le code depuis.
+  - **La validation du propriétaire, le même jour.** À la question « Do you approve these six frames as the set to upload? », il a répondu : « Approve the set ». Le jeu est donc ces six cadres, et le cadre 06 reste tel quel. Ce mot n’est pas l’envoi.
   - **La règle qui change :** la spec faisait attendre le tag du build soumis. La prise de vue vient de `main` `6dfde615` ; quand le build sera fait, son commit sera comparé à celui-là, et un cadre dont l’écran a changé sera repris.
   - **Aussi ici, le registre de la PR #1032 :** son entrée passe au vert, avec l’heure et le commit de la fusion.
   - **Ce qui ne change pas :** aucun fichier de l’app, du serveur ni de l’outil. Les images sont dans `build/app-store/client/`, que git ignore ; leurs empreintes sont dans la spec. Rien n’est envoyé, aucune console n’est ouverte, rien n’est écrit en production.
   - **Non vérifié :** que le build du store dessine ce que ce build de débogage a dessiné ; que le build à venir ne change aucun écran d’un cadre.
-  - **Ensuite, chacun sur le mot du propriétaire :** son regard sur la planche et son accord sur le jeu ; la phrase de la décision 429 ; l’envoi ; le build à soumettre, puis la comparaison ; les deux bases locales (celle de l’essai, celle de la prise de vue) ; la PR de ce registre.
+  - **Ensuite, chacun sur le mot du propriétaire :** la phrase de la décision 429 ; l’envoi ; le build à soumettre, puis la comparaison ; les deux bases locales (celle de l’essai, celle de la prise de vue) ; la PR de ce registre.
