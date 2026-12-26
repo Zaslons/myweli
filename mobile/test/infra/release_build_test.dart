@@ -590,11 +590,13 @@ void main() {
     }
 
     /// Refused by the versions file's own check, [sentence] and all, before a
-    /// secret is read or anything is built.
-    void expectRefused(ProcessResult r, String sentence) {
+    /// secret is read or anything is built. The refusal names the app that
+    /// was being built, whichever line is at fault.
+    void expectRefused(ProcessResult r, String sentence, String flavour) {
       final o = out(r);
       expect(r.exitCode, 1, reason: o);
       expect(o, contains('mobile/store_versions.yaml $sentence'), reason: o);
+      expect(o, contains('Refusing to build $flavour:'), reason: o);
       expect(repo.gcloudCalls, isEmpty, reason: 'a secret was read first');
       expect(o, isNot(contains('STUB_FLUTTER_REACHED')));
     }
@@ -631,8 +633,8 @@ void main() {
 
     test('V3: no versions file is a refusal, never the pubspec\'s number', () {
       versionsFile(null);
-      expectRefused(repo.run('ios', 'consumer'), 'is missing.');
-      expectRefused(repo.run('android', 'pro'), 'is missing.');
+      expectRefused(repo.run('ios', 'consumer'), 'is missing.', 'consumer');
+      expectRefused(repo.run('android', 'pro'), 'is missing.', 'pro');
     });
 
     test('V4, the control: comments, a blank line and no final line break '
@@ -718,7 +720,7 @@ void main() {
     for (final e in malformed.entries) {
       test('V4: ${e.key} is refused, and the refusal says which', () {
         versionsFile(e.value.$1);
-        expectRefused(repo.run('android', 'consumer'), e.value.$2);
+        expectRefused(repo.run('android', 'consumer'), e.value.$2, 'consumer');
       });
     }
 
@@ -753,6 +755,20 @@ void main() {
           final file = File('${repo.work.path}/mobile/$artifact');
           expect(file.existsSync(), isFalse, reason: 'left uploadable');
           expect(File('${file.path}.refused').existsSync(), isTrue);
+          // « Nothing after it is printed », held on its own: without this,
+          // a read-back that no longer stops the script still ended in an
+          // error two steps later, when the map's pairing could not rename a
+          // file already renamed, and every other line here still held.
+          expect(
+            (r.stdout as String).trimRight().split('\n').last,
+            startsWith('→ python3 -I tool/store_artifact_version.py '),
+            reason: 'the script went on after the refusal:\n$o',
+          );
+          expect(
+            (r.stderr as String).trimRight(),
+            endsWith('Renamed to mobile/$artifact.refused.'),
+            reason: 'the refusal is not the last thing said:\n$o',
+          );
           expect(o, isNot(contains('--upload-package')));
           expect(o, isNot(contains('debug-files upload')));
           expect(o, isNot(contains('git tag store/')));
@@ -773,10 +789,11 @@ void main() {
           .split('\n')
           .where((l) => l.isNotEmpty && !l.startsWith('#'))
           .toList();
-      expect(lines.map((l) => line.firstMatch(l)?.group(1)).toList()..sort(), [
-        'consumer',
-        'pro',
-      ], reason: 'one line per app, the two apps and nothing else: $lines');
+      expect(
+        lines.map((l) => line.firstMatch(l)?.group(1) ?? l).toList()..sort(),
+        ['consumer', 'pro'],
+        reason: 'one line per app, the two apps and nothing else: $lines',
+      );
       versionsFile(real);
       for (final l in lines) {
         final m = line.firstMatch(l)!;

@@ -16,8 +16,10 @@ store, before anything says how to send it.
     IPA (2026-12-26): 0.0.2 and 1005.
   * an AAB: `base/manifest/AndroidManifest.xml`, which bundletool keeps as
     aapt2's protobuf `XmlNode`: the root `<manifest>` element's
-    `android:versionName` and `android:versionCode`, each a string. Read on
-    MyWeli Pro's build 960's bundle (2026-12-26): 0.0.2 and 960.
+    `android:versionName` and `android:versionCode`. Each is there as text;
+    `versionCode` is there a second time, compiled as a whole number, and the
+    two must agree. Read on MyWeli Pro's build 960's bundle (2026-12-26):
+    0.0.2 and 960, compiled 960.
 
 Both must be exactly the numbers given. Fails closed: anything it cannot read
 is a refusal (exit 1). If a later Android build tool writes the manifest
@@ -35,6 +37,7 @@ import plistlib
 import re
 import sys
 import tempfile
+import warnings
 import zipfile
 
 # The app's own Info.plist: one level under Payload/, never a framework's or
@@ -50,10 +53,18 @@ class Refused(Exception):
 
 # --- aapt2's protobuf XmlNode, as much of it as the manifest's root needs ----
 #
-# message XmlNode      { XmlElement element = 1; ... }
-# message XmlElement   { string name = 3; repeated XmlAttribute attribute = 4; }
+# message XmlNode      { XmlElement element = 1; string text = 2;
+#                        SourcePosition source = 3; }
+# message XmlElement   { repeated XmlNamespace namespace_declaration = 1;
+#                        string namespace_uri = 2; string name = 3;
+#                        repeated XmlAttribute attribute = 4;
+#                        repeated XmlNode child = 5; }
 # message XmlAttribute { string namespace_uri = 1; string name = 2;
-#                        string value = 3; ... }
+#                        string value = 3; SourcePosition source = 4;
+#                        uint32 resource_id = 5; Item compiled_item = 6; }
+# message Item         { String str = 2; RawString raw_str = 3;
+#                        Primitive prim = 7; ... }   (each string: value = 1)
+# message Primitive    { int32 int_decimal_value = 6; ... }
 
 
 def _varint(data, i):
@@ -105,17 +116,53 @@ def _manifest_numbers(data):
         if number == 3:
             name = value.decode('utf-8')
         elif number == 4:
-            attribute = {n: v.decode('utf-8')
-                         for n, w, v in _fields(value) if w == 2 and n <= 3}
+            # Only fields 1 to 3 are text. The compiled item (6) is a message
+            # whose bytes are not UTF-8; the resource id (5) is a number.
+            attribute = {}
+            compiled = None
+            for n, w, v in _fields(value):
+                if w == 2 and n <= 3:
+                    attribute[n] = v.decode('utf-8')
+                elif w == 2 and n == 6:
+                    compiled = v
             key = attribute.get(2)
             if attribute.get(1) == _ANDROID and key in ('versionName',
                                                         'versionCode'):
                 if key in found:
                     raise ValueError(f'two android:{key}')
-                found[key] = attribute.get(3)
+                text = attribute.get(3)
+                if compiled is not None:
+                    _agrees(key, text, compiled)
+                found[key] = text
     if name != 'manifest':
         raise ValueError('the root element is not <manifest>')
     return found.get('versionName'), found.get('versionCode')
+
+
+def _agrees(key, text, compiled):
+    """The compiled form of an attribute says what its text says, or raise.
+
+    The text is what a person reads; the compiled item is what Android's
+    tools turn into the installed manifest. A bundle where the two differ
+    would be judged on one and installed with the other.
+    """
+    item = {n: v for n, w, v in _fields(compiled) if w == 2}
+    if key == 'versionCode':
+        numbers = [v for n, w, v in _fields(item.get(7, b''))
+                   if n == 6 and w == 0]
+        if len(numbers) != 1:
+            raise ValueError('android:versionCode is not compiled as a whole '
+                             'number')
+        said = str(numbers[0])
+    else:
+        strings = [v for n in (2, 3) if n in item
+                   for m, w, v in _fields(item[n]) if m == 1 and w == 2]
+        if len(strings) != 1:
+            raise ValueError(f'android:{key} is not compiled as text')
+        said = strings[0].decode('utf-8')
+    if said != text:
+        raise ValueError(f'android:{key} says {text} as text and {said} '
+                         'compiled')
 
 
 def _numbers(path):
@@ -145,8 +192,9 @@ def _numbers(path):
                 raise Refused(f'{names[0]}: not a dictionary')
             return ('IPA', plist.get('CFBundleShortVersionString'),
                     plist.get('CFBundleVersion'))
-        if _MANIFEST not in archive.namelist():
-            raise Refused(f'{path}: no {_MANIFEST}')
+        count = archive.namelist().count(_MANIFEST)
+        if count != 1:
+            raise Refused(f'{path}: {count} {_MANIFEST}, expected exactly one')
         try:
             version, build = _manifest_numbers(archive.read(_MANIFEST))
         except Exception as e:  # not the format this reads
@@ -203,6 +251,44 @@ def _manifest(version, build, namespace=_ANDROID, root='manifest'):
     return _ld(1, _ld(3, root.encode()) + attributes)
 
 
+def _vi(number, value):
+    return _enc_varint(number << 3) + _enc_varint(value)
+
+
+def _real_manifest(version, build, compiled=None, twice=False):
+    """A manifest with what build 960's holds and `_manifest` leaves out.
+
+    A source position on the node, a namespace declaration, and on each
+    attribute a source position, a resource id (a number, not a
+    length-delimited field) and, on `versionCode`, the compiled whole number,
+    whose bytes are not UTF-8 for a number like 960. Then a child element.
+    [compiled] replaces the compiled item of `versionCode`.
+    """
+    source = _ld(4, _vi(1, 2))
+    whole = lambda n: _ld(6, _ld(7, _vi(6, n)))  # noqa: E731
+    if compiled is None:
+        compiled = whole(int(build))
+    name = (_ld(4, _ld(1, _ANDROID.encode()) + _ld(2, b'versionName')
+                + _ld(3, version.encode()) + source + _vi(5, 0x0101021c)))
+    element = (
+        _ld(1, _ld(1, b'android') + _ld(2, _ANDROID.encode())
+            + _ld(3, _vi(1, 2)))
+        + _ld(3, b'manifest')
+        + _ld(4, _ld(1, _ANDROID.encode()) + _ld(2, b'versionCode')
+              + _ld(3, build.encode()) + source + _vi(5, 0x0101021b)
+              + compiled)
+        + name + (name if twice else b'')
+        + _ld(4, _ld(2, b'package') + _ld(3, b'com.example.app') + source)
+        + _ld(4, _ld(2, b'platformBuildVersionCode') + _ld(3, b'960')
+              + whole(960))
+        + _ld(5, _ld(1, _ld(3, b'application')
+                     + _ld(4, _ld(1, _ANDROID.encode())
+                           + _ld(2, b'versionName') + _ld(3, b'9.9.9')))
+              + _ld(3, _vi(1, 30)))
+    )
+    return _ld(1, element) + _ld(3, _vi(1, 2) + _vi(2, 1))
+
+
 def _plist(version, build, fmt=plistlib.FMT_XML):
     values = {'CFBundleIdentifier': 'com.example.app'}
     if version:
@@ -213,9 +299,13 @@ def _plist(version, build, fmt=plistlib.FMT_XML):
 
 
 def _write_zip(path, members):
-    with zipfile.ZipFile(path, 'w') as z:
-        for name, data in members.items():
-            z.writestr(name, data)
+    """[members] is a dict, or a list of pairs when a name comes twice."""
+    pairs = members.items() if isinstance(members, dict) else members
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')  # « Duplicate name », on purpose
+        with zipfile.ZipFile(path, 'w') as z:
+            for name, data in pairs:
+                z.writestr(name, data)
 
 
 def stamp(path, version, build):
@@ -285,6 +375,26 @@ def self_test():
         ('AAB, a truncated manifest', 'j.aab',
          {_MANIFEST: _manifest('1.2.3', '45')[:-3]}, False),
         ('AAB, no manifest', 'k.aab', {'base/dex/classes.dex': b'x'}, False),
+        ('AAB, a manifest shaped like a real one', 'l.aab',
+         {_MANIFEST: _real_manifest('1.2.3', '45')}, True),
+        ('AAB, real shape, another version', 'o.aab',
+         {_MANIFEST: _real_manifest('1.2.4', '45')}, False),
+        ('AAB, the compiled versionCode says another number', 'q.aab',
+         {_MANIFEST: _real_manifest('1.2.3', '45',
+                                    compiled=_ld(6, _ld(7, _vi(6, 46))))},
+         False),
+        ('AAB, a versionCode compiled as text', 'r.aab',
+         {_MANIFEST: _real_manifest('1.2.3', '45',
+                                    compiled=_ld(6, _ld(2, _ld(1, b'45'))))},
+         False),
+        ('AAB, two android:versionName', 't.aab',
+         {_MANIFEST: _real_manifest('1.2.3', '45', twice=True)}, False),
+        ('AAB, two manifests, the right one last', 'u.aab',
+         [(_MANIFEST, _manifest('1.2.4', '45')),
+          (_MANIFEST, _manifest('1.2.3', '45'))], False),
+        ('IPA, the app\'s plist twice, the right one last', 'v.ipa',
+         [(ipa, _plist('1.2.4', '45')), (ipa, _plist('1.2.3', '45'))],
+         False),
         ('not an archive', 'm.ipa', b'not a zip', False),
         ('another kind of file', 'n.apk',
          {_MANIFEST: _manifest('1.2.3', '45')}, False),
@@ -348,7 +458,7 @@ def main(argv):
         stamp(argv[1], argv[2], argv[3])
         return 0
     if len(argv) != 3 or argv[0].startswith('-') or not argv[1] or not argv[2]:
-        print(__doc__.strip().split('\n\n')[0], file=sys.stderr)
+        print('\n\n'.join(__doc__.strip().split('\n\n')[:2]), file=sys.stderr)
         return 2
     try:
         line = verify(argv[0], argv[1], argv[2])
