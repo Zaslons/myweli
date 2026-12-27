@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Status** | **Approved on 2026-12-24 and built in [PR #1018](https://github.com/Zaslons/myweli/pull/1018). Not merged.** The owner answered §0: « A: app reads again », « Narrow », « Yes, both ». No server code changes, no deploy. |
-| **Owner** | the project owner: the merge, and the client app's next build |
-| **Last updated** | 2026-12-24 |
+| **Status** | **Approved on 2026-12-24 and built in [PR #1018](https://github.com/Zaslons/myweli/pull/1018). Merged on 2026-12-25 at 07:50 UTC (`96b4d757`), on the owner's « Merge 1018 ».** The owner answered §0: « A: app reads again », « Narrow », « Yes, both » (decisions 450 to 452). No server code changes, no deploy. It reaches people with the client app's next build. Nothing was seen on a phone. |
+| **Owner** | the project owner: the client app's next build |
+| **Last updated** | 2026-12-25 (the merge, and the decision numbers) |
 | **PRD ref / phase** | FR-APPT-004 (« Reporter ») · FR-PAY-001 to FR-PAY-005 (the deposit, no custody) · V1 |
 | **BACKLOG item** | B12.18, found on 2026-12-24 by the reviews of [PR #1013](https://github.com/Zaslons/myweli/pull/1013) |
 | **ROADMAP entry** | [2026-12-24-client-booking-reads-and-answers.md](../roadmap/entries/2026-12-24-client-booking-reads-and-answers.md) |
@@ -20,7 +20,8 @@
 
 ## 0. The owner's answers (2026-12-24)
 
-Their decision numbers come with the next records PR.
+**Answers 1 to 3 are decisions 450 to 452**, in this order ([BACKLOG.md](../BACKLOG.md) §2). The
+numbers were given on 2026-12-25, with the records of the merge.
 
 1. **How the app ends on what the server holds (items 3 and 5): « A: app reads again ».**
    - **A (chosen). The app reads the booking again after every write the server accepted** (a move, a
@@ -273,7 +274,9 @@ keep the five until then. To undo: revert the PR.
 - [x] The ten tests green, the controls green; every new guard seen red on committed work (§9).
 - [x] `flutter analyze` 0 · format clean · the mobile suite green.
 - [x] A French roadmap entry; BACKLOG B12.18 updated; this spec's status and its index row updated.
-- [ ] Feature branch and PR; CI green; merged on the owner's word.
+- [x] Feature branch and PR ([#1018](https://github.com/Zaslons/myweli/pull/1018)); thirteen checks of thirteen green on the head that was
+  merged; merged on the owner's word (« Merge 1018 », 2026-12-25 at 07:50 UTC, `96b4d757`): §9,
+  « The merge ».
 
 ## 9. How this was checked
 
@@ -410,6 +413,36 @@ The store was built four times (§3.1); what is said of an earlier build is mark
    website's test that reads `mobile/lib` for links to the site was not run here (its packages are
    not installed in this checkout); this change adds no link **[O, by a search of the diff]**.
 
+**The merge (2026-12-25).** The marks **[O]** of this block are observations of 2026-12-25.
+
+- **Merged at 07:50 UTC as `96b4d757`**, one squashed commit, on the owner's « Merge 1018 ». The
+  tree of `main` after it is the tree of the head that was checked, `bdc56cf3` **[O]**. No message
+  carries an attribution line **[O]**. The merge was asked for with that head named, so a head
+  that had moved would have been refused.
+- **`main` moved four times under the PR**, and was merged into the branch each time **[O]**:
+  `60b07e2e` (#1014, #1015, #1017), `e5e8a0df` (#1019, a server change), `cec7b237` (#1021) and
+  `1fc38142` (#1020). The third met one conflict, in `docs/BACKLOG.md`: #1021 had rewritten a
+  sentence of the B12.17 line, and this branch the B12.18 line under it; both stand. None of the
+  last three changed a file under `mobile/`. The whole mobile suite was run on this Mac on the
+  first of the four only (item 5); on each of the other three, the 27 mobile test files that read
+  the server's code, the contract or the documents (588 tests) passed here. The whole suite
+  passed in the PR's checks on the last two; the run on `1fa14cd2` was cancelled when the next
+  head was pushed.
+- **The PR's checks on `bdc56cf3`:** thirteen of thirteen green, the ten required ones and the iOS
+  build among them **[O]**. The iOS build had been cancelled after fifteen minutes, with no step
+  begun, at five earlier attempts on four heads (`26cb8ff9` twice, `bfc88adf`, `1fa14cd2`,
+  `296e81b5`) **[O]**; that GitHub found no macOS machine is how it reads **[I]**. It then passed
+  twice, ten steps each: at its one re-run on `296e81b5` and at its first attempt on `bdc56cf3`
+  **[O]**.
+- **`main`'s checks on `96b4d757`:** the ten jobs of CI green, and the iOS build green at its first
+  attempt, ten steps **[O]**. The production checks say nothing of this change, which deploys
+  nothing; their last run, at 06:00 UTC on `1fc38142`, was green **[O]**.
+- **Not a deploy.** The merge started CI and the iOS build, and no workflow of the server: no file
+  under `backend/` changed **[O]** (the runs listed on the commit).
+- **Still true:** nothing was seen on a phone or in a simulator; the last three code and test
+  commits had no independent read (item 6). The fix reaches people with the client app's next
+  build.
+
 ## 10. Known limits
 
 1. **The read behind a write can fail.** Then the answer stays as it showed, and what only a read
@@ -494,4 +527,5 @@ The store was built four times (§3.1); what is said of an earlier build is mark
 10. **What the store keeps for the app's life.** One small function per accepted write
     (`_answersTakenFor`) and a few counters by booking; a sign-out does not clear them. Nothing
     of them is shown, and a read of another sign-in is dropped before any of them is used.
-11. **Decision numbers** for the three answers of §0 come with the next records PR.
+11. **Decision numbers.** The three answers of §0 are decisions 450 to 452, given on 2026-12-25
+    with the records of the merge. Nothing is owed here any more.
