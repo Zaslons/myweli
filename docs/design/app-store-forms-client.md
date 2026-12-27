@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **La fiche est remplie et la version 0.0.1 (build 1007) est en revue chez Apple** : envoyée par le propriétaire le 2026-12-27 à 11:25 UTC, état lu « Waiting for Review », publication manuelle (§11). **Les notes de revue sont parties vides** : elles attendent toujours un nom, celui du salon où le relecteur réserve (§6, décision 302). Textes écrits le 2026-12-04 d'après la spec [consumer-store-packet.md](consumer-store-packet.md) (approuvée le 2026-12-01, décisions 297 à 305) |
+| **Status** | **La fiche est remplie et la version 0.0.1 (build 1007) est en revue chez Apple** : envoyée par le propriétaire le 2026-12-27 à 11:25 UTC, état lu « Waiting for Review », publication manuelle (§11). Les notes de revue, vides à l'envoi, **sont ajoutées le même jour, dans une version qui ne nomme aucun salon** (§11) ; celles du §6 attendent toujours un nom (décision 302). Textes écrits le 2026-12-04 d'après la spec [consumer-store-packet.md](consumer-store-packet.md) (approuvée le 2026-12-01, décisions 297 à 305) |
 | **Owner** | le propriétaire : chaque saisie dans App Store Connect, et le code du compte de revue |
 | **Last updated** | 2026-12-27 (**la fiche remplie, relue et envoyée en revue, §11** ; le build 1007 : fait, validé et reçu par Apple, étiqueté, §0 point 2) · 2026-12-26 (le bloc `SCREENSHOTS` des notes de revue, décision 429 ; les captures envoyées, §0 point 3 ; l'Apple ID de la fiche, §1 ; **la version de la fiche : 0.0.1, décision 462, §1** ; le texte de la fiche date du 2026-12-04) |
 | **App** | « MyWeli », `com.myweli.app`, iPhone seulement (§8) |
@@ -279,8 +279,8 @@ section.
 **Il reste en place entre deux revues :** Google demande un accès qui marche toujours. Pour fermer le compte :
 [client-review-account.md](client-review-account.md) §6.
 
-**Au 2026-12-27, les notes ne sont pas collées** (§11). Leur champ reste modifiable pendant « Waiting for Review » ; que
-« Save » les accepte dans cet état n'est pas essayé.
+**Au 2026-12-27, ce qui est dans App Store Connect n'est pas mot pour mot le texte ci-dessous** : deux phrases y changent, et
+aucun salon n'y est nommé (§11). App Store Connect accepte de les enregistrer pendant « Waiting for Review ».
 
 **Avant de coller les notes :**
 
@@ -496,7 +496,7 @@ Un seul écart : on ne l'envoie pas.
 | ~~Le statut DSA pour cette app~~ | « non-trader », lu le 2026-12-27 (§7) |
 | Que le code saisi dans la fiche est le bon | il a six chiffres ; il n'est pas comparé au secret. La connexion du propriétaire avec ce compte marche (§11) : le code marche ; que la fiche porte le même est déduit |
 | ~~Que le build 1007 marche sur un iPhone~~ | essayé par le propriétaire le 2026-12-27 (§11) |
-| Que les notes de revue s'enregistrent pendant « Waiting for Review » | à la prochaine saisie, dans App Store Connect |
+| ~~Que les notes de revue s'enregistrent pendant « Waiting for Review »~~ | oui, fait et relu le 2026-12-27 (§11). Qu'un relecteur déjà passé les lise : UNVERIFIED |
 
 ---
 
@@ -517,12 +517,21 @@ le navigateur où le propriétaire était connecté, sur son mot.
 | Mot de passe de revue et coordonnées | **le propriétaire** | remplis, de la bonne forme |
 | **« Add for Review »** | **le propriétaire** | un élément, version 0.0.1, build 1007, **« Waiting for Review », envoyé à 11:25 UTC** |
 
-**Laissés vides :** l'URL marketing (§3) et **les notes de revue** (§6).
+**Laissés vides à l'envoi :** l'URL marketing (§3), exprès, et les notes de revue (§6).
 
-**Ce que le relecteur trouve donc, sans que rien le lui explique :** un seul salon public, réel, sans acompte ; des captures
-qui montrent d'autres salons, inventés pour elles ; et un compte de revue avec lequel une réservation est une vraie demande,
-que ce salon reçoit au nom de « Test MyWeli ». Les notes répondent à ces trois points. Elles demandent l'accord du salon
-(décision 302).
+**Les notes, ajoutées le même jour** vers 12:19 UTC, sur le mot du propriétaire (« add the notes »), qui avait les deux
+phrases sous les yeux. Celles du §6 disent que le salon « knows about the review », ce que personne n'a confirmé. La version
+enregistrée est celle du §6, sauf deux phrases :
+
+| §6 | Dans App Store Connect |
+|---|---|
+| `Please book at <SALON>, which knows about the review, for a later day, at 9:00 or after.` | `The app lists one public salon today. It is a real business, and a booking sends it a real request. If you test a booking, please choose a later day, at 9:00 or after.` |
+| `The salon above asks for no deposit.` | `The salon listed today asks for no deposit.` |
+
+3 065 octets sur 4 000. Relues après rechargement : identiques, par somme de contrôle ; la version est restée « Waiting for
+Review », son heure d'envoi aussi. **À relire si l'un de ces faits change pendant la revue :** un autre salon devient public, ou
+celui-là demande un acompte. **Au propriétaire :** prévenir ce salon qu'une demande au nom de « Test MyWeli » peut arriver, et
+qu'elle sera annulée (décision 302).
 
 **L'essai du build 1007, le même jour.** *Rapporté par le propriétaire :* le build est essayé sur son iPhone, la connexion avec
 le compte de revue marche. *Lu dans les journaux du serveur, sans aucune donnée personnelle :* le build 978 ouvert à 11:39:48 UTC,

@@ -2448,6 +2448,6 @@ renamed « 1.0 » → 0.0.1 and build 1007 attached to it
 **Later the same day: all done, and build 1007 is the one submitted.** The Sentry commands were run by the
 owner; the version was renamed and the build attached; the twelve frames were read back again on that
 version, twelve of twelve; and the owner sent it to App Review at 11:25 UTC
-([app-store-forms-client.md](app-store-forms-client.md) §11). No frame has to be compared again. **The
-review notes went in empty, so decision 429's sentence, which says that the screenshots show
-demonstration salons, is not in front of the reviewer.**
+([app-store-forms-client.md](app-store-forms-client.md) §11). No frame has to be compared again. The
+review notes were empty at that moment; they were added the same day, around 12:19 UTC, with decision
+429's sentence, which says that the screenshots show demonstration salons.
