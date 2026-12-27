@@ -21,6 +21,7 @@ import 'package:myweli/providers/pro_journal_provider.dart';
 import 'package:myweli/providers/pro_service_provider.dart';
 import 'package:myweli/screens/provider/appointments/pro_appointment_detail_screen.dart';
 import 'package:myweli/screens/provider/services/service_form_screen.dart';
+import 'package:myweli/services/interfaces/pro_service_interface.dart';
 import 'package:myweli/services/mock/mock_auth_service.dart';
 import 'package:myweli/services/mock/mock_data.dart';
 import 'package:myweli/services/mock/mock_image_upload_service.dart';
@@ -57,6 +58,18 @@ class _Salon extends MockProService {
   Completer<void>? gate;
   bool offline = false;
   int catalogueReads = 0;
+
+  /// While set, a read of the salon keeps its answer until it completes: what
+  /// it says was true when it was asked.
+  Completer<void>? meGate;
+
+  @override
+  Future<ApiResponse<MyProviderInfo>> getMyProvider({SalonId? salonId}) async {
+    final gate = meGate;
+    final answer = await super.getMyProvider(salonId: salonId);
+    await gate?.future;
+    return answer;
+  }
 
   @override
   Future<ApiResponse<Appointment>> getAppointment(String appointmentId) async {
@@ -103,6 +116,7 @@ void main() {
     ProSalonScope.clear();
     salon
       ..gate = null
+      ..meGate = null
       ..offline = false
       ..catalogueReads = 0;
   });
@@ -312,8 +326,7 @@ void main() {
       );
     });
 
-    testWidgets('a rename: the page names it so', (tester) async {
-      final page = await open(tester, booking(), at: '/pro/services/service1');
+    Future<void> rename(WidgetTester tester) async {
       final name = find.descendant(
         of: find.byWidgetPredicate(
           (w) => w is AppTextField && w.label == 'Nom du service',
@@ -326,6 +339,27 @@ void main() {
       await tester.tap(find.text('Enregistrer'));
       await settleMocks(tester, rounds: 4);
       expect(find.text('Le catalogue'), findsOneWidget, reason: 'it is saved');
+    }
+
+    testWidgets('a rename: the page names it so', (tester) async {
+      final page = await open(tester, booking(), at: '/pro/services/service1');
+      await rename(tester);
+      page.router.go('/pro/appointment/b1');
+      await settleMocks(tester, rounds: 3);
+      expect(names(tester), ['Coupe et brushing', _gone]);
+    });
+
+    testWidgets('a rename while an older read of the salon is out: that '
+        'one’s answer does not win', (tester) async {
+      final page = await open(tester, booking(), at: '/pro/services/service1');
+      salon.meGate = Completer<void>();
+      unawaited(page.auth.refreshMembership());
+      await settleMocks(tester);
+      final late = salon.meGate!;
+      salon.meGate = null;
+      await rename(tester);
+      late.complete();
+      await settleMocks(tester, rounds: 3);
 
       page.router.go('/pro/appointment/b1');
       await settleMocks(tester, rounds: 3);

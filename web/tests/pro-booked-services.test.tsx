@@ -112,13 +112,24 @@ const day = (date: string, appointments: ProAppointment[]): JournalDay => ({
   appointments,
 });
 
-function answer(appt: ProAppointment) {
+/// Their own bookings only, on a home of their own.
+const STAFF = {
+  ...ME,
+  membership: {
+    role: 'staff',
+    capabilities: ['journal.manage.own', 'journal.view.own'],
+    artistId: 'artist-a',
+    artistName: 'Awa',
+  },
+};
+
+function answer(appt: ProAppointment, me: unknown = ME) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
       const u = String(url);
       const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
-      if (u === '/api/pro/me') return ok(ME);
+      if (u === '/api/pro/me') return ok(me);
       if (u === '/api/pro/appointments/a1') return ok({ ...appt, providerId: 'p1' });
       if (u.startsWith('/api/pro/appointments')) return ok({ items: [appt] });
       if (u.startsWith('/api/pro/journal')) return ok(day(DAY, [appt]));
@@ -185,6 +196,12 @@ const open = {
     answer(appt);
     render(<AujourdhuiClient />);
     return within(await screen.findByRole('link', { name: /Aminata/ })).getByText(/Coupe/);
+  },
+  'a row of « Aujourd’hui », a Collaborateur': async (appt: ProAppointment) => {
+    answer(appt, STAFF);
+    render(<AujourdhuiClient />);
+    await screen.findByRole('heading', { level: 1, name: /votre planning/ });
+    return within(screen.getByRole('link', { name: /Aminata/ })).getByText(/Coupe/);
   },
   'a row of « Rendez-vous », « Liste »': (appt: ProAppointment) => agendaRow(appt, 'Liste'),
   'a row of « Rendez-vous », « Calendrier »': (appt: ProAppointment) =>
