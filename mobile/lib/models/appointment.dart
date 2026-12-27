@@ -30,11 +30,43 @@ class ClientContact extends Equatable {
   List<Object?> get props => [phone, verified];
 }
 
+/// A service of a booking and the name it had when it was booked, kept with the
+/// booking (`serviceLines` in the contract) so that it outlives the service
+/// (docs/design/pro-booking-names-services.md §3.2).
+class BookedService extends Equatable {
+  const BookedService({required this.serviceId, required this.name});
+
+  final String serviceId;
+  final String name;
+
+  /// The readable lines of [json], in order. A booking opens whatever this
+  /// says: a line that names no service, or gives it no name, keeps nothing.
+  static List<BookedService> listFrom(Object? json) => [
+    if (json is List)
+      for (final line in json)
+        if (line case {
+          'serviceId': final String id,
+          'name': final String name,
+        } when name.trim().isNotEmpty)
+          BookedService(serviceId: id, name: name),
+  ];
+
+  Map<String, dynamic> toJson() => {'serviceId': serviceId, 'name': name};
+
+  @override
+  List<Object?> get props => [serviceId, name];
+}
+
 class Appointment extends Equatable {
   final String id;
   final String userId;
   final SalonId providerId;
   final List<String> serviceIds;
+
+  /// The names [serviceIds] had when they were booked. Empty on a booking made
+  /// before 2026-11-26, which kept none. MyWeli Pro reads them through
+  /// `bookedServiceNames`; the client app's own names are [serviceNames].
+  final List<BookedService> serviceLines;
   final String? artistId; // The artist assigned to this appointment
   final DateTime appointmentDate;
   final AppointmentStatus status;
@@ -186,6 +218,7 @@ class Appointment extends Equatable {
     required this.userId,
     required this.providerId,
     required this.serviceIds,
+    this.serviceLines = const [],
     this.artistId,
     required this.appointmentDate,
     required this.status,
@@ -234,6 +267,7 @@ class Appointment extends Equatable {
     userId,
     providerId,
     serviceIds,
+    serviceLines,
     artistId,
     appointmentDate,
     status,
@@ -281,6 +315,7 @@ class Appointment extends Equatable {
     String? userId,
     SalonId? providerId,
     List<String>? serviceIds,
+    List<BookedService>? serviceLines,
     String? artistId,
     DateTime? appointmentDate,
     AppointmentStatus? status,
@@ -329,6 +364,7 @@ class Appointment extends Equatable {
       userId: userId ?? this.userId,
       providerId: providerId ?? this.providerId,
       serviceIds: serviceIds ?? this.serviceIds,
+      serviceLines: serviceLines ?? this.serviceLines,
       artistId: artistId ?? this.artistId,
       appointmentDate: appointmentDate ?? this.appointmentDate,
       status: status ?? this.status,
@@ -455,6 +491,8 @@ class Appointment extends Equatable {
       'userId': userId,
       'providerId': providerId,
       'serviceIds': serviceIds,
+      if (serviceLines.isNotEmpty)
+        'serviceLines': serviceLines.map((l) => l.toJson()).toList(),
       'artistId': artistId,
       'appointmentDate': appointmentDate.toIso8601String(),
       'status': status.name,
@@ -509,6 +547,7 @@ class Appointment extends Equatable {
       userId: json['userId'] as String,
       providerId: SalonId(json['providerId'] as String),
       serviceIds: List<String>.from(json['serviceIds'] as List),
+      serviceLines: BookedService.listFrom(json['serviceLines']),
       artistId: json['artistId'] as String?,
       appointmentDate: DateTime.parse(json['appointmentDate'] as String),
       status: AppointmentStatus.values.firstWhere(

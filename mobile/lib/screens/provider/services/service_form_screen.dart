@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -218,6 +220,7 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
     if (!mounted) return;
 
     if (success) {
+      _rereadSalon();
       AppSnackBar.show(context, 'Service enregistré', kind: SnackKind.success);
       popOwnRoute(context);
     } else {
@@ -228,6 +231,13 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
       );
     }
   }
+
+  /// The session's salon carries its services too, and a booking's page names
+  /// them from there: without this it showed the old name until the next start
+  /// (docs/design/pro-booking-names-services.md §3.2). After any read already
+  /// out: that one may have been answered before this change.
+  void _rereadSalon() =>
+      unawaited(context.read<ProAuthProvider>().rereadMembership());
 
   Future<void> _handleDelete() async {
     final confirmed = await showConfirmDialog(
@@ -248,6 +258,7 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
     if (!mounted) return;
 
     if (success) {
+      _rereadSalon();
       AppSnackBar.show(context, 'Service supprimé', kind: SnackKind.success);
       popOwnRoute(context);
     } else {

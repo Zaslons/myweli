@@ -1,0 +1,107 @@
+{
+  "about": "Which name a salon reads for each service of a booking, read by TWO test suites: mobile/test/unit/booked_service_names_test.dart holds MyWeli Pro's bookedServiceNames to it, and web/tests/pro-booked-services.test.tsx the website's. One table, so that a rule changed on one side turns that side red, and a row changed here turns both red until both follow. The rule: today's name, else the name kept with the booking, else « Prestation supprimée »; with no knowledge of the salon's services, a service that kept no name is counted, because nobody can say it was deleted. docs/design/pro-booking-names-services.md §3.2.",
+  "fields": {
+    "serviceIds": "what the booking holds, in the order it was booked",
+    "serviceLines": "what the booking kept, as the server sends it; null on a booking made before 2026-11-26",
+    "salonServices": "the salon's services today, on sale or not; null when they could not be read",
+    "names": "what is shown, one line per service; « ~ » stands for the no-break space between a count and its noun"
+  },
+  "cases": [
+    {
+      "case": "both exist, in the order they were booked",
+      "serviceIds": ["s2", "s1"],
+      "serviceLines": [
+        { "serviceId": "s2", "name": "Soin", "price": 5000, "durationMinutes": 30 },
+        { "serviceId": "s1", "name": "Coupe", "price": 10000, "durationMinutes": 60 }
+      ],
+      "salonServices": [{ "id": "s1", "name": "Coupe" }, { "id": "s2", "name": "Soin" }],
+      "names": ["Soin", "Coupe"]
+    },
+    {
+      "case": "renamed since: today's name",
+      "serviceIds": ["s1"],
+      "serviceLines": [{ "serviceId": "s1", "name": "Coupe", "price": 10000, "durationMinutes": 60 }],
+      "salonServices": [{ "id": "s1", "name": "Coupe et brushing" }],
+      "names": ["Coupe et brushing"]
+    },
+    {
+      "case": "off sale since: still the salon's, so today's name",
+      "serviceIds": ["s1"],
+      "serviceLines": [{ "serviceId": "s1", "name": "Coupe", "price": 10000, "durationMinutes": 60 }],
+      "salonServices": [{ "id": "s1", "name": "Coupe et brushing", "active": false }],
+      "names": ["Coupe et brushing"]
+    },
+    {
+      "case": "one of two deleted since: the name kept with the booking, in its place",
+      "serviceIds": ["s1", "s2"],
+      "serviceLines": [
+        { "serviceId": "s1", "name": "Tresses", "price": 20000, "durationMinutes": 180 },
+        { "serviceId": "s2", "name": "Soin", "price": 5000, "durationMinutes": 30 }
+      ],
+      "salonServices": [{ "id": "s2", "name": "Soin" }],
+      "names": ["Tresses", "Soin"]
+    },
+    {
+      "case": "the only one deleted since: the name kept with the booking",
+      "serviceIds": ["s1"],
+      "serviceLines": [{ "serviceId": "s1", "name": "Tresses", "price": 20000, "durationMinutes": 180 }],
+      "salonServices": [],
+      "names": ["Tresses"]
+    },
+    {
+      "case": "deleted since, on a booking that kept no names: it says so",
+      "serviceIds": ["s1", "s2"],
+      "serviceLines": null,
+      "salonServices": [{ "id": "s2", "name": "Soin" }],
+      "names": ["Prestation supprimée", "Soin"]
+    },
+    {
+      "case": "deleted since, and the name kept is blank: it says so",
+      "serviceIds": ["s1"],
+      "serviceLines": [{ "serviceId": "s1", "name": " ", "price": 20000, "durationMinutes": 180 }],
+      "salonServices": [],
+      "names": ["Prestation supprimée"]
+    },
+    {
+      "case": "the same service twice is two lines",
+      "serviceIds": ["s1", "s1"],
+      "serviceLines": [
+        { "serviceId": "s1", "name": "Coupe", "price": 10000, "durationMinutes": 60 },
+        { "serviceId": "s1", "name": "Coupe", "price": 10000, "durationMinutes": 60 }
+      ],
+      "salonServices": [],
+      "names": ["Coupe", "Coupe"]
+    },
+    {
+      "case": "the salon's services could not be read: the names kept",
+      "serviceIds": ["s1", "s2"],
+      "serviceLines": [
+        { "serviceId": "s1", "name": "Tresses", "price": 20000, "durationMinutes": 180 },
+        { "serviceId": "s2", "name": "Soin", "price": 5000, "durationMinutes": 30 }
+      ],
+      "salonServices": null,
+      "names": ["Tresses", "Soin"]
+    },
+    {
+      "case": "nothing is known: counted, never called deleted",
+      "serviceIds": ["s1", "s2"],
+      "serviceLines": null,
+      "salonServices": null,
+      "names": ["2~prestations"]
+    },
+    {
+      "case": "nothing is known, one service: counted in the singular",
+      "serviceIds": ["s1"],
+      "serviceLines": null,
+      "salonServices": null,
+      "names": ["1~prestation"]
+    },
+    {
+      "case": "no service: nothing",
+      "serviceIds": [],
+      "serviceLines": [],
+      "salonServices": [{ "id": "s1", "name": "Coupe" }],
+      "names": []
+    }
+  ]
+}

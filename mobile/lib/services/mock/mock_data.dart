@@ -604,6 +604,13 @@ class MockData {
   // [resetTeam]: clear the list, refill it from the seed.
   static final List<Appointment> appointments = _seedAppointments();
 
+  /// What the server keeps with a booking: the name its service had
+  /// (docs/design/pro-booking-names-services.md §3.2). Delete the service in
+  /// the mock, and « Détails » still names it.
+  static List<BookedService> _line(String serviceId, String name) => [
+    BookedService(serviceId: serviceId, name: name),
+  ];
+
   /// A13. These four seeded **no client name at all**, which is why
   /// `pro_journal_day.png` and `pro_appointment_list_w360.png` both photograph
   /// four rows reading « Client » — the mock faithfully reproduced the backend
@@ -622,6 +629,7 @@ class MockData {
       userId: 'user1',
       providerId: SalonId('provider1'),
       serviceIds: const ['service1'],
+      serviceLines: _line('service1', 'Coupe Homme'),
       appointmentDate: AppClock.now().add(const Duration(days: 2)),
       status: AppointmentStatus.confirmed,
       totalPrice: 5000,
@@ -633,6 +641,7 @@ class MockData {
       userId: 'user1',
       providerId: SalonId('provider2'),
       serviceIds: const ['service4'],
+      serviceLines: _line('service4', 'Tissage'),
       appointmentDate: AppClock.now().add(const Duration(days: 5)),
       status: AppointmentStatus.pending,
       totalPrice: 15000,
@@ -645,6 +654,7 @@ class MockData {
       userId: 'user1',
       providerId: SalonId('provider1'),
       serviceIds: const ['service1'],
+      serviceLines: _line('service1', 'Coupe Homme'),
       appointmentDate: AppClock.now().subtract(const Duration(days: 10)),
       status: AppointmentStatus.completed,
       totalPrice: 5000,
@@ -656,6 +666,7 @@ class MockData {
       id: 'appointment_completed2',
       userId: 'user2',
       providerId: SalonId('provider2'),
+      // Made before 2026-11-26: this one kept no names.
       serviceIds: const ['service4'],
       appointmentDate: AppClock.now().subtract(const Duration(days: 7)),
       status: AppointmentStatus.completed,
