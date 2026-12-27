@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -885,22 +886,27 @@ void main() {
 
     test('the sign-in instructions fit, and quote labels the app shows', () {
       final text = instructions();
-      // Room left for the salon's real name, longer than `<SALON>`.
-      expect(text.runes.length, inInclusiveRange(200, 460));
+      expect(text.runes.length, inInclusiveRange(200, 500));
       expect(
         part(2).replaceAll('\n', ' '),
+        contains('; ${text.runes.length} caractères sur 500)'),
+      );
+      // No salon is named, as in Apple's notes since 2026-12-27 (it replaces
+      // decision 302's blank): nothing is left to fill in, and the reviewer is
+      // told that the salons are real before being told how to book.
+      expect(
+        RegExp(r'<[^>]*>|\[[^\]]*\]').allMatches(text),
+        isEmpty,
+        reason: 'pasted as it is: no blank',
+      );
+      expect(
+        text,
         contains(
-          '; ${text.runes.length} caractères sur 500, `<SALON>` compris)',
+          'The salons are real businesses: a booking sends them a real '
+          'request. If you book, pick a later day, at 9:00 or after, then '
+          'cancel it.',
         ),
       );
-      // The salon of decision 302: without a name, the reviewer picks any, not
-      // warned, perhaps with a deposit. One blank, and §8.2 says to fill it.
-      expect(
-        RegExp(r'<[^>]*>|\[[^\]]*\]').allMatches(text).map((m) => m.group(0)),
-        ['<SALON>'],
-      );
-      expect(text, contains('Please book at <SALON>, for a later day,'));
-      expect(part(2), contains('**sans acompte**'));
       expect(text, isNot(contains('\n')), reason: 'one paragraph, as pasted');
       final name = codeSpanAfter(part(2), '**Nom** de l');
       expect(name.runes.length, inInclusiveRange(1, 60));
@@ -911,8 +917,171 @@ void main() {
         'Votre e-mail',
         'Continuer avec e-mail',
         'Code à 6 chiffres',
-        'En attente',
       });
+    });
+
+    /// Decision 467, the opposite of Pro's (57): a robot taps at random, and
+    /// this app only has real salons to book.
+    test('Google\'s robots are refused the reviewer\'s account', () {
+      expect(
+        part(2),
+        contains("**Les robots de Google n'ont pas ce compte** (décision 467"),
+      );
+    });
+
+    // --- the images (§8.1, docs/design/client-android-play-release.md §3) ---
+
+    /// The rows of the alt-text table: the file, then its text.
+    Map<String, String> altTexts() => {
+      for (final m in RegExp(
+        r'^\| `([^`]+\.png)` \| ([^|]+) \|$',
+        multiLine: true,
+      ).allMatches(part(1)))
+        m.group(1)!: m.group(2)!,
+    };
+
+    /// What `play.py` draws on the client app's banner, title first.
+    List<String> bannerTexts() {
+      final tool = File(
+        '../tool/app_store_screenshots/play.py',
+      ).readAsStringSync();
+      final app = tool.substring(tool.indexOf('    "client": App('));
+      final title = RegExp(r'title="([^"]+)"').firstMatch(app)!.group(1)!;
+      final lines = RegExp(r'subline=\[([^\]]+)\]').firstMatch(app)!.group(1)!;
+      return [
+        title,
+        RegExp('"([^"]+)"').allMatches(lines).map((m) => m.group(1)).join(' '),
+      ];
+    }
+
+    test('every image has an alt text Play takes: 140 characters', () {
+      final screens =
+          jsonDecode(
+                File(
+                  '../tool/app_store_screenshots/screens-client.json',
+                ).readAsStringSync(),
+              )
+              as Map<String, dynamic>;
+      final prefix = screens['prefix'] as String;
+      final frames = [
+        for (final s
+            in (screens['screens'] as List).cast<Map<String, dynamic>>())
+          '$prefix-${s['id']}-${s['name']}.png',
+      ];
+      expect(frames, hasLength(inInclusiveRange(4, 8)), reason: 'Play takes 8');
+      // In the order they are uploaded.
+      expect(altTexts().keys, ['feature-graphic-1024x500.png', ...frames]);
+      for (final e in altTexts().entries) {
+        expect(
+          e.value.runes.length,
+          inInclusiveRange(30, 140),
+          reason: '${e.key}: ${e.value.runes.length} characters',
+        );
+      }
+    });
+
+    test('the banner the page describes is the one the tool draws', () {
+      final [title, subline] = bannerTexts();
+      expect(title, 'MyWeli');
+      expect(part(1), contains('« $title », « $subline »'));
+      expect(
+        altTexts()['feature-graphic-1024x500.png'],
+        startsWith('$title. $subline '),
+      );
+    });
+
+    // --- the testers' guides (§8.6) -----------------------------------------
+
+    final guides = {
+      'French': '**Guide du testeur de MyWeli** (coller tel quel)',
+      'English': '**Guide du testeur de MyWeli, en anglais** (coller tel quel',
+    };
+
+    test('the guides quote labels the app shows, on the way they give', () {
+      final french = expectClientLabels(
+        fencedAfter(part(6), guides['French']!),
+        more: testerLabels,
+      );
+      final english = expectClientLabels(
+        fencedAfter(part(6), guides['English']!),
+        more: testerLabels,
+      );
+      const way = [
+        'Accueil',
+        'Se connecter',
+        'Continuer avec Google',
+        'Votre e-mail',
+        'Continuer avec e-mail',
+        'Modifier le profil',
+        'Nom',
+        'Enregistrer',
+        'Réserver',
+        'Confirmer',
+        'Confirmer la réservation',
+        'Rendez-vous',
+        'Annuler le rendez-vous',
+      ];
+      expect(french, way.toSet());
+      expect(english, {...way, 'Acompte'});
+    });
+
+    test('the guides protect the real salon (decision 466)', () {
+      final fr = fencedAfter(part(6), guides['French']!);
+      final en = fencedAfter(part(6), guides['English']!);
+      // Said before the first step, not after the tester has booked.
+      for (final (text, warning) in [
+        (fr, 'ATTENTION : LES SALONS SONT RÉELS.'),
+        (en, 'IMPORTANT: THE SALONS ARE REAL.'),
+      ]) {
+        expect(text, contains(warning));
+        expect(text.indexOf(warning), lessThan(text.indexOf('\n1. ')));
+      }
+      for (final said in [
+        'écrivez TEST devant votre nom',
+        'faites UNE réservation',
+        'un autre jour qu\'aujourd\'hui',
+        'Ensuite, annulez-la',
+        'N\'appelez pas le salon et ne lui écrivez pas.',
+        'ne payez rien',
+      ]) {
+        expect(fr, contains(said));
+      }
+      for (final said in [
+        'write TEST in front of your name',
+        'make ONE booking',
+        'on a later day, not today',
+        'Then cancel it',
+        'Do not call or message the salon.',
+        'pay nothing',
+      ]) {
+        expect(en, contains(said));
+      }
+    });
+
+    test('the guides name the app\'s oldest Android, and fill every blank', () {
+      final gradle = File('android/app/build.gradle.kts').readAsStringSync();
+      final api = RegExp(
+        r'minSdk = maxOf\((\d+),',
+      ).firstMatch(gradle)?.group(1);
+      expect(api, '24', reason: 'API 24 is Android 7: the guides say 7');
+      final fr = fencedAfter(part(6), guides['French']!);
+      final en = fencedAfter(part(6), guides['English']!);
+      expect(fr, contains('Android (version 7 ou plus récente)'));
+      expect(en, contains('Android phone (version 7 or later)'));
+
+      Set<String> blanks(String s) => {
+        for (final m in RegExp(r'\[[A-ZÉ ]+\]').allMatches(s)) m.group(0)!,
+      };
+      expect(blanks(fr), {'[LIEN DU GROUPE]', '[LIEN DU TEST]'});
+      expect(blanks(en), {'[LIEN DU TEST]'});
+      for (final b in blanks(fr)) {
+        expect(part(6), contains('- `$b` : '), reason: 'what replaces $b');
+      }
+      // Pro's test link, sent to MyWeli's testers, would install the wrong app.
+      expect(
+        part(6),
+        contains('`https://play.google.com/apps/testing/com.myweli.app`'),
+      );
     });
 
     test('the account is the App Store packet\'s; its code is nowhere', () {

@@ -9,7 +9,8 @@ in the app — and requires the test named beside it to fail, by name.
     python3 tool/app_store_screenshots/tests/mutations.py compose   # one group
     python3 tool/app_store_screenshots/tests/mutations.py --list
 
-Groups: compose (the composer), check (check_frames.py's rules), reader
+Groups: compose (the composer), play (Google Play's images, for the two
+apps), check (check_frames.py's rules), reader
 (the Swift reader; macOS), captions (the Dart guard in the mobile suite),
 seed (shoot/seed.py, the tool that fills the local server), salons (the Dart
 guard's group on the six salons of the shoot).
@@ -17,9 +18,9 @@ guard's group on the six salons of the shoot).
 It only runs on a clean, committed tree: every mutation is undone by writing
 the file's committed text back, which would erase uncommitted work. A
 mutation whose anchor is not in the source exactly as written here, as many
-times as said, is an ERROR, not a pass. Every refusal of compose.py and of
-shoot/seed.py is counted and silenced in turn, so one added there without a
-test is an error too.
+times as said, is an ERROR, not a pass. Every refusal of compose.py,
+of the three Play files and of shoot/seed.py is counted and silenced in turn,
+so one added there without a test is an error too.
 
 What this cannot see. A guard added to check_frames.py or to the Dart test
 is watched only if someone adds a line here. The rules of check_frames.py
@@ -49,6 +50,7 @@ ROOT = TOOL.parents[1]
 MOBILE = ROOT / "mobile"
 
 T = "tool/app_store_screenshots/"
+PLAY, FRAMES, BANNER = T + "play.py", T + "play_screenshots.py", T + "feature_graphic.py"
 COMPOSE, CHECK, SWIFT = T + "compose.py", T + "check_frames.py", T + "swift/ReadText.swift"
 CLIENT, PRO = T + "screens-client.json", T + "screens.json"
 SEED, SALONS, PHOTOS = T + "shoot/seed.py", T + "shoot/salons.json", T + "shoot/photos.json"
@@ -71,6 +73,7 @@ class M(NamedTuple):
 
 
 C = "tests.test_compose."
+P = "tests.test_play."
 K = "tests.test_check_frames."
 R = "tests.test_reader."
 S = "tests.test_seed."
@@ -114,6 +117,34 @@ MANUAL = [
     M("compose", "a frame of the client set gains a mask", CLIENT,
       '"raw": "client-02-salon.png",', '"raw": "client-02-salon.png", "masks": [[0, 0, 10, 10]],',
       C + "TheClientFile.test_it_has_no_mask"),
+
+    # ---- Google Play's images, for the two apps -------------------------------
+    M("play", "the client app gets Pro's icon", PLAY, 'ICONS / "AppIcon.appiconset/', 'ICONS / "AppIcon-pro.appiconset/',
+      P + "Screenshots.test_the_client_app_has_its_six_frames_and_its_own_icon"),
+    M("play", "Pro gets the client app's icon", PLAY, 'ICONS / "AppIcon-pro.appiconset/', 'ICONS / "AppIcon.appiconset/',
+      P + "Screenshots.test_pro_has_its_eight_frames_and_its_own_icon"),
+    M("play", "the client app is the default", PLAY, 'default="pro"', 'default="client"',
+      P + "Screenshots.test_no_app_named_is_pro_as_the_written_commands_say"),
+    M("play", "every file is named after Pro", FRAMES, 'f"{name}-{sc', 'f"pro-{sc',
+      P + "Screenshots.test_the_client_app_has_its_six_frames_and_its_own_icon"),
+    M("play", "the iPhone's status bar stays on the screenshots", FRAMES,
+      "raw.crop((0, STATUS_BAR_PX, raw", "raw.crop((0, 0, raw",
+      P + "Screenshots.test_the_client_app_has_its_six_frames_and_its_own_icon"),
+    M("play", "the iPhone's status bar stays on the banner", BANNER,
+      "raw.crop((0, STATUS_BAR_PX, raw", "raw.crop((0, 0, raw",
+      P + "Banner.test_the_client_app_s_banner_says_what_the_owner_approved"),
+    M("play", "the client app's banner says another sentence", PLAY, '"à Abidjan, sans appel."', '"à Abidjan."',
+      P + "Banner.test_the_client_app_s_banner_says_what_the_owner_approved"),
+    M("play", "Pro's banner says another title", PLAY, 'title="MyWeli Pro"', 'title="MyWeli"',
+      P + "Banner.test_pro_s_banner_is_the_one_online"),
+    M("play", "the banner shows another frame", PLAY, 'banner_frame="01",  # « Accueil »', 'banner_frame="02",  # « Accueil »',
+      P + "Banner.test_the_picture_is_the_first_frame_s_capture"),
+    M("play", "the frames are not Play's size", FRAMES, "SIZE = (1080, 1920)", "SIZE = (1080, 2160)",
+      P + "Screenshots.test_pro_has_its_eight_frames_and_its_own_icon"),
+    M("play", "the icon is not Play's size", FRAMES, "ICON_SIZE = (512, 512)", "ICON_SIZE = (256, 256)",
+      P + "Screenshots.test_pro_has_its_eight_frames_and_its_own_icon"),
+    M("play", "a file without a prefix belongs to nobody", PLAY, 'book.get("prefix", "pro")', 'book.get("prefix", "")',
+      P + "Screenshots.test_pro_has_its_eight_frames_and_its_own_icon"),
 
     # ---- check_frames.py's rules ---------------------------------------------
     M("check", "a forbidden string is never a finding", CHECK,
@@ -773,10 +804,12 @@ MANUAL = [
       D + "are written by a tool that speaks to this Mac only, through routes the server has"),
 ]
 
-# Every refusal of compose.py and of shoot/seed.py, silenced in turn: `die(`
-# becomes `str(`. The watch is the file's whole test module.
-DIE = r"(?<!def )(?<![\w.])die\("
-DIES = [(COMPOSE, 16, "compose", "tests.test_compose"), (SEED, 32, "seed", "tests.test_seed")]
+# Every refusal of those files, silenced in turn: `die(`
+# becomes `str(` (the Play files say `c.die(`, compose's). The watch is the
+# file's whole test module.
+DIE = r"(?<!def )(?<![\w.])(?:c\.)?die\("
+DIES = [(COMPOSE, 16, "compose", "tests.test_compose"), (PLAY, 2, "play", "tests.test_play"),
+        (FRAMES, 2, "play", "tests.test_play"), (BANNER, 2, "play", "tests.test_play"), (SEED, 32, "seed", "tests.test_seed")]
 MODULES = {d[3] for d in DIES}
 
 
@@ -866,15 +899,16 @@ def dies() -> list[M]:
     out = []
     for file, watched_count, group, module in DIES:
         text, name = committed(file).decode("utf-8"), file.rsplit("/", 1)[1]
-        found = [x.start() for x in re.finditer(DIE, text)]
+        calls = list(re.finditer(DIE, text))
+        found = [x.start() for x in calls]
         if len(found) != watched_count:
             sys.exit(f"mutations: {name} has {len(found)} refusals, {watched_count} are watched. "
                      "Write a test for the new one, then change the number here.")
-        for at in found:
+        for at, die in ((x.start(), x.group()) for x in calls):
             line = text.count("\n", 0, at) + 1
             said = re.search(r'f?[\'"]([^\'"]{0,46})', text[at:]).group(1)
             out.append(M(group, f"{name}:{line} no longer refuses « {said}… »", file,
-                         "die(", "str(", module, count=text.count("die("), nth=text[:at].count("die(")))
+                         die, "str(", module, count=text.count(die), nth=text[:at].count(die)))
     return out
 
 

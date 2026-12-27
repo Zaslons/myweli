@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Module** | release (mobile, client flavour `com.myweli.app`; Play Console) |
-| **Status** | **Approved 2026-12-27:** « approve as recommended but they can book in the real salon, I will warn it » (§12, decisions 161, 164 and 466 to 470). Step 1 is done (§11). Nothing is built, uploaded or typed in the console. |
+| **Status** | **Approved 2026-12-27:** « approve as recommended but they can book in the real salon, I will warn it » (§12, decisions 161, 164 and 466 to 470). Steps 1 and 2 are done (§11): the images and the texts are approved. No bundle is cut; nothing is uploaded or typed in the console. |
 | **Last updated** | 2026-12-27 |
 | **BACKLOG items** | B0.10 · decisions 161, 164, 466 to 470 |
 | **PRD ref / phase** | V1 · NFR-PERF-002 (APK < 30 MB) |
@@ -73,9 +73,12 @@ Three things stay visible. The owner accepted them (decision 469):
 - salons invented for the shoot (decision 423). Google asks that images show
   what the app really does. They do; the salons in them cannot be booked.
 
-**To build, one small PR:** `play_screenshots.py` and `feature_graphic.py` are
-written for Pro only. They get an option per app, tests, and an alt text of at
-most 140 characters per image. The owner looks at every image before upload.
+**Built on 2026-12-27:** `play_screenshots.py` and `feature_graphic.py` were
+written for Pro only. They now take `--app client` or `--app pro`, and read what
+differs from `play.py`. Pro stays the default, and its images come out byte for
+byte as before (11 files compared). Each image has an alt text of at most 140
+characters (play-store-forms §8.1). The owner saw the images on 2026-12-27: « They
+look right ». Each upload still waits for their yes at that moment.
 The « created with AI » box stays unticked, as for Pro (decision 59).
 
 ## 4. The order
@@ -87,7 +90,7 @@ never a go-ahead. After every save in the console, the page is read back.
 |---|---|---|---|
 | 0 | This plan | the owner signs off, then says merge | the PR |
 | 1 | **Look at the console, read-only.** *Done 2026-12-27* | Claude, on the owner's yes | §11 |
-| 2 | **The images and texts PR:** §3's tools, the reviewer's instructions (§8), the testers' guide in French and English (§7.2) | Claude; the owner looks at the images | the PR |
+| 2 | **The images and texts PR:** §3's tools, the reviewer's instructions (§8), the testers' guide in French and English (§7.2) | Claude; the owner looks at the images. *Built and approved 2026-12-27* | the PR |
 | 3 | **Sentry's alert** (§9) | the owner, or Claude in the browser on a yes | the rule read back |
 | 4 | **The owner warns the public salon, before step 6:** test requests will arrive for about three weeks, from people it does not know. The review account's are signed « Test MyWeli » | the owner | their word |
 | 5 | **The bundle** (§5) | the owner, in their own Terminal; Claude reads the file | §8.7's table filled in |
@@ -186,7 +189,9 @@ an app that already exists. So it is not a shortcut today.
   stops before the last button. The salon is a working business, so the guide
   asks each tester for **one booking, on a later day, cancelled from the app
   afterwards unless they really go**. Cancelling is a feature to test too, and it
-  gives the time back to a real client.
+  gives the time back to a real client. Each tester writes TEST in front of their
+  name, which is what the salon sees, and does not call or message it. The two
+  guides are in play-store-forms §8.6.
 
 A public « test salon » is **not** proposed: real clients would see it, and
 Apple was told on 2026-12-27 that the app lists one real salon.
@@ -206,10 +211,10 @@ Apple was told on 2026-12-27 that the app lists one real salon.
 
 - **Reviewers** get the same account as Apple's. The approved text names a salon
   and says « Please book at… ». Apple's notes no longer name one, so Google's
-  changes the same way (454 characters of 500):
+  changes the same way (472 characters of 500):
 
   ```text
-  Browsing needs no account. To sign in: person icon at the top right of « Accueil » > « Se connecter ». Enter the user name under « Votre e-mail », tap « Continuer avec e-mail », enter the password in « Code à 6 chiffres », tap « Se connecter ». The code is fixed; no e-mail is sent. The salons are real businesses: a booking sends them a real request. If you book, pick a later day, then cancel it. Salons are in Abidjan only: elsewhere, refuse location.
+  Browsing needs no account. To sign in: person icon at the top right of « Accueil » > « Se connecter ». Enter the user name under « Votre e-mail », tap « Continuer avec e-mail », enter the password in « Code à 6 chiffres », tap « Se connecter ». The code is fixed; no e-mail is sent. The salons are real businesses: a booking sends them a real request. If you book, pick a later day, at 9:00 or after, then cancel it. Salons are in Abidjan only: elsewhere, refuse location.
   ```
 
 - **Robots** open every uploaded bundle for a few minutes and tap at random. For
@@ -276,6 +281,13 @@ These are estimates. A request for more testing adds at least 14 days.
   - *Closed track:* « Tests fermés - Alpha » exists, with no release.
   - *Publishing overview:* « Publication gérée désactivée »; two changes wait, the
     French listing and trader status; sending is locked until set-up is finished.
+- 2026-12-27, **step 2, built:** the image tools, the images, their alt texts, the
+  reviewer's text (472 characters, no salon named) and the two guides. Nothing is
+  uploaded or typed. The six captures match the approved checksums. The owner,
+  shown the images and pointed to the guides: « They look right ».
+  - *Found on the way, not fixed here:* what a client types in « Notes
+    (optionnel) » when booking is never shown to the salon, in the Pro app or on
+    the website (read in the code). So the guides do not use it.
 
 ## 12. The owner's answers (2026-12-27)
 

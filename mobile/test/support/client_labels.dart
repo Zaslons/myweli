@@ -83,27 +83,61 @@ const Map<String, List<({String file, String code})>> clientLabels = {
   ],
 };
 
+/// The labels only the closed test's guides quote (`play-store-forms.md` §8.6).
+/// Apart from [clientLabels], which Apple's notes quote whole: a label that
+/// leaves those notes is a step that left, and their test counts on it.
+const Map<String, List<({String file, String code})>> testerLabels = {
+  // The bar of a salon's page, not the smaller ones of its team and reviews.
+  'Réserver': [
+    (
+      file: 'lib/screens/providers/provider_detail_screen.dart',
+      code: "label: const Text('Réserver'),",
+    ),
+  ],
+  'Confirmer': [
+    (
+      file: 'lib/screens/booking/booking_hub_screen.dart',
+      code: "child: const Text('Confirmer'),",
+    ),
+  ],
+  'Confirmer la réservation': [
+    (file: _confirm, code: "AppButton( text: 'Confirmer la réservation',"),
+  ],
+  // The line that says how much, before the booking is made.
+  'Acompte': [(file: _confirm, code: "label: 'Acompte (\${")],
+  'Modifier le profil': [
+    (file: _profile, code: "title: 'Modifier le profil',"),
+  ],
+  'Nom': [(file: _editProfile, code: "AppTextField( label: 'Nom',")],
+  'Enregistrer': [
+    (file: _editProfile, code: "AppButton( text: 'Enregistrer',"),
+  ],
+};
+
 const _tabs = 'lib/widgets/common/consumer_bottom_nav.dart';
 const _login = 'lib/screens/auth/login_screen.dart';
 const _profile = 'lib/screens/profile/profile_screen.dart';
+const _editProfile = 'lib/screens/profile/edit_profile_screen.dart';
+const _confirm = 'lib/screens/booking/booking_confirmation_screen.dart';
 
 /// A file's code, comments gone, on one line.
 String oneLine(String path) => stripDartComments(
   File(path).readAsStringSync(),
 ).replaceAll(RegExp(r'\s+'), ' ');
 
-/// Every « label » of [text] is in [clientLabels] (or [sentences], which the
-/// caller checks itself), and is where the list says. Answers the labels found.
+/// Every « label » of [text] is in [clientLabels] (or [more], or [sentences],
+/// which the caller checks itself), and is where the list says. Answers the labels found.
 Set<String> expectClientLabels(
   String text, {
   Set<String> sentences = const {},
+  Map<String, List<({String file, String code})>> more = const {},
 }) {
   final quoted = {
     for (final m in RegExp(r'«\s*([^»]*?)\s*»').allMatches(text)) m.group(1)!,
   };
   expect(quoted, isNotEmpty, reason: 'no « label » read');
   for (final label in quoted.difference(sentences)) {
-    final places = clientLabels[label];
+    final places = clientLabels[label] ?? more[label];
     expect(
       places,
       isNotNull,
