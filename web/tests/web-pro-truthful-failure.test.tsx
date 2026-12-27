@@ -294,7 +294,7 @@ describe('Le panneau de la Journée — the client card (Q3)', () => {
         providerId="p1"
         appt={APPT}
         membership={OWNER}
-        serviceName={() => 'Tresses'}
+        services={[{ id: 's1', name: 'Tresses' }]}
         onClose={() => {}}
         onChanged={() => {}}
         onToast={() => {}}

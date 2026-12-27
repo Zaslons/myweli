@@ -9,6 +9,9 @@ export type ProAppointment = {
   status: string;
   appointmentDate: string;
   serviceIds?: string[];
+  /// The name each service had when it was booked, kept with the booking. NULL
+  /// on a booking made before 2026-11-26. Read it through `bookedServiceNames`.
+  serviceLines?: { serviceId: string; name: string }[] | null;
   /// The name the SALON typed, on a manually-created booking. NULL for every
   /// app-originated booking.
   clientName?: string | null;

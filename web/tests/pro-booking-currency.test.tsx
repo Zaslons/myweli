@@ -84,7 +84,7 @@ describe('the espace pro: one booking, its own currency', () => {
     render(
       <ProAppointmentRow
         appt={STAMPED}
-        serviceName={() => 'Tresses'}
+        services={[{ id: 's1', name: 'Tresses' }]}
         tz="Africa/Abidjan"
         currency="XOF"
       />,
@@ -106,7 +106,7 @@ describe('the espace pro: one booking, its own currency', () => {
         providerId="p1"
         appt={STAMPED}
         membership={null}
-        serviceName={() => 'Tresses'}
+        services={[{ id: 's1', name: 'Tresses' }]}
         onClose={() => {}}
         onChanged={() => {}}
         onToast={() => {}}

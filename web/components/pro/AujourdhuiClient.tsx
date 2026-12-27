@@ -235,8 +235,7 @@ export function AujourdhuiClient({ salon }: { salon?: string } = {}) {
   const currency = profile?.provider.currency ?? undefined;
   const today = todaysAppointments(items, new Date(), tz);
   const counts = todayCounts(items, new Date(), tz);
-  const serviceName = (id: string) =>
-    profile?.provider.services?.find((s) => s.id === id)?.name;
+  const services = profile?.provider.services;
 
   // Team access R5b: the role shape. A Collaborateur gets « votre planning »
   // (own rows, server-filtered) — no stats, no owner cards.
@@ -275,7 +274,7 @@ export function AujourdhuiClient({ salon }: { salon?: string } = {}) {
               <ProAppointmentRow
                 key={a.id}
                 appt={a}
-                serviceName={serviceName}
+                services={services}
                 href={`/pro/rendez-vous/${a.id}`}
                 tz={tz}
                 currency={currency}
@@ -413,7 +412,7 @@ export function AujourdhuiClient({ salon }: { salon?: string } = {}) {
                 <ProAppointmentRow
                   key={a.id}
                   appt={a}
-                  serviceName={serviceName}
+                  services={services}
                   href={`/pro/rendez-vous/${a.id}`}
                   tz={tz}
                   currency={currency}

@@ -18,12 +18,14 @@ import { hhmm, minutesOfDay, statusKey } from "../../lib/pro/journal";
 import { combineDateTime } from "../../lib/pro/manual-booking";
 import { salonDayKey, salonToday } from "../../lib/time";
 import { type Membership, hasCap } from "../../lib/pro/team";
+import type { SalonServices } from "../../lib/pro/booked-services";
 import type { ProAppointment } from "../../lib/pro/today";
 import { loadFailure, loadFailureMessage, type LoadFailure } from "../../lib/api/load-failure";
 import { Button } from "../Button";
 import { conflictMessage } from "../../lib/booking/window";
 import { hasStarted } from "../../lib/pro/lifecycle";
 import { BookingNote } from "./BookingNote";
+import { BookingServices } from "./BookingServices";
 import { NoShowAction } from "./NoShowAction";
 import { ProDepositProof } from "./ProDepositProof";
 
@@ -38,7 +40,7 @@ export function JournalPanel({
   providerId,
   appt,
   membership,
-  serviceName,
+  services,
   onClose,
   onChanged,
   onToast,
@@ -52,7 +54,8 @@ export function JournalPanel({
   /// reschedule) and the client-fiche block. UI convenience — the server
   /// enforces T40 regardless.
   membership?: Membership | null;
-  serviceName: (id: string) => string | undefined;
+  /// The salon's own list: today's names (`bookedServiceNames`).
+  services: SalonServices;
   onClose: () => void;
   onChanged: () => void;
   onToast: (msg: string, kind?: "success" | "info" | "error") => void;
@@ -122,10 +125,6 @@ export function JournalPanel({
     // sentence (docs/design/network-time-limits.md §4.2).
     if (r.status === 504) onChanged();
   }
-
-  const services = (appt.serviceIds ?? [])
-    .map((id) => serviceName(id) ?? id)
-    .join(", ");
 
   return (
     <div
@@ -226,7 +225,7 @@ export function JournalPanel({
             value={formatDateTimeFr(appt.appointmentDate, tz)}
           />
           <BookingNote appt={appt} />
-          <Row label="Prestations" value={services} />
+          <BookingServices appt={appt} services={services} />
           {typeof appt.totalPrice === "number" ? (
             <Row
               label="Total"

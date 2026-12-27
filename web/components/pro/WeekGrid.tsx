@@ -179,7 +179,7 @@ export function WeekGrid({
           membership={profile.membership}
           tz={tz}
           currency={currency}
-          serviceName={(id) => profile.provider.services?.find((s) => s.id === id)?.name}
+          services={profile.provider.services}
           onClose={() => setSelectedId(null)}
           onChanged={() => {
             setSelectedId(null);

@@ -319,8 +319,7 @@ export function RendezVousClient() {
     return <ErrorState title="Rendez-vous" message={loadFailureMessage(error)} onRetry={() => { setError(false); setLoading(true); setReloadKey((k) => k + 1); }} />;
   }
 
-  const serviceName = (id: string) =>
-    profile?.provider.services?.find((s) => s.id === id)?.name;
+  const services = profile?.provider.services;
   // The ACTIVE salon's market (multi-pays MP3).
   const tz = profile?.provider.timezone ?? undefined;
   const currency = profile?.provider.currency ?? undefined;
@@ -524,7 +523,7 @@ export function RendezVousClient() {
                   <ProAppointmentRow
                     key={a.id}
                     appt={a}
-                    serviceName={serviceName}
+                    services={services}
                     href={`/pro/rendez-vous/${a.id}${bookingQuery}`}
                     tz={tz}
                     currency={currency}
@@ -550,7 +549,7 @@ export function RendezVousClient() {
                 <ProAppointmentRow
                   key={a.id}
                   appt={a}
-                  serviceName={serviceName}
+                  services={services}
                   href={`/pro/rendez-vous/${a.id}${bookingQuery}`}
                   tz={tz}
                   currency={currency}

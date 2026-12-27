@@ -77,7 +77,7 @@ function openPanel(appt: ProAppointment) {
       providerId="p1"
       appt={appt}
       membership={null}
-      serviceName={() => 'Tresses'}
+      services={[{ id: 's1', name: 'Tresses' }]}
       onClose={() => {}}
       onChanged={() => {}}
       onToast={() => {}}
