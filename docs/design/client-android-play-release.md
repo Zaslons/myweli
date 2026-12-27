@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Module** | release (mobile, client flavour `com.myweli.app`; Play Console) |
-| **Status** | **Approved 2026-12-27:** « approve as recommended but they can book in the real salon, I will warn it » (§12, decisions 161, 164 and 466 to 470). Steps 1 and 2 are done (§11): the images and the texts are approved. No bundle is cut; nothing is uploaded or typed in the console. |
+| **Status** | **Approved 2026-12-27:** « approve as recommended but they can book in the real salon, I will warn it » (§12, decisions 161, 164 and 466 to 470). Steps 1 and 2 are done (§11): the images and the texts are approved. Step 5: the bundle, build 1012, is cut and read. Nothing is uploaded or typed in the console. |
 | **Last updated** | 2026-12-27 |
 | **BACKLOG items** | B0.10 · decisions 161, 164, 466 to 470 |
 | **PRD ref / phase** | V1 · NFR-PERF-002 (APK < 30 MB) |
@@ -93,7 +93,7 @@ never a go-ahead. After every save in the console, the page is read back.
 | 2 | **The images and texts PR:** §3's tools, the reviewer's instructions (§8), the testers' guide in French and English (§7.2) | Claude; the owner looks at the images. *Built and approved 2026-12-27* | the PR |
 | 3 | **Sentry's alert** (§9). *Postponed 2026-12-27, on the owner's « Yes, go ahead »: Sentry's website does not open from where they are. It no longer holds steps 5 to 13; the reads of §9 stand in for it* | the owner, the day the website opens | the rule read back |
 | 4 | **The owner warns the public salon, before step 6:** test requests will arrive for about three weeks, from people it does not know. The review account's are signed « Test MyWeli » | the owner | their word |
-| 5 | **The bundle** (§5) | the owner, in their own Terminal; Claude reads the file | §8.7's table filled in |
+| 5 | **The bundle** (§5). *Cut and read 2026-12-27: build 1012* | the owner, in their own Terminal; Claude reads the file | §8.7's table filled in |
 | 6 | Upload to the **internal** track. Its testers' list, « OG TESTER » (the owner alone), is already ticked (observed) | yes for the upload, yes for the release | the track read back |
 | 7 | **The device pass** (§6) | the owner holds the phone; Claude reads the log and Sentry | §6 filled in |
 | 8 | **Type the forms and the images,** play-store-forms §8. The owner types the review account's code | yes | each page read back, never the sign-in details in a screenshot |
@@ -297,6 +297,12 @@ These are estimates. A request for more testing adds at least 14 days.
   - *Found on the way, not fixed here:* what a client types in « Notes
     (optionnel) » when booking is never shown to the salon, in the Pro app or on
     the website (read in the code). So the guides do not use it.
+- 2026-12-27, **step 5, the bundle:** build 1012, version 0.0.1, from `cb6187b8`,
+  cut by the owner in their own Terminal at 17:40 UTC. Every read of
+  play-store-forms §8.7 passes and no form's answer changes. Between build 1007,
+  the iPhone build Apple is reviewing, and this commit, no file of the app
+  changed. Sentry's files are not sent yet, and there is no store tag: it waits
+  until Play has saved the bundle.
 
 ## 12. The owner's answers (2026-12-27)
 
