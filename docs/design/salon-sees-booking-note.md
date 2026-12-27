@@ -215,9 +215,12 @@ advice on it ([legal-l1.md](legal-l1.md), OQ-7). It is a question for a lawyer, 
 
 ## 11. Definition of done
 
-- [ ] §0 answered, recorded in [BACKLOG.md](../BACKLOG.md) (B12.19).
-- [ ] App: `analyze` 0, tests green. Website: lint, types, tests, build.
-- [ ] Each test of §8 watched red; each changed golden looked at.
-- [ ] Contract, threat model, SYSTEM §11.1, the false line of the parity audit.
-- [ ] One French entry in `docs/roadmap/entries/`, 🟡.
-- [ ] One pull request, not merged.
+- [x] §0 answered, recorded in [BACKLOG.md](../BACKLOG.md) (B12.19, decisions 471–475).
+- [x] App: `analyze` 0. Website: lint, types, tests. The full suites of the three packages: CI, on the pull request.
+- [x] Each test of §8 watched red: 42 breaks, one at a time, on the committed code (21 app, 16 website, 5 server).
+- [x] Seven new pictures, each looked at; none of the 152 others moved.
+- [x] An independent review of the build: nine points, one left to B20.7, the others corrected.
+- [x] Contract, threat model (T94), SYSTEM §11.1, the false line of the parity audit.
+- [x] One French entry in `docs/roadmap/entries/`, 🟡.
+- [ ] Merged, on the owner's word, after Apple's answer (§9). **The legal pages' date is set again to that day**
+  (`web/lib/legal.ts` and `infra/legal/registration-manifest.json`, together).
