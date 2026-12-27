@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | **Textes prêts, rien n'est saisi.** Écrit le 2026-12-04 d'après la spec [consumer-store-packet.md](consumer-store-packet.md) (approuvée le 2026-12-01, décisions 297 à 305). **Les notes de revue attendent un nom :** celui du salon où le relecteur réserve (§6, décision 302). Rien de ce dossier n'est à saisir avant les salons publics (décision 164) et le feu vert du propriétaire |
 | **Owner** | le propriétaire : chaque saisie dans App Store Connect, et le code du compte de revue |
-| **Last updated** | 2026-12-26 (le bloc `SCREENSHOTS` des notes de revue, décision 429 ; les captures envoyées, §0 point 3 ; l'Apple ID de la fiche, §1 ; **la version de la fiche : 0.0.1, décision 462, §1** ; le texte de la fiche date du 2026-12-04) |
+| **Last updated** | 2026-12-27 (**le build 1007 : fait, validé et reçu par Apple, étiqueté, §0 point 2**) · 2026-12-26 (le bloc `SCREENSHOTS` des notes de revue, décision 429 ; les captures envoyées, §0 point 3 ; l'Apple ID de la fiche, §1 ; **la version de la fiche : 0.0.1, décision 462, §1** ; le texte de la fiche date du 2026-12-04) |
 | **App** | « MyWeli », `com.myweli.app`, iPhone seulement (§8) |
 | **BACKLOG** | B0.10, B3 |
 | **Le dossier de MyWeli Pro** | [app-store-forms.md](app-store-forms.md). Deux apps, deux dossiers : ne rien recopier de l'un dans l'autre |
@@ -22,6 +22,11 @@ le §10 dit qui peut le vérifier.
    0.0.2, le numéro de MyWeli Pro, et l'app cliente porte le sien, **0.0.1** (décisions 462 et 465, 2026-12-26,
    [store-version-per-app.md](store-version-per-app.md)). Le build à soumettre est le prochain, coupé après la fusion de ce
    changement ; le script relit dans l'IPA le numéro de version et le numéro de build avant de dire comment l'envoyer.
+   **Fait le 2026-12-27 : le build 1007**, coupé par le propriétaire depuis `main` `f9389e3d`, après la fusion (#1036).
+   Son IPA dit `com.myweli.app`, version 0.0.1, build 1007. Apple l'a validé, a reçu son envoi et l'a traité sans
+   erreur (« BUILD-STATUS: VALID ») ; son étiquette `store/ios/consumer/1007` est faite
+   ([store-version-per-app.md](store-version-per-app.md) §15). **Reste sur ce point :** la lecture du §9, l'essai sur un
+   iPhone, et rattacher ce build à la version de la fiche une fois renommée (§1).
 3. **Les captures d'écran** (lot B4) — **fait le 2026-12-26 : envoyées et relues, ce point est fermé** (la fin de ce
    point dit comment). iPhone seulement, aucune d'iPad. Leur plan est écrit et approuvé (2026-12-23,
    décisions 417 à 421) : [consumer-app-store-screenshots.md](consumer-app-store-screenshots.md). Elles devaient montrer de
@@ -40,7 +45,9 @@ le §10 dit qui peut le vérifier.
    `COMPLETE`) et comparée au fichier validé : **douze sur douze** (§19.15 du plan). Rien d'autre n'est écrit sur la
    fiche, et rien n'est soumis. Pour les retirer : « Remove All » sur chaque jeu. Le build 1005 étant mis de côté
    (point 2), le commit du prochain build sera comparé de nouveau à celui de la prise de vue ; aucun cadre ne montre un
-   numéro de version.
+   numéro de version. **Comparé le 2026-12-27 :** du commit de la prise de vue (`6dfde615`) à celui du build 1007
+   (`f9389e3d`), rien de ce dont l'app est faite ne diffère, sauf un commentaire dans le pubspec : aucun cadre n'est
+   repris (§19.17 du plan).
 4. **La politique de confidentialité en ligne** avec la phrase sur la commune trouvée par « Près de moi »
    (décision 300), **avant** de saisir l'étiquette du §5.
 
@@ -53,7 +60,7 @@ Le compte de revue est en production depuis le 2026-12-04 ([client-review-accoun
 | Champ | Valeur |
 |---|---|
 | Fiche | « MyWeli », créée avant le 2026-10-05, état « Prepare for Submission ». Son Apple ID : **6805271863**, lu dans App Store Connect le 2026-12-26, à l'envoi des captures ; l'état lu ce jour-là est le même, et la version y porte encore « 1.0 » |
-| **Version** | la fiche dit « 1.0 ». **La renommer en « 0.0.1 »**, le numéro que l'app cliente porte dans les stores (décision 462 du 2026-12-26, qui remplace la 163 ; [store-version-per-app.md](store-version-per-app.md)) : App Store Connect ne propose à une version que les builds du même numéro. Ce numéro est la ligne `consumer:` de `mobile/store_versions.yaml`, et le test le compare à cette ligne. La ligne `version:` de `mobile/pubspec.yaml`, commune aux deux apps (0.0.2), ne sert plus aux builds de store. Les builds 978 et 1005, coupés avant ce changement, disent 0.0.2 : ils ne sont pas soumis |
+| **Version** | la fiche dit « 1.0 ». **La renommer en « 0.0.1 »**, le numéro que l'app cliente porte dans les stores (décision 462 du 2026-12-26, qui remplace la 163 ; [store-version-per-app.md](store-version-per-app.md)) : App Store Connect ne propose à une version que les builds du même numéro. Ce numéro est la ligne `consumer:` de `mobile/store_versions.yaml`, et le test le compare à cette ligne. La ligne `version:` de `mobile/pubspec.yaml`, commune aux deux apps (0.0.2), ne sert plus aux builds de store. Les builds 978 et 1005, coupés avant ce changement, disent 0.0.2 : ils ne sont pas soumis. **Le build 1007 (2026-12-27) dit 0.0.1** et Apple l'a reçu : c'est celui à rattacher |
 | Langue principale | **Français** (fr-FR) |
 | Identifiant de lot | `com.myweli.app` |
 | Copyright | « 2026 Sadr Eddine Daher », comme Pro, jusqu'à l'immatriculation de la société |
