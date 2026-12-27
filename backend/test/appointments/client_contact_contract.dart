@@ -425,7 +425,8 @@ void clientContactContract(Future<ContactWorld> Function() make) {
       final r = await w.journal.dayFor(account, 'provider1', tomorrow);
       expect(r.error, isNull);
       return [
-        for (final a in (r.data!['appointments'] as List).cast<Map>())
+        for (final a
+            in (r.data!['appointments'] as List).cast<Map<String, dynamic>>())
           a['notes'],
       ];
     }

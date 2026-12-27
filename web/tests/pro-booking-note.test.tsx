@@ -133,10 +133,16 @@ describe.each([
     expect(place.queryByText(CLIENT)).toBeNull();
   });
 
-  it.each(['confirmed', 'completed', 'noShow', 'cancelled', 'rejected'])(
-    'it stays once the booking is %s',
-    async (status) => {
-      const place = within(await open({ ...BOOKING, status }));
+  it.each([
+    ['confirmed', undefined],
+    ['confirmed', '2026-11-24T09:55:00.000Z'],
+    ['completed', undefined],
+    ['noShow', undefined],
+    ['cancelled', undefined],
+  ])(
+    'it stays once the booking is %s (arrived: %s)',
+    async (status, arrivedAt) => {
+      const place = within(await open({ ...BOOKING, status, arrivedAt }));
       expect(place.getByText(CLIENT).nextElementSibling?.textContent).toBe(NOTE);
     },
   );

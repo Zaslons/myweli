@@ -6957,8 +6957,8 @@ components:
             around it included, no limit applied here. The salon gets it on
             each of its reads, and a Collaborateur on their own bookings on
             any day: the off-day mask leaves it. It may be about health, so no
-            notification and no e-mail carries it. Null once the client's
-            account is erased.
+            notification and no e-mail carries it. What a client wrote is null
+            once their account is erased; the salon's own note stays.
         depositScreenshotUrl: { type: string, nullable: true }
         createdAt: { type: string, format: date-time }
         arrivedAt:

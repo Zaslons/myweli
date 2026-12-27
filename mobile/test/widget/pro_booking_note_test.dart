@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -12,6 +13,7 @@ import 'package:myweli/models/journal_day.dart';
 import 'package:myweli/providers/pro_appointment_provider.dart';
 import 'package:myweli/providers/pro_auth_provider.dart';
 import 'package:myweli/providers/pro_journal_provider.dart';
+import 'package:myweli/providers/pro_team_provider.dart';
 import 'package:myweli/screens/provider/appointments/pro_appointment_detail_screen.dart';
 import 'package:myweli/screens/provider/journal/pro_journal_screen.dart';
 import 'package:myweli/services/mock/mock_auth_service.dart';
@@ -32,6 +34,9 @@ import '../support/surface.dart';
 const _client = 'Note du client';
 const _own = 'Note du salon';
 const _allergy = 'Allergie à l’ammoniaque.\nCheveux fragiles, merci.';
+
+/// As the long press previews it.
+const _oneLine = 'Allergie à l’ammoniaque. Cheveux fragiles, merci.';
 
 /// As the client app sends it: the field, as it was left.
 const _typed = '  \n$_allergy\n ';
@@ -76,16 +81,22 @@ void main() {
   Appointment booking({
     String? notes,
     String userId = 'u1',
+    String? name = 'Awa Koné',
     AppointmentStatus status = AppointmentStatus.pending,
+    DateTime? at,
+    DateTime? arrivedAt,
   }) => Appointment(
     id: 'b1',
     userId: userId,
     providerId: const SalonId('provider1'),
     serviceIds: const ['service1'],
-    appointmentDate: DateTime.utc(2026, 3, 11, 14),
+    // « Sonia », the Collaborateur below: their day shows their own only.
+    artistId: 'artist1',
+    appointmentDate: at ?? DateTime.utc(2026, 3, 11, 14),
     status: status,
+    arrivedAt: arrivedAt,
     totalPrice: 15000,
-    clientDisplayName: 'Awa Koné',
+    clientDisplayName: name,
     notes: notes,
     createdAt: DateTime.utc(2026, 3),
   );
@@ -129,6 +140,8 @@ void main() {
           ChangeNotifierProvider.value(
             value: ProSalonScope.track(ProJournalProvider()),
           ),
+          // A Collaborateur's day carries their invitations.
+          ChangeNotifierProvider(create: (_) => ProTeamProvider()),
         ],
         routerConfig: router,
       ),
@@ -181,13 +194,20 @@ void main() {
     testWidgets('it stays once the booking is accepted, arrived or over', (
       tester,
     ) async {
-      for (final status in AppointmentStatus.values) {
+      for (final (status, arrivedAt) in [
+        for (final s in AppointmentStatus.values) (s, null),
+        (AppointmentStatus.confirmed, DateTime.utc(2026, 3, 11, 10)),
+      ]) {
         await open(
           tester,
-          booking(notes: _typed, status: status),
+          booking(notes: _typed, status: status, arrivedAt: arrivedAt),
           at: page,
         );
-        expect(find.text(_allergy), findsOneWidget, reason: status.name);
+        expect(
+          find.text(_allergy),
+          findsOneWidget,
+          reason: '${status.name}, arrived: $arrivedAt',
+        );
         await tester.pumpWidget(const SizedBox());
       }
     });
@@ -234,7 +254,9 @@ void main() {
         booking(
           notes: _typed,
           status: AppointmentStatus.confirmed,
-        ).copyWith(appointmentDate: DateTime.utc(2026, 3, 14, 9)),
+          at: DateTime.utc(2026, 3, 14, 9),
+          name: null,
+        ),
         at: page,
         email: 'sonia.staff@myweli.test',
       );
@@ -255,7 +277,25 @@ void main() {
       expect(find.byIcon(Icons.sticky_note_2_outlined), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp(_client)), findsOneWidget);
       expect(find.textContaining('Allergie'), findsNothing);
+      // Nor aloud, to the whole counter.
+      expect(find.bySemanticsLabel(RegExp('Allergie')), findsNothing);
       handle.dispose();
+    });
+
+    testWidgets('« Votre planning », a Collaborateur’s own day: the mark and '
+        'the long press, where the name is hidden', (tester) async {
+      await open(
+        tester,
+        booking(notes: _typed, status: AppointmentStatus.confirmed, name: null),
+        email: 'sonia.staff@myweli.test',
+      );
+      expect(find.textContaining('Votre planning'), findsOneWidget);
+      final mark = find.byIcon(Icons.sticky_note_2_outlined);
+      expect(mark, findsOneWidget);
+      await tester.longPress(mark);
+      await settleMocks(tester);
+      expect(find.text(_client), findsOneWidget);
+      expect(find.text(_oneLine), findsOneWidget);
     });
 
     testWidgets('the salon’s own: named so', (tester) async {
@@ -283,7 +323,7 @@ void main() {
       await tester.longPress(find.text('Awa Koné'));
       await settleMocks(tester);
       expect(find.text(_client), findsOneWidget);
-      expect(top(tester, _allergy), lessThan(top(tester, 'Refuser')));
+      expect(top(tester, _oneLine), lessThan(top(tester, 'Refuser')));
 
       await tester.tap(find.text(_client));
       await settleMocks(tester, rounds: 3);
@@ -291,6 +331,24 @@ void main() {
       expect(find.text('Refuser'), findsNothing, reason: 'the sheet is gone');
       expect(find.text(_allergy), findsOneWidget);
       expect(salon.accepted, isEmpty);
+    });
+
+    // Cut at a line break, a text gets no « … »: the last line would be
+    // missing without a sign, above « Accepter ».
+    testWidgets('the long press loses no line of a note on four short '
+        'lines', (tester) async {
+      await open(
+        tester,
+        booking(notes: 'Bonjour,\n\nPour ma fille.\nAllergie ammoniaque.'),
+      );
+      await tester.longPress(find.text('Awa Koné'));
+      await settleMocks(tester);
+      final shown = find.text('Bonjour, Pour ma fille. Allergie ammoniaque.');
+      expect(shown, findsOneWidget);
+      expect(
+        tester.renderObject<RenderParagraph>(shown).didExceedMaxLines,
+        isFalse,
+      );
     });
 
     // The second is a phone held sideways: the sheet is taller than it.

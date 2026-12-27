@@ -445,8 +445,11 @@ class _ProJournalScreenState extends State<ProJournalScreen> {
                 ListTile(
                   leading: const Icon(Icons.sticky_note_2_outlined),
                   title: Text(BookingNote.labelOf(a)),
+                  // On one line first: cut at a line break the client typed,
+                  // Flutter draws no « … », and the rest of the note would be
+                  // missing without a sign.
                   subtitle: Text(
-                    note,
+                    note.replaceAll(RegExp(r'\s+'), ' '),
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                   ),

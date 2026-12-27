@@ -49,7 +49,8 @@ panel), the privacy policy, and the tests that pin what the server already does.
 
 | Fact | How it was checked |
 |---|---|
-| The server sends the note to an owner on the three reads: the list, the journal's day, the one booking | A temporary test on the in-memory server |
+| The server sends the note to an owner on the three reads that these screens use: the list, the journal's day, the one booking | A temporary test on the in-memory server |
+| It is also on the bookings of a client's card (`GET /providers/{id}/clients/{clientId}` and its `/visits`), for the roles that open client cards, never a Collaborateur. No screen draws it there, and none does after this change: the card's bookings open the booking's page | Read: `clients_service.dart`. Found by the review of the build |
 | A Collaborateur gets it on their own bookings, every day, even when the name is hidden; a colleague's booking is refused | Same test; `maskContactsOffDay` removes the name and the numbers only |
 | **MyWeli Pro draws it nowhere:** « Détails », « Ma journée », its long-press sheet, « Calendrier », the list | A temporary test that opened the five with a note and searched for its text |
 | **The Pro website draws it nowhere:** the booking's page, the journal's panel, the rows. Its `ProAppointment` type has no `notes` | Same, on the website |
@@ -105,11 +106,12 @@ to read. The mark goes exactly where the deposit is marked today, in the app and
 
 - **« Ma journée »:** a small note icon beside the deposit's icon, read « Note du client » by a screen reader.
 - **Its long-press sheet:** a first line with the label and up to three lines of the note; a tap opens the booking,
-  where it is whole. The sheet becomes scrollable, so its actions stay reachable at 200 %, on a phone held sideways too.
+  where it is whole. In the sheet the client's line breaks become spaces: Flutter draws no « … » on a text cut at a
+  line break, so a fourth line would have been missing without a sign. The sheet becomes scrollable, so its actions stay reachable at 200 %, on a phone held sideways too.
 - **The website's « Journée »:** « · Note » beside the deposit's « · ₣ » on a block tall enough for it, and « note du
   client » in the block's spoken name in every case.
 - **The day never shows the text itself:** a phone on the counter is seen by the next client.
-- **Not marked:** the lists, « Calendrier », « Aujourd'hui », « Semaine ». They do not mark the deposit either, and
+- **Not marked:** the lists, « Calendrier », « Aujourd'hui », « Semaine », a client's card. They do not mark the deposit either, and
   nothing can be accepted there without opening the booking or its panel, where the note is whole.
 
 ### 3.4 States
@@ -161,7 +163,7 @@ advice on it ([legal-l1.md](legal-l1.md), OQ-7). It is a question for a lawyer, 
 
 ## 6. Contract, data, security
 
-- **Contract:** `Appointment.notes` gains a description (who wrote it, who is sent it). No new field, path or code.
+- **Contract:** `Appointment.notes` gains a description (who wrote it, who is sent it, what erasure does). No new field, path or code.
 - **Data:** none. No migration.
 - **Security:** nothing new leaves the server. The threat model gains one row: who is sent a note, and that it stays
   out of notifications, e-mails, exports and logs. On the website the note is drawn as text, never as HTML.
@@ -181,8 +183,8 @@ advice on it ([legal-l1.md](legal-l1.md), OQ-7). It is a question for a lawyer, 
 | Blank note: no block, no mark | drop the trim |
 | The note is above « Accepter », and stays in every status | move it below; draw it only while the booking is pending |
 | 500 characters with line breaks, and one very long word, at 200 % on 360 dp: nothing cut, nothing overflows | `maxLines: 3` |
-| « Ma journée »: the mark, its spoken label, never the text; the sheet's line opens the booking | remove the mark; draw the text |
-| A Collaborateur reads it on their own booking of another day | hide it with the name |
+| « Ma journée »: the mark, its spoken label, never the text; the sheet's line opens the booking and loses no line without a « … » | remove the mark; draw the text; keep the line breaks |
+| A Collaborateur reads it on their own booking of another day, whose name is hidden, and on « Votre planning » | hide it with the name; hide the mark from them |
 | Website: the page and the panel show it whole; « Journée » marks it; its text is never HTML | remove each |
 | Website at 320 px and 200 % text; axe | `truncate` |
 | Server, unchanged, pinned: the three reads carry the note to its salon; a Collaborateur only their own; nothing after erasure; no notification carries it | add it to the mask; put it in a push |
