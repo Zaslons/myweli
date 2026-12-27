@@ -454,7 +454,11 @@ records the person's tap, which can be tested, not the dialog.)
 
 ### 8.4 Device rows (with the first client build, Track C; and Pro's next)
 
-**UNVERIFIED until run.** On the Galaxy (Android) and the iPhone:
+**UNVERIFIED until run.** *Android, 2026-12-27, client build 1012 on the Galaxy A73:*
+rows 1, 3 and 5 passed, and row 2 without its radius, which nobody wrote down; row 4
+was not run ([client-android-play-release.md](client-android-play-release.md) §6).
+
+On the Galaxy (Android) and the iPhone:
 1. First opening of « Carte »: no system dialog; the ask banner. On the iPhone, « Continuer » alone; left
    unanswered, it is not there on the next opening (§16).
 2. « Activer »: Android's dialog offers approximate location only; allowed, the
