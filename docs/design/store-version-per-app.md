@@ -2,13 +2,13 @@
 
 | | |
 |---|---|
-| **Status** | **Approved by the owner on 2026-12-26 (« Approve as recommended », the four questions of §11 = decisions 462–465), and built the same day on the branch `chore/store-version-per-app`** (§14 says what was built, where it differs from the plan, and which fault each guard was seen red on). **No store build is cut yet**: the first build that carries its own number is the owner's next client build (§9 step 3), and Apple's answer to a 0.0.1 is seen there. Read against the code before the answers by an independent reader: ten findings, none blocking, each checked in the files and taken in (§13). |
+| **Status** | **Approved by the owner on 2026-12-26 (« Approve as recommended », the four questions of §11 = decisions 462–465), and built the same day on the branch `chore/store-version-per-app`** (§14 says what was built, where it differs from the plan, and which fault each guard was seen red on). **Merged on 2026-12-26** on the owner's « Merge 1036 » (#1036, `f9389e3d`). **The first store build that carries its own number is cut (2026-12-27): MyWeli's build 1007.** Its IPA says 0.0.1; Apple validated it, took its upload and processed it as valid, so a 0.0.1 is accepted for an app whose earlier builds say 0.0.2; its tag is made (§15). Read against the code before the answers by an independent reader: ten findings, none blocking, each checked in the files and taken in (§13). |
 | **Owner** | the project owner: the answers of §11, each store build, each upload, each change on a store's page |
-| **Last updated** | 2026-12-26 |
+| **Last updated** | 2026-12-27 |
 | **Apps** | « MyWeli », `com.myweli.app` (never released to the public) · « MyWeli Pro », `com.myweli.pro` (App Store: 0.0.1 public, 0.0.2 approved and waiting; Google Play: 0.0.2 public) |
 | **PRD ref / phase** | Store release of the V1 apps · V1 |
 | **BACKLOG item** | B0.10 · B3 · decisions 462–465 (asked and answered 2026-12-26) · replaces decision 163 |
-| **ROADMAP entry** | [2026-12-26-store-version-per-app.md](../roadmap/entries/2026-12-26-store-version-per-app.md) |
+| **ROADMAP entry** | [2026-12-26-store-version-per-app.md](../roadmap/entries/2026-12-26-store-version-per-app.md) · the first build with its own number: [2026-12-27-client-build-1007.md](../roadmap/entries/2026-12-27-client-build-1007.md) |
 | **Skills checked** | myweli-dev-guardrails · myweli-verification-guardrails |
 | **Related** | [consumer-store-packet.md](consumer-store-packet.md) (decision 163) · [app-store-forms-client.md](app-store-forms-client.md) §1 · [app-store-forms.md](app-store-forms.md) §11 (the build's runbook) · [store-build-sentry.md](store-build-sentry.md) · [client-version-gate.md](client-version-gate.md) · [consumer-app-store-screenshots.md](consumer-app-store-screenshots.md) §19.14 |
 
@@ -264,6 +264,9 @@ It is set aside: it will not be submitted. If it was uploaded and Apple accepted
 made, as the script printed: a tag records an upload, and the next build's commits are counted from
 it.
 
+*2026-12-27: it was not uploaded with the script's tool from this Mac, and no tag is made for it
+(§15).*
+
 ### 5.6 Google Play
 
 The one client upload Google Play holds says 1.0.0 (§2). Google Play orders uploads by their build
@@ -358,6 +361,11 @@ Each step waits for the one before. Nothing touches production.
    attached.
 7. **The records.**
 
+**Where it stands (2026-12-27).** Steps 1 to 5 are done: the answers and the pull request (§14), then
+the build, its comparison, its upload and its tag (§15;
+[consumer-app-store-screenshots.md](consumer-app-store-screenshots.md) §19.17). Step 6 is open, in the
+listing's lot. Step 7 is §15 and its roadmap entry.
+
 **MyWeli Pro needs no build now.** Its next App Store build needs its line raised to 0.0.3 first:
 0.0.2 is approved there, and an approved version takes no new build (§5.1) [I]. That is not new: with
 the shared line, the pubspec would have had to be raised the same way, and MyWeli's first release
@@ -373,10 +381,13 @@ would then have said 0.0.3.
 - [x] `flutter analyze` at 0, format clean, `flutter test test/infra` green; the backend tests that
       read these files green (§14.6).
 - [x] The documents of §9 step 2 updated in the same pull request; this plan's status updated.
-- [ ] Feature branch and pull request; CI green; no attribution line.
-- [ ] A client build cut by the owner whose IPA says 0.0.1, read back by the script; Apple's
-      validation seen.
-- [ ] Its commit compared with the screenshots'.
+- [x] Feature branch and pull request; CI green; no attribution line (#1036: 13 checks of 13 on its
+      head `50bf7c2e`; merged on the owner's « Merge 1036 », `f9389e3d`, 2026-12-26 at 21:05 UTC).
+- [x] A client build cut by the owner whose IPA says 0.0.1: build 1007, 2026-12-27. Read here with
+      the script's reader; Apple's validation seen in the validation tool's own log, and its upload
+      taken (§15). What the script itself printed was not read.
+- [x] Its commit compared with the screenshots': no frame is shot again
+      ([consumer-app-store-screenshots.md](consumer-app-store-screenshots.md) §19.17).
 
 ---
 
@@ -407,11 +418,11 @@ decisions 462 to 465, and decision 163 is marked replaced there.
 
 | What | Who can check it, and when |
 |---|---|
-| That Apple accepts a 0.0.1 build for an app that already holds 0.0.2 builds, none approved [I] | the script's validation step, or the upload, at the owner's next client build (§9 steps 3 and 5) |
-| That `--build-name` reaches the IPA and the bundle on a store build [I] | the script's read-back (§3.3), at each store build |
-| That an export never changes the numbers the build was given [O on build 1005 only] | the same read-back |
+| ~~That Apple accepts a 0.0.1 build for an app that already holds 0.0.2 builds, none approved~~ | **Seen on 2026-12-27, build 1007 (§15):** validated, uploaded and processed as valid [O] |
+| That `--build-name` reaches the IPA and the bundle on a store build | **The IPA: seen on build 1007 (§15) [O].** The Android bundle [I]: the script's read-back (§3.3), at the first Android build cut with the flag |
+| That an export never changes the numbers the build was given [O on builds 1005 and 1007] | the same read-back |
 | That a later Android build tool writes the bundle's manifest the same way [I] | the same read-back: it refuses what it cannot read |
-| Whether build 1005 was uploaded [U] | the owner; or TestFlight's list in App Store Connect |
+| Whether build 1005 was uploaded | Not with the script's tool from this Mac: its day has a validation log and no upload log [O, §15]. Any other way [U]: the owner; or TestFlight's list in App Store Connect |
 | Which client builds App Store Connect holds from before the store tags (2026-12-16), and at which versions [U] | TestFlight's list in App Store Connect |
 | Who tests the client app through TestFlight [U] | the owner |
 | How Sentry lists and orders a 0.0.1 after a 0.0.2 on this project [I] | Sentry's page, after the first report of the new build |
@@ -491,7 +502,7 @@ Each is also noted where the plan says otherwise (« As built »).
 | MyWeli Pro's IPA, build 960 | 0.0.2 and 960 | accepted [O] |
 
 So the reader reads real store files. What it has not seen is a real build made **with** the new
-flag: that is the owner's next client build (§12).
+flag: that is the owner's next client build (§12). *Seen on 2026-12-27: §15.*
 
 ### 14.4 Each guard seen red
 
@@ -580,3 +591,65 @@ or a `Symbols/` folder.
 The backend tests that read the pubspec, the script or these documents: 57 pass. `git diff --check`:
 clean. The roadmap log builds. Not run here: the other test folders of the app (no file of the app
 changed) and CI, which runs on the pull request.
+
+---
+
+## 15. The first build with its own number (2026-12-27): MyWeli's build 1007
+
+Everything here was read on 2026-12-27 on this Mac, without changing a file of the main checkout [O],
+unless a line is marked otherwise. The comparison with the screenshots' commit is in
+[consumer-app-store-screenshots.md](consumer-app-store-screenshots.md) §19.17.
+
+**The merge.** #1036 was merged on 2026-12-26 at 21:05 UTC, on the owner's « Merge 1036 »
+(`f9389e3d`): one squash commit, whose tree is that of the head the checks ran on (`50bf7c2e`, 13 of
+13), with no attribution line. `main`'s CI passed on it, ten jobs of ten. Its separate iOS build check
+first ended red: its one job waited fifteen minutes for a macOS runner and was cancelled before any
+step ran. Run again once, it passed.
+
+**The build,** cut by the owner in the main checkout, in their own Terminal:
+
+| What | Read |
+|---|---|
+| the checkout | `main` at `f9389e3d`, clean; 1007 commits up to it |
+| the IPA's `Info.plist` | `com.myweli.app`, version `0.0.1`, build `1007` |
+| the script's reader on that IPA, asked 0.0.1 and 1007 | accepted |
+| the same, asked 0.0.2 and 1007 | refused: « the IPA holds version 0.0.1, not 0.0.2 » |
+| the same, asked 0.0.1 and 1005 | refused: « the IPA holds build 1007, not 1005 » |
+| `mobile/store_versions.yaml` inside the IPA | absent |
+
+So `--build-name` reaches the IPA on a real store build, and the export left both numbers as they
+were given (§12). What the script itself printed was not read. It asks Apple to validate an IPA only
+after its own read-back of that IPA [O: the script's order], and Apple was asked: the read-back passed
+there [I].
+
+**Apple's answers,** the open point of §5.1:
+
+- *the validation:* the validation tool's own log on this Mac ends at 09:08 UTC with « No errors
+  validating archive », for `com.myweli.app`, short version 0.0.1, bundle version 1007, with no
+  warning;
+- *the upload,* by the owner at 09:20 UTC: the end of their Terminal, pasted into the session, and the
+  tool's log of that run both say « UPLOAD SUCCEEDED with no errors », `BUILD-STATUS: VALID`,
+  `BUNDLE-SHORT-VERSION-STRING: 0.0.1`, `BUNDLE-VERSION: 1007`, `BUILD-AUDIENCE-TYPE:
+  APP_STORE_ELIGIBLE` and `IMPORT-STATUS: VALID`.
+
+**Apple accepts a 0.0.1 for an app whose earlier builds say 0.0.2.** The fallback of decision 465,
+the client's line put back to 0.0.2, is not needed.
+
+**The tag.** `store/ios/consumer/1007` points at `f9389e3d`: made and pushed on the owner's « Make the
+tag », and read back on GitHub. By the script's rule for a commit that is already a store build, a
+second iOS client build from this commit is now refused [I: the script was not run again].
+
+**Build 1005** was not uploaded with the script's tool from this Mac: its day has a validation log
+and no upload log. No tag is made for it (§5.5).
+
+**Where Apple's answer can be read again.** The validation tool writes one log per run in the user's
+`Library/Logs/ContentDelivery/com.apple.itunes.altool/`. A validation that passed ends with « No
+errors validating »; an upload that passed holds « UPLOAD SUCCEEDED ». These logs hold the two App
+Store Connect identifiers and session tokens: they are read through a filter that hides them, never
+printed whole. No log of a refusal exists on this Mac yet, so the passing sentence is what is looked
+for, never the absence of an error.
+
+**Still not verified** (§12): the Android bundle on a build cut with the flag; how Sentry orders a
+0.0.1 after a 0.0.2; Google Play's answer to a 0.0.1; the build's row in App Store Connect, where no
+page was opened. **Still to do,** each on the owner's word: the Sentry commands the script printed;
+the version of the listing renamed « 1.0 » → 0.0.1 and the build attached (§9 step 6).

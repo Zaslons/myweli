@@ -2,13 +2,13 @@
 
 | | |
 |---|---|
-| **Status** | **Approved by the owner on 2026-12-23**: « Approve as recommended », on the five questions of §0 (decisions 417–421). The answer was given in the session that started this one, and relayed here. It was not a word to merge, to build or to shoot. **The tool's code and its guards were built on 2026-12-23**, on the owner's « Build the code PR » (§14 step 2; §18 says where the build differs from this spec). The spec's own PR (#1007) was merged on 2026-12-23 at 19:58 UTC, on the owner's « Merge both » (`539c3558`), and the code PR (#1010) at 20:49 UTC on the same word (`d07ffeb9`). **The route changed on 2026-12-24:** the owner said « I think we can use the not real salons ». §19 writes up that route (R3: six salons invented for the shoot, on a server on this Mac) and asks seven questions (decisions 423–429); **§19 was approved the same day** (« yes approved »): decisions 423, 424 and 426 to 429 as recommended. On the photos (decision 425) the owner prefers free-to-use pictures from the internet to generated ones and pointed to the earlier sample salons' pictures; §19.5 says what those four files are. On the owner's « search if we have more pictures », this Mac was searched the same day: five free-licence photographs from Unsplash are in Downloads, each with its page (§19.5). The question was asked again on that footing and **answered the same day: « Go ahead »** (decision 425): the five photographs are the pictures of four salons, and were copied into the shoot's folder. For the two covers still missing the owner then offered: « if you want we can also generate more pictures on chat gpt, you just give me the prompts and I generate them »; a short list of free-licence photographs and two prompts were given to them (§19.5). **The owner picked the free photographs the same day** (« Use the free photos », then « Download both »): the two first choices were downloaded with Unsplash's own button, looked at at full size and recorded as the covers of the nail salon and of the massage studio (§19.5). **The tool that fills the local server was built the same day**, on that « Go ahead », and tried on a development server on this Mac (§19.10). §19's own PR (#1014) was merged on 2026-12-24 at 18:06 UTC, on the owner's « Merge 1014 » (`952a7f3a`), and the tool's PR (#1015) at 18:56 UTC, on the owner's « Merge 1015 » (`527e0cec`). **The dry run was done on 2026-12-25**, on the owner's « Start the dry run » (§19.11): the client app was built from `main` and run in the simulator against a server on this Mac, the six frames were captured and composed, and the frame reader was run on them. None of those images is a store image. It found two of the frame reader's rules wrong, a small written card in one cover, and steps the procedure lacked; the rules are corrected and the dry run recorded on the owner's « Open the PR » of the same day; that PR (#1024) was merged that day at 12:26 UTC, on the owner's « Merge 1024 » (`07e61da7`). **The two refusals the dry run recommended were built the same day**, on the owner's « Build them » (§19.12): the frame reader refuses the line of a session the server ended, and the whole address line of a seeded salon that begins like Maison Nala's. A second reading of the two found that frame 05's address was looked for across lines, where two lines of another salon's page could make it: it is now read in one line. That PR (#1026) was merged the same day at 14:35 UTC, on the owner's « Merge 1026 » (`696d7e40`). **The owner answered on 2026-12-25** (§0): « I approve but we will submit the latest build of course ». The three pictures stay as they are, frame 05 keeps the word « WhatsApp », and the build submitted is the latest one. **The shoot was done on 2026-12-26**, on the owner's « Start the shoot » (§19.13): told that the latest version of the app is that day's `main` and asked « Start the shoot from today's main, with the map key read for it? », they said yes. The six frames were captured from `main` `6dfde615` against a server on this Mac, composed in both sizes and read green by the frame reader; frame 06 has the real map. **The owner signed the set off the same day** (§0): shown the overview and the six frames and asked « Do you approve these six frames as the set to upload? », they answered « Approve the set ». That word is not the upload, which waits for its own yes. **The sentence of decision 429 was approved the same day** (« Approve the sentence ») and is written into the review notes of the listing's forms (§19.7); nothing is pasted into App Store Connect. **The build was cut the same day and compared** (§19.14): asked when to upload, the owner answered « After the build », then cut build 1005 from `main` `b46194ae`. No file of the app differs from the commit the frames were shot from, so no frame is shot again. **The twelve frames were uploaded the same day** (§19.15), on the owner's « Upload the frames »: six at each size, in file-name order, on the version in preparation. Each was read back in App Store Connect and agrees with the approved file. Nothing is submitted. **Build 1005 is set aside the same day** (decision 465, [store-version-per-app.md](store-version-per-app.md)): the client app's first release is 0.0.1 and build 1005 says 0.0.2, so the build to submit is the next one, and its commit is compared with the shoot's again (§19.16). Until 2026-12-25 no screenshot of the app had been taken and the app had not been built or run. Still true: nothing was uploaded, no console was opened, no file was downloaded but those two photographs, the map key was read once into a build command and never printed, and nobody signed in anywhere but on a local server, with addresses that exist only in its database |
+| **Status** | **Approved by the owner on 2026-12-23**: « Approve as recommended », on the five questions of §0 (decisions 417–421). The answer was given in the session that started this one, and relayed here. It was not a word to merge, to build or to shoot. **The tool's code and its guards were built on 2026-12-23**, on the owner's « Build the code PR » (§14 step 2; §18 says where the build differs from this spec). The spec's own PR (#1007) was merged on 2026-12-23 at 19:58 UTC, on the owner's « Merge both » (`539c3558`), and the code PR (#1010) at 20:49 UTC on the same word (`d07ffeb9`). **The route changed on 2026-12-24:** the owner said « I think we can use the not real salons ». §19 writes up that route (R3: six salons invented for the shoot, on a server on this Mac) and asks seven questions (decisions 423–429); **§19 was approved the same day** (« yes approved »): decisions 423, 424 and 426 to 429 as recommended. On the photos (decision 425) the owner prefers free-to-use pictures from the internet to generated ones and pointed to the earlier sample salons' pictures; §19.5 says what those four files are. On the owner's « search if we have more pictures », this Mac was searched the same day: five free-licence photographs from Unsplash are in Downloads, each with its page (§19.5). The question was asked again on that footing and **answered the same day: « Go ahead »** (decision 425): the five photographs are the pictures of four salons, and were copied into the shoot's folder. For the two covers still missing the owner then offered: « if you want we can also generate more pictures on chat gpt, you just give me the prompts and I generate them »; a short list of free-licence photographs and two prompts were given to them (§19.5). **The owner picked the free photographs the same day** (« Use the free photos », then « Download both »): the two first choices were downloaded with Unsplash's own button, looked at at full size and recorded as the covers of the nail salon and of the massage studio (§19.5). **The tool that fills the local server was built the same day**, on that « Go ahead », and tried on a development server on this Mac (§19.10). §19's own PR (#1014) was merged on 2026-12-24 at 18:06 UTC, on the owner's « Merge 1014 » (`952a7f3a`), and the tool's PR (#1015) at 18:56 UTC, on the owner's « Merge 1015 » (`527e0cec`). **The dry run was done on 2026-12-25**, on the owner's « Start the dry run » (§19.11): the client app was built from `main` and run in the simulator against a server on this Mac, the six frames were captured and composed, and the frame reader was run on them. None of those images is a store image. It found two of the frame reader's rules wrong, a small written card in one cover, and steps the procedure lacked; the rules are corrected and the dry run recorded on the owner's « Open the PR » of the same day; that PR (#1024) was merged that day at 12:26 UTC, on the owner's « Merge 1024 » (`07e61da7`). **The two refusals the dry run recommended were built the same day**, on the owner's « Build them » (§19.12): the frame reader refuses the line of a session the server ended, and the whole address line of a seeded salon that begins like Maison Nala's. A second reading of the two found that frame 05's address was looked for across lines, where two lines of another salon's page could make it: it is now read in one line. That PR (#1026) was merged the same day at 14:35 UTC, on the owner's « Merge 1026 » (`696d7e40`). **The owner answered on 2026-12-25** (§0): « I approve but we will submit the latest build of course ». The three pictures stay as they are, frame 05 keeps the word « WhatsApp », and the build submitted is the latest one. **The shoot was done on 2026-12-26**, on the owner's « Start the shoot » (§19.13): told that the latest version of the app is that day's `main` and asked « Start the shoot from today's main, with the map key read for it? », they said yes. The six frames were captured from `main` `6dfde615` against a server on this Mac, composed in both sizes and read green by the frame reader; frame 06 has the real map. **The owner signed the set off the same day** (§0): shown the overview and the six frames and asked « Do you approve these six frames as the set to upload? », they answered « Approve the set ». That word is not the upload, which waits for its own yes. **The sentence of decision 429 was approved the same day** (« Approve the sentence ») and is written into the review notes of the listing's forms (§19.7); nothing is pasted into App Store Connect. **The build was cut the same day and compared** (§19.14): asked when to upload, the owner answered « After the build », then cut build 1005 from `main` `b46194ae`. No file of the app differs from the commit the frames were shot from, so no frame is shot again. **The twelve frames were uploaded the same day** (§19.15), on the owner's « Upload the frames »: six at each size, in file-name order, on the version in preparation. Each was read back in App Store Connect and agrees with the approved file. Nothing is submitted. **Build 1005 is set aside the same day** (decision 465, [store-version-per-app.md](store-version-per-app.md)): the client app's first release is 0.0.1 and build 1005 says 0.0.2, so the build to submit is the next one, and its commit is compared with the shoot's again (§19.16). **Build 1007 is that build (2026-12-27):** the owner cut it from `main` `f9389e3d`, after the version change was merged (#1036). It says 0.0.1; Apple validated it, took its upload and processed it as valid; its tag `store/ios/consumer/1007` is made. From the shoot's commit to it, nothing the app is built from differs but a comment in the pubspec: no frame is shot again (§19.17). Until 2026-12-25 no screenshot of the app had been taken and the app had not been built or run. Still true: nothing was uploaded but the twelve frames, no console was opened but App Store Connect for that upload and its read-back (§19.15), no file was downloaded but those two photographs, the map key was read once into a build command and never printed, and nobody signed in anywhere but on a local server, with addresses that exist only in its database |
 | **Owner** | the project owner: the answers of §0, each production write of the shoot, the review account's code, the sign-off on the overview, every upload |
-| **Last updated** | 2026-12-26 |
+| **Last updated** | 2026-12-27 |
 | **App** | « MyWeli », `com.myweli.app`, iPhone only (decision 162), French only |
 | **PRD ref / phase** | Store release of the V1 client app · V1 |
 | **BACKLOG item** | B0.10 · [consumer-app-release-audit.md](consumer-app-release-audit.md) §7 row B4 · decisions 417–421 (answered 2026-12-23) · decisions 423–429 (asked and answered 2026-12-24; of 425, the last two covers were picked the same day) · waits on decision 164 (open) |
-| **ROADMAP entry** | [2026-12-23-consumer-app-store-screenshots-spec.md](../roadmap/entries/2026-12-23-consumer-app-store-screenshots-spec.md) · the tool of route R3: [2026-12-24-consumer-app-store-screenshots-shoot-tool.md](../roadmap/entries/2026-12-24-consumer-app-store-screenshots-shoot-tool.md) · the dry run: [2026-12-25-consumer-app-store-screenshots-dry-run.md](../roadmap/entries/2026-12-25-consumer-app-store-screenshots-dry-run.md) · the reader's two extra refusals: [2026-12-25-client-screenshots-reader-two-refusals.md](../roadmap/entries/2026-12-25-client-screenshots-reader-two-refusals.md) · the owner's answers of 2026-12-25: [2026-12-25-client-screenshots-owner-answers.md](../roadmap/entries/2026-12-25-client-screenshots-owner-answers.md) · the shoot: [2026-12-26-client-screenshots-shoot.md](../roadmap/entries/2026-12-26-client-screenshots-shoot.md) · the build compared, the frames uploaded: [2026-12-26-client-screenshots-build-and-upload.md](../roadmap/entries/2026-12-26-client-screenshots-build-and-upload.md) |
+| **ROADMAP entry** | [2026-12-23-consumer-app-store-screenshots-spec.md](../roadmap/entries/2026-12-23-consumer-app-store-screenshots-spec.md) · the tool of route R3: [2026-12-24-consumer-app-store-screenshots-shoot-tool.md](../roadmap/entries/2026-12-24-consumer-app-store-screenshots-shoot-tool.md) · the dry run: [2026-12-25-consumer-app-store-screenshots-dry-run.md](../roadmap/entries/2026-12-25-consumer-app-store-screenshots-dry-run.md) · the reader's two extra refusals: [2026-12-25-client-screenshots-reader-two-refusals.md](../roadmap/entries/2026-12-25-client-screenshots-reader-two-refusals.md) · the owner's answers of 2026-12-25: [2026-12-25-client-screenshots-owner-answers.md](../roadmap/entries/2026-12-25-client-screenshots-owner-answers.md) · the shoot: [2026-12-26-client-screenshots-shoot.md](../roadmap/entries/2026-12-26-client-screenshots-shoot.md) · the build compared, the frames uploaded: [2026-12-26-client-screenshots-build-and-upload.md](../roadmap/entries/2026-12-26-client-screenshots-build-and-upload.md) · build 1007, the one that carries 0.0.1: [2026-12-27-client-build-1007.md](../roadmap/entries/2026-12-27-client-build-1007.md) |
 | **Skills checked** | myweli-dev-guardrails · myweli-verification-guardrails |
 | **Model** | [pro-app-store-screenshots.md](pro-app-store-screenshots.md) (Pro's set) · [pro-screenshot-shoot-fixes.md](pro-screenshot-shoot-fixes.md) (what that shoot found) |
 | **Related** | [app-store-forms-client.md](app-store-forms-client.md) §0 item 3, §2, §6, §8 · [consumer-store-packet.md](consumer-store-packet.md) · [client-review-account.md](client-review-account.md) · [client-book-then-deposit.md](client-book-then-deposit.md) (decision 416) · [SYSTEM.md](SYSTEM.md) §1, §3, §17 |
@@ -59,7 +59,10 @@ The three things they were given for that look:
    no sheet, which changes that line and the reader's rule for the frame. — ✅ **Kept (2026-12-26).**
 2. **The frames are from `main` `6dfde615`, not from a tag** (point 7 below): when the build is cut,
    its commit is compared with that one. — ✅ **Compared (2026-12-26):** build 1005 is cut from `main`
-   `b46194ae`; no file of the app differs; no frame is shot again (§19.14).
+   `b46194ae`; no file of the app differs; no frame is shot again (§19.14). **Compared again
+   (2026-12-27):** build 1005 is set aside, and build 1007, which carries 0.0.1, is cut from `main`
+   `f9389e3d`; nothing the app is built from differs but a comment in the pubspec; no frame is shot
+   again (§19.17).
 3. **Decision 429's sentence** is still to approve before the upload (point 6 below). — ✅ **Approved
    (2026-12-26):** « Approve the sentence »; written into the forms the same day (§19.7).
 
@@ -891,10 +894,13 @@ For the shoot, later:
 - [x] The build is cut (build 1005, `main` `b46194ae`; the owner, 2026-12-26) and its commit is
       compared with the shoot's, `6dfde615`: no file of the app differs, no frame is shot again
       (§19.14).
-- [ ] The build's tag, `store/ios/consumer/1005`: made by the owner once Apple has accepted the upload
-      of the build. If a later build is the one submitted, the comparison is read again against it.
-- [ ] **The next client build** (0.0.1, decision 465) is cut by the owner after the version change is merged,
-      and its commit is compared with the shoot's `6dfde615` (§19.16). Build 1005 is not submitted.
+- [x] ~~The build's tag, `store/ios/consumer/1005`~~: not owed. Build 1005 is set aside and was not
+      uploaded with the script's tool from this Mac (§19.17); a tag records an upload.
+- [x] **The next client build** (0.0.1, decision 465): build 1007, cut by the owner on 2026-12-27 from
+      `main` `f9389e3d`, after the version change was merged (#1036). Its commit is compared with the
+      shoot's `6dfde615`: no frame is shot again. Apple validated it and took its upload, and its tag
+      `store/ios/consumer/1007` is made (§19.17). Build 1005 is not submitted. If a later build is the
+      one submitted, the comparison is read again against it.
 - [x] G3 and G4 run again on the day (2026-12-26, §19.13): G3's 158 tests pass; G4 is green on 18
       images of 18, and was seen red that day on two controls.
 - [ ] Each salon's yes, dated. The dry look done, its findings fixed or accepted.
@@ -2352,7 +2358,89 @@ touched.
 is then compared with the shoot's, `6dfde615`, as §19.14 did for build 1005. The change itself adds,
 under `mobile/`, one file the app does not hold (`store_versions.yaml`), a comment on the pubspec's
 version line and tests: no screen. A frame is shot again only if a file that draws a screen differs.
+*(Done on 2026-12-27, with build 1007: §19.17.)*
 
 **Build 1005's tag.** If the build was uploaded and Apple accepted it, the tag
 `store/ios/consumer/1005` is still made: a tag records an upload, and the next build's commits are
 counted from it. If it was never uploaded, no tag.
+*(2026-12-27: its day has no upload log on this Mac, §19.17. No tag is made.)*
+
+### 19.17 Build 1007 (2026-12-27): the build that carries 0.0.1, compared, uploaded and tagged
+
+Read on the owner's « I've cut the build », then on the end of their Terminal, which they pasted after
+the upload, then on their « Make the tag ». It covers the build, its comparison with the shoot's
+commit, Apple's answers and the tag. It does not cover the listing: no page of App Store Connect was
+opened, and no build is attached to the version. Everything here was seen on 2026-12-27 [O], unless a
+line is marked otherwise.
+
+**The hand-over.** After #1036 was merged (`f9389e3d`, 2026-12-26 at 21:05 UTC), the owner was given
+the runbook's whole sequence for their own Terminal, as §19.14 learned: the main folder, `git checkout
+main && git pull --ff-only`, the two App Store Connect identifiers, then the script with the path of
+`sentry-cli` ([app-store-forms.md](app-store-forms.md) §11.2). What the session could check
+beforehand was said with it: the main checkout clean and two commits behind, the key file and
+`sentry-cli` present, a `gcloud` account set, and the number the build would take, 1007.
+
+**What was cut,** read in the main checkout, where no file was changed:
+
+- the checkout is on `main` at `f9389e3d`, its tree clean; 1007 is the number of commits up to it;
+- the client app's IPA in the build folder, written at 09:06 UTC, 28 205 001 bytes. It took the place
+  of build 1005's file, which had the same name;
+- its `Info.plist` says `com.myweli.app`, « MyWeli », version `0.0.1`, build `1007`, iPhone only;
+- the reader the script runs, `tool/store_artifact_version.py` (the same bytes as on `main`), accepts
+  0.0.1 and 1007. It refuses 0.0.2 and 1007 (« the IPA holds version 0.0.1, not 0.0.2 ») and 0.0.1 and
+  1005 (« the IPA holds build 1007, not 1005 »);
+- the app's code holds `api.myweli.com`, and not the address of the shoot's local server;
+- `mobile/store_versions.yaml` is not in the IPA; a file that is in it was found by the same search;
+- the archive `Runner-consumer-1007.xcarchive`, written the same minute. The archives of builds 978
+  and 1005 are still beside it.
+
+**The comparison.** Between `6dfde615`, which the frames were shot from, and `f9389e3d` there are
+three commits: the merges of #1034, #1035 and #1036. `git diff --name-only 6dfde615 f9389e3d --
+mobile/` lists four files: `mobile/pubspec.yaml`, `mobile/store_versions.yaml` and two tests. The
+pubspec is the same once its comments are removed: what changed is the comment at the end of its
+version line. Nothing differs under `mobile/lib`, `mobile/ios`, `mobile/android` or `mobile/assets`,
+nor in the lock file. Outside `mobile/` and `docs/`, the two files of the release script differ.
+**No frame is shot again.** The shoot's debug build said 0.0.2 and this build says 0.0.1; no frame
+shows a version (§19.16).
+
+**Apple's answers.**
+
+- *The validation.* The script's output was in the owner's Terminal and was not read. The validation
+  tool keeps its own log on this Mac, one file per run, in the user's
+  `Library/Logs/ContentDelivery/com.apple.itunes.altool/`. The run that began at 09:06:44 UTC ends at
+  09:08:24 with « No errors validating archive at 'build/ios/ipa/MyWeli-consumer.ipa'. », for
+  `com.myweli.app`, short version 0.0.1, bundle version 1007, and `"warnings" : [ ]`. The logs of the
+  validations of builds 960, 978 and 1005 hold the same sentence; the logs of the two earlier uploads
+  hold « No errors uploading » instead. No log of a refused validation exists on this Mac, so what a
+  refusal leaves there was not seen: the passing sentence was looked for, not the absence of an error.
+  These logs hold the two identifiers and session tokens. They were read through a filter that counts
+  phrases and prints matched lines with identifiers hidden; none was printed.
+- *The upload,* by the owner, with the command the script prints. The end of their Terminal, pasted
+  into the session: « UPLOAD SUCCEEDED with no errors », `BUILD-STATUS: VALID`,
+  `BUNDLE-SHORT-VERSION-STRING: 0.0.1`, `BUNDLE-VERSION: 1007`, `BUILD-AUDIENCE-TYPE:
+  APP_STORE_ELIGIBLE`, `IMPORT-STATUS: VALID`, `IS-ON-APP-STORE-CONNECT: true`, uploaded at 09:20 UTC,
+  then « No errors uploading archive ». The tool's log of that run, 09:18:46 to 09:22:24 UTC, holds the
+  same lines, for `com.myweli.app`; the bytes transferred, 28 205 001, are the IPA's size, and the IPA
+  had not changed since 09:06.
+- **So Apple accepts a 0.0.1 for an app whose earlier builds say 0.0.2:** at the validation, at the
+  upload and after processing. It was the open point of
+  [store-version-per-app.md](store-version-per-app.md) §12; its §15 has the same reading.
+
+**The tag.** Asked « Shall I make and push the tag store/ios/consumer/1007? », with « I'll do it » as
+the other choice, the owner answered **« Make the tag »**. `store/ios/consumer/1007` points at
+`f9389e3d`. It is a plain tag like build 978's, made with the two commands the script prints, and
+pushed at 09:40 UTC. Read back with `git ls-remote`: the same commit. Its number is the commit count
+of its commit, which the script requires of a store tag. From build 978's tag to it there are 29
+commits. Pushing it started no workflow.
+
+**Build 1005.** Its day, 2026-12-26, has a validation log and no upload log: it was not uploaded with
+the script's tool from this Mac. TestFlight's list was not read [U]. No tag is made for it (§19.16).
+
+**Not verified.** The build's row in App Store Connect: no page was opened [U]. That this file draws
+what the shoot's debug build drew: it was installed nowhere from here [U]. Whether the Sentry commands
+the script printed were run: they need the owner's token [U]. That 1007 is the build that will be
+submitted: if a later one is, the comparison is read again against it.
+
+**Still to do,** each on the owner's word: the Sentry commands; and, in the listing's lot, the version
+renamed « 1.0 » → 0.0.1 and build 1007 attached to it
+([app-store-forms-client.md](app-store-forms-client.md) §0 point 2 and §1).
