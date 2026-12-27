@@ -411,7 +411,9 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
   /// sign-out ([_onNotAMember]). R6: a `forbidden` on a SELECTED salon is a
   /// per-salon denial — the selection silently falls back to the default
   /// salon, never a sign-out. B0.18: the answer brings the acting salon's
-  /// go-live state too ([salonGoLiveState]).
+  /// go-live state too ([salonGoLiveState]). An answer that comes after they
+  /// switched salon is about the one they left: it changes nothing, the switch
+  /// has read the new one.
   Future<void> refreshMembership() {
     if (_provider == null) return Future<void>.value();
     final account = _account;
@@ -444,9 +446,10 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
 
   Future<void> _refreshMembership() async {
     final account = _account;
+    final selected = _selectedSalonId;
     try {
       var res = await serviceLocator.proService.getMyProvider();
-      if (account != _account) return;
+      if (account != _account || selected != _selectedSalonId) return;
       if (!res.success && res.code == 'forbidden' && _selectedSalonId != null) {
         await _clearSalonSelection();
         if (account != _account) return;
@@ -456,7 +459,7 @@ class ProAuthProvider extends ChangeNotifier implements SalonStateRefresh {
         // awaits, and a reset there would empty the cards it seeded (S9).
         ProSalonScope.resetAll();
         res = await serviceLocator.proService.getMyProvider();
-        if (account != _account) return;
+        if (account != _account || _selectedSalonId != null) return;
       }
       if (res.success && res.data != null) {
         await _takeShape(res.data!);

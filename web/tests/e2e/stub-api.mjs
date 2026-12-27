@@ -570,12 +570,20 @@ const NOTED = new Set(['pappt1', 'pj2']);
 const CLIENT_NOTE =
   '  Allergie à l’ammoniaque.\nCheveux fragiles, merci de ne pas tirer.\n' +
   'Anticonstitutionnellementdécoloréetresséedéfrisée\n';
+// docs/design/pro-booking-names-services.md: the same two bookings also hold a
+// service the salon deleted since. Its name was kept with the booking, and one
+// of its words is wider than a 320 px card at 200 % text.
+const GONE_SERVICE = { serviceId: 'svc_17342_9', name: 'Photorajeunissement du visage' };
 const proAppt = (id) => ({
   id,
   userId: 'u2',
   notes: NOTED.has(id) ? CLIENT_NOTE : null,
   providerId: 'p1',
-  serviceIds: ['s1'],
+  serviceIds: NOTED.has(id) ? ['s1', GONE_SERVICE.serviceId] : ['s1'],
+  serviceLines: [
+    { serviceId: 's1', name: 'Tresses' },
+    ...(NOTED.has(id) ? [GONE_SERVICE] : []),
+  ].map((l) => ({ ...l, price: 7500, durationMinutes: 30 })),
   clientName: 'Koffi',
   appointmentDate: todayAt9,
   status: proStatus[id] ?? 'pending',

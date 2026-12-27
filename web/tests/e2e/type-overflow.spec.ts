@@ -2829,3 +2829,98 @@ test.describe('a booking’s note at doubled text (salon-sees-booking-note)', ()
     });
   }
 });
+
+/// What was booked, at doubled text (docs/design/pro-booking-names-services.md
+/// §3.4): every service, one deleted since included, inside its card. The
+/// stub's deleted one has a word about as wide as a small phone's card: it is
+/// broken only where the line is too narrow for it (SYSTEM.md §13.3), and never
+/// pushes the page sideways.
+test.describe('a booking’s services at doubled text (pro-booking-names-services)', () => {
+  const NAMES = 'Tresses, Photorajeunissement du visage';
+  const WORD = 'Photorajeunissement';
+
+  for (const mode of DOUBLED_TEXT) {
+    for (const vp of [PHONE_320, { width: 360, height: 640 }]) {
+      test.describe(`${mode.name} at ${vp.width}`, () => {
+        test.use({ viewport: vp, ...mode.use });
+        const android = 'isMobile' in mode.use;
+
+        for (const [where, open] of [
+          ['the booking’s page', async (page: Page) => {
+            await page.goto('/pro/rendez-vous/pappt1');
+          }],
+          ['the journal’s panel', async (page: Page) => {
+            await page.goto('/pro/rendez-vous');
+            await page.getByRole('button', { name: /^Aminata.*, note du client$/ }).click();
+          }],
+          // The status and the price share the card there, and the client's
+          // name stands over the services: a long one too.
+          ['a row of « Aujourd’hui »', async (page: Page) => {
+            await page.route('**/api/pro/appointments', async (route) => {
+              const response = await route.fetch();
+              const body = (await response.text()).replaceAll('"Koffi"', '"Nguessankouadio"');
+              await route.fulfill({ response, body });
+            });
+            await page.goto('/pro');
+            await expect(page.getByText(/· Nguessankouadio$/).first()).toBeVisible();
+          }],
+        ] as const) {
+          test(`${where}: whole, inside the card`, async ({ page }) => {
+            await inMode(page, mode.css);
+            await signInPro(page);
+            await open(page);
+            const value = page.getByText(NAMES, { exact: true }).first();
+            await expect(value).toBeVisible();
+            const read = await value.evaluate((e, word) => {
+              const text = e.firstChild!;
+              const at = (text.nodeValue ?? '').indexOf(word);
+              const range = document.createRange();
+              range.setStart(text, at);
+              range.setEnd(text, at + word.length);
+              const rects = [...range.getClientRects()].filter((r) => r.width > 0);
+              const row = (e.closest('dl') ?? e.closest('a')?.firstElementChild)!;
+              const box = row.getBoundingClientRect();
+              const css = getComputedStyle(row);
+              const left = box.left + parseFloat(css.borderLeftWidth) + parseFloat(css.paddingLeft);
+              const right = box.right - parseFloat(css.borderRightWidth) - parseFloat(css.paddingRight);
+              const textOf = (n: Node) => {
+                const all = document.createRange();
+                all.selectNodeContents(n);
+                return all.getBoundingClientRect();
+              };
+              const drawn = textOf(e);
+              // In a row: its two parts, the names and the status with the price.
+              const [one, two] = e.closest('dl') ? [] : [...row.children].map(textOf);
+              // The word on one line, as wide as it wants to be.
+              const probe = document.createElement('span');
+              probe.textContent = word;
+              probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap';
+              e.append(probe);
+              const wants = probe.getBoundingClientRect().width;
+              probe.remove();
+              return {
+                font: parseFloat(getComputedStyle(e).fontSize),
+                lines: new Set(rects.map((r) => Math.round(r.top))).size,
+                wants,
+                room: right - left,
+                past: Math.max(drawn.right - right, left - drawn.left),
+                cut: e.scrollWidth - e.clientWidth,
+                over: one && two
+                  ? Math.min(one.right - two.left, one.bottom - two.top)
+                  : 0,
+              };
+            }, WORD);
+            expect(read.font, 'the mode did not apply').toBe(android ? 28 : 14);
+            expect(read.past, JSON.stringify(read)).toBeLessThanOrEqual(1);
+            expect(read.cut, JSON.stringify(read)).toBeLessThanOrEqual(1);
+            expect(read.over, `drawn over the status and the price: ${JSON.stringify(read)}`).toBeLessThanOrEqual(1);
+            if (read.wants <= read.room) {
+              expect(read.lines, `the word is broken, and the card can hold it: ${JSON.stringify(read)}`).toBe(1);
+            }
+            await expectScreenSize(page, vp);
+          });
+        }
+      });
+    }
+  }
+});

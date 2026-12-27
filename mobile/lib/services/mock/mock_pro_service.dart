@@ -930,9 +930,12 @@ class MockProService implements ProServiceInterface {
     // journée » draws the new card's end from it before any reload
     // (docs/design/pro-journal-shows-new-booking.md §3).
     var durationMinutes = 0;
+    // Kept with the booking, as the server does.
+    final lines = <BookedService>[];
     for (final id in serviceIds) {
       final match = provider.services.where((s) => s.id == id);
       if (match.isNotEmpty) {
+        lines.add(BookedService(serviceId: id, name: match.first.name));
         total += match.first.price;
         durationMinutes += match.first.durationMinutes;
       }
@@ -944,6 +947,7 @@ class MockProService implements ProServiceInterface {
       userId: 'manual',
       providerId: providerId,
       serviceIds: serviceIds,
+      serviceLines: lines,
       appointmentDate: appointmentDateTime,
       durationMinutes: durationMinutes,
       status: AppointmentStatus.confirmed,

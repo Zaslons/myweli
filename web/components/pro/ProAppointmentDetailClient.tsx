@@ -45,6 +45,7 @@ import { conflictMessage } from "../../lib/booking/window";
 import { useOptionalProMembership } from "./ProMembershipContext";
 import { agendaParams } from "../../lib/pro/agenda-url";
 import { BookingNote } from "./BookingNote";
+import { BookingServices } from "./BookingServices";
 import { ClientPhoneRow } from "./ClientPhoneRow";
 import { NoShowAction } from "./NoShowAction";
 import { ProDepositProof } from "./ProDepositProof";
@@ -251,10 +252,6 @@ export function ProAppointmentDetailClient({
   // The ACTIVE salon's market (multi-pays MP3).
   const tz = profile.provider.timezone ?? undefined;
   const currency = profile.provider.currency ?? undefined;
-  const serviceName = (sid: string) =>
-    profile.provider.services?.find((s) => s.id === sid)?.name;
-  const services =
-    (appt.serviceIds ?? []).map(serviceName).filter(Boolean).join(", ") || "—";
   // Team access R5b: the role-shaped action set (staff = Terminé/Absent on
   // their own confirmed bookings; the server enforces T40 regardless).
   // « Absent » only once the start is past (web-pro-journal-panel-deposit.md
@@ -323,7 +320,7 @@ export function ProAppointmentDetailClient({
           />
           <BookingNote appt={appt} />
           {phone ? <PhoneRow {...phone} /> : null}
-          <Row label="Prestations" value={services} />
+          <BookingServices appt={appt} services={profile.provider.services} />
           {typeof appt.totalPrice === "number" ? (
             <Row
               label="Total"

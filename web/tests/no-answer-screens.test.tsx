@@ -329,7 +329,7 @@ describe('the salon — a booking', () => {
           providerId="p1"
           appt={PENDING}
           membership={null}
-          serviceName={() => 'Tresses'}
+          services={[{ id: 's1', name: 'Tresses' }]}
           onClose={() => {}}
           onChanged={onChanged}
           onToast={onToast}

@@ -85,7 +85,7 @@ function renderPanel(
       providerId="p1"
       appt={appt}
       membership={opts.membership ?? null}
-      serviceName={() => 'Tresses'}
+      services={[{ id: 's1', name: 'Tresses' }]}
       onClose={() => {}}
       onChanged={opts.onChanged ?? (() => {})}
       onToast={() => {}}
