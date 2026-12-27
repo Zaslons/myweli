@@ -2845,17 +2845,24 @@ test.describe('a booking’s services at doubled text (pro-booking-names-service
         test.use({ viewport: vp, ...mode.use });
         const android = 'isMobile' in mode.use;
 
-        for (const [where, shares, open] of [
-          ['the booking’s page', false, async (page: Page) => {
+        for (const [where, open] of [
+          ['the booking’s page', async (page: Page) => {
             await page.goto('/pro/rendez-vous/pappt1');
           }],
-          ['the journal’s panel', false, async (page: Page) => {
+          ['the journal’s panel', async (page: Page) => {
             await page.goto('/pro/rendez-vous');
             await page.getByRole('button', { name: /^Aminata.*, note du client$/ }).click();
           }],
-          // The status and the price stand beside the names there.
-          ['a row of « Aujourd’hui »', true, async (page: Page) => {
+          // The status and the price share the card there, and the client's
+          // name stands over the services: a long one too.
+          ['a row of « Aujourd’hui »', async (page: Page) => {
+            await page.route('**/api/pro/appointments', async (route) => {
+              const response = await route.fetch();
+              const body = (await response.text()).replaceAll('"Koffi"', '"Nguessankouadio"');
+              await route.fulfill({ response, body });
+            });
             await page.goto('/pro');
+            await expect(page.getByText(/· Nguessankouadio$/).first()).toBeVisible();
           }],
         ] as const) {
           test(`${where}: whole, inside the card`, async ({ page }) => {
@@ -2871,14 +2878,19 @@ test.describe('a booking’s services at doubled text (pro-booking-names-service
               range.setStart(text, at);
               range.setEnd(text, at + word.length);
               const rects = [...range.getClientRects()].filter((r) => r.width > 0);
-              const row = (e.closest('dl') ?? e.closest('a'))!;
+              const row = (e.closest('dl') ?? e.closest('a')?.firstElementChild)!;
               const box = row.getBoundingClientRect();
               const css = getComputedStyle(row);
               const left = box.left + parseFloat(css.borderLeftWidth) + parseFloat(css.paddingLeft);
               const right = box.right - parseFloat(css.borderRightWidth) - parseFloat(css.paddingRight);
-              const all = document.createRange();
-              all.selectNodeContents(e);
-              const drawn = all.getBoundingClientRect();
+              const textOf = (n: Node) => {
+                const all = document.createRange();
+                all.selectNodeContents(n);
+                return all.getBoundingClientRect();
+              };
+              const drawn = textOf(e);
+              // In a row: its two parts, the names and the status with the price.
+              const [one, two] = e.closest('dl') ? [] : [...row.children].map(textOf);
               // The word on one line, as wide as it wants to be.
               const probe = document.createElement('span');
               probe.textContent = word;
@@ -2893,12 +2905,16 @@ test.describe('a booking’s services at doubled text (pro-booking-names-service
                 room: right - left,
                 past: Math.max(drawn.right - right, left - drawn.left),
                 cut: e.scrollWidth - e.clientWidth,
+                over: one && two
+                  ? Math.min(one.right - two.left, one.bottom - two.top)
+                  : 0,
               };
             }, WORD);
             expect(read.font, 'the mode did not apply').toBe(android ? 28 : 14);
             expect(read.past, JSON.stringify(read)).toBeLessThanOrEqual(1);
             expect(read.cut, JSON.stringify(read)).toBeLessThanOrEqual(1);
-            if (!shares && read.wants <= read.room) {
+            expect(read.over, `drawn over the status and the price: ${JSON.stringify(read)}`).toBeLessThanOrEqual(1);
+            if (read.wants <= read.room) {
               expect(read.lines, `the word is broken, and the card can hold it: ${JSON.stringify(read)}`).toBe(1);
             }
             await expectScreenSize(page, vp);

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +8,7 @@ import 'package:myweli/core/di/dependency_injection.dart';
 import 'package:myweli/core/push/push_registration.dart';
 import 'package:myweli/core/utils/salon_id.dart';
 import 'package:myweli/core/utils/salon_time.dart';
+import 'package:myweli/models/api_response.dart';
 import 'package:myweli/models/provider_session.dart';
 import 'package:myweli/models/provider_user.dart';
 import 'package:myweli/models/salon_membership_info.dart';
@@ -35,10 +37,31 @@ class _ResetSpy implements SalonScoped {
   void resetForSalonSwitch() => resets++;
 }
 
+/// The salon's read, kept on its way: what it says was true when it was asked.
+class _SlowRead extends MockProService {
+  Completer<void>? gate;
+
+  /// The access was lost in between.
+  bool forbidden = false;
+
+  @override
+  Future<ApiResponse<MyProviderInfo>> getMyProvider({SalonId? salonId}) async {
+    final late = gate;
+    if (late == null) return super.getMyProvider(salonId: salonId);
+    final answer = forbidden
+        ? ApiResponse<MyProviderInfo>.error('Non', code: 'forbidden')
+        : await super.getMyProvider(salonId: salonId);
+    await late.future;
+    return answer;
+  }
+}
+
 void main() {
+  final slow = _SlowRead();
+
   setUpAll(() {
     serviceLocator.authService = MockAuthService();
-    serviceLocator.proService = MockProService();
+    serviceLocator.proService = slow;
     serviceLocator.subscriptionService = MockSubscriptionService();
     serviceLocator.proPushRegistration = PushRegistration(
       push: MockPushNotificationService(),
@@ -185,6 +208,31 @@ void main() {
       expect(auth.salonTimezone, kSalonTz);
       expect(auth.salonCurrency, 'XOF');
     });
+
+    // « Services » reads the salon again after each change
+    // (docs/design/pro-booking-names-services.md §3.2), and a notification can
+    // switch salon while that read is out.
+    for (final forbidden in [false, true]) {
+      test('a read of the salon they left${forbidden ? ', refused,' : ''} '
+          'changes nothing in the one they switched to', () async {
+        final auth = await signInOwner();
+        expect(await auth.switchSalon(const SalonId('provider2')), isTrue);
+
+        final late = slow.gate = Completer<void>();
+        slow.forbidden = forbidden;
+        final reread = auth.rereadMembership();
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+        slow.gate = null;
+        expect(await auth.switchSalon(const SalonId('provider1')), isTrue);
+        late.complete();
+        await reread;
+
+        expect(auth.selectedSalonId, 'provider1');
+        expect(auth.activeSalon?.id, 'provider1');
+        expect(auth.membership?.salonId, 'provider1');
+        expect(auth.needsSalon, isFalse);
+      });
+    }
 
     test('cold start restores the switched-to salon', () async {
       final auth = await signInOwner();
@@ -687,6 +735,12 @@ const _reviewedProviderIdReads = <String, ({int reads, String why})>{
   'lib/providers/pro_appointment_provider.dart · row': (
     reads: 1,
     why: 'a change is announced for the salon of the row it changed',
+  ),
+  'lib/widgets/pro/booking_services.dart · booking': (
+    reads: 1,
+    why:
+        'the BOOKING’s salon, against the one the session acts in: another '
+        'salon’s services say nothing of it (B12.21).',
   ),
   'lib/screens/provider/appointments/pro_appointment_detail_screen.dart · '
       'appointment': (

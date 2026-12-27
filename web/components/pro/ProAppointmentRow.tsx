@@ -15,7 +15,8 @@ const slotTime = (iso: string, tz?: string) =>
 /// service booked, one the salon deleted since included (`bookedServiceNames`,
 /// docs/design/pro-booking-names-services.md §3.4). When `href` is set the
 /// row links to the booking detail. The active salon's timezone/currency come
-/// from the caller's provider payload (multi-pays MP3).
+/// from the caller's provider payload (multi-pays MP3). What does not fit
+/// beside the status and the price sends them under it (WEB-SYSTEM §9 rule 1).
 export function ProAppointmentRow({
   appt,
   services,
@@ -31,17 +32,17 @@ export function ProAppointmentRow({
   currency?: string | null;
 }) {
   const card = (
-    <div className="flex items-center justify-between gap-m rounded-xl border border-border bg-secondary p-m hover:bg-surfaceVariant">
-      <div className="min-w-0">
+    <div className="flex flex-wrap items-center justify-between gap-x-m gap-y-s rounded-xl border border-border bg-secondary p-m hover:bg-surfaceVariant">
+      <div className="min-w-0 break-words">
         <p className="font-medium text-textPrimary">
           {slotTime(appt.appointmentDate, tz ?? undefined)} ·{' '}
           {appt.clientDisplayName ?? appt.clientName ?? 'Client'}
         </p>
-        <p className="break-words text-bodyMedium text-textTertiary">
+        <p className="text-bodyMedium text-textTertiary">
           {bookedServiceNames(appt, services).join(', ')}
         </p>
       </div>
-      <div className="text-right">
+      <div className="ml-auto text-right">
         <StatusChip status={appt.status} />
         {typeof appt.totalPrice === 'number' ? (
           <p className="mt-s text-bodyMedium text-textPrimary">

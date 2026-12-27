@@ -106,11 +106,20 @@ For each booked service, the first line that applies:
 - **Never a code, never a silent gap:** as many names as services booked.
 - The same service booked twice is two lines.
 
-**One case more, in the app only.** The app starts and its read of the salon fails: it does not know today's names.
-It shows the kept names. On a booking that kept none, it says « 2 prestations »: it cannot say that they were deleted.
+**One case more.** The app starts and its read of the salon fails, or the salon it holds is not the booking's: it does not
+know today's names. It shows the kept names. On a booking that kept none, it says « 2 prestations »: it cannot say that
+they were deleted. The website follows the same rule, and does not meet the case: it shows no booking before it has read
+the salon.
 
-**After a rename in the app,** the app reads the salon again, as it already does after « Profil du salon ». Without
-it, « Détails » would show the old name until the next start.
+**After a service is saved or deleted in the app,** the app reads the salon again, as it already does after « Profil du
+salon », and after any read already out, whose answer may be older than the change. Without it, « Détails » would show the
+old name until the next start. It reads it even when they left the form before the answer came.
+
+- **The known limit:** a rename made on another phone or on the website is seen at the app's next read of the salon (a
+  start, a change of salon, a change in « Services »). Until then « Détails » says the older name, even on a booking made
+  since. It is the same service under the name it had.
+- **If they change salon while that read is out,** its answer is about the salon they left, and changes nothing. Before,
+  it replaced the new salon's data, and the app said « Impossible de charger votre salon ».
 
 ### 3.3 Long names, large text
 
@@ -120,6 +129,8 @@ it, « Détails » would show the old name until the next start.
   « Photorajeunissement » (312). They would break inside the word. **When one word does not fit, the names take the next
   body size down** (`bodyMedium`), where all three fit (250 to 270). « Téléphone », on the same page, already does this.
 - A longer word still, with no space, breaks inside the card and is not cut.
+- **On the website,** names that do not fit beside their label drop under it, as « Téléphone » does. In the rows, the
+  status and the price go under the names when both do not fit side by side (WEB-SYSTEM §9, rule 1).
 
 ### 3.4 The website
 
@@ -157,12 +168,13 @@ A service name is what the salon typed. It is drawn as text, never as HTML.
 - **Website.** `serviceLines` in `ProAppointment`; one function, used by the three places.
 - **One list of cases for both:** `docs/design/fixtures/booked-service-names.json`, read by the app's tests and the
   website's, so the two cannot drift.
-- **The mock salon** gains a booking with a deleted service, so that the state can be seen without the server.
+- **The mock salon** keeps the names with its bookings, as the server does: delete a service there, and « Détails » still
+  names it. (The plan was to add a booking with a deleted service. It would have moved the pictures of three other screens.)
 - `Appointment` is shared with the client app: no client screen reads the new field.
 
 ## 7. Performance
 
-No request on the page. One small one after a service is renamed.
+No request on the page. One after a service is saved or deleted: the app's usual read of its salon (`GET /me/provider`).
 
 ## 8. Tests (each watched red on committed code)
 
@@ -174,7 +186,8 @@ No request on the page. One small one after a service is renamed.
 | They stay after each action of the page | lose the field in `copyWith` |
 | A Collaborateur sees them, and the page asks for no list of services | load `ProServiceProvider` |
 | The salon in memory is another one: its names are not used | drop the check |
-| After a rename, « Détails » shows the new name in the same session | remove the second read |
+| After a rename or a deletion, « Détails » follows in the same session, even when an older read of the salon was out, or when they left the form before the answer | remove the second read; join the read already out; read again only if the form is still there |
+| A read of the salon they left changes nothing in the new one, a refusal included | drop the check on the salon |
 | The three long words at 200 % on 360 dp: no break inside a word, nothing cut, no overflow | keep `bodyLarge`; `maxLines: 1` |
 | Website: page, panel, rows; as many names as services | each of today's three faults, put back |
 | Website at 320 px and 200 % text | `truncate` |
@@ -198,7 +211,11 @@ page will also change**, because they gain the block: five of « Téléphone »,
   others. From « Ma journée » a salon can accept without opening the booking, so without knowing for what.
 - **(B12.23) A client loses a deleted service too.** The server leaves it out of the names it sends the client
   (`serviceNames`; the contract says so). If it was the only one, the client's page has no « Prestations » at all. A
-  server change, after Apple's answer.
+  server change, after Apple's answer. « Avis » has the same fault, on the server too: a review written after the service
+  was deleted does not name it.
+- **(B12.24) The same late answer, in another place.** After a refusal, the app checks that the person is still a member
+  (`checkMembershipAlive`). If they change salon during that check, its answer replaces the new salon's data. Older than
+  this change, which does not make it more likely.
 
 ## 11. Definition of done
 

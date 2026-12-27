@@ -71,6 +71,26 @@ class _Salon extends MockProService {
     return answer;
   }
 
+  /// While set, « Services » has made the change and its answer is on its way.
+  Completer<void>? changeGate;
+
+  @override
+  Future<ApiResponse<Service>> updateService(
+    String serviceId,
+    Map<String, dynamic> serviceData,
+  ) async {
+    final answer = await super.updateService(serviceId, serviceData);
+    await changeGate?.future;
+    return answer;
+  }
+
+  @override
+  Future<ApiResponse<bool>> deleteService(String serviceId) async {
+    final answer = await super.deleteService(serviceId);
+    await changeGate?.future;
+    return answer;
+  }
+
   @override
   Future<ApiResponse<Appointment>> getAppointment(String appointmentId) async {
     await gate?.future;
@@ -117,6 +137,7 @@ void main() {
     salon
       ..gate = null
       ..meGate = null
+      ..changeGate = null
       ..offline = false
       ..catalogueReads = 0;
   });
@@ -326,7 +347,7 @@ void main() {
       );
     });
 
-    Future<void> rename(WidgetTester tester) async {
+    Future<void> save(WidgetTester tester) async {
       final name = find.descendant(
         of: find.byWidgetPredicate(
           (w) => w is AppTextField && w.label == 'Nom du service',
@@ -338,7 +359,20 @@ void main() {
       await tester.pump();
       await tester.tap(find.text('Enregistrer'));
       await settleMocks(tester, rounds: 4);
+    }
+
+    Future<void> rename(WidgetTester tester) async {
+      await save(tester);
       expect(find.text('Le catalogue'), findsOneWidget, reason: 'it is saved');
+    }
+
+    Future<void> delete(WidgetTester tester) async {
+      await tester.ensureVisible(find.text('Supprimer le service'));
+      await tester.pump();
+      await tester.tap(find.text('Supprimer le service'));
+      await settleMocks(tester);
+      await tester.tap(find.text('Supprimer le service').last);
+      await settleMocks(tester, rounds: 4);
     }
 
     testWidgets('a rename: the page names it so', (tester) async {
@@ -370,18 +404,36 @@ void main() {
       tester,
     ) async {
       final page = await open(tester, booking(), at: '/pro/services/service1');
-      await tester.ensureVisible(find.text('Supprimer le service'));
-      await tester.pump();
-      await tester.tap(find.text('Supprimer le service'));
-      await settleMocks(tester);
-      await tester.tap(find.text('Supprimer le service').last);
-      await settleMocks(tester, rounds: 4);
+      await delete(tester);
       expect(find.text('Le catalogue'), findsOneWidget, reason: 'it is gone');
 
       page.router.go('/pro/appointment/b1');
       await settleMocks(tester, rounds: 3);
       expect(names(tester), ['Coupe', _gone]);
     });
+
+    for (final (what, change, after) in [
+      ('a rename', save, 'Coupe et brushing'),
+      ('a deletion', delete, 'Coupe'),
+    ]) {
+      testWidgets('$what, and they left the form before its answer: the page '
+          'follows all the same', (tester) async {
+        final page = await open(
+          tester,
+          booking(),
+          at: '/pro/services/service1',
+        );
+        final answer = salon.changeGate = Completer<void>();
+        await change(tester);
+        page.router.go('/pro/appointment/b1');
+        await settleMocks(tester, rounds: 3);
+        expect(find.byType(ServiceFormScreen), findsNothing);
+
+        answer.complete();
+        await settleMocks(tester, rounds: 3);
+        expect(names(tester), [after, _gone]);
+      });
+    }
   });
 
   group('at 200 % on 360 dp', () {

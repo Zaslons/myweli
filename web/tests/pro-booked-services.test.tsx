@@ -226,7 +226,7 @@ describe.each(Object.entries(open))('%s', (_, place) => {
     expect(value.textContent).toBe(NAMES);
     expect(value.children).toHaveLength(0);
     // A long word stays in its card, and nothing cuts it.
-    expect(value).toHaveClass('break-words');
+    expect(value.closest('.break-words')).not.toBeNull();
     expect(value.className).not.toMatch(/truncate|line-clamp|overflow-hidden|nowrap/);
   });
 });
