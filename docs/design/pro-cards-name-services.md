@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Module** | `journal` ([MODULES.md](../MODULES.md)). MyWeli Pro, the app only. **No server change, no website change** |
-| **Status** | **Approved 2026-12-27, « Approve as recommended »** (decisions 481–484 of [BACKLOG.md](../BACKLOG.md)). Built in one pull request, **not merged**: it comes after PR #1042, on the owner's word (§9) |
+| **Status** | **Approved 2026-12-27, « Approve as recommended »** (decisions 481–484 of [BACKLOG.md](../BACKLOG.md)). Built in [PR #1044](https://github.com/Zaslons/myweli/pull/1044), **not merged**: it comes after PR #1042, on the owner's word (§9) |
 | **Owner** | the project owner: the answers, the merge |
 | **Last updated** | 2026-12-27 |
 | **PRD ref / phase** | FR-PRO-BOOK-001 · V1 |
@@ -202,8 +202,8 @@ other may move.
 ## 11. Definition of done
 
 - [x] §0 answered, recorded in [BACKLOG.md](../BACKLOG.md) (B12.22, decisions 481–484).
-- [ ] `analyze` 0, format clean, the whole suite green.
-- [ ] Each test of §8 watched red, on committed code.
-- [ ] The six new pictures and the seven changed ones looked at; no other moved.
-- [ ] SYSTEM §11.1, this spec's status, one French entry in `docs/roadmap/entries/`, 🟡.
+- [x] `analyze` 0, format clean, the whole suite green, in one piece (8,145 passed, 2026-12-27). CI has not run (§9, 3).
+- [x] Each test of §8 watched red, on committed code (20 faults, all caught).
+- [x] The six new pictures and the seven changed ones looked at; no other moved.
+- [x] SYSTEM §11.1, this spec's status, one French entry in `docs/roadmap/entries/`, 🟡.
 - [ ] Merged, on the owner's word, after PR #1042.
