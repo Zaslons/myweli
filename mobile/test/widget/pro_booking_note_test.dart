@@ -293,27 +293,39 @@ void main() {
       expect(salon.accepted, isEmpty);
     });
 
-    testWidgets('a long one, at 200 % on 360 dp: every action of the sheet is '
-        'still reached', (tester) async {
-      await open(
-        tester,
-        booking(
-          notes: 'Cheveux fragiles. ' * 28,
-          status: AppointmentStatus.confirmed,
-        ),
-        size: const Size(360, 640),
-        scale: 2,
-      );
-      await tester.longPress(find.text('Awa Koné'));
-      await settleMocks(tester);
-      expect(tester.takeException(), isNull);
-      for (final action in ['Client arrivé', 'Non présenté', 'Reprogrammer']) {
-        final line = find.widgetWithText(ListTile, action);
-        await tester.ensureVisible(line);
+    // The second is a phone held sideways: the sheet is taller than it.
+    for (final (at, size, scale) in [
+      ('360 × 640, 200 % text', const Size(360, 640), 2.0),
+      ('640 × 360, 200 % text', const Size(640, 360), 2.0),
+    ]) {
+      testWidgets('a long one, at $at: every action of the sheet is still '
+          'reached', (tester) async {
+        await open(
+          tester,
+          booking(
+            notes: 'Cheveux fragiles. ' * 28,
+            status: AppointmentStatus.confirmed,
+          ),
+          size: size,
+          scale: scale,
+        );
+        await tester.ensureVisible(find.text('Awa Koné'));
         await tester.pump();
-        expect(line.hitTestable(), findsOneWidget, reason: '« $action »');
-      }
-    });
+        await tester.longPress(find.text('Awa Koné'));
+        await settleMocks(tester);
+        expect(tester.takeException(), isNull);
+        for (final action in [
+          'Client arrivé',
+          'Non présenté',
+          'Reprogrammer',
+        ]) {
+          final line = find.widgetWithText(ListTile, action);
+          await tester.ensureVisible(line);
+          await tester.pump();
+          expect(line.hitTestable(), findsOneWidget, reason: '« $action »');
+        }
+      });
+    }
 
     testWidgets('the mark does not stop the swipe', (tester) async {
       await open(tester, booking(notes: _typed));
