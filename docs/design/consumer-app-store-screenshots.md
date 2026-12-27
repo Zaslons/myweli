@@ -2429,7 +2429,7 @@ shows a version (§19.16).
 **The tag.** Asked « Shall I make and push the tag store/ios/consumer/1007? », with « I'll do it » as
 the other choice, the owner answered **« Make the tag »**. `store/ios/consumer/1007` points at
 `f9389e3d`. It is a plain tag like build 978's, made with the two commands the script prints, and
-pushed at 09:40 UTC. Read back with `git ls-remote`: the same commit. Its number is the commit count
+pushed at 09:41 UTC. Read back with `git ls-remote`: the same commit. Its number is the commit count
 of its commit, which the script requires of a store tag. From build 978's tag to it there are 29
 commits. Pushing it started no workflow.
 
