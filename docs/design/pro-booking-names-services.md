@@ -7,7 +7,7 @@
 | **Owner** | the project owner: the answers, the merge |
 | **Last updated** | 2026-12-27 |
 | **PRD ref / phase** | FR-PRO-BOOK-001 · V1 |
-| **BACKLOG item** | B12.21 · follow-ups B12.22, B12.23 |
+| **BACKLOG item** | B12.21 · follow-ups B12.22, B12.23, B12.24 |
 | **Skills checked** | myweli-dev-guardrails, myweli-verification-guardrails; at the build, myweli-web-guardrails too · [SYSTEM.md](SYSTEM.md) §4, §11.1, §13.3, §17 |
 | **Related** | [salon-sees-booking-note.md](salon-sees-booking-note.md) (the same page, [PR #1041](https://github.com/Zaslons/myweli/pull/1041)) · [client-phone-for-salon.md](client-phone-for-salon.md) (the same page) · [pro-revenue-analytics.md](pro-revenue-analytics.md) §3.3, §8.1 (the names kept with a booking) |
 
@@ -220,8 +220,9 @@ page will also change**, because they gain the block: five of « Téléphone »,
 ## 11. Definition of done
 
 - [x] §0 answered, recorded in [BACKLOG.md](../BACKLOG.md) (B12.21, decisions 476–480).
-- [ ] App: `analyze` 0. Website: lint, types, tests. The full suites: CI, on the pull request.
-- [ ] Each test of §8 watched red.
-- [ ] The new pictures and the eight changed ones looked at; no other moved.
-- [ ] SYSTEM §11.1, this spec's status, one French entry in `docs/roadmap/entries/`, 🟡.
+- [x] App: `analyze` 0. Website: lint, types, contract. The full suites of both, run on the Mac on 2026-12-27. CI runs once
+      the pull request points at `main`: it does not for one built on another branch.
+- [x] Each test of §8 watched red, on committed code: 28 faults in the app, 25 on the website (6 of them in a browser).
+- [x] The three new pictures and the eight changed ones looked at; no other moved.
+- [x] SYSTEM §11.1, this spec's status, one French entry in `docs/roadmap/entries/`, 🟡.
 - [ ] Merged, on the owner's word, after PR #1041.
