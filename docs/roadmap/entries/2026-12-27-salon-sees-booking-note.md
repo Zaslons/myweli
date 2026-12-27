@@ -7,5 +7,5 @@
   - **Qui la lit :** toute l’équipe qui voit le journal entier ; un Collaborateur, sur ses propres rendez-vous, n’importe quel jour, car une allergie se prépare avant.
   - **Aucun changement du serveur :** il l’envoyait déjà aux bonnes personnes. Des tests le fixent (les trois lectures, le Collaborateur, l’effacement du compte, aucune notification ni aucun e-mail), sur les deux stockages.
   - **La politique de confidentialité** dit que le salon voit les notes, et qu’une note peut parler de santé. Sa date est celle de la fusion : à remettre à jour si la PR est fusionnée un autre jour.
-  - **Vérifié :** chaque nouveau test vu rouge sans ce qu’il garde (34 défauts posés un par un sur le code commité) ; sept nouvelles images, regardées une à une, et aucune des 152 autres n’a bougé.
+  - **Vérifié :** chaque nouveau test vu rouge sans ce qu’il garde (35 défauts posés un par un sur le code commité) ; sept nouvelles images, regardées une à une, et aucune des 152 autres n’a bougé.
   - **Trouvé en chemin, laissé tel quel :** la note du client sans limite de longueur dans l’app et sur le serveur (B12.20) ; la réponse d’un litige de la console qui la porte encore (B20.7) ; la « Note du salon » qu’un client au numéro vérifié recevrait (B22.3 ; personne aujourd’hui) ; « Détails » de MyWeli Pro, qui ne dit pas quelles prestations sont réservées.
