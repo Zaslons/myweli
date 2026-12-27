@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Module** | `journal` ([MODULES.md](../MODULES.md)). MyWeli Pro, the app only. **No server change, no website change** |
-| **Status** | **Draft: waiting for the owner's answers (§0).** Nothing is built |
+| **Status** | **Approved 2026-12-27, « Approve as recommended »** (decisions 481–484 of [BACKLOG.md](../BACKLOG.md)). Built in one pull request, **not merged**: it comes after PR #1042, on the owner's word (§9) |
 | **Owner** | the project owner: the answers, the merge |
 | **Last updated** | 2026-12-27 |
 | **PRD ref / phase** | FR-PRO-BOOK-001 · V1 |
@@ -14,12 +14,12 @@
 OBSERVED = run on 2026-12-27, on PR #1042's branch (`f2be2ab8`): the three screens drawn at 360 dp, at 100 % and 200 %
 text, with bookings of one, two and five services. « Proposed » is a prototype drawn the same way. It is not kept.
 
-## 0. The defect, and four questions
+## 0. The defect, and four questions — answered 2026-12-27: « Approve as recommended »
 
 « Ma journée » says « 1 prestation », « Calendrier » and the list say « 1 service ». None says which one. From « Ma
 journée » a salon can accept a booking without opening it, so without knowing for what.
 
-| # | Question | Recommended |
+| # | Question | Recommended, and approved (decisions 481 to 484, in this order) |
 |---|---|---|
 | 1 | How many services does a card name? | **All of them**, one after the other with commas: « Coupe, Coloration, Soin du visage ». Five services take two lines at normal text size. Nothing is hidden, so the salon knows what it accepts (§3.1) |
 | 2 | With large text, the cards of « Calendrier » and the list are broken today: words and prices are cut, a client's name disappears (§2). Move the status down, beside the price, so that everything fits? | **Yes.** There is no room for a service's name otherwise (§3.3) |
@@ -201,7 +201,7 @@ other may move.
 
 ## 11. Definition of done
 
-- [ ] §0 answered, recorded in [BACKLOG.md](../BACKLOG.md) (B12.22, decisions 481–484).
+- [x] §0 answered, recorded in [BACKLOG.md](../BACKLOG.md) (B12.22, decisions 481–484).
 - [ ] `analyze` 0, format clean, the whole suite green.
 - [ ] Each test of §8 watched red, on committed code.
 - [ ] The six new pictures and the seven changed ones looked at; no other moved.
