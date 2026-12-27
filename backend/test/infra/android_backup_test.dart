@@ -187,11 +187,10 @@ List<String> _rule(String kind, String place, [String path = '.']) => [
 /// `aapt2`, for the three questions the script asks. Like the real one, it
 /// answers about the file it is GIVEN: a manifest, a resource table or a rules
 /// file that is not in that zip is an error. So a bundle put back in the wrong
-/// order is not read by luck. The readings are beside it.
+/// order is not read by luck. The readings are in $STUB_READINGS.
 const _aapt2 = r'''
 #!/usr/bin/env python3
 import os, sys, zipfile
-here = os.path.dirname(os.path.abspath(__file__))
 if os.environ.get('STUB_AAPT2_FAILS'):
     sys.exit('error: the stub was asked to fail')
 args = sys.argv[1:]
@@ -204,7 +203,8 @@ else:
     sys.exit('error: unknown command')
 if not any(w in names for w in wanted):
     sys.exit('error: failed to find file.')
-with open(os.path.join(here, reading + '.txt'), encoding='utf-8') as f:
+path = os.path.join(os.environ['STUB_READINGS'], reading + '.txt')
+with open(path, encoding='utf-8') as f:
     sys.stdout.write(f.read())
 ''';
 
@@ -228,6 +228,22 @@ void main() {
   const viaHome = 'ANDROID_HOME';
   const viaProperties = 'local.properties';
 
+  // One SDK for the whole file: macOS inspects each new program before its
+  // first run, which cost more than all the verdicts together.
+  late Directory sdkRoot;
+  setUpAll(() {
+    sdkRoot = Directory.systemTemp.createTempSync('android-backup-sdk');
+    // The older one answers nothing: « 9 » sorts after « 36 » as text.
+    final tools = {'36.0.0': _aapt2, '9.0.0': '#!/bin/sh\nexit 1\n'};
+    for (final e in tools.entries) {
+      final f = File('${sdkRoot.path}/build-tools/${e.key}/aapt2')
+        ..createSync(recursive: true)
+        ..writeAsStringSync(e.value.trimLeft());
+      Process.runSync('chmod', ['+x', f.path]);
+    }
+  });
+  tearDownAll(() => sdkRoot.deleteSync(recursive: true));
+
   /// Runs a copy of the script beside a copy of the folders it looks in, so
   /// this machine's own SDK is never the one that answers.
   Future<ProcessResult> verdict(
@@ -246,17 +262,6 @@ void main() {
         '$d/repo/tool/$_script',
       ).writeAsStringSync(File('$root/tool/$_script').readAsStringSync());
 
-      // The older one answers nothing: « 9 » sorts after « 36 » as text.
-      final tools = {'36.0.0': _aapt2, '9.0.0': '#!/bin/sh\nexit 1\n'};
-      for (final e in tools.entries) {
-        File('$d/sdk/build-tools/${e.key}/aapt2')
-          ..createSync(recursive: true)
-          ..writeAsStringSync(e.value.trimLeft());
-      }
-      await Process.run('chmod', [
-        '+x',
-        for (final v in tools.keys) '$d/sdk/build-tools/$v/aapt2',
-      ]);
       final files = {app.rulesFile: app.rules, ...app.more};
       final readings = {
         'AndroidManifest.xml': app.manifest,
@@ -264,14 +269,14 @@ void main() {
         ...files,
       };
       for (final e in readings.entries) {
-        File(
-          '$d/sdk/build-tools/36.0.0/${e.key.replaceAll('/', '_')}.txt',
-        ).writeAsStringSync('${e.value.join('\n')}\n');
+        File('$d/readings/${e.key.replaceAll('/', '_')}.txt')
+          ..createSync(recursive: true)
+          ..writeAsStringSync('${e.value.join('\n')}\n');
       }
       if (sdk == viaProperties) {
-        File(
-          '$d/repo/mobile/android/local.properties',
-        ).writeAsStringSync('flutter.buildMode=release\nsdk.dir=$d/sdk\n');
+        File('$d/repo/mobile/android/local.properties').writeAsStringSync(
+          'flutter.buildMode=release\nsdk.dir=${sdkRoot.path}\n',
+        );
       }
 
       final path = '$d/app.${app.bundle ? 'aab' : 'apk'}';
@@ -305,9 +310,10 @@ void main() {
           ...arguments ?? [path],
         ],
         environment: {
-          'ANDROID_HOME': sdk == viaHome ? '$d/sdk' : '',
+          'ANDROID_HOME': sdk == viaHome ? sdkRoot.path : '',
           'ANDROID_SDK_ROOT': '',
           'STUB_AAPT2_FAILS': aapt2Fails ? '1' : '',
+          'STUB_READINGS': '$d/readings',
         },
       );
     } finally {
