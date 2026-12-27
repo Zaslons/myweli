@@ -4,6 +4,8 @@ import { salonDayKey } from '../time';
 
 export type ProAppointment = {
   id: string;
+  /// The client's account, or `manual` for a booking the salon entered itself.
+  userId?: string;
   status: string;
   appointmentDate: string;
   serviceIds?: string[];
@@ -24,6 +26,9 @@ export type ProAppointment = {
   /// opens (`getProAppointment`): no list carries it. Absent when there is none
   /// to give (docs/design/client-phone-for-salon.md §3.2).
   clientContact?: { phone: string; verified: boolean };
+  /// What the client wrote when booking, or the salon when it entered the
+  /// booking itself. Read it through [bookingNote].
+  notes?: string | null;
   totalPrice?: number;
   depositAmount?: number;
   /// The currency the booking was made in, stamped and stored by the server
@@ -42,6 +47,17 @@ export type ProAppointment = {
   durationMinutes?: number;
   arrivedAt?: string | null;
 };
+
+/// The note on a booking and whose words it is, or `null` when there is nothing
+/// to read (docs/design/salon-sees-booking-note.md §3.1). The app's twin:
+/// `Appointment.writtenNote` and `BookingNote.labelOf`.
+export function bookingNote(
+  a: Pick<ProAppointment, 'notes' | 'userId'>,
+): { label: string; text: string } | null {
+  const text = a.notes?.trim();
+  if (!text) return null;
+  return { label: a.userId === 'manual' ? 'Note du salon' : 'Note du client', text };
+}
 
 export function todayKey(now: Date = new Date(), tz?: string): string {
   return salonDayKey(now, tz);

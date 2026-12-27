@@ -147,9 +147,11 @@ export default function Page() {
       <P>
         <strong>Vos rendez-vous</strong> — date, salon, prestations, montants, et
         les notes que vous ajoutez à la réservation. Le salon où vous réservez
-        voit, sur ce rendez-vous, votre nom et le numéro enregistré sur votre
-        compte, pour vous contacter. Le numéro n’apparaît plus sur le rendez-vous
-        30&nbsp;jours après sa date, ni après la suppression de votre compte.
+        voit, sur ce rendez-vous, votre nom, vos notes et le numéro enregistré sur
+        votre compte, pour vous contacter et préparer votre venue. Le numéro
+        n’apparaît plus sur le rendez-vous 30&nbsp;jours après sa date, ni après la
+        suppression de votre compte. Une note peut parler de votre santé, par
+        exemple d’une allergie&nbsp;: n’écrivez que ce que le salon doit savoir.
       </P>
       <P>
         <strong>Votre acompte</strong> — la capture d’écran que vous transmettez

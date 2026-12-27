@@ -2778,3 +2778,54 @@ test.describe('a client’s number at doubled text (client-phone-for-salon)', ()
     }
   }
 });
+
+/// The note on a booking (docs/design/salon-sees-booking-note.md §3.2): whole,
+/// at doubled text, on the smallest phone. The stub's has a word wider than the
+/// line, so a missing `break-words` pushes the page sideways or is cut; and it
+/// has three lines, so a cut one is caught by its height.
+test.describe('a booking’s note at doubled text (salon-sees-booking-note)', () => {
+  for (const mode of DOUBLED_TEXT) {
+    test.describe(mode.name, () => {
+      test.use({ viewport: PHONE_320, ...mode.use });
+
+      for (const [where, open] of [
+        ['the booking’s page', async (page: Page) => {
+          await page.goto('/pro/rendez-vous/pappt1');
+        }],
+        ['the journal’s panel', async (page: Page) => {
+          await page.goto('/pro/rendez-vous');
+          await page.getByRole('button', { name: /^Aminata.*, note du client$/ }).click();
+        }],
+      ] as const) {
+        test(`${where}: whole, inside the card`, async ({ page }) => {
+          await inMode(page, mode.css);
+          await signInPro(page);
+          await open(page);
+          const label = page.getByText('Note du client', { exact: true });
+          await expect(label).toBeVisible();
+          const note = page.getByText(/^\s*Allergie à l’ammoniaque\./);
+          await expect(note).toBeVisible();
+          const box = await note.evaluate((e) => {
+            const range = document.createRange();
+            range.selectNodeContents(e);
+            const text = range.getBoundingClientRect();
+            const own = e.getBoundingClientRect();
+            return {
+              lines: new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size,
+              right: text.right - own.right,
+              bottom: text.bottom - own.bottom,
+              cut: e.scrollHeight - e.clientHeight,
+              screen: own.right - window.innerWidth,
+            };
+          });
+          // Three lines were written, and the long word takes a second one.
+          expect(box.lines).toBeGreaterThan(3);
+          for (const over of [box.right, box.bottom, box.cut, box.screen]) {
+            expect(over, JSON.stringify(box)).toBeLessThanOrEqual(1);
+          }
+          await expectScreenSize(page, PHONE_320);
+        });
+      }
+    });
+  }
+});

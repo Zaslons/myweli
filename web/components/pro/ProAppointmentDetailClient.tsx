@@ -44,6 +44,7 @@ import { Loading } from "../Loading";
 import { conflictMessage } from "../../lib/booking/window";
 import { useOptionalProMembership } from "./ProMembershipContext";
 import { agendaParams } from "../../lib/pro/agenda-url";
+import { BookingNote } from "./BookingNote";
 import { ClientPhoneRow } from "./ClientPhoneRow";
 import { NoShowAction } from "./NoShowAction";
 import { ProDepositProof } from "./ProDepositProof";
@@ -320,6 +321,7 @@ export function ProAppointmentDetailClient({
             label="Date"
             value={formatDateTimeFr(appt.appointmentDate, tz)}
           />
+          <BookingNote appt={appt} />
           {phone ? <PhoneRow {...phone} /> : null}
           <Row label="Prestations" value={services} />
           {typeof appt.totalPrice === "number" ? (

@@ -1084,10 +1084,12 @@ describe('B2 — the policy and /suppression-compte tell a client the truth', ()
   // What the salon a client books receives, said before the first number can
   // leave: the server's field and these sentences are one commit (§11 Q5).
 
-  it('« Vos rendez-vous »: the salon sees the name and the number, for kClientContactWindow (decision 317)', () => {
+  // And the notes: MyWeli Pro and its website show them, and one may be about
+  // health (docs/design/salon-sees-booking-note.md §5, decision 474).
+  it('« Vos rendez-vous »: the salon sees the name, the notes and the number, the number for kClientContactWindow (decision 317)', () => {
     const days = backendDays('backend/lib/src/clients/clients_service.dart', 'kClientContactWindow');
     expect(policyItem('Vos rendez-vous')).toBe(
-      `Vos rendez-vous — date, salon, prestations, montants, et les notes que vous ajoutez à la réservation. Le salon où vous réservez voit, sur ce rendez-vous, votre nom et le numéro enregistré sur votre compte, pour vous contacter. Le numéro n’apparaît plus sur le rendez-vous ${days} jours après sa date, ni après la suppression de votre compte.`,
+      `Vos rendez-vous — date, salon, prestations, montants, et les notes que vous ajoutez à la réservation. Le salon où vous réservez voit, sur ce rendez-vous, votre nom, vos notes et le numéro enregistré sur votre compte, pour vous contacter et préparer votre venue. Le numéro n’apparaît plus sur le rendez-vous ${days} jours après sa date, ni après la suppression de votre compte. Une note peut parler de votre santé, par exemple d’une allergie : n’écrivez que ce que le salon doit savoir.`,
     );
   });
 

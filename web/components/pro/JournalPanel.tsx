@@ -23,6 +23,7 @@ import { loadFailure, loadFailureMessage, type LoadFailure } from "../../lib/api
 import { Button } from "../Button";
 import { conflictMessage } from "../../lib/booking/window";
 import { hasStarted } from "../../lib/pro/lifecycle";
+import { BookingNote } from "./BookingNote";
 import { NoShowAction } from "./NoShowAction";
 import { ProDepositProof } from "./ProDepositProof";
 
@@ -224,6 +225,7 @@ export function JournalPanel({
             label="Date"
             value={formatDateTimeFr(appt.appointmentDate, tz)}
           />
+          <BookingNote appt={appt} />
           <Row label="Prestations" value={services} />
           {typeof appt.totalPrice === "number" ? (
             <Row

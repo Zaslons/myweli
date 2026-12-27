@@ -563,9 +563,17 @@ const PRO_TRANSITION = {
   complete: 'completed',
   'no-show': 'noShow',
 };
+// docs/design/salon-sees-booking-note.md: a note as a client may leave it,
+// line breaks, blanks around it, and one word wider than a 320 px line at
+// 200 % text. On the two bookings the browser tests open, and on no other.
+const NOTED = new Set(['pappt1', 'pj2']);
+const CLIENT_NOTE =
+  '  Allergie à l’ammoniaque.\nCheveux fragiles, merci de ne pas tirer.\n' +
+  'Anticonstitutionnellementdécoloréetresséedéfrisée\n';
 const proAppt = (id) => ({
   id,
   userId: 'u2',
+  notes: NOTED.has(id) ? CLIENT_NOTE : null,
   providerId: 'p1',
   serviceIds: ['s1'],
   clientName: 'Koffi',

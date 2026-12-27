@@ -367,16 +367,20 @@ void main() {
       expect(email.sent.single.text, contains('le 21/10/2026 à 12:00.'));
     });
 
-    test('no client name, no phone — anywhere (T58)', () async {
+    test('no client name, no phone, no note — anywhere (T58)', () async {
       await owner();
       for (final e in SalonEvent.values) {
-        await notifier.notify(appointment(), e);
+        await notifier.notify({
+          ...appointment(),
+          'notes': 'Allergie à l’ammoniaque',
+        }, e);
       }
       expect(email.sent, hasLength(SalonEvent.values.length));
       for (final m in email.sent) {
         for (final part in [m.subject, m.text, m.html ?? '']) {
           expect(part, isNot(contains('Aminata')));
           expect(part, isNot(contains('0707123456')));
+          expect(part, isNot(contains('Allergie')));
         }
       }
     });

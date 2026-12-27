@@ -209,9 +209,15 @@ export function legalRoute(slug: string): LegalRoute {
 /// uses them is deployed. **This date is the merge day**: if the PR merges
 /// later, `iso`, `label` and the manifest's `legalUpdatedAtWhenPending` are set
 /// again, together, in its last commit.
+///
+/// **Bumped 2026-12-27** (BACKLOG B12.19, decision 474,
+/// docs/design/salon-sees-booking-note.md §5): the policy says that the salon
+/// reads the notes on a booking, which its screens now show, and that a note may
+/// be about health. **This date is the merge day too**: set the three again,
+/// together, if the PR merges later.
 export const LEGAL_UPDATED_AT = {
-  iso: '2026-12-23',
-  label: '23 décembre 2026',
+  iso: '2026-12-27',
+  label: '27 décembre 2026',
 } as const;
 
 export const COMPANY = {

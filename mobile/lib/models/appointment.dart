@@ -174,6 +174,13 @@ class Appointment extends Equatable {
   /// (appointment-detail-complete.md §1).
   bool get isSalonEntered => userId == 'manual';
 
+  /// [notes] as it is read: without the blanks around it, and null when only
+  /// blanks were typed. The client app sends the field as it was left.
+  String? get writtenNote {
+    final written = notes?.trim() ?? '';
+    return written.isEmpty ? null : written;
+  }
+
   const Appointment({
     required this.id,
     required this.userId,

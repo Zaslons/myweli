@@ -146,6 +146,25 @@ void main() {
     expect(rows.single['route'], '/pro/appointment/a1?salon=p1');
   });
 
+  // T58: a push shows on a locked phone, and the feed is no place for it. A
+  // note may be about somebody's health (docs/design/salon-sees-booking-note.md
+  // §4).
+  test('no notification carries the note on the booking', () async {
+    await seed(role: 'owner', accountId: 'acc-owner');
+    for (final event in SalonEvent.values) {
+      await notifier.notify({
+        ...appointment(),
+        'notes': 'Allergie à l’ammoniaque',
+      }, event);
+    }
+    expect(pushes.sends, hasLength(SalonEvent.values.length));
+    final rows = await feed.listForUser('acc-owner');
+    expect(rows, hasLength(SalonEvent.values.length));
+    for (final sent in [...pushes.sends, ...rows]) {
+      expect('$sent', isNot(contains('Allergie')));
+    }
+  });
+
   test('own-scope staff: notified ONLY for their own artist’s bookings; an '
       'unassigned booking reaches view-all members only', () async {
     await seed(role: 'owner', accountId: 'acc-owner');

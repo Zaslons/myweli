@@ -8568,6 +8568,7 @@ export interface components {
                 /** @description Whether the client proved the number with a code. While SMS is off nothing new can be proven; a number proven before stays so until it is changed. */
                 verified: boolean;
             };
+            /** @description What the client wrote when booking, or the salon when it entered the booking itself (`userId` is `manual`). As it was sent: blanks around it included, no limit applied here. The salon reads it on each of its answers, and a Collaborateur on their own bookings on any day: the off-day mask leaves it. It may be about health, so no notification and no e-mail carries it. Null once the client's account is erased. */
             notes?: string | null;
             depositScreenshotUrl?: string | null;
             /** Format: date-time */
