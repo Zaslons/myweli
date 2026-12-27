@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Module** | `journal` ([MODULES.md](../MODULES.md)). MyWeli Pro and its website. **No server change** |
-| **Status** | **Draft, waiting for the owner's answers to §0.** Nothing is built |
+| **Status** | **Approved 2026-12-27, « Approve as recommended »** (decisions 476–480 of [BACKLOG.md](../BACKLOG.md)). Built in one pull request, **not merged**: it comes after PR #1041, on the owner's word (§9) |
 | **Owner** | the project owner: the answers, the merge |
 | **Last updated** | 2026-12-27 |
 | **PRD ref / phase** | FR-PRO-BOOK-001 · V1 |
@@ -14,13 +14,13 @@
 OBSERVED = run on 2026-12-27, on PR #1041's branch (`52544379`). Nothing in it changes what §2 says of `main`
 (`cb6187b8`). The temporary tests are not kept.
 
-## 0. The defect, and five questions
+## 0. The defect, and five questions — answered 2026-12-27: « Approve as recommended »
 
 A salon opens a booking in MyWeli Pro. The page says who comes, when, and for how much. **It never says for what.** The
 Pro website does, with a fault of its own: **a service the salon deleted since is left out without a word**, so a
 booking of two services shows one.
 
-| # | Question | Recommended |
+| # | Question | Recommended, and approved (decisions 476 to 480, in this order) |
 |---|---|---|
 | 1 | Where on « Détails »? | **Right under « Date et heure »**, before the note and the phone: who, when, what (§3.1) |
 | 2 | The salon renamed the service since: which name? | **Today's name**, as on the website, in the client's app and in « Revenus » (§3.2) |
@@ -202,7 +202,7 @@ page will also change**, because they gain the block: five of « Téléphone »,
 
 ## 11. Definition of done
 
-- [ ] §0 answered, recorded in [BACKLOG.md](../BACKLOG.md) (B12.21, decisions 476–480).
+- [x] §0 answered, recorded in [BACKLOG.md](../BACKLOG.md) (B12.21, decisions 476–480).
 - [ ] App: `analyze` 0. Website: lint, types, tests. The full suites: CI, on the pull request.
 - [ ] Each test of §8 watched red.
 - [ ] The new pictures and the eight changed ones looked at; no other moved.
