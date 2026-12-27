@@ -31,8 +31,8 @@ jour-là est dit point par point.
    Son IPA dit `com.myweli.app`, version 0.0.1, build 1007. Apple l'a validé, a reçu son envoi et l'a traité sans
    erreur (« BUILD-STATUS: VALID ») ; son étiquette `store/ios/consumer/1007` est faite
    ([store-version-per-app.md](store-version-per-app.md) §15). **La lecture du §9 est faite sur
-   cette IPA le même jour**, tout est conforme (§9), et le build est rattaché à la version renommée (§1). **Reste sur ce
-   point : l'essai sur un iPhone.** À l'envoi, TestFlight ne comptait aucune installation du build 1007.
+   cette IPA le même jour**, tout est conforme (§9), et le build est rattaché à la version renommée (§1). **L'essai sur un iPhone
+   est fait par le propriétaire le même jour, un quart d'heure après l'envoi** (§11). Ce point est fermé.
 3. **Les captures d'écran** (lot B4) — **fait le 2026-12-26 : envoyées et relues, ce point est fermé** (la fin de ce
    point dit comment). iPhone seulement, aucune d'iPad. Leur plan est écrit et approuvé (2026-12-23,
    décisions 417 à 421) : [consumer-app-store-screenshots.md](consumer-app-store-screenshots.md). Elles devaient montrer de
@@ -494,8 +494,8 @@ Un seul écart : on ne l'envoie pas.
 | Ce que le SDK natif de Sentry met dans un plantage | un plantage natif sur un build d'essai, lu dans Sentry |
 | Que les apps de réservation du métier sont dans « Lifestyle » | leurs fiches, à la saisie |
 | ~~Le statut DSA pour cette app~~ | « non-trader », lu le 2026-12-27 (§7) |
-| Que le code saisi dans la fiche est le bon | il a six chiffres ; il n'est pas comparé au secret. Une connexion avec ce compte, sur le build de TestFlight, le dirait |
-| Que le build 1007 marche sur un iPhone | l'essai du propriétaire, par TestFlight |
+| Que le code saisi dans la fiche est le bon | il a six chiffres ; il n'est pas comparé au secret. La connexion du propriétaire avec ce compte marche (§11) : le code marche ; que la fiche porte le même est déduit |
+| ~~Que le build 1007 marche sur un iPhone~~ | essayé par le propriétaire le 2026-12-27 (§11) |
 | Que les notes de revue s'enregistrent pendant « Waiting for Review » | à la prochaine saisie, dans App Store Connect |
 
 ---
@@ -523,6 +523,17 @@ le navigateur où le propriétaire était connecté, sur son mot.
 qui montrent d'autres salons, inventés pour elles ; et un compte de revue avec lequel une réservation est une vraie demande,
 que ce salon reçoit au nom de « Test MyWeli ». Les notes répondent à ces trois points. Elles demandent l'accord du salon
 (décision 302).
+
+**L'essai du build 1007, le même jour.** *Rapporté par le propriétaire :* le build est essayé sur son iPhone, la connexion avec
+le compte de revue marche. *Lu dans les journaux du serveur, sans aucune donnée personnelle :* le build 978 ouvert à 11:39:48 UTC,
+le 1007 à 11:40:06, une connexion par code e-mail acceptée à 11:40:49. **Ce qu'il a essayé au-delà n'est pas dit.**
+
+**Une autre ouverture du build 1007, à 11:29:11 UTC,** trois minutes et demie après l'envoi : un appareil sans session, qui a
+regardé la liste et la page du salon, sans se connecter. **Qui : UNVERIFIED.** Le relecteur est possible (un appareil
+presque sûrement d'Apple avait ouvert le build 698 de Pro trois minutes après son envoi, BACKLOG B0.1), un autre testeur de
+TestFlight aussi : les adresses que voit le serveur sont celles de Cloudflare et ne disent rien. Sentry a reçu des rapports de
+ce build entre 11:32:18 et 11:32:33, sans aucun problème nouveau ; leur contenu n'est pas lisible avec l'accès de la session. De
+l'envoi à 11:42 UTC, aucune réservation n'a été demandée.
 
 **Pendant la revue,** les règles de MyWeli Pro (BACKLOG B0.1) valent ici aussi : pas de nouveau `DEMO_CLIENT_CODE`, rien de changé
 devant `api.myweli.com`, les pages du site que l'app ouvre restent telles quelles, et une réponse le jour même à tout message

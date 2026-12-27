@@ -425,7 +425,7 @@ decisions 462 to 465, and decision 163 is marked replaced there.
 | That a later Android build tool writes the bundle's manifest the same way [I] | the same read-back: it refuses what it cannot read |
 | ~~Whether build 1005 was uploaded~~ | **It was not (2026-12-27):** its day has a validation log and no upload log (§15), and TestFlight's « Build Uploads » lists two uploads for this app, 978 and 1007 [O] |
 | ~~Which client builds App Store Connect holds, and at which versions~~ | **Read in TestFlight on 2026-12-27:** 978 (0.0.2) and 1007 (0.0.1), no other [O] |
-| Who tests the client app through TestFlight | Two groups, « test » and « test 1 »; build 978 has 2 installs, build 1007 none, read on 2026-12-27 [O]. Who they are [U]: the owner |
+| Who tests the client app through TestFlight | Two groups, « test » and « test 1 »; build 978 has 2 installs, build 1007 none, read on 2026-12-27 at the submission, before the owner's try of 1007 [O]. Who they are [U]: the owner |
 | How Sentry lists and orders a 0.0.1 after a 0.0.2 on this project [I] | Sentry's page, after the first report of the new build |
 | Which track of Google Play holds August's client upload, and that Google Play takes a 0.0.1 after it [U, I] | Play Console; MyWeli's first upload there |
 
