@@ -200,7 +200,7 @@ page will also change**, because they gain the block: five of « Téléphone »,
 
 1. The owner's answers.
 2. **One pull request:** the app, the website, the tests, the documents. It is built on PR #1041's branch, which edits
-   the same page, and is **merged after it**. PR #1041 waits for Apple's answer on MyWeli 0.0.1.
+   the same page, and is **merged after it**. PR #1041 waits for Apple's approval of MyWeli 0.0.1.
 3. No page that the client app opens is touched, and the server is not deployed.
 4. It is merged only on the owner's word. The merge puts the website's part online: the owner opens a booking there.
 5. Salons get it in the app with the next MyWeli Pro build.
@@ -211,7 +211,7 @@ page will also change**, because they gain the block: five of « Téléphone »,
   others. From « Ma journée » a salon can accept without opening the booking, so without knowing for what.
 - **(B12.23) A client loses a deleted service too.** The server leaves it out of the names it sends the client
   (`serviceNames`; the contract says so). If it was the only one, the client's page has no « Prestations » at all. A
-  server change, after Apple's answer. « Avis » has the same fault, on the server too: a review written after the service
+  server change, after Apple's approval of 0.0.1. « Avis » has the same fault, on the server too: a review written after the service
   was deleted does not name it.
 - **(B12.24) The same late answer, in another place.** After a refusal, the app checks that the person is still a member
   (`checkMembershipAlive`). If they change salon during that check, its answer replaces the new salon's data. Older than
