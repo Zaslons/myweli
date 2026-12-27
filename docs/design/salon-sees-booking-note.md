@@ -3,23 +3,23 @@
 | | |
 |---|---|
 | **Module** | `journal` ([MODULES.md](../MODULES.md)). MyWeli Pro and its website; two sentences of the privacy policy. **No server change** |
-| **Status** | **Draft, 2026-12-27. Waiting for the owner's answers to §0.** Nothing is built |
+| **Status** | **Approved 2026-12-27, « Approve as recommended »** (decisions 471–475 of [BACKLOG.md](../BACKLOG.md)). **Built the same day in one pull request, not merged:** it waits for Apple's answer on MyWeli 0.0.1, for the Android build cut from `main`, and for the owner's word (§9) |
 | **Owner** | the project owner: the answers, the merge |
 | **Last updated** | 2026-12-27 |
 | **PRD ref / phase** | FR-BOOK-007, FR-PRO-BOOK-001 · V1 |
-| **BACKLOG item** | B12.19, once approved |
+| **BACKLOG item** | B12.19 · follow-ups B12.20, B20.7, B22.3 |
 | **Skills checked** | myweli-dev-guardrails, myweli-web-guardrails, myweli-backend-guardrails (read only), myweli-verification-guardrails · [SYSTEM.md](SYSTEM.md) §11.1, §13.2, §13.3, §16, §17 · [WEB-SYSTEM.md](WEB-SYSTEM.md) |
 | **Related** | [client-phone-for-salon.md](client-phone-for-salon.md) (the block beside this one) · [web-pro-journal-panel-deposit.md](web-pro-journal-panel-deposit.md) (the panel) · [consumer-store-packet.md](consumer-store-packet.md) §4.5 (the stores' forms) |
 
 OBSERVED = run or read on `main` `96f4e9a5` on 2026-12-27. UNVERIFIED = not checkable from here.
 
-## 0. The defect, and five questions
+## 0. The defect, and five questions — answered 2026-12-27: « Approve as recommended »
 
 When a client books, « Notes (optionnel) » is saved, and the client sees it again on their booking. **The salon is
 sent the note, and none of its screens shows it.** On the website the field even asks for it by name: « Précisions
 pour le salon (allergies, préférences…) ». A client can write an allergy that nobody at the salon reads.
 
-| # | Question | Recommended |
+| # | Question | Recommended, and approved (decisions 471 to 475, in this order) |
 |---|---|---|
 | 1 | Where does the note show? | **Whole on the booking's page (app and website) and in the website's journal panel; a small mark on the day's cards**, because « Ma journée » lets a salon accept a booking without opening it (§3.2, §3.3) |
 | 2 | May a « Collaborateur » read it on their own bookings, on any day? | **Yes.** An allergy is prepared before the day. The client's name stays hidden on other days, as now (§4) |
@@ -88,8 +88,9 @@ Téléphone
 +225 07 00 00 01 01
 ```
 
-- It is above « Accepter ». Opened from the day or a list, it is there at once, because the row already carries it. It
-  stays after « Accepter » and the other actions.
+- It is above « Accepter ». Opened from the day or a list, it is there at once, because the row already carries it.
+- It stays whatever happens to the booking. In the app « Accepter » closes the page, so it is there when the booking is
+  opened again; the website reads the booking again on the same page.
 - **The Pro website's booking page and its journal panel** (« Journée » and « Semaine »): the same block after
   « Date », the label above the text, because a long text cannot sit in the two-column rows.
 
@@ -104,7 +105,7 @@ to read. The mark goes exactly where the deposit is marked today, in the app and
 
 - **« Ma journée »:** a small note icon beside the deposit's icon, read « Note du client » by a screen reader.
 - **Its long-press sheet:** a first line with the label and up to three lines of the note; a tap opens the booking,
-  where it is whole. The sheet becomes scrollable, so its actions stay reachable at 200 %.
+  where it is whole. The sheet becomes scrollable, so its actions stay reachable at 200 %, on a phone held sideways too.
 - **The website's « Journée »:** « · Note » beside the deposit's « · ₣ » on a block tall enough for it, and « note du
   client » in the block's spoken name in every case.
 - **The day never shows the text itself:** a phone on the counter is seen by the next client.
@@ -178,7 +179,7 @@ advice on it ([legal-l1.md](legal-l1.md), OQ-7). It is a question for a lawyer, 
 |---|---|
 | « Détails » shows the whole note and « Note du client »; « Note du salon » on a manual booking | remove the block; one label for both |
 | Blank note: no block, no mark | drop the trim |
-| The note is above « Accepter », and stays after it | move it below; lose it in the answer |
+| The note is above « Accepter », and stays in every status | move it below; draw it only while the booking is pending |
 | 500 characters with line breaks, and one very long word, at 200 % on 360 dp: nothing cut, nothing overflows | `maxLines: 3` |
 | « Ma journée »: the mark, its spoken label, never the text; the sheet's line opens the booking | remove the mark; draw the text |
 | A Collaborateur reads it on their own booking of another day | hide it with the name |
@@ -188,7 +189,7 @@ advice on it ([legal-l1.md](legal-l1.md), OQ-7). It is a question for a lawyer, 
 | The policy says the salon sees the notes | the old sentence |
 
 **Goldens**, made on Linux and each one looked at: « Détails » with a client's note at 1× and 2×, with a salon's note;
-« Ma journée » with the mark.
+« Ma journée » with the mark, and its long press, at 1× and 2×. **Seven new pictures; none of the 152 others changed.**
 
 ## 9. Rollout
 
@@ -202,12 +203,12 @@ advice on it ([legal-l1.md](legal-l1.md), OQ-7). It is a question for a lawyer, 
 
 ## 10. Found on the way, not changed here
 
-- **The console's dispute answer still carries the note**, the client's number and the proof's key, though decision 401
+- **(B20.7) The console's dispute answer still carries the note**, the client's number and the proof's key, though decision 401
   took notes out of the admin answers. Nothing draws it. A server change, after Apple's answer.
-- **The day phone numbers can be verified again (B22.3), a client could read « Note du salon ».** The server sends a
+- **(B22.3) The day phone numbers can be verified again, a client could read « Note du salon ».** The server sends a
   client the bookings typed by a salon with their verified number, with their note (OBSERVED on the in-memory
   server). No number is verified today, so nobody receives one. To repair before that day.
-- **The client app's note has no 500-character limit**, nor does the server.
+- **(B12.20) The client app's note has no 500-character limit**, nor does the server.
 - **« Détails » in MyWeli Pro does not say which services were booked.** The website does.
 
 ## 11. Definition of done

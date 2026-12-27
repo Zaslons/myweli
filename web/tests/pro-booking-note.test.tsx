@@ -133,6 +133,14 @@ describe.each([
     expect(place.queryByText(CLIENT)).toBeNull();
   });
 
+  it.each(['confirmed', 'completed', 'noShow', 'cancelled', 'rejected'])(
+    'it stays once the booking is %s',
+    async (status) => {
+      const place = within(await open({ ...BOOKING, status }));
+      expect(place.getByText(CLIENT).nextElementSibling?.textContent).toBe(NOTE);
+    },
+  );
+
   it('only blanks: no row', async () => {
     const place = within(await open({ ...BOOKING, notes: ' \n ' }));
     expect(place.getByText('Date')).toBeInTheDocument();
