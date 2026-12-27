@@ -736,11 +736,12 @@ const _reviewedProviderIdReads = <String, ({int reads, String why})>{
     reads: 1,
     why: 'a change is announced for the salon of the row it changed',
   ),
-  'lib/widgets/pro/booking_services.dart · booking': (
+  'lib/core/utils/booked_service_names.dart · booking': (
     reads: 1,
     why:
         'the BOOKING’s salon, against the one the session acts in: another '
-        'salon’s services say nothing of it (B12.21).',
+        'salon’s services say nothing of it. One read for « Détails » and the '
+        'three cards (B12.21, B12.22).',
   ),
   'lib/screens/provider/appointments/pro_appointment_detail_screen.dart · '
       'appointment': (
