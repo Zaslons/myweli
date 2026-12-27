@@ -365,7 +365,8 @@ ACCOUNT DELETION
 Profil (the person icon) > « Supprimer mon compte », then type SUPPRIMER. A future booking must be cancelled first. The review account can be deleted for real: signing in again with the same details opens a new one. Also at https://myweli.com/suppression-compte.
 ```
 
-**Google Play,** sign-in details (≤ 500 characters; user name and password have their own fields):
+**Google Play,** sign-in details (≤ 500 characters; user name and password have their own fields). *2026-12-27: the text to paste is
+[play-store-forms.md](play-store-forms.md) §8.2; it says that the salons are real. Below, the first draft:*
 
 ```
 Browsing needs no account. To sign in: person icon at the top right of « Accueil » > « Se connecter ». Enter the user name under « Votre e-mail », tap « Continuer avec e-mail », enter the password in « Code à 6 chiffres », tap « Se connecter ». The code is fixed and reusable; no e-mail is sent. A booking stays « en attente de confirmation du salon » until the salon accepts it. Please cancel it afterwards.

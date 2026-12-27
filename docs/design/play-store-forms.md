@@ -1200,7 +1200,7 @@ L'ordre des étapes, du build à la publication : [client-android-play-release.m
   `Coiffure, barbier, onglerie, spa, massage : réservez votre salon à Abidjan.` (75 caractères sur 80)
 - **Catégorie** : Appli → **Beauté**.
 - **Adresse e-mail** : `support@myweli.com`. **Site Web** : `https://myweli.com/support`. **Téléphone** : aucun.
-- **Icône, bannière, captures** : le lot B4, pas encore fait.
+- **Icône, bannière, captures** : faites et approuvées par le propriétaire le 2026-12-27 (décision 469), pas encore envoyées. Voir plus bas.
 
 **Description complète de MyWeli** (coller telle quelle ; celle de l'App Store, mot pour mot, décision 113) :
 
@@ -1225,6 +1225,35 @@ Aucune publicité, aucun profilage.
 
 (953 caractères.)
 
+**Les images,** à partir des captures approuvées pour l'App Store
+([consumer-app-store-screenshots.md](consumer-app-store-screenshots.md) §19.13 : leurs sommes de contrôle, comparées avant de composer ;
+hors dépôt) :
+
+```bash
+python3 tool/app_store_screenshots/play_screenshots.py --app client --raw build/app-store/client/raw --out build/play-store/client
+python3 tool/app_store_screenshots/feature_graphic.py --app client --raw build/app-store/client/raw --out build/play-store/client
+```
+
+- **Icône** `icon-512.png` : celle de l'app cliente (`AppIcon.appiconset`), 512 × 512.
+- **Bannière** `feature-graphic-1024x500.png` : « MyWeli », « Réservez votre salon de beauté à Abidjan, sans appel. », et la capture
+  de l'accueil.
+- **Captures de téléphone** : les six cadres approuvés, en 1080 × 1920, sans la barre d'état de l'iPhone. Les envoyer dans l'ordre.
+- **« Images créées ou modifiées avec l'IA »** : ne pas cocher (décision 59 : nos scripts, à partir de vraies captures).
+- **Ce qui reste visible,** accepté par le propriétaire (décision 469) : la flèche de retour (‹) d'iOS, les dates des 29 et 30 décembre
+  2026, et des salons inventés pour la prise de vue.
+
+**Le texte alternatif** de chaque image (140 caractères au plus ; ce que lit un lecteur d'écran) :
+
+| Image | Texte alternatif |
+|---|---|
+| `feature-graphic-1024x500.png` | MyWeli. Réservez votre salon de beauté à Abidjan, sans appel. À côté, l'écran d'accueil de l'app sur un téléphone. |
+| `client-01-accueil.png` | L'accueil de MyWeli : la recherche, les catégories de salons, les salons à la une et ceux près de vous. |
+| `client-02-salon.png` | La page d'un salon : sa photo, ses services avec la durée et le prix en FCFA, et les boutons Appeler et Réserver. |
+| `client-03-reserver.png` | Une réservation : les services choisis, le spécialiste, la date, les heures libres, le total et le bouton Confirmer. |
+| `client-04-mes-rendez-vous.png` | La liste des rendez-vous à venir : l'un est confirmé, l'autre en attente, avec le salon, la date et le total. |
+| `client-05-rendez-vous.png` | Le détail d'un rendez-vous : la date, la prestation, le salon, le total, et les boutons pour reporter ou annuler. |
+| `client-06-carte.png` | La carte d'Abidjan avec les salons. Un salon est ouvert, avec les boutons Voir le salon et Y aller. |
+
 ### 8.2 Informations de connexion
 
 Choisir « **Tout ou partie des fonctionnalités sont restreintes** ».
@@ -1234,14 +1263,18 @@ Choisir « **Tout ou partie des fonctionnalités sont restreintes** ».
 - **Mot de passe** : le code à 6 chiffres `DEMO_CLIENT_CODE`, **jamais dans ce dépôt ni dans un chat**. Le propriétaire le
   lit et le tape lui-même ([app-store-forms-client.md](app-store-forms-client.md) §6 dit où). C'est le même que pour Apple.
 
-**Avant de coller :** remplacer `<SALON>` par le nom du salon prévenu, **dans la console, pas dans ce fichier**. Le même que pour Apple :
-public, d'accord, et **sans acompte**.
+**Aucun salon n'est nommé**, comme chez Apple depuis le 2026-12-27 : le texte dit que les salons sont réels, et demande de choisir un
+autre jour puis d'annuler. Le propriétaire prévient le salon public avant le premier envoi (décision 466).
+
+**Les robots de Google n'ont pas ce compte** (décision 467, le contraire de Pro) : si la console propose de l'utiliser pour les tests
+automatiques, refuser. Un robot qui touche au hasard réserverait chez un vrai salon, ou supprimerait le compte que le relecteur
+d'Apple utilise aussi.
 
 **Instructions de connexion de MyWeli** (en anglais, dans « Toute autre information requise pour accéder à votre appli » ;
-441 caractères sur 500, `<SALON>` compris) :
+472 caractères sur 500) :
 
 ```text
-Browsing needs no account. To sign in: person icon at the top right of « Accueil » > « Se connecter ». Enter the user name under « Votre e-mail », tap « Continuer avec e-mail », enter the password in « Code à 6 chiffres », tap « Se connecter ». The code is fixed; no e-mail is sent. Please book at <SALON>, for a later day, then cancel: it shows « En attente » until the salon accepts. Salons are in Abidjan only: elsewhere, refuse location.
+Browsing needs no account. To sign in: person icon at the top right of « Accueil » > « Se connecter ». Enter the user name under « Votre e-mail », tap « Continuer avec e-mail », enter the password in « Code à 6 chiffres », tap « Se connecter ». The code is fixed; no e-mail is sent. The salons are real businesses: a booking sends them a real request. If you book, pick a later day, at 9:00 or after, then cancel it. Salons are in Abidjan only: elsewhere, refuse location.
 ```
 
 Google demande un accès qui marche toujours, de partout, réutilisable et sans code à usage unique. C'est ce que fait ce
@@ -1334,6 +1367,70 @@ Il est dû pour cette app aussi : **12 testeurs pendant 14 jours**. *Lu dans la 
 MyWeli : la production est verrouillée, « 0 testeur actuellement inscrit », et le test de Pro ne compte pas pour elle. Il commence
 dès que l'AAB passe sur le téléphone du propriétaire (décision 161). Les testeurs peuvent réserver au salon public, que le
 propriétaire prévient (décision 466).
+
+**Qui** (décision 468) : les testeurs payés de Testers Community, par leur groupe Google, et 5 à 10 personnes que le propriétaire connaît
+à Abidjan, par un groupe à créer pour MyWeli. Les deux groupes s'ajoutent sur la même piste. L'adresse du propriétaire n'en fait
+pas partie : elle est déjà au test interne.
+
+**Avant d'envoyer un guide,** remplacer :
+
+- `[LIEN DU GROUPE]` : le lien `https://groups.google.com/g/…` du groupe créé pour MyWeli, que tout le monde peut rejoindre. Le guide
+  anglais n'en a pas : ces testeurs arrivent par le groupe de Testers Community.
+- `[LIEN DU TEST]` : le lien d'inscription que la console affiche pour la piste fermée de **MyWeli**, de la forme
+  `https://play.google.com/apps/testing/com.myweli.app`. Celui de Pro finit par `com.myweli.pro` : ne pas les confondre.
+
+Le mot TEST devant le nom est ce que le salon voit : le Pro lui montre le nom du client. *Lu dans le code le 2026-12-27 :* il ne lui
+montre pas les « Notes (optionnel) » d'une réservation, donc le guide ne s'en sert pas.
+
+**Guide du testeur de MyWeli** (coller tel quel) :
+
+```text
+MyWeli : tester l'app en 5 étapes
+
+MyWeli sert à trouver un salon de beauté à Abidjan et à y prendre rendez-vous. ATTENTION : LES SALONS SONT RÉELS. Chaque réservation leur envoie une vraie demande.
+
+Il vous faut un téléphone Android (version 7 ou plus récente) avec le Play Store, et votre compte Google.
+
+1. Rejoignez le groupe des testeurs, avec le compte Google de votre téléphone : [LIEN DU GROUPE]
+
+2. Ensuite seulement, acceptez le test, avec le même compte Google : [LIEN DU TEST]
+
+3. Installez MyWeli depuis la page Play Store indiquée par ce lien. Si l'app n'apparaît pas tout de suite, réessayez un peu plus tard.
+
+4. Ouvrez l'app et créez votre compte. Touchez l'icône de personne, en haut à droite de « Accueil », puis « Se connecter ». Choisissez « Continuer avec Google », ou tapez votre adresse dans « Votre e-mail », puis « Continuer avec e-mail », et entrez le code reçu. Ensuite, touchez « Modifier le profil » : dans « Nom », écrivez TEST devant votre nom, ajoutez votre numéro, puis « Enregistrer ». Le salon saura que c'est un essai.
+
+5. Utilisez l'app pendant 14 jours : cherchez un salon, ouvrez sa page, comparez les prix, regardez la carte, ajoutez un favori. Et faites UNE réservation :
+- sur la page du salon, touchez « Réserver ». Choisissez un service et une heure, un autre jour qu'aujourd'hui. Touchez « Confirmer », puis « Confirmer la réservation ».
+- Ensuite, annulez-la : « Rendez-vous », votre réservation, « Annuler le rendez-vous ». Gardez-la seulement si vous irez vraiment au salon.
+- N'appelez pas le salon et ne lui écrivez pas. Si un salon demande un acompte, ne payez rien et choisissez un autre salon.
+Ne quittez pas le test et gardez l'app jusqu'à la fin.
+
+Une remarque, un bug ? Écrivez à support@myweli.com, ou laissez un avis privé sur la page Play Store de l'app. Merci !
+```
+
+**Guide du testeur de MyWeli, en anglais** (coller tel quel ; les libellés restent en français, comme à l'écran) :
+
+```text
+MyWeli: test the app in 4 steps
+
+MyWeli is an app to find a beauty salon in Abidjan, Côte d'Ivoire, and book an appointment. The app is in French: this guide quotes each button in French, exactly as it appears on screen. IMPORTANT: THE SALONS ARE REAL. Every booking sends them a real request.
+
+You need an Android phone (version 7 or later) with the Play Store, and your Google account.
+
+1. Accept the test with the Google account on your phone: [LIEN DU TEST]
+
+2. Install MyWeli from the Play Store page that link opens. If the app does not appear yet, try again a little later.
+
+3. Open the app and create your account. Tap the person icon at the top right of « Accueil », then « Se connecter ». Choose « Continuer avec Google », or type your address in « Votre e-mail », tap « Continuer avec e-mail », and enter the code you receive. Then tap « Modifier le profil »: in « Nom », write TEST in front of your name, add your phone number (you can pick your country), and tap « Enregistrer ». The salon will know it is a test. If the app asks for your location, you can refuse: the salons are in Abidjan only.
+
+4. Use the app for 14 days: search for a salon, open its page, compare prices, look at the map, add a favourite. And make ONE booking:
+- On the salon's page, tap « Réserver ». Choose a service and a time, on a later day, not today. Tap « Confirmer », then « Confirmer la réservation ».
+- Then cancel it: « Rendez-vous », your booking, « Annuler le rendez-vous ».
+- Do not call or message the salon. If a salon asks for a deposit (« Acompte »), pay nothing and choose another salon.
+Do not leave the test, and keep the app installed until the end.
+
+Feedback or a bug? Write to support@myweli.com (English is fine), or leave private feedback on the app's Play Store page. Thank you!
+```
 
 ### 8.7 Lire l'AAB avant l'envoi
 

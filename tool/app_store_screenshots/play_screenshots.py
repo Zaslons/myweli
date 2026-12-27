@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Compose the MyWeli Pro Play Store phone screenshots (1080 × 1920, 9:16).
+"""Compose the Play Store phone screenshots (1080 × 1920, 9:16) of either app.
 
-The same eight frames the owner approved for the App Store (compose.py,
-screens.json — captions, captures, masks), laid out for Play. Two things differ:
+The same frames the owner approved for the App Store (compose.py and the app's
+screens file: captions, captures, masks), laid out for Play. Two things differ:
 
 - **The size.** The Play Console takes phone screenshots « en 16:9 ou 9:16 »
   (its own upload rule, read in the form on 2026-10-28 — Google's help page
@@ -15,32 +15,31 @@ screens.json — captions, captures, masks), laid out for Play. Two things diffe
 The card is narrower than on the App Store frame so the whole screen still
 fits, with the frame's margin under it, at this height.
 
-It also writes the 512 × 512 store icon: the Pro app's own 1024 marketing icon
-(ios/…/AppIcon-pro.appiconset, pinned by mobile/test/infra/ios_app_icon_test
-as Pro's and not the consumer app's), scaled down. Play asks for a 32-bit PNG,
+It also writes the 512 × 512 store icon: the app's own 1024 marketing icon
+(play.py names each; mobile/test/infra/ios_app_icon_test pins which is whose),
+scaled down. Play asks for a 32-bit PNG,
 full-square, no rounded corners (it applies its own mask), so the file is
 RGBA with every pixel opaque.
 
   python3 tool/app_store_screenshots/play_screenshots.py \
       --raw build/app-store/pro/raw --out build/play-store/pro
+  python3 tool/app_store_screenshots/play_screenshots.py --app client \
+      --raw build/app-store/client/raw --out build/play-store/client
 
-Spec: docs/design/play-store-forms.md §1.
+Specs: docs/design/play-store-forms.md §1 (MyWeli Pro) and §8.1 (MyWeli).
 """
 
 from __future__ import annotations
 
-import argparse
 import hashlib
-import json
-from pathlib import Path
 
 from PIL import Image
 
 import compose as c
+import play
 from feature_graphic import STATUS_BAR_PX
 
 SIZE = (1080, 1920)
-ICON_SRC = c.ROOT / "mobile/ios/Runner/Assets.xcassets/AppIcon-pro.appiconset/Icon-1024.png"
 ICON_SIZE = (512, 512)
 # Card width at the 1320-wide reference layout (compose.L): 960 on the App
 # Store frame; 777 here leaves ~80 px under the card at 1920 high.
@@ -48,33 +47,25 @@ CARD_W = 777
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--raw", type=Path, required=True)
-    ap.add_argument("--out", type=Path, required=True)
-    a = ap.parse_args()
-
-    for f in (c.POPPINS, c.INTER, c.MARK_SVG):
-        if not f.exists():
-            c.die(f"missing {f}")
+    name, app, a = play.arguments(__doc__)
     colors = c.tokens()
-    screens = json.loads((c.HERE / "screens.json").read_text(encoding="utf-8"))
     c.L = {**c.L, "card_w": CARD_W}
 
     frames = []
-    for sc in screens["screens"]:
+    for sc in play.frames_of(name, app):
         raw = c.raw_card(a.raw / sc["raw"], sc.get("masks", []), colors)
         raw = raw.crop((0, STATUS_BAR_PX, raw.width, raw.height))
         im = c.frame(sc, raw, SIZE, colors)
-        p = a.out / f"{SIZE[0]}x{SIZE[1]}" / f"pro-{sc['id']}-{sc['name']}.png"
+        p = a.out / f"{SIZE[0]}x{SIZE[1]}" / f"{name}-{sc['id']}-{sc['name']}.png"
         digest = c.save_checked(im, p, SIZE)
         frames.append(im)
         print(f"{p.relative_to(a.out)!s:<34} {SIZE[0]}×{SIZE[1]} RGB  {digest}")
     c.overview(frames, a.out / "overview-play.png")
     print(f"overview: {a.out / 'overview-play.png'}")
 
-    src = Image.open(ICON_SRC)
+    src = Image.open(app.icon)
     if src.size != (1024, 1024):
-        c.die(f"{ICON_SRC.name} is {src.size}, expected 1024×1024")
+        c.die(f"{app.icon} is {src.size}, expected 1024×1024")
     icon = src.convert("RGBA").resize(ICON_SIZE, Image.LANCZOS)
     icon.putalpha(255)
     ip = a.out / "icon-512.png"
