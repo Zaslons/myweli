@@ -223,6 +223,7 @@ Today (360 × 1×)                                  Proposed
 - **The name** takes the column's full width beside the time: 236 dp at
   360 × 1×. Same style as today, struck through when cancelled, no
   ellipsis, wraps between its words.
+- *(Since 2026-12-27 the services are named there instead of counted, and their words are measured with the name's: [pro-cards-name-services.md](pro-cards-name-services.md), decision 481.)*
 - **« N prestations » stays under the name**, beside the end time, as
   today.
 - **One chip line under them**, a `Wrap`: the **status** chip first (it
