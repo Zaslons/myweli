@@ -91,7 +91,7 @@ never a go-ahead. After every save in the console, the page is read back.
 | 0 | This plan | the owner signs off, then says merge | the PR |
 | 1 | **Look at the console, read-only.** *Done 2026-12-27* | Claude, on the owner's yes | §11 |
 | 2 | **The images and texts PR:** §3's tools, the reviewer's instructions (§8), the testers' guide in French and English (§7.2) | Claude; the owner looks at the images. *Built and approved 2026-12-27* | the PR |
-| 3 | **Sentry's alert** (§9) | the owner, or Claude in the browser on a yes | the rule read back |
+| 3 | **Sentry's alert** (§9). *Postponed 2026-12-27, on the owner's « Yes, go ahead »: Sentry's website does not open from where they are. It no longer holds steps 5 to 13; the reads of §9 stand in for it* | the owner, the day the website opens | the rule read back |
 | 4 | **The owner warns the public salon, before step 6:** test requests will arrive for about three weeks, from people it does not know. The review account's are signed « Test MyWeli » | the owner | their word |
 | 5 | **The bundle** (§5) | the owner, in their own Terminal; Claude reads the file | §8.7's table filled in |
 | 6 | Upload to the **internal** track. Its testers' list, « OG TESTER » (the owner alone), is already ticked (observed) | yes for the upload, yes for the release | the track read back |
@@ -234,6 +234,15 @@ Apple was told on 2026-12-27 that the app lists one real salon.
   client's 0.0.1, so a new client problem would e-mail nobody. The fix, recorded
   as due before this app's first store build, is to remove that condition. The
   cost: a few more e-mails, about old builds too (decision 470).
+  - **Postponed on 2026-12-27.** Sentry's website answers 403 from where the
+    owner is, in any browser, and our key cannot touch alerts. Asked whether the
+    first Android build can go before the change, the owner said « Yes, go ahead ».
+  - **Until then:** a read of the release's own `newGroups` through Sentry's API,
+    each on the owner's yes: after the first upload, on each day of the closed
+    test this session is open, then at the publish, at 24 h and at 48 h. These
+    reads need someone to make them, so they are weaker than an e-mail.
+  - The alert « more than 3 users in 1 h » has no such condition, so it covers
+    this app too. No real problem has tested it yet.
 - Testers open real accounts in production. Nothing of theirs is deleted without
   the owner's word.
 - Threat model: no change.
