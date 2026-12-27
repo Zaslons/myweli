@@ -1182,13 +1182,16 @@ Feedback or a bug? Write to support@myweli.com (English is fine), or leave priva
 Store : [app-store-forms-client.md](app-store-forms-client.md). **Les sections 1 à 7 sont celles de MyWeli Pro :** ne rien
 en recopier ici.
 
-**Avant le test fermé** (la décision 161 dira quand ; la Sécurité des données est due dès ce moment-là) :
+L'ordre des étapes, du build à la publication : [client-android-play-release.md](client-android-play-release.md) (approuvé le
+2026-12-27). Son étape 2 changera le texte du §8.2, qui nomme encore un salon.
+
+**Avant le test fermé** (décision 161, 2026-12-27 : dès que l'AAB passe sur le téléphone ; la Sécurité des données est due dès ce moment-là) :
 
 1. le feu vert du propriétaire (sa réponse à la décision 328, qui touche au §8.4, est « oui », le 2026-12-04) ;
 2. la politique de confidentialité en ligne avec la phrase sur la commune trouvée par « Près de moi » (décision 300) ;
 3. l'AAB client signé, lu avec le §8.7 : si sa lecture contredit une réponse, c'est la réponse qui change.
 
-**Avant la production,** en plus : des salons publics (décision 164), dont un d'accord pour la revue (§8.2).
+**Avant la production,** en plus : environ 5 salons publics, dans au moins 3 des 5 catégories (décision 164, 2026-12-27), dont un d'accord pour la revue (§8.2).
 
 ### 8.1 Fiche du Play Store
 
@@ -1327,8 +1330,10 @@ Apple range les plantages sous « App Functionality », Google sous « Analyses 
 
 ### 8.6 Le test fermé
 
-Il est probablement dû pour cette app aussi : **12 testeurs pendant 14 jours**, sur un compte personnel (§6 ; l'aide de Google parle
-d'un test « pour leur appli », INFÉRÉ). Quand le commencer est la décision 161, qui attend le propriétaire.
+Il est dû pour cette app aussi : **12 testeurs pendant 14 jours**. *Lu dans la console le 2026-12-27*, sur le tableau de bord de
+MyWeli : la production est verrouillée, « 0 testeur actuellement inscrit », et le test de Pro ne compte pas pour elle. Il commence
+dès que l'AAB passe sur le téléphone du propriétaire (décision 161). Les testeurs peuvent réserver au salon public, que le
+propriétaire prévient (décision 466).
 
 ### 8.7 Lire l'AAB avant l'envoi
 
