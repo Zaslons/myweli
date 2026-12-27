@@ -171,6 +171,12 @@ start and « Trouver par e-mail » (S20) at the end, under the tabs when both do
 | « Inscrit le » | « 12 nov. 2026 », in Abidjan's day |
 | « Statut » | the pill « Actif » or « Banni » (S104) |
 
+*(Since B22.6, 2026-12-25: a fourth tab, « Numéro partagé », which lists the client accounts whose
+number another client account carries; and in « E-mail et téléphone », under such a number, « Aussi
+sur 1 autre compte » / « Aussi sur n autres comptes » in the grey of « Numéro non vérifié », after it
+and before the marks. Words, not a control.
+[admin-clients-shared-number-in-list.md](admin-clients-shared-number-in-list.md) §3.2, §3.3, §15.)*
+
 There is **no action column**. « Bannir » and « Réactiver » live on the page only, where the reason,
 the upcoming bookings and the disputes are in view (§11, question 396).
 
@@ -246,7 +252,7 @@ Then the rows (S25):
 | Row | What it draws |
 |---|---|
 | « E-mail » | the address and « Copier l’e-mail »; under it « Adresse vérifiée » or « Adresse non vérifiée » (S28). A relay address has its mark and what it means (S29); the review account its mark and what it means (S30). With no address: « Pas d’e-mail » (S8) and nothing under it |
-| « Téléphone » | the number grouped, and « Copier le numéro »; « Numéro non vérifié » (S10) under one nobody proved. With none: « Pas de téléphone » (S9) |
+| « Téléphone » | the number grouped, and « Copier le numéro »; « Numéro non vérifié » (S10) under one nobody proved. With none: « Pas de téléphone » (S9). **Since B22.2 (2026-12-25):** under those, when other client accounts carry the same number, « Ce numéro figure aussi sur … » and the link « Voir ces comptes »; its sentences, its states and its way to the list are in [phone-number-one-account.md](phone-number-one-account.md) §3.4 and §15 |
 | « Inscrit le » | « 12 nov. 2026 ». These words here and on the list, « Compte créé le » in the lookup (§11, question 399) |
 | « Connexion » | the ways in, in this order, only those that work for this account: « Google · Apple · Code par e-mail · Numéro vérifié » (S26); with none, « Aucun moyen de connexion vérifié » (S27) |
 
@@ -472,7 +478,11 @@ is to close the dialog, press « Réactiver », and let the person cancel.
   « L’effacement demandé depuis la fiche que vous avez quittée… » (S96: done, refused, or no answer). S81
   is never said there, not even on the list. An account found already gone is said as done. With no answer
   nothing is read again: the bar sends the admin to « Trouver par e-mail ». While that erase is out,
-  coming back to the same client shows « Effacer le compte » disabled with S102;
+  coming back to the same client shows « Effacer le compte » disabled with S102.
+  *(Since B22.6, 2026-12-25: when the erase is done and the list still holds a row whose number is
+  on another client account, the list is read again once, quietly, so that no row keeps counting
+  the erased account. With no such row nothing is read, as before.
+  [admin-clients-shared-number-in-list.md](admin-clients-shared-number-in-list.md) §15.1, point 11.)*;
 - **the session ended during the request.** The end is kept as an id and one of three words, and said
   once, at the next sign-in, on whichever page of the console opens (S83). It cannot wait for the
   client's page, as a late payment waits for its salon's: that page may no longer exist.
@@ -933,6 +943,11 @@ The query, the clamps and the order do not change (`backend/routes/admin/users/i
 the id, descending, in byte order (`backend/lib/src/db/postgres_auth_repository.dart:809`).
 
 The items become `AdminClientRow`. The envelope stays `{items, page, pageSize, total}`.
+
+*(Since B22.5, 2026-12-25: the items are `AdminClientListRow`, an `AdminClientRow` and
+`phoneAlsoOn`; the query also takes `phone=shared`, under which the accounts come by number, then
+in the order above; any other `phone` is `400 invalid_input`.
+[admin-clients-shared-number-in-list.md](admin-clients-shared-number-in-list.md) §4.)*
 
 **The server still matches the e-mail in `q`.** The refusal of « @ » (S5) is made by the new console,
 as in round 1: the console in production today still sends addresses there, and must keep working

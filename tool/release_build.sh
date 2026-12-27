@@ -97,6 +97,52 @@ if [[ "$(git -C "$REPO" rev-parse --is-shallow-repository)" != "false" ]]; then
   exit 1
 fi
 
+# **Each app carries its own version in the stores**
+# (docs/design/store-version-per-app.md). Both apps are one Flutter project, so
+# `pubspec.yaml` has one `version:` line for the two: raised to 0.0.2 for
+# MyWeli Pro's second release, it made MyWeli's first builds say 0.0.2 as well
+# (978, 1005). The number a store build carries is read HERE, one line per app,
+# and nowhere else: never from the pubspec, whose line stays for local and CI
+# builds. Read by the repository's path, not the caller's folder (this script
+# only enters mobile/ further down), and before any secret.
+#
+# The file is judged whole: comments, blank lines, and exactly one
+# `<app>: X.Y.Z` line for each app. Anything else is a refusal, not a guess: a
+# version read wrong is one a store keeps for ever.
+VERSIONS_FILE="$REPO/mobile/store_versions.yaml"
+OTHER_APP=pro
+[[ "$FLAVOUR" == pro ]] && OTHER_APP=consumer
+refuse_versions() {
+  echo "::error:: mobile/store_versions.yaml $1" >&2
+  echo "          Refusing to build $FLAVOUR: the version an app carries in the" >&2
+  echo "          stores is read there and nowhere else, one line per app," >&2
+  echo "          « consumer: 1.2.3 » and « pro: 1.2.3 », nothing after the number" >&2
+  echo "          (docs/design/store-version-per-app.md)." >&2
+  exit 1
+}
+[[ -f "$VERSIONS_FILE" ]] || refuse_versions "is missing."
+VERSION_LINE='^(consumer|pro): ((0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))$'
+VERSION=''
+OTHER_VERSION=''
+LINE_NUMBER=0
+while IFS= read -r line || [[ -n "$line" ]]; do
+  LINE_NUMBER=$((LINE_NUMBER + 1))
+  [[ -z "$line" || "$line" == '#'* ]] && continue
+  if [[ ! "$line" =~ $VERSION_LINE ]]; then
+    refuse_versions "line $LINE_NUMBER is not a version line."
+  fi
+  if [[ "${BASH_REMATCH[1]}" == "$FLAVOUR" ]]; then
+    [[ -z "$VERSION" ]] || refuse_versions "holds two lines for $FLAVOUR."
+    VERSION="${BASH_REMATCH[2]}"
+  else
+    [[ -z "$OTHER_VERSION" ]] || refuse_versions "holds two lines for $OTHER_APP."
+    OTHER_VERSION="${BASH_REMATCH[2]}"
+  fi
+done < "$VERSIONS_FILE"
+[[ -n "$VERSION" ]] || refuse_versions "holds no line for $FLAVOUR."
+[[ -n "$OTHER_VERSION" ]] || refuse_versions "holds no line for $OTHER_APP."
+echo "→ $FLAVOUR carries version $VERSION in the stores (mobile/store_versions.yaml), build $BUILD_NUMBER"
+
 # **Each release names its own commits: those since the previous store build
 # of the same app on the same platform** (docs/design/store-build-sentry.md
 # §4). Given ONE commit, Sentry starts the range at the newest release of ANY
@@ -342,6 +388,21 @@ pair_symbol_map() {
   fi
 }
 
+# **The numbers are read back from the file that goes to the store**
+# (docs/design/store-version-per-app.md §3.3). `--build-name` and
+# `--build-number` are flags handed to a build; what a store reads is inside
+# the IPA or the bundle. A refusal renames the artifact, as the TLS gate does,
+# and prints nothing after it. $1 is the artifact.
+read_back_numbers() {
+  echo "→ python3 -I tool/store_artifact_version.py mobile/$1 $VERSION $BUILD_NUMBER"
+  if ! python3 -I "$REPO/tool/store_artifact_version.py" "$1" "$VERSION" "$BUILD_NUMBER"; then
+    mv "$1" "$1.refused"
+    echo "::error:: this file does not carry version $VERSION and build $BUILD_NUMBER" >&2
+    echo "          (above). Renamed to mobile/$1.refused." >&2
+    exit 1
+  fi
+}
+
 COMMON=(
   --release
   --flavor "$FLAVOUR"
@@ -352,6 +413,9 @@ COMMON=(
   --dart-define=SENTRY_ENV=production
   --dart-define=CARTO_BASEMAPS_KEY="$CARTO_KEY"
   --build-number "$BUILD_NUMBER"
+  # The app's own version (store_versions.yaml, above). Without the flag,
+  # Flutter takes pubspec.yaml's line, the one both apps share.
+  --build-name "$VERSION"
   # Release builds are obfuscated (ROADMAP Part 5). Without the split debug
   # info, every Sentry stack trace is unreadable symbols — the report arrives
   # and tells you nothing, which is its own kind of blind.
@@ -362,7 +426,7 @@ COMMON=(
 )
 
 if [[ "$PLATFORM" == ios ]]; then
-  echo "→ flutter build ipa --flavor $FLAVOUR --target $ENTRY --build-number $BUILD_NUMBER (DSN + basemap key injected, not shown)"
+  echo "→ flutter build ipa --flavor $FLAVOUR --target $ENTRY --build-name $VERSION --build-number $BUILD_NUMBER (DSN + basemap key injected, not shown)"
   # Everything this run exports is newer than this marker (see below).
   BUILD_MARK="$(mktemp)"
   flutter build ipa "${COMMON[@]}"
@@ -393,6 +457,9 @@ if [[ "$PLATFORM" == ios ]]; then
   [[ -f "$IPA_DIR/DistributionSummary.plist" ]] && \
     mv "$IPA_DIR/DistributionSummary.plist" "$IPA_DIR/DistributionSummary-$FLAVOUR.plist"
   echo "→ IPA: mobile/$IPA_DIR/MyWeli-$FLAVOUR.ipa"
+  # The IPA, not the archive: it is what Apple receives, and the export is
+  # allowed to manage the two numbers (`manageAppVersionAndBuildNumber`).
+  read_back_numbers "$IPA_DIR/MyWeli-$FLAVOUR.ipa"
 
   # **Park the archive under its flavour AND build** (B9.2), like the IPA.
   # `flutter build ipa` writes build/ios/archive/Runner.xcarchive for every
@@ -448,7 +515,7 @@ else
   # gate below already needs (`uuidgen` is not on every Linux runner).
   PROGUARD_UUID="$(python3 -I -c 'import uuid; print(uuid.uuid4())')"
   MAPPING="build/app/outputs/mapping/${FLAVOUR}Release/mapping.txt"
-  echo "→ flutter build appbundle --flavor $FLAVOUR --target $ENTRY --build-number $BUILD_NUMBER (DSN + basemap key injected, not shown; R8 mapping UUID $PROGUARD_UUID)"
+  echo "→ flutter build appbundle --flavor $FLAVOUR --target $ENTRY --build-name $VERSION --build-number $BUILD_NUMBER (DSN + basemap key injected, not shown; R8 mapping UUID $PROGUARD_UUID)"
   AAB="build/app/outputs/bundle/${FLAVOUR}Release/app-$FLAVOUR-release.aab"
   # Removed first, so the bundle read below can only be the one THIS run wrote
   # — and the mapping too: one left by an earlier build would be filed under
@@ -477,6 +544,7 @@ else
     echo "          Renamed to mobile/$AAB.refused. Build again on Flutter >= 3.47.8." >&2
     exit 1
   fi
+  read_back_numbers "$AAB"
   # **No mapping, no release.** The one sign inside this script that R8 ran:
   # AGP writes mapping.txt whenever it minifies. A bundle without one was
   # built unshrunk (a `--no-shrink`, a plugin that stopped turning R8 on) —
@@ -517,9 +585,10 @@ fi
 # deliberately never holds.
 BUNDLE="com.myweli.app"
 [[ "$FLAVOUR" == pro ]] && BUNDLE="com.myweli.pro"
-VERSION="$(sed -n 's/^version:[[:space:]]*\([^+[:space:]]*\).*/\1/p' pubspec.yaml)"
 # The release the app reports: SentryFlutter's `package@version+build`
-# (error_reporting.dart — `release` is deliberately not set by hand).
+# (error_reporting.dart — `release` is deliberately not set by hand). The
+# version is the one handed to the build and read back in the artifact, never
+# pubspec.yaml's: a release named from another number is one no phone reports.
 RELEASE="$BUNDLE@$VERSION+$BUILD_NUMBER"
 SYMBOLS="mobile/build/symbols/$FLAVOUR"
 # The archive's dSYMs: without them a NATIVE crash (a plugin, the engine) stays

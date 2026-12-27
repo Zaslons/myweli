@@ -1186,6 +1186,52 @@ void main() {
       expect(focusName(), 'recherche des clients');
     });
 
+    // B22.6 (docs/design/admin-clients-shared-number-in-list.md §3.5, §15):
+    // the row that stays counted the account that is gone, and nothing else
+    // reads the list once its page was left.
+    testWidgets('on the list, with the other row on the same number: the '
+        'erased row leaves, and the list is read again once, quietly, so '
+        'that the other no longer counts it', (t) async {
+      const line = 'Aussi sur 1\u00a0autre compte';
+      server.users = jsonResponse(
+        clientsPage(
+          items: [
+            clientRow(),
+            clientRow(id: 'user_2', name: 'Bintou Traoré'),
+          ],
+          alsoOn: {'user_1': 1, 'user_2': 1},
+        ),
+      );
+      final wait = Completer<void>();
+      server.hold(path, wait.future);
+      await open(t);
+      await fill(t);
+      await send(t, settle: false);
+      GoRouter.of(t.element(find.byType(AdminUserDetailScreen))).go(list);
+      await t.pumpAndSettle();
+      expect(find.text(line), findsNWidgets(2), reason: 'the scenario');
+
+      // What the server lists once the account is gone.
+      server.users = jsonResponse(
+        clientsPage(
+          items: [clientRow(id: 'user_2', name: 'Bintou Traoré')],
+        ),
+      );
+      server.requests.clear();
+      wait.complete();
+      await t.pumpAndSettle();
+      expectBar(t, leftDone, SnackKind.success);
+      expect(find.text('Awa Koné'), findsNothing);
+      expect(find.text('Bintou Traoré'), findsOneWidget);
+      expect(find.text(line), findsNothing);
+      expect(
+        [for (final r in server.requests) '${r.method} ${r.url.path}'],
+        ['GET $list'],
+        reason: 'one read of the list, and nothing else',
+      );
+      expect(find.byType(BrandLoader), findsNothing, reason: 'a quiet read');
+    });
+
     testWidgets('back on the same client: « Effacer le compte » is disabled, '
         'and why; it ends, and the page says so', (t) async {
       final wait = Completer<void>();

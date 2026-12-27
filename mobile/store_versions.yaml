@@ -1,0 +1,9 @@
+# The version each app carries in the stores: one number per app, the same on
+# the App Store and on Google Play. tool/release_build.sh reads this file and
+# refuses to build without it (docs/design/store-version-per-app.md).
+#
+# A release raises ONE line here, and the listing's document with it. The
+# build number is not here: it is the count of commits of main.
+# One line per app, « name: X.Y.Z », and nothing after the number.
+consumer: 0.0.1
+pro: 0.0.2

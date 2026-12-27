@@ -5208,10 +5208,20 @@ paths:
         decision 286; docs/design/auth-store-twins.md §5.3). To find the
         account at one address, use `POST /admin/users/lookup`: the host's
         request log keeps a query string. Not audited.
+
+
+        `phone=shared` keeps only the accounts whose number another client
+        account holds, whatever that other account's status, and puts the
+        accounts of one number together: by number in byte order, then the
+        order above. It applies with `status` and `q`. Any other value is
+        `400 invalid_input`, never read as « no filter »
+        (docs/design/admin-clients-shared-number-in-list.md §3.1, §4;
+        decisions 454, 456 and 457).
       security: [{ bearerAuth: [] }]
       parameters:
         - { in: query, name: status, schema: { type: string, enum: [active, banned] } }
         - { in: query, name: q, schema: { type: string } }
+        - { in: query, name: phone, schema: { type: string, enum: [shared] } }
         - { in: query, name: page, schema: { type: integer, minimum: 1 } }
         - { in: query, name: pageSize, schema: { type: integer, minimum: 1, maximum: 100 } }
       responses:
@@ -5223,10 +5233,19 @@ paths:
                 type: object
                 required: [items, page, pageSize, total]
                 properties:
-                  items: { type: array, items: { $ref: '#/components/schemas/AdminClientRow' } }
+                  items: { type: array, items: { $ref: '#/components/schemas/AdminClientListRow' } }
                   page: { type: integer }
                   pageSize: { type: integer }
                   total: { type: integer }
+        '400':
+          description: >-
+            `invalid_input` — `phone` is neither absent, nor empty, nor
+            `shared`, or is given more than once; or the query holds a control
+            character, which is refused before the admin gate, with or
+            without a token.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
@@ -6277,24 +6296,37 @@ components:
         status: { type: string, enum: [active, banned] }
         createdAt: { type: string, format: date-time }
 
-    AdminClientDetail:
-      description: A client's page (docs/design/admin-clients-page-erase.md §3.3).
+    AdminClientListRow:
+      description: >
+        A row of the Clients list: the account, and how many other accounts
+        hold its number (docs/design/admin-clients-shared-number-in-list.md
+        §4). The answer of a ban or of its lifting (`AdminClientStatus`) is
+        built on `AdminClientRow` and carries no count.
       allOf:
         - { $ref: '#/components/schemas/AdminClientRow' }
         - type: object
-          required: [phoneAlsoOn, bookings, openDisputes, lastSuspension, recentAppointments]
+          required: [phoneAlsoOn]
           properties:
             phoneAlsoOn:
               type: integer
               minimum: 0
               description: >
                 How many OTHER client accounts hold exactly this account's
-                `phoneNumber`, typed or proven; 0 when it has none. A number is
-                a contact detail a person types, so two accounts may hold the
-                same one (decisions 430 and 434,
+                `phoneNumber`, typed or proven, whatever their status; 0 when
+                it has none. A number is a contact detail a person types, so
+                two accounts may hold the same one (decisions 430 and 434,
                 docs/design/phone-number-one-account.md §3.4). A count, never
-                the accounts: the list's `q` on that number returns them. Not
-                in the list's rows.
+                the accounts: `phone=shared` lists every account whose count
+                is above 0, and the list's `q` on a number returns its
+                accounts.
+
+    AdminClientDetail:
+      description: A client's page (docs/design/admin-clients-page-erase.md §3.3).
+      allOf:
+        - { $ref: '#/components/schemas/AdminClientListRow' }
+        - type: object
+          required: [bookings, openDisputes, lastSuspension, recentAppointments]
+          properties:
             bookings: { $ref: '#/components/schemas/AdminClientBookings' }
             openDisputes:
               type: array

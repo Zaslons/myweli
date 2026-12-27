@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Module** | Store release, MyWeli (client) `com.myweli.app`. Docs: a new `app-store-forms-client.md`, [play-store-forms.md](play-store-forms.md) §8 rewritten. Code: the client iOS target drops iPad (decision 162). Tests: guards like Pro's |
-| **Status** | **Merged 2026-12-01 (#946, `38269fe9`). Approved 2026-12-01: the owner answered §12's nine questions « Approve as recommended », decisions 297–305.** Written the same day on the owner's « Start B3 », with « Spec, then two PRs », « iPhone only » (decision 162) and « 0.0.x, rename the record » (decision 163). Read once by an independent reviewer told to refute it: 2 blockers, 13 should-fix and about 20 nits, all taken in or answered (§14). **Decision 297 (the phone step) and 301 (a client review account) each needed their own spec first;** both are live (2026-12-03 and 2026-12-04). **PR 1, the App Store packet, is built (2026-12-04, §15):** [app-store-forms-client.md](app-store-forms-client.md). **PR 2, Play's, is built the same day (§16).** Both merged on 2026-12-04 (#973, `df69583f`; #974, `b19f93ce`), with the policy before them (#972, `2781956c`) |
+| **Status** | **Merged 2026-12-01 (#946, `38269fe9`). Approved 2026-12-01: the owner answered §12's nine questions « Approve as recommended », decisions 297–305.** Written the same day on the owner's « Start B3 », with « Spec, then two PRs », « iPhone only » (decision 162) and « 0.0.x, rename the record » (decision 163). Read once by an independent reviewer told to refute it: 2 blockers, 13 should-fix and about 20 nits, all taken in or answered (§14). **Decision 297 (the phone step) and 301 (a client review account) each needed their own spec first;** both are live (2026-12-03 and 2026-12-04). **PR 1, the App Store packet, is built (2026-12-04, §15):** [app-store-forms-client.md](app-store-forms-client.md). **PR 2, Play's, is built the same day (§16).** Both merged on 2026-12-04 (#973, `df69583f`; #974, `b19f93ce`), with the policy before them (#972, `2781956c`). **The App Store half is typed in and submitted (2026-12-27):** [app-store-forms-client.md](app-store-forms-client.md) §11. Google Play's half is not typed |
 | **Owner** | the project owner: the answers (§12), each merge, and every console entry (later, Track C) |
 | **Last updated** | 2026-12-04 |
 | **PRD ref / phase** | Store release of the V1 client app · V1 |
@@ -71,7 +71,7 @@ Play packet with its guards. Nothing is typed into a console here: that is Track
 | Decision | What it fixes here |
 |---|---|
 | 162 (2026-12-01) | iPhone only for the first release: no 13-inch iPad screenshots |
-| 163 (2026-12-01) | the first release is 0.0.x from the shared pubspec; the record's « 1.0 » is renamed to the binary's version, as Pro's was (app-store-forms §3) |
+| 163 (2026-12-01) | the first release is 0.0.x from the shared pubspec; the record's « 1.0 » is renamed to the binary's version, as Pro's was (app-store-forms §3). **Replaced on 2026-12-26 by decision 462:** each app carries its own number, and the client's first release is 0.0.1 ([store-version-per-app.md](store-version-per-app.md)) |
 | 51 | the client app goes to the stores only once salons are public; 164 says how many |
 | 108 | Pro is offered in every country possible; the client's availability is §12 Q7 |
 | 113 | Play's description is the App Store's published text, word for word |
@@ -193,6 +193,9 @@ notes of §4.6 may now say why the number is asked. What follows is the state th
 - **The version:** decision 163 renames « 1.0 » to the version of the binary submitted. App Store
   Connect offers a version only the builds of the same number. Today that is 0.0.2 (`pubspec.yaml:4`),
   or whatever the pubspec reads at the build.
+  **Since 2026-12-26 (decision 462) that number is 0.0.1**, the client app's own line of
+  `mobile/store_versions.yaml`: a store build no longer takes its version from the pubspec
+  ([store-version-per-app.md](store-version-per-app.md)).
 - **The language:** French primary, as Pro (`CFBundleLocalizations = [fr]`).
 
 ### 4.2 The listing

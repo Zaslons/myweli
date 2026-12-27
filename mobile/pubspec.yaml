@@ -1,7 +1,7 @@
 name: myweli
 description: Myweli - Beauty and wellness booking app for Côte d'Ivoire
 publish_to: 'none'
-version: 0.0.2+1
+version: 0.0.2+1 # local and CI builds only: a store build takes its version from store_versions.yaml
 
 # **`sdk` is not documentation.** Dart derives the package's *language version*
 # from this lower bound, and a lint tied to a language feature simply does not

@@ -221,7 +221,9 @@ These steps run right after the existing `origin/main` check, before any secret 
      again after a ten-minute build.
 4. **A build shipped on both platforms.** The release name is
    `<bundle>@<version>+<build>` and the bundle ids are the same on both platforms, so
-   such a build shares **one** Sentry release. If the other platform already has a tag at
+   such a build shares **one** Sentry release. *(2026-12-26:)* the version in that name is
+   the app's own line of `mobile/store_versions.yaml`, the same on both platforms, and no
+   longer the pubspec's ([store-version-per-app.md](store-version-per-app.md) §3.2). If the other platform already has a tag at
    HEAD, the start is the **older** of the two platforms' previous builds (the union). Each
    platform's users then see every commit that is new to them. `set-commits` replaces, so
    the second build's printed range is the one that stays. *(Built 2026-12-15:)* when only

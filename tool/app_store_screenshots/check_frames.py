@@ -6,11 +6,20 @@ system's text recognition reads every capture and every composed frame, and
 each image is judged against its screens file:
 
   never   a string of "never" (an address, the review account's name, a
-          sign-in or error screen, a sample salon…) or a phone number;
-  always  the simulator's clock, « 9:41 »;
+          sign-in or error screen, a sample salon…) or a phone number.
+          A string of its "lines" is looked for in one line at a time: a
+          seeded salon's whole address, which place names read one under
+          the other on the map must not make;
+  always  the simulator's clock. The status bar is set to 9:41, and a phone
+          in French prints the hour on two digits: « 09:41 » is what is in
+          the picture, and « 9:41 » is not found in it (seen on 2026-12-25);
   labels  the frame's own labels: the screen is the one its caption is for;
   salons  the salon a frame is taken on, where its name is in frame: the
           screen shows the salon that was meant, and not another one;
+  addresses  that salon's address, on a frame that shows the address and
+          not the name: on « Rendez-vous », with both buttons in view, the
+          name is above the frame (seen the same day). It is read in one
+          line: two lines of another salon's page can end and begin like it;
   caption on a composed frame, its own caption, as a control: a reader that
           cannot read the caption it was given proves nothing by finding
           nothing.
@@ -36,6 +45,11 @@ and it can still miss text. tests/test_reader.py plants each forbidden
 string and requires it to be found. A red here means « look »; a green
 never replaces looking at the picture. macOS only (the Vision framework),
 with the Xcode command-line tools.
+
+A rule here is only as good as what the app really draws. Two of them could
+not hold on a real capture, and nothing said so until the dry run of
+2026-12-25: every test then built its page from the rule itself.
+tests/fixtures/ keeps what was read that day, and the rules are tried on it.
 """
 
 from __future__ import annotations
@@ -128,7 +142,7 @@ def zones(page: dict) -> tuple[list[str], list[str]]:
 
 def expected(screen: dict, capture: list[str], book: dict) -> list[str]:
     """What a capture must show and does not: the clock, the frame's labels,
-    and the name of the salon it is taken on."""
+    and the name or the address of the salon it is taken on."""
     inside, found = " ".join(capture), []
     for text in book.get("always", []):
         if not has(inside, text):
@@ -139,6 +153,13 @@ def expected(screen: dict, capture: list[str], book: dict) -> list[str]:
     for salon in screen.get("salons", []):
         if not has(inside, salon):
             found.append(f"the salon « {salon} » is not read in the capture")
+    for address in screen.get("addresses", []):
+        # In one line. The app draws the address, then « commune, ville »
+        # under it when the address does not name the commune: read across
+        # lines, « Rue du Canal, Zone 4 » over « Marcory, Abidjan » would
+        # be another salon passing for the one at « Zone 4, Marcory ».
+        if not any(has(line, address) for line in capture):
+            found.append(f"the salon's address « {address} » is not read in the capture")
     return found
 
 
@@ -147,6 +168,12 @@ def forbidden(lines: list[str], book: dict) -> list[str]:
     never, everything, found = book.get("never", {}), " ".join(lines), []
     for item in never.get("text", []):
         if has(everything, item["text"]):
+            found.append(f"« {item['text']} » is read ({item['why']})")
+    for item in never.get("lines", []):
+        # In one line at a time. Looked for across lines, « Zone 4 »,
+        # « Marcory » and « Abidjan » read one under the other on the map
+        # would make an address that is in no line of the picture.
+        if any(has(text, item["text"]) for text in lines):
             found.append(f"« {item['text']} » is read ({item['why']})")
     for salon in never.get("salons", []):
         if has(everything, salon):

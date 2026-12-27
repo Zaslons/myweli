@@ -32,7 +32,9 @@ import 'widgets/dispute_dialog.dart';
 
 /// A client's page (docs/design/admin-clients-page-erase.md §2.4–§2.6,
 /// §2.10): the account and its ban, the open disputes, the bookings, and
-/// « Effacer le compte », « Bannir » or « Réactiver ».
+/// « Effacer le compte », « Bannir » or « Réactiver ». Under the client's
+/// number, the other accounts that carry it, and the way to them
+/// (docs/design/phone-number-one-account.md §3.4).
 ///
 /// The cards and the bookings sit in two columns, 2 : 3, while each holds
 /// what may not break ([_AdminUserDetailScreenState._columnsHold]); else in
@@ -76,6 +78,12 @@ class _AdminUserDetailScreenState extends State<AdminUserDetailScreen> {
   /// The account was erased from here, and the console is on its way to the
   /// list: nothing is said of the client meanwhile.
   bool _leaving = false;
+
+  /// « Voir ces comptes » was pressed and the list was asked its search: the
+  /// console is on its way there. Until the next frame, when this page has
+  /// left, a second press is not a second search. Not for longer: this state
+  /// is kept from one client's page to another's.
+  bool _goingToAccounts = false;
 
   /// « Bannir » or « Réactiver »: one button, whose words follow the status.
   final _moveFocus = FocusNode(debugLabel: 'Bannir ou réactiver');
@@ -209,6 +217,27 @@ class _AdminUserDetailScreenState extends State<AdminUserDetailScreen> {
 
   /// « Voir les clients »: back to the list when it is right underneath.
   void _openClients() {
+    if (!goBackToPage(context, '/admin/users')) context.go('/admin/users');
+  }
+
+  /// « Voir ces comptes »: the Clients list, « Tous », searched on [number],
+  /// which is the search an admin would type. Back to the list when it is
+  /// right underneath; else the list takes the place of the pages open.
+  ///
+  /// The number goes to the list's store, never into this console's own
+  /// address. Nothing moves when the page is not in front (another page is
+  /// over it, or it is leaving), nor when the store refuses the search.
+  ///
+  /// One press, one search: after `go` the page is still in front until the
+  /// router has rebuilt, and a second press in that time would send the
+  /// number again.
+  void _seePhoneAccounts(String number) {
+    if (_goingToAccounts || !isPageInFront(context)) return;
+    if (!context.read<AdminUsersProvider>().searchAllClients(number)) return;
+    _goingToAccounts = true;
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _goingToAccounts = false,
+    );
     if (!goBackToPage(context, '/admin/users')) context.go('/admin/users');
   }
 
@@ -438,7 +467,10 @@ class _AdminUserDetailScreenState extends State<AdminUserDetailScreen> {
               child: Semantics(
                 container: true,
                 explicitChildNodes: true,
-                child: AdminClientCard(detail: d),
+                child: AdminClientCard(
+                  detail: d,
+                  onSeePhoneAccounts: _seePhoneAccounts,
+                ),
               ),
             ),
             if (d.openDisputes.isNotEmpty) ...[
@@ -511,7 +543,7 @@ class _AdminUserDetailScreenState extends State<AdminUserDetailScreen> {
   ) {
     final fit = TextFit.of(context);
     final left = width * _leftFlex / (_leftFlex + _rightFlex);
-    return AdminClientCard.holds(fit, left, d) &&
+    return AdminClientCard.holds(context, fit, left, d) &&
         AdminOpenDisputesCard.holds(context, fit, left, d.openDisputes) &&
         AdminBookingsCard.holds(
           fit,

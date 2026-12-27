@@ -19,19 +19,24 @@ import '../support/pro_closure.dart';
 /// docs/design/app-store-forms-client.md — what the owner types into App Store
 /// Connect for the client app (B3, docs/design/consumer-store-packet.md §9.1).
 ///
-/// Four things are held here, each because a copy of it can drift:
+/// Five things are held here, each because a copy of it can drift:
 ///
 /// 1. **The listing (§2)** fits Apple's limits, its stated counts are real, and
 ///    the two claims a test can read are the app's: the trades and the city.
 /// 2. **The review notes (§6)** weigh what they say, quote only labels that the
 ///    file they name shows, and wait for a salon's name. The review account is
-///    the server's, and its code is in no document.
+///    the server's, and its code is in no document. They say that the store
+///    page's frames show invented salons for as long as the frames do.
 /// 3. **The privacy label (§5)** rests on code: the search carries neither a
 ///    position nor the account, and the app declares no tracking. A change to
 ///    either turns this red, and the label's « Non lié » and « non déclaré »
 ///    lines are read again with it.
 /// 4. **The check of the IPA (§9)**: what it looks for is in the app, what it
 ///    must not find is not. The binary itself is read by that script, by hand.
+/// 5. **The record's version (§1)** is the client app's own line of
+///    `mobile/store_versions.yaml`, the number its store builds carry
+///    (docs/design/store-version-per-app.md, decision 462). App Store Connect
+///    offers a version only the builds of the same number.
 ///
 /// **What it cannot see, said plainly.** Whether any other sentence of the
 /// listing is true: §2 of the packet lists what makes each one so, to read again
@@ -91,6 +96,39 @@ void main() {
       bytes: number(row.single.group(3)!),
     );
   }
+
+  group('§1 — the record', () {
+    // docs/design/store-version-per-app.md §8, guard V9. The owner renames the
+    // record's version by hand, from this row; the build takes its number from
+    // the versions file. Raise one without the other and the record is named
+    // for builds that will never be offered to it.
+    test('the version to type is the one the client app\'s builds carry', () {
+      final rows = RegExp(
+        r'^\| \*\*Version\*\* \| (.+) \|$',
+        multiLine: true,
+      ).allMatches(section(1)).toList();
+      expect(rows, hasLength(1), reason: 'the row « Version » of §1');
+      // The row names other numbers too (the pubspec's, the builds set
+      // aside): only the one the owner is told to type is read.
+      final asked = RegExp(
+        r'La renommer en « (\d+\.\d+\.\d+) »',
+      ).allMatches(rows.single.group(1)!).toList();
+      expect(asked, hasLength(1), reason: 'one number to type, said once');
+
+      final lines = RegExp(
+        r'^consumer: (\d+\.\d+\.\d+)$',
+        multiLine: true,
+      ).allMatches(File('store_versions.yaml').readAsStringSync()).toList();
+      expect(lines, hasLength(1), reason: 'mobile/store_versions.yaml');
+      expect(
+        asked.single.group(1),
+        lines.single.group(1),
+        reason:
+            'the listing\'s document and mobile/store_versions.yaml name two '
+            'versions for the client app: raise both in the same change',
+      );
+    });
+  });
 
   group('§2 — the listing', () {
     test('each field fits, and its counts are the real ones', () {
@@ -305,6 +343,81 @@ void main() {
         contains('The salon above asks for no deposit.'),
       );
       expect(section(6), contains("**il ne demande pas d'acompte**"));
+    });
+
+    test('the frames show invented salons, and the notes say so', () {
+      // Decision 429, the owner's wording (2026-12-26). The store page's frames
+      // are shot on six salons made for them (the screenshots' spec, §19), and
+      // a reviewer opens the app on other salons. The block is owed for as
+      // long as the frames name those salons, and it is false from the day
+      // they are shot on real ones: each of the two turns this red.
+      //
+      // What it cannot see: the images that are in App Store Connect, which
+      // are uploaded by hand; a frame that names no salon (05 and 06 today);
+      // and whether the salons of the app are real ones, which is decision
+      // 164.
+      //
+      // Seen green with the block written twice (2026-12-26): two blocks in a
+      // row share the blank line between them, so a match from blank line to
+      // blank line counted one. The heading is counted on its own.
+      const heading = 'SCREENSHOTS';
+      const said =
+          '$heading\n'
+          'The screenshots on the store page show demonstration salons made '
+          'for them. The salons you will find in the app are real.';
+      List<dynamic> listOf(String file, String key) =>
+          (jsonDecode(File(file).readAsStringSync())
+                  as Map<String, dynamic>)[key]
+              as List<dynamic>;
+      final invented = {
+        for (final salon in listOf(
+          '../tool/app_store_screenshots/shoot/salons.json',
+          'salons',
+        ))
+          (salon as Map<String, dynamic>)['name'] as String,
+      };
+      final framed = {
+        for (final screen in listOf(
+          '../tool/app_store_screenshots/screens-client.json',
+          'screens',
+        ))
+          ...?((screen as Map<String, dynamic>)['salons'] as List<dynamic>?)
+              ?.cast<String>(),
+      };
+      expect(invented, isNotEmpty, reason: 'the salons file was not read');
+      expect(framed, isNotEmpty, reason: 'no frame names its salon');
+      final allInvented = framed.every(invented.contains);
+      expect(
+        allInvented || !framed.any(invented.contains),
+        isTrue,
+        reason: 'some frames name invented salons and some do not: $framed',
+      );
+      final notes = block(notesAnchor);
+      if (allInvented) {
+        // From blank line to blank line: a paragraph of its own, its heading
+        // a whole line, and nothing added after the second sentence.
+        expect(
+          notes,
+          contains('\n\n$said\n\n'),
+          reason: 'the frames show invented salons and the notes do not say so',
+        );
+        expect(
+          heading.allMatches(notes),
+          hasLength(1),
+          reason: 'the block is in the notes more than once',
+        );
+      } else {
+        // Reworded and left there, it is still the claim: neither its heading
+        // nor its two words may stay.
+        expect(
+          notes,
+          allOf(
+            isNot(contains(heading)),
+            isNot(contains('demonstration salons')),
+          ),
+          reason: 'the frames are shot on other salons: the block is not true',
+        );
+      }
     });
 
     test('a forgotten booking is gone « by the next morning in Abidjan »', () {

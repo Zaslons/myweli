@@ -2715,6 +2715,53 @@ void main() {
     );
   });
 
+  test('the user list — [shared, order, collation] under the filter the '
+      "numbers come in byte order, not in the database's collation "
+      '(B22.5)', () async {
+    // Under en_US a space is ignored at the first level, so « +225 08… »
+    // sorts after « +22507… »; in byte order, before. The twin's compareTo
+    // is byte order. Two accounts on each number, so that both are shared.
+    const spaced = '+225 0800000000';
+    const plain = '+2250700000000';
+    for (final (id, number, at) in [
+      ('zz-p1', plain, '2026-01-01T00:00:01Z'),
+      ('zz-s1', spaced, '2026-01-01T00:00:02Z'),
+      ('zz-p2', plain, '2026-01-01T00:00:03Z'),
+      ('zz-s2', spaced, '2026-01-01T00:00:04Z'),
+    ]) {
+      await pool.execute(
+        Sql.named(
+          'INSERT INTO users (id, name, phone_number, created_at) '
+          'VALUES (@id, @id, @n, @at::timestamptz)',
+        ),
+        parameters: {'id': id, 'n': number, 'at': at},
+      );
+    }
+    final collated = await pool.execute(
+      Sql.named(
+        "SELECT string_agg(x, ',' ORDER BY x) AS o "
+        'FROM (VALUES (@a), (@b)) v(x)',
+      ),
+      parameters: {'a': spaced, 'b': plain},
+    );
+    if (collated.first.toColumnMap()['o'] != '$plain,$spaced') {
+      // CI's cluster takes the runner's locale (C.UTF-8): text is already in
+      // byte order, so the order of the numbers cannot differ there. It runs
+      // where the default collation is not byte order, en_US.utf8 locally.
+      markTestSkipped(
+        'this database orders text in byte order: the order of the numbers '
+        'cannot differ here',
+      );
+      return;
+    }
+    final r = PostgresAuthRepository(pool, tokens: tokens, echoDevCode: true);
+    expect(
+      [for (final u in (await r.listUsers(sharedPhone: true)).items) u.id],
+      ['zz-s2', 'zz-s1', 'zz-p2', 'zz-p1'],
+      reason: '[shared, order, collation] the numbers must be in byte order',
+    );
+  });
+
   // B16.4 §8.2: the races, each FORCED on a side pool — never hoped for. The
   // in-memory twin cannot race (no `await` between its check and its write),
   // so these are the batch's own defect class: a test that passes while

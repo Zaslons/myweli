@@ -44,6 +44,7 @@ void main() {
     List<AdminRow>? withRows,
     bool isLoading = false,
     String? error,
+    bool errorIsLive = false,
     String? refreshError,
     VoidCallback? onRetry,
     String? emptyActionText,
@@ -66,6 +67,7 @@ void main() {
                   rows: withRows ?? rows,
                   isLoading: isLoading,
                   error: error,
+                  errorIsLive: errorIsLive,
                   refreshError: refreshError,
                   onRetry: onRetry,
                   emptyTitle: 'Aucun résultat',
@@ -382,6 +384,72 @@ void main() {
       );
       await t.tap(find.widgetWithText(AppButton, 'Effacer la recherche'));
       expect(clears, 1);
+    });
+  });
+
+  // B22.6 (docs/design/admin-clients-shared-number-in-list.md §3.4, §15):
+  // one failure can take the place of rows, and is then said aloud.
+  group('`errorIsLive`: a failure announced as it appears', () {
+    bool live(WidgetTester t) => t
+        .getSemantics(find.text(kNoConnectionMessage))
+        .getSemanticsData()
+        .flagsCollection
+        .isLiveRegion;
+
+    testWidgets('OPT-IN: the page’s error is announced only when the screen '
+        'says so, and draws the same', (t) async {
+      final handle = t.ensureSemantics();
+      var retries = 0;
+      await pumpTable(
+        t,
+        withRows: const [],
+        error: kNoConnectionMessage,
+        onRetry: () => retries++,
+      );
+      expect(live(t), isFalse, reason: 'as before, for every other table');
+      final plain = t.getRect(find.text(kNoConnectionMessage));
+
+      await pumpTable(
+        t,
+        withRows: const [],
+        error: kNoConnectionMessage,
+        errorIsLive: true,
+        onRetry: () => retries++,
+      );
+      expect(live(t), isTrue);
+      expect(t.getRect(find.text(kNoConnectionMessage)), plain);
+      // « Réessayer » stays a button of its own under the sentence.
+      await t.tap(find.text('Réessayer'));
+      expect(retries, 1);
+      await expectLater(t, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(t, meetsGuideline(labeledTapTargetGuideline));
+      handle.dispose();
+    });
+
+    testWidgets('`AdminStackedTable` passes it on', (t) async {
+      final handle = t.ensureSemantics();
+      for (final announced in [false, true]) {
+        pinSurface(t, size: const Size(1000, 900));
+        await t.pumpWidget(
+          wrapApp(
+            theme: AppTheme.consoleTheme(fontFamily: kRealFont),
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: AdminStackedTable(
+                  stackedLabel: 'Salon',
+                  emptyTitle: 'Aucun résultat',
+                  error: kNoConnectionMessage,
+                  errorIsLive: announced,
+                  columns: const [AdminStackedColumn('Salon')],
+                  rows: const [],
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(live(t), announced, reason: 'errorIsLive: $announced');
+      }
+      handle.dispose();
     });
   });
 }

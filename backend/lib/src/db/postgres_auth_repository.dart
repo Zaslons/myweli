@@ -859,14 +859,24 @@ class PostgresAuthRepository implements AuthRepository {
   );
 
   @override
-  Future<({List<AuthUser> items, int total})> listUsers({
+  Future<({List<AuthUser> items, int total, Map<String, int> phoneAlsoOn})>
+  listUsers({
     String? status,
     String? q,
+    bool sharedPhone = false,
     int page = 1,
     int pageSize = 20,
   }) async {
+    // The OTHER accounts that hold exactly `u`'s number: [othersWithPhone]'s
+    // rule, served by the same index (`users_phone_number_idx`, 0022). An
+    // account with no number matches nothing: NULL equals nothing.
+    const others =
+        'FROM users o WHERE o.phone_number = u.phone_number AND o.id <> u.id';
     final conditions = <String>[];
     final params = <String, Object?>{};
+    // Judged over every account, whatever the tab or the search keeps
+    // (docs/design/admin-clients-shared-number-in-list.md §3.1).
+    if (sharedPhone) conditions.add('EXISTS (SELECT 1 $others)');
     if (status != null && status.isNotEmpty) {
       conditions.add('status = @status');
       params['status'] = status;
@@ -887,23 +897,34 @@ class PostgresAuthRepository implements AuthRepository {
     }
     final where = conditions.isEmpty ? '' : 'WHERE ${conditions.join(' AND ')}';
     final count = await _pool.execute(
-      Sql.named('SELECT COUNT(*)::int AS n FROM users $where'),
+      Sql.named('SELECT COUNT(*)::int AS n FROM users u $where'),
       parameters: params,
     );
     final rows = await _pool.execute(
       Sql.named(
-        'SELECT * FROM users $where '
+        // The count of a row in the statement that reads the row: one
+        // instant for both, and still two queries for a page
+        // (docs/design/admin-clients-shared-number-in-list.md §5).
+        'SELECT u.*, (SELECT count(*)::int $others) AS phone_also_on '
+        'FROM users u $where '
+        // The accounts of one number together, in byte order as the twin's
+        // compareTo.
+        'ORDER BY ${sharedPhone ? 'u.phone_number COLLATE "C", ' : ''}'
         // A tie by the id in byte order (`"C"`): under the database's default
         // collation `_` can be ignored at the first level, and Dart's
         // compareTo, the twin's, is byte order (§5.3).
-        'ORDER BY created_at DESC, id COLLATE "C" DESC '
+        'u.created_at DESC, u.id COLLATE "C" DESC '
         'LIMIT @ps OFFSET @off',
       ),
       parameters: {...params, 'ps': pageSize, 'off': (page - 1) * pageSize},
     );
+    final maps = [for (final r in rows) r.toColumnMap()];
     return (
-      items: rows.map((r) => _userFrom(r.toColumnMap())).toList(),
+      items: maps.map(_userFrom).toList(),
       total: count.first.toColumnMap()['n'] as int,
+      phoneAlsoOn: {
+        for (final m in maps) m['id'] as String: m['phone_also_on'] as int,
+      },
     );
   }
 

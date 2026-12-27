@@ -72,6 +72,7 @@ class AdminDataTable extends StatelessWidget {
     this.emptyIsLive = false,
     this.isLoading = false,
     this.error,
+    this.errorIsLive = false,
     this.refreshError,
     this.onRetry,
   });
@@ -96,6 +97,13 @@ class AdminDataTable extends StatelessWidget {
   /// The load's failure, shown with no rows: the shared error and
   /// « Réessayer ». Beside rows it shows nothing (see the class).
   final String? error;
+
+  /// [error] is announced when it appears: a failure that can take the place
+  /// of rows, away from what asked for the read (SYSTEM.md §13.4) — the
+  /// Clients list's answer that is not the list asked for
+  /// (docs/design/admin-clients-shared-number-in-list.md §3.4, §15). False
+  /// for an ordinary load's failure, which no table announces.
+  final bool errorIsLive;
 
   /// The failure's sentence of a re-read that failed **while rows are
   /// shown**: the rows stay, and a line above them says [kListNotRefreshed],
@@ -165,9 +173,12 @@ class AdminDataTable extends StatelessWidget {
     }
     if (error != null && rows.isEmpty) {
       // The shared error (B9.8, Q9): it was the bare sentence and a button.
+      final failure = AppErrorView(message: error!, onRetry: onRetry);
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: AppTheme.spacingXL),
-        child: AppErrorView(message: error!, onRetry: onRetry),
+        child: errorIsLive
+            ? Semantics(container: true, liveRegion: true, child: failure)
+            : failure,
       );
     }
     if (rows.isEmpty) {

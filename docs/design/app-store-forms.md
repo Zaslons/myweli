@@ -1087,6 +1087,26 @@ Le script choisit `lib/main_pro.dart` (`--target`), injecte le DSN sans
 l'afficher, numérote le build au nombre de commits, obfusque et écrit les
 symboles Dart dans `mobile/build/symbols/pro/`.
 
+*Depuis le 2026-12-26 (décisions 462 à 465,
+[store-version-per-app.md](store-version-per-app.md)) :* **chaque app porte son
+propre numéro de version.** Le script le lit dans `mobile/store_versions.yaml`
+(une ligne par app, « consumer: X.Y.Z » et « pro: X.Y.Z », rien après le
+numéro), avant tout secret, et **refuse** de construire si le fichier manque
+ou si une ligne est mal formée. Il ne se rabat jamais sur la ligne `version:`
+de `pubspec.yaml`, commune aux deux apps, qui ne sert plus qu'aux builds
+locaux et à la CI. Il passe ce numéro au build (`--build-name`), s'en sert
+pour le nom de la version Sentry, puis **relit dans l'IPA** (ou dans le bundle
+Android) le numéro de version et le numéro de build
+(`tool/store_artifact_version.py`) : s'ils ne sont pas ceux demandés, le
+fichier est renommé `.refused` et rien n'est imprimé ensuite.
+
+**Pour monter une version :** une petite PR qui change la ligne de l'app dans
+`mobile/store_versions.yaml`, et le dossier de la fiche qui la nomme (pour
+l'app cliente, [app-store-forms-client.md](app-store-forms-client.md) §1,
+tenu par un test). Une version qu'Apple a approuvée n'accepte plus de build :
+le prochain build App Store de MyWeli Pro demande donc `pro: 0.0.3` d'abord
+(0.0.2 y est approuvée).
+
 ~~**Tout de suite après** — copier l'archive sous `Runner-pro-$N.xcarchive`~~ :
 le script le fait depuis B9.2.
 

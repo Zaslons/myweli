@@ -46,6 +46,10 @@ class AdminUserService {
   /// In bytes of UTF-8, not characters (§6.3).
   static const maxPasswordBytes = kBcryptMaxBytes;
 
+  /// The one value of the list's `phone`: only the accounts whose number is
+  /// also on another client account.
+  static const sharedPhone = 'shared';
+
   final AuthRepository _auth;
   final AppointmentRepository _appointments;
   final AuditLogRepository _audit;
@@ -65,15 +69,30 @@ class AdminUserService {
   static AdminResult _refused(String error, [Object? data]) =>
       (ok: false, error: error, data: data);
 
+  /// One page of the Clients list, newest first.
+  ///
+  /// Each row carries `phoneAlsoOn`, the count its page shows (decision 434),
+  /// and [phone] `shared` keeps only the accounts whose number another client
+  /// account holds, the accounts of one number together
+  /// (docs/design/admin-clients-shared-number-in-list.md §3.1, §4; decisions
+  /// 454, 456 and 457). Any other [phone] is refused, never read as « no
+  /// filter »: the console would show every client under a tab that says
+  /// otherwise. Still one read of the store, whatever the page holds.
   Future<AdminResult> list({
     String? status,
     String? q,
+    String? phone,
     int page = 1,
     int pageSize = 20,
   }) async {
+    final shared = phone == sharedPhone;
+    if (!shared && phone != null && phone.isNotEmpty) {
+      return _refused('invalid_input');
+    }
     final r = await _auth.listUsers(
       status: status,
       q: q,
+      sharedPhone: shared,
       page: page,
       pageSize: pageSize,
     );
@@ -81,7 +100,10 @@ class AdminUserService {
       ok: true,
       error: null,
       data: {
-        'items': [for (final u in r.items) _row(u)],
+        'items': [
+          for (final u in r.items)
+            {..._row(u), 'phoneAlsoOn': r.phoneAlsoOn[u.id] ?? 0},
+        ],
         'page': page,
         'pageSize': pageSize,
         'total': r.total,

@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Status** | **Textes prêts, rien n'est saisi.** Écrit le 2026-12-04 d'après la spec [consumer-store-packet.md](consumer-store-packet.md) (approuvée le 2026-12-01, décisions 297 à 305). **Les notes de revue attendent un nom :** celui du salon où le relecteur réserve (§6, décision 302). Rien de ce dossier n'est à saisir avant les salons publics (décision 164) et le feu vert du propriétaire |
+| **Status** | **La fiche est remplie et la version 0.0.1 (build 1007) est en revue chez Apple** : envoyée par le propriétaire le 2026-12-27 à 11:25 UTC, état lu « Waiting for Review », publication manuelle (§11). Les notes de revue, vides à l'envoi, **sont ajoutées le même jour, dans une version qui ne nomme aucun salon** (§11) ; celles du §6 attendent toujours un nom (décision 302). Textes écrits le 2026-12-04 d'après la spec [consumer-store-packet.md](consumer-store-packet.md) (approuvée le 2026-12-01, décisions 297 à 305) |
 | **Owner** | le propriétaire : chaque saisie dans App Store Connect, et le code du compte de revue |
-| **Last updated** | 2026-12-04 |
+| **Last updated** | 2026-12-27 (**la fiche remplie, relue et envoyée en revue, §11** ; le build 1007 : fait, validé et reçu par Apple, étiqueté, §0 point 2) · 2026-12-26 (le bloc `SCREENSHOTS` des notes de revue, décision 429 ; les captures envoyées, §0 point 3 ; l'Apple ID de la fiche, §1 ; **la version de la fiche : 0.0.1, décision 462, §1** ; le texte de la fiche date du 2026-12-04) |
 | **App** | « MyWeli », `com.myweli.app`, iPhone seulement (§8) |
 | **BACKLOG** | B0.10, B3 |
 | **Le dossier de MyWeli Pro** | [app-store-forms.md](app-store-forms.md). Deux apps, deux dossiers : ne rien recopier de l'un dans l'autre |
@@ -17,16 +17,46 @@ le §10 dit qui peut le vérifier.
 
 ## 0 · Ce qui manque avant de soumettre
 
-1. **Des salons publics** (décision 164), et l'accord de l'un d'eux pour la revue (décision 302).
-2. **Le build client signé**, lu avec le §9, puis essayé sur un iPhone.
-3. **Les captures d'écran** (lot B4) : iPhone seulement, aucune d'iPad. Leur plan est écrit et approuvé (2026-12-23,
+**La version est partie en revue le 2026-12-27** (§11). Ce qui suit reste la liste d'avant l'envoi ; ce qui y manquait ce
+jour-là est dit point par point.
+
+1. **Des salons publics** (décision 164), et l'accord de l'un d'eux pour la revue (décision 302). **Pas fait à l'envoi :**
+   l'API publique liste ce jour-là un seul salon, à Bingerville, sans acompte ; aucun accord n'est connu ici, et la
+   décision 164 n'a pas de réponse.
+2. **Le build client signé**, lu avec le §9, puis essayé sur un iPhone. **Ce n'est pas le build 1005 :** il dit
+   0.0.2, le numéro de MyWeli Pro, et l'app cliente porte le sien, **0.0.1** (décisions 462 et 465, 2026-12-26,
+   [store-version-per-app.md](store-version-per-app.md)). Le build à soumettre est le prochain, coupé après la fusion de ce
+   changement ; le script relit dans l'IPA le numéro de version et le numéro de build avant de dire comment l'envoyer.
+   **Fait le 2026-12-27 : le build 1007**, coupé par le propriétaire depuis `main` `f9389e3d`, après la fusion (#1036).
+   Son IPA dit `com.myweli.app`, version 0.0.1, build 1007. Apple l'a validé, a reçu son envoi et l'a traité sans
+   erreur (« BUILD-STATUS: VALID ») ; son étiquette `store/ios/consumer/1007` est faite
+   ([store-version-per-app.md](store-version-per-app.md) §15). **La lecture du §9 est faite sur
+   cette IPA le même jour**, tout est conforme (§9), et le build est rattaché à la version renommée (§1). **L'essai sur un iPhone
+   est fait par le propriétaire le même jour, un quart d'heure après l'envoi** (§11). Ce point est fermé.
+3. **Les captures d'écran** (lot B4) — **fait le 2026-12-26 : envoyées et relues, ce point est fermé** (la fin de ce
+   point dit comment). iPhone seulement, aucune d'iPad. Leur plan est écrit et approuvé (2026-12-23,
    décisions 417 à 421) : [consumer-app-store-screenshots.md](consumer-app-store-screenshots.md). Elles devaient montrer de
    vrais salons publics, chacun avec son accord écrit, et attendre le point 1. Le 2026-12-24 le propriétaire a demandé
    des salons inventés pour le premier jeu : cette voie est le §19 du plan, approuvée le même jour (décisions 423 à 429),
    la source des photos comprise (décision 425, « Go ahead ») ; les deux dernières couvertures sont choisies le même jour. L'outil qui remplit
-   le serveur local est construit et essayé sur ce Mac (§19.10 du plan). Aucune capture n'est prise.
+   le serveur local est construit et essayé sur ce Mac (§19.10 du plan). Un essai à blanc a eu lieu le 2026-12-25
+   (§19.11 du plan) : les six cadres ont été capturés dans le simulateur, sur un serveur de ce Mac, pour essayer la
+   marche à suivre. **La prise de vue a eu lieu le 2026-12-26** (§19.13 du plan), sur le mot du propriétaire : six
+   cadres, pris depuis `main` `6dfde615`, sur un serveur de ce Mac, avec les six salons inventés et la vraie carte. Le
+   propriétaire a validé le jeu le même jour (« Approve the set »). L'envoi attendait son accord. Le build 1005 (`main` `b46194ae`) est fait le 2026-12-26 et comparé au commit de
+   la prise de vue : aucun fichier de l'app ne diffère, aucun cadre n'est repris (§19.14 du plan). **Les captures sont envoyées le même
+   jour**, sur le mot du propriétaire (« Upload the frames ») : six à chacune des deux tailles (1206 × 2622, la seule
+   qu'App Store Connect exige, et 1320 × 2868), dans l'ordre 01 → 06, sur la version en préparation, en français.
+   Chacune est relue dans App Store Connect (nom du fichier, taille en octets, somme MD5, dimensions, état
+   `COMPLETE`) et comparée au fichier validé : **douze sur douze** (§19.15 du plan). Rien d'autre n'est écrit sur la
+   fiche, et rien n'est soumis. Pour les retirer : « Remove All » sur chaque jeu. Le build 1005 étant mis de côté
+   (point 2), le commit du prochain build sera comparé de nouveau à celui de la prise de vue ; aucun cadre ne montre un
+   numéro de version. **Comparé le 2026-12-27 :** du commit de la prise de vue (`6dfde615`) à celui du build 1007
+   (`f9389e3d`), rien de ce dont l'app est faite ne diffère, sauf un commentaire dans le pubspec : aucun cadre n'est
+   repris (§19.17 du plan).
 4. **La politique de confidentialité en ligne** avec la phrase sur la commune trouvée par « Près de moi »
-   (décision 300), **avant** de saisir l'étiquette du §5.
+   (décision 300), **avant** de saisir l'étiquette du §5. *(La phrase était en ligne le 2026-12-23 ; l'étiquette est
+   saisie et publiée le 2026-12-27, §11.)*
 
 Le compte de revue est en production depuis le 2026-12-04 ([client-review-account.md](client-review-account.md) §16).
 
@@ -36,8 +66,8 @@ Le compte de revue est en production depuis le 2026-12-04 ([client-review-accoun
 
 | Champ | Valeur |
 |---|---|
-| Fiche | « MyWeli », créée avant le 2026-10-05, état « Prepare for Submission ». Son Apple ID (10 chiffres) n'est noté nulle part : **le lire et l'écrire ici** à la première étape dans la console (UNVERIFIED) |
-| **Version** | la fiche dit « 1.0 ». **La renommer au numéro du binaire** (décision 163) : App Store Connect ne propose à une version que les builds du même numéro. `mobile/pubspec.yaml` dit 0.0.2 le 2026-12-04 |
+| Fiche | « MyWeli », créée avant le 2026-10-05, état « Prepare for Submission ». Son Apple ID : **6805271863**, lu dans App Store Connect le 2026-12-26, à l'envoi des captures ; l'état lu ce jour-là est le même, et la version y porte encore « 1.0 ». **« Waiting for Review » depuis le 2026-12-27** (§11) |
+| **Version** | la fiche dit « 1.0 ». **La renommer en « 0.0.1 »**, le numéro que l'app cliente porte dans les stores (décision 462 du 2026-12-26, qui remplace la 163 ; [store-version-per-app.md](store-version-per-app.md)) : App Store Connect ne propose à une version que les builds du même numéro. Ce numéro est la ligne `consumer:` de `mobile/store_versions.yaml`, et le test le compare à cette ligne. La ligne `version:` de `mobile/pubspec.yaml`, commune aux deux apps (0.0.2), ne sert plus aux builds de store. Les builds 978 et 1005, coupés avant ce changement, disent 0.0.2 : ils ne sont pas soumis. **Le build 1007 (2026-12-27) dit 0.0.1** et Apple l'a reçu : c'est celui à rattacher. **Fait le même jour par le propriétaire :** la version renommée, le build 1007 rattaché, relus dans App Store Connect |
 | Langue principale | **Français** (fr-FR) |
 | Identifiant de lot | `com.myweli.app` |
 | Copyright | « 2026 Sadr Eddine Daher », comme Pro, jusqu'à l'immatriculation de la société |
@@ -137,7 +167,8 @@ Le même questionnaire que Pro ([app-store-forms.md](app-store-forms.md) §6), p
 | Made for Kids | **No** | — |
 | Age Categories and Override | **Not Applicable** | ni les CGU ni la politique ne fixent d'âge minimum |
 
-Résultat attendu : **4+** (INFERRED, Apple le calcule). Plus haut à cause des avis : l'accepter.
+Résultat attendu : **4+** (INFERRED, Apple le calcule). Plus haut à cause des avis : l'accepter. **Lu le 2026-12-27, après la
+saisie : 4+** (172 pays ; le Brésil, la Corée et le Vietnam ont leur propre classe, « 00+ » au Vietnam).
 
 ---
 
@@ -159,6 +190,8 @@ Les règles :
   MyWeli ne mesure rien.
 
 « Do you or your third-party partners collect data from this app? » → **Yes**.
+
+**Saisie et publiée le 2026-12-27** (§11) : les dix-sept types relus sur la page et comparés à ces tableaux, aucun écart.
 
 ### 5.1 Données liées à l'utilisateur
 
@@ -240,17 +273,26 @@ gcloud secrets versions access latest --secret=DEMO_CLIENT_CODE --project myweli
 
 Le Terminal peut afficher un `%` après le code : il n'en fait pas partie.
 
+**La page de la version affiche ce code en clair** (vu le 2026-12-27) : ne jamais faire ni partager de capture de cette
+section.
+
 **Il reste en place entre deux revues :** Google demande un accès qui marche toujours. Pour fermer le compte :
 [client-review-account.md](client-review-account.md) §6.
+
+**Au 2026-12-27, ce qui est dans App Store Connect n'est pas mot pour mot le texte ci-dessous** : deux phrases y changent, et
+aucun salon n'y est nommé (§11). App Store Connect accepte de les enregistrer pendant « Waiting for Review ».
 
 **Avant de coller les notes :**
 
 1. le salon est public, il est d'accord, et **il ne demande pas d'acompte** : sinon, la réservation faite, l'app demande
    au relecteur un acompte à verser à ce salon, et lui laisse une réservation dont l'acompte est dû (décision 416) ;
 2. remplacer `<SALON>` par son nom, tel qu'il s'affiche dans l'app, **dans App Store Connect, pas dans ce fichier** ;
-3. se connecter avec ce compte sur le build de TestFlight, et faire le chemin des notes jusqu'au bout.
+3. se connecter avec ce compte sur le build de TestFlight, et faire le chemin des notes jusqu'au bout ;
+4. relire le bloc `SCREENSHOTS` : il n'est vrai que si les captures de la fiche sont celles des salons inventés pour
+   elles ([plan des captures](consumer-app-store-screenshots.md) §19) **et** si les salons que montre l'app sont de vrais
+   salons publics (décision 164, §0 point 1).
 
-**Notes** (à coller une fois `<SALON>` remplacé). Poids : **2 845 octets** (2 790 caractères) sur 4 000,
+**Notes** (à coller une fois `<SALON>` remplacé). Poids : **2 979 octets** (2 924 caractères) sur 4 000,
 `<SALON>` compris :
 
 ```text
@@ -258,6 +300,9 @@ MyWeli is a booking app for beauty salons in Abidjan, Côte d'Ivoire (hair, barb
 
 NO ACCOUNT NEEDED TO BROWSE
 Salons, services, prices in FCFA, team, reviews and the map are all visible signed out. The tabs are « Accueil », « Carte », « Rendez-vous » and « Actu »; the profile is the person icon at the top right of « Accueil ».
+
+SCREENSHOTS
+The screenshots on the store page show demonstration salons made for them. The salons you will find in the app are real.
 
 SIGN-IN (to book, keep favourites, see bookings)
 Tap the person icon at the top right of « Accueil », then « Se connecter ». Enter the user name above under « Votre e-mail », tap « Continuer avec e-mail », enter the password above in « Code à 6 chiffres », tap « Se connecter ». The code is fixed and reusable; no e-mail is sent. This account cannot change its e-mail address or publish a review: the app answers « Compte de démonstration — cette action est désactivée. » Everything else works. « Continuer avec Apple » and « Continuer avec Google » open an ordinary account; the app then asks for a phone number, which the booked salon uses to reach the client. No SMS is sent.
@@ -280,6 +325,11 @@ Profil (the person icon) > « Supprimer mon compte », then type SUPPRIMER and t
 
 Chaque « … » de ces notes est comparé au bouton, au champ ou à l'onglet de l'app qui le porte. Renommé, il fait échouer l'essai.
 
+Le bloc `SCREENSHOTS` est la phrase de la décision 429, approuvée par le propriétaire le 2026-12-26 (« Approve the
+sentence »). L'essai le tient mot pour mot tant que les cadres des captures portent les salons inventés du plan (§19),
+et il échoue aussi dans l'autre sens : des cadres pris sur de vrais salons, et le bloc resté là. Il ne voit ni les
+images réellement envoyées à App Store Connect, ni si les salons de l'app sont publics.
+
 ---
 
 ## 7 · Conformité, prix, disponibilité
@@ -291,7 +341,9 @@ Chaque « … » de ces notes est comparé au bouton, au champ ou à l'onglet de
 | **Prix** | **Gratuit** | aucun achat intégré |
 | **Disponibilité** | **tous les pays possibles**, comme Pro (décision 303) | les salons sont à Abidjan, et la fiche le dit |
 | **Apps iPhone sur Mac · Apple Vision Pro** | **décochés** | jamais essayé, comme Pro |
-| **Statut de professionnel (DSA)** | celui du compte, déjà déclaré (app-store-forms §9.1) ; **le relire pour cette app** | UNVERIFIED |
+| **Statut de professionnel (DSA)** | celui du compte, déjà déclaré (app-store-forms §9.1) | **relu le 2026-12-27 pour cette app :** « non-trader », comme Pro ; rien n'est changé |
+| **Chine continentale : Security Assessment** | **No** | la question vise la messagerie chiffrée de bout en bout et la diffusion de contenu fait par IA : l'app n'a ni l'une ni l'autre, ses boutons ouvrent WhatsApp |
+| **Chine continentale : AI Generated or Synthetic Content** | **No** | aucun service d'IA dans l'app ni sur le serveur. **Une messagerie ou une fonction d'IA ajoutée plus tard change ces deux réponses d'abord** |
 | **Publication** | **manuelle** | l'approbation ne doit rien publier seule |
 
 ---
@@ -424,6 +476,11 @@ de l'API, `--obfuscate`) ; rien n'a été envoyé :
 
 Ce n'est pas la lecture qui compte : celle-là se fait sur l'IPA signée, avant l'envoi.
 
+**La lecture qui compte, le 2026-12-27,** sur l'IPA **signée** du build 1007 : `com.myweli.app`, « MyWeli », 0.0.1, iPhone
+seulement, `fr` ; les phrases d'autorisation du tableau ; DK… à 0 ; les droits du tableau ; `OK : 9 phrases à 0, 9 témoins
+présents` ; `OK : 35 fichiers lus, tout est dans l’étiquette`. Les symboles et la table d'obfuscation sont envoyés à Sentry par
+le propriétaire le même jour (10:41 à 10:44 UTC), et relus sur le serveur de Sentry. **Pas regardée : l'icône sur un iPhone.**
+
 Un seul écart : on ne l'envoie pas.
 
 ---
@@ -432,8 +489,61 @@ Un seul écart : on ne l'envoie pas.
 
 | Quoi | Comment |
 |---|---|
-| L'Apple ID de la fiche et son état | App Store Connect, par le propriétaire |
-| La classification qu'Apple calcule | à la saisie du questionnaire |
+| ~~L'Apple ID de la fiche et son état~~ | lus le 2026-12-26 dans App Store Connect, à l'envoi des captures (§1) |
+| ~~La classification qu'Apple calcule~~ | 4+, lu le 2026-12-27 (§4) |
 | Ce que le SDK natif de Sentry met dans un plantage | un plantage natif sur un build d'essai, lu dans Sentry |
 | Que les apps de réservation du métier sont dans « Lifestyle » | leurs fiches, à la saisie |
-| Le statut DSA pour cette app | App Store Connect |
+| ~~Le statut DSA pour cette app~~ | « non-trader », lu le 2026-12-27 (§7) |
+| Que le code saisi dans la fiche est le bon | il a six chiffres ; il n'est pas comparé au secret. La connexion du propriétaire avec ce compte marche (§11) : le code marche ; que la fiche porte le même est déduit |
+| ~~Que le build 1007 marche sur un iPhone~~ | essayé par le propriétaire le 2026-12-27 (§11) |
+| ~~Que les notes de revue s'enregistrent pendant « Waiting for Review »~~ | oui, fait et relu le 2026-12-27 (§11). Qu'un relecteur déjà passé les lise : UNVERIFIED |
+
+---
+
+## 11 · Saisie et envoi en revue (2026-12-27)
+
+Tout est relu dans App Store Connect après rechargement de chaque page. « Saisi d'ici » : depuis la session de travail, dans
+le navigateur où le propriétaire était connecté, sur son mot.
+
+| Quoi | Par qui | Relu |
+|---|---|---|
+| Version renommée « 0.0.1 », build 1007 rattaché | le propriétaire | oui ; les douze captures y sont toujours, conformes |
+| Publication manuelle | saisi d'ici (« Switch to manual ») | `MANUAL` |
+| Sous-titre, texte promotionnel, description, mots-clés, URL d'assistance, copyright, nom d'utilisateur de revue | saisi d'ici (« Yes, fill it in ») | identiques aux textes approuvés, par somme de contrôle |
+| Catégorie « Lifestyle » seule, droits sur le contenu, classification par âge | saisi d'ici | §3, §4, §7 ; 4+ |
+| Gratuit ; 175 pays sur 175 ; Mac et Vision Pro décochés | saisi d'ici | « Available on App Release » |
+| Étiquette de confidentialité et adresse de la politique | saisie d'ici, **publiée par le propriétaire** | 17 types sur 17 conformes au §5 ; la comparaison, vue rouge sur une ligne faussée exprès |
+| Les deux questions sur la Chine continentale | saisi d'ici (« answer what is better ») | « Active », « Active » |
+| Mot de passe de revue et coordonnées | **le propriétaire** | remplis, de la bonne forme |
+| **« Add for Review »** | **le propriétaire** | un élément, version 0.0.1, build 1007, **« Waiting for Review », envoyé à 11:25 UTC** |
+
+**Laissés vides à l'envoi :** l'URL marketing (§3), exprès, et les notes de revue (§6).
+
+**Les notes, ajoutées le même jour** vers 12:19 UTC, sur le mot du propriétaire (« add the notes »), qui avait les deux
+phrases sous les yeux. Celles du §6 disent que le salon « knows about the review », ce que personne n'a confirmé. La version
+enregistrée est celle du §6, sauf deux phrases :
+
+| §6 | Dans App Store Connect |
+|---|---|
+| `Please book at <SALON>, which knows about the review, for a later day, at 9:00 or after.` | `The app lists one public salon today. It is a real business, and a booking sends it a real request. If you test a booking, please choose a later day, at 9:00 or after.` |
+| `The salon above asks for no deposit.` | `The salon listed today asks for no deposit.` |
+
+3 065 octets sur 4 000. Relues après rechargement : identiques, par somme de contrôle ; la version est restée « Waiting for
+Review », son heure d'envoi aussi. **À relire si l'un de ces faits change pendant la revue :** un autre salon devient public, ou
+celui-là demande un acompte. **Au propriétaire :** prévenir ce salon qu'une demande au nom de « Test MyWeli » peut arriver, et
+qu'elle sera annulée (décision 302).
+
+**L'essai du build 1007, le même jour.** *Rapporté par le propriétaire :* le build est essayé sur son iPhone, la connexion avec
+le compte de revue marche. *Lu dans les journaux du serveur, sans aucune donnée personnelle :* le build 978 ouvert à 11:39:48 UTC,
+le 1007 à 11:40:06, une connexion par code e-mail acceptée à 11:40:49. **Ce qu'il a essayé au-delà n'est pas dit.**
+
+**Une autre ouverture du build 1007, à 11:29:11 UTC,** trois minutes et demie après l'envoi : un appareil sans session, qui a
+regardé la liste et la page du salon, sans se connecter. **Qui : UNVERIFIED.** Le relecteur est possible (un appareil
+presque sûrement d'Apple avait ouvert le build 698 de Pro trois minutes après son envoi, BACKLOG B0.1), un autre testeur de
+TestFlight aussi : les adresses que voit le serveur sont celles de Cloudflare et ne disent rien. Sentry a reçu des rapports de
+ce build entre 11:32:18 et 11:32:33, sans aucun problème nouveau ; leur contenu n'est pas lisible avec l'accès de la session. De
+l'envoi à 11:42 UTC, aucune réservation n'a été demandée.
+
+**Pendant la revue,** les règles de MyWeli Pro (BACKLOG B0.1) valent ici aussi : pas de nouveau `DEMO_CLIENT_CODE`, rien de changé
+devant `api.myweli.com`, les pages du site que l'app ouvre restent telles quelles, et une réponse le jour même à tout message
+d'Apple. L'approbation ne publie rien : le propriétaire appuie sur « Release ».

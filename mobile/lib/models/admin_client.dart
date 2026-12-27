@@ -120,9 +120,26 @@ class AdminClientsPage extends Equatable {
     required this.total,
     required this.page,
     required this.pageSize,
+    this.phoneAlsoOn = const {},
   });
 
   final List<AdminClient> items;
+
+  /// By account id, how many OTHER client accounts carry the row's number
+  /// (`AdminClientListRow.phoneAlsoOn`;
+  /// docs/design/admin-clients-shared-number-in-list.md §3.1, §6). Only the
+  /// rows it is at least 1 for: [othersOn] answers 0 for the others.
+  ///
+  /// **Beside the rows, never in [AdminClient]**, which is also what a ban
+  /// answers, and that answer has no count: a client's page keeps its own
+  /// ([AdminClientDetail.phoneAlsoOn]) across a ban because nothing of it
+  /// comes from there.
+  final Map<ClientId, int> phoneAlsoOn;
+
+  /// How many other client accounts carry [id]'s number. 0 when none does,
+  /// when [id] is no row of this page, and from a server that does not count
+  /// them: nothing is said then.
+  int othersOn(ClientId id) => phoneAlsoOn[id] ?? 0;
 
   /// The server's count for the query, whatever [items] holds.
   final int total;
@@ -135,7 +152,15 @@ class AdminClientsPage extends Equatable {
   factory AdminClientsPage.fromJson(Map<String, dynamic> json) {
     final rows = json['items'];
     if (rows is! List) throw const FormatException('a page has its rows');
-    final items = _readable(rows, AdminClient.fromJson);
+    // Read with its row: a row this build cannot read is dropped before its
+    // count is, so no count is left without a row.
+    final alsoOn = <ClientId, int>{};
+    final items = _readable(rows, (row) {
+      final client = AdminClient.fromJson(row);
+      final others = _others(row['phoneAlsoOn']);
+      if (others > 0) alsoOn[client.id] = others;
+      return client;
+    });
     if (items.isEmpty && rows.isNotEmpty) {
       throw const FormatException('no row of the page can be read');
     }
@@ -146,17 +171,19 @@ class AdminClientsPage extends Equatable {
       total: _count(json['total']) ?? (page - 1) * pageSize + rows.length,
       page: page,
       pageSize: pageSize,
+      phoneAlsoOn: Map.unmodifiable(alsoOn),
     );
   }
 
   @override
-  List<Object?> get props => [items, total, page, pageSize];
+  List<Object?> get props => [items, total, page, pageSize, phoneAlsoOn];
 }
 
 /// A client's page (`AdminClientDetail`).
 class AdminClientDetail extends Equatable {
   const AdminClientDetail({
     required this.client,
+    this.phoneAlsoOn = 0,
     this.bookings,
     this.openDisputes = const [],
     this.knowsOpenDisputes = true,
@@ -164,6 +191,13 @@ class AdminClientDetail extends Equatable {
   });
 
   final AdminClient client;
+
+  /// How many OTHER client accounts carry exactly this client's number
+  /// (docs/design/phone-number-one-account.md §3.4): a count, never the
+  /// accounts. 0 when the account has no number, when no other carries it,
+  /// and when the server did not say (one from before the count): nothing is
+  /// drawn from a silence.
+  final int phoneAlsoOn;
 
   /// Null when the server did not send them: an older one, which checks
   /// nothing before an erase.
@@ -184,6 +218,7 @@ class AdminClientDetail extends Equatable {
     final open = _readable(disputes, AdminOpenDispute.fromJson);
     return AdminClientDetail(
       client: AdminClient.fromJson(json),
+      phoneAlsoOn: _others(json['phoneAlsoOn']),
       bookings: AdminBookings.maybe(json['bookings']),
       openDisputes: open,
       knowsOpenDisputes: disputes is List && open.length == disputes.length,
@@ -192,10 +227,11 @@ class AdminClientDetail extends Equatable {
   }
 
   /// This page after a ban or a reactivation, whose answer carries neither
-  /// the bookings nor the disputes: they stay.
+  /// the bookings, nor the disputes, nor [phoneAlsoOn]: they stay.
   AdminClientDetail withStatus(AdminClientStatusChange change) =>
       AdminClientDetail(
         client: change.client,
+        phoneAlsoOn: phoneAlsoOn,
         bookings: bookings,
         openDisputes: openDisputes,
         knowsOpenDisputes: knowsOpenDisputes,
@@ -205,6 +241,7 @@ class AdminClientDetail extends Equatable {
   @override
   List<Object?> get props => [
     client,
+    phoneAlsoOn,
     bookings,
     openDisputes,
     knowsOpenDisputes,
@@ -626,6 +663,11 @@ enum EraseReason {
 String? _text(Object? raw) => raw is String ? raw : null;
 
 int? _count(Object? raw) => raw is num ? raw.toInt() : null;
+
+/// A number of other accounts: a whole number above zero, or 0. Anything
+/// else says nothing: a fraction is not rounded into a count, and a number
+/// too large to be one does not take the page down.
+int _others(Object? raw) => raw is int && raw.isFinite && raw > 0 ? raw : 0;
 
 DateTime? _instant(Object? raw) =>
     raw is String ? DateTime.tryParse(raw) : null;

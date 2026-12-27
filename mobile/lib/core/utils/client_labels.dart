@@ -14,16 +14,72 @@ abstract final class ClientLabels {
   /// Under a phone number nobody proved.
   static const phoneUnverified = 'Numéro non vérifié';
 
+  /// Under a client's number, on their page, when [others] other client
+  /// accounts carry exactly that number
+  /// (docs/design/phone-number-one-account.md §3.4, decision 434); null when
+  /// none does: nothing is said then. Also what a screen reader hears of a
+  /// row of the list ([alsoOnMark] alone would not say what is on them).
+  ///
+  /// The count is glued to the word after it (SYSTEM.md §13.3): a line can
+  /// end before « comptes », never between « 2 » and « autres ».
+  static String? phoneAlsoOn(int others) {
+    if (others <= 0) return null;
+    final accounts = Formatters.count(
+      others,
+      'autre compte client',
+      'autres comptes clients',
+    );
+    return 'Ce numéro figure aussi sur $accounts.';
+  }
+
+  /// In a row of the list, under a number [others] other client accounts
+  /// carry too (docs/design/admin-clients-shared-number-in-list.md §3.2,
+  /// decision 454): « Aussi sur 1 autre compte », « Aussi sur 2 autres
+  /// comptes ». Null when none does. Words only, in the grey of
+  /// [phoneUnverified]; not a control (decision 455).
+  static String? alsoOnMark(int others) {
+    if (others <= 0) return null;
+    final accounts = Formatters.count(others, 'autre compte', 'autres comptes');
+    return 'Aussi sur $accounts';
+  }
+
+  /// The way from that sentence to the Clients list searched on the number,
+  /// and what a screen reader hears of it: « ces comptes » alone does not say
+  /// which. The heard words begin with the words on screen, as « Voir le
+  /// litige … » does: someone who speaks to their computer says what they
+  /// see.
+  static const seePhoneAccounts = 'Voir ces comptes';
+  static const seePhoneAccountsHeard =
+      '$seePhoneAccounts qui ont le même numéro';
+
   /// Whether an account's address is proven.
   static const emailVerified = 'Adresse vérifiée';
   static const emailNotVerified = 'Adresse non vérifiée';
 
-  /// The list's empty states, by tab. The two filtered tabs have no sentence
-  /// under their title.
+  /// The list's tabs, in the words the console shows (the fourth: decision
+  /// 456). The screen gives each tab its label by a `switch`, so that a tab
+  /// without a label does not compile.
+  static const tabAll = 'Tous';
+  static const tabActive = 'Actifs';
+  static const tabBanned = 'Bannis';
+  static const tabSharedPhone = 'Numéro partagé';
+
+  /// The list's empty states, by tab. « Actifs » and « Bannis » have no
+  /// sentence under their title; « Numéro partagé » has one (decision 458).
   static const emptyAllTitle = 'Aucun client';
   static const emptyAllText = 'Aucun client n’est encore inscrit.';
   static const emptyActive = 'Aucun client actif';
   static const emptyBanned = 'Aucun client banni';
+  static const emptySharedPhone = 'Aucun numéro partagé';
+  static const emptySharedPhoneText =
+      'Aucun numéro ne figure sur plusieurs comptes clients.';
+
+  /// « Numéro partagé » against a server that does not narrow the list to
+  /// the shared numbers: it answered rows that are not (decision 459;
+  /// `AdminUsersProvider`, which says when). In the words of
+  /// [lookupOlderServer].
+  static const sharedPhoneOlderServer =
+      'Le serveur ne gère pas encore cette liste.';
 
   /// Under « Aucun résultat ».
   static String emptySearch(String query) =>

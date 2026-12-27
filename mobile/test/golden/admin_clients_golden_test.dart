@@ -36,11 +36,14 @@ void main() {
     const page = '$list/user_1';
     const window = Size(1440, 960);
 
-    /// A row per case of a client's contact and marks.
+    /// A row per case of a client's contact and marks. Two of them are on a
+    /// number other accounts carry: one nobody proved (both grey lines), one
+    /// proven (the line alone).
     FakeAdminServer clients() => FakeAdminServer()
       ..users = jsonResponse(
         clientsPage(
           total: 120,
+          alsoOn: {'user_2': 2, 'user_4': 1},
           items: [
             clientRow(),
             clientRow(
@@ -95,6 +98,10 @@ void main() {
       // The picture is the TABLE: were it to become the blocks, this says so.
       expect(find.text('Statut'), findsOneWidget);
       expect(find.text('Client sans nom'), findsOneWidget);
+      // What the picture is of: the fourth tab, and the line on two rows.
+      expect(find.text('Numéro partagé'), findsOneWidget);
+      expect(find.text('Aussi sur 2\u00a0autres comptes'), findsOneWidget);
+      expect(find.text('Aussi sur 1\u00a0autre compte'), findsOneWidget);
       await expectGolden(t, 'admin_clients_list');
     });
 
@@ -109,6 +116,7 @@ void main() {
       // A block draws its row without the header: the picture is the blocks.
       expect(find.text('Statut'), findsNothing);
       expect(find.text('Awa Koné').hitTestable(), findsOneWidget);
+      expect(find.text('Aussi sur 2\u00a0autres comptes'), findsOneWidget);
       await expectGolden(t, 'admin_clients_list_blocks');
     });
 
@@ -159,8 +167,9 @@ void main() {
       await expectGolden(t, 'admin_client_page_wide');
     });
 
-    testWidgets('a client’s page, narrow at 200 %: one column, no address, '
-        'and why the erase is disabled', (t) async {
+    testWidgets('a client’s page, narrow at 200 %: one column, no address, a '
+        'number nobody proved that another account carries, and why the erase '
+        'is disabled', (t) async {
       await pumpPage(
         t,
         clientDetailJson(
@@ -169,6 +178,7 @@ void main() {
             phoneVerified: false,
             signInMethods: const ['google'],
           ),
+          phoneAlsoOn: 1,
         ),
         size: const Size(840, 1500),
         scale: 2,
@@ -177,16 +187,23 @@ void main() {
         find.textContaining('Pas d’adresse e-mail sur ce compte'),
         findsOneWidget,
       );
+      expect(
+        find.text('Ce numéro figure aussi sur 1\u00a0autre compte client.'),
+        findsOneWidget,
+      );
       expectBookingsWhole(t);
       await expectGolden(t, 'admin_client_page_narrow');
     });
 
     testWidgets('a banned client’s page: when, why, the bookings they cannot '
-        'cancel, « Réactiver »', (t) async {
+        'cancel, « Réactiver »; their number is on three other accounts', (
+      t,
+    ) async {
       await pumpPage(
         t,
         clientDetailJson(
           row: clientRow(status: 'banned'),
+          phoneAlsoOn: 3,
           suspension: suspensionJson(),
         ),
       );
@@ -195,6 +212,11 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Réactiver'), findsOneWidget);
+      expect(
+        find.text('Ce numéro figure aussi sur 3\u00a0autres comptes clients.'),
+        findsOneWidget,
+      );
+      expect(find.text('Voir ces comptes'), findsOneWidget);
       expectBookingsWhole(t);
       await expectGolden(t, 'admin_client_page_banned');
     });

@@ -26,18 +26,38 @@ String adminBookingSalonName(AdminBookingSalon? salon) => salon == null
 /// the phone; the sign-up day; the ways to sign in; at the foot, the ban, or
 /// the last one.
 ///
+/// Under the phone, when other client accounts carry exactly that number
+/// (docs/design/phone-number-one-account.md §3.4, decision 434): how many,
+/// and « Voir ces comptes », which hands the number to [onSeePhoneAccounts].
+///
 /// **What the server did not say is not drawn.** One that predates the ways to
 /// sign in ([AdminClient.knowsSignIn]) says neither which address is proven
-/// nor which number, and one that sends no bookings says nothing of a ban.
+/// nor which number, one that sends no bookings says nothing of a ban, and
+/// one that does not count the accounts of a number says nothing of them.
 class AdminClientCard extends StatelessWidget {
-  const AdminClientCard({super.key, required this.detail});
+  const AdminClientCard({
+    super.key,
+    required this.detail,
+    required this.onSeePhoneAccounts,
+  });
 
   final AdminClientDetail detail;
 
+  /// « Voir ces comptes », with the number the card draws.
+  final ValueChanged<String> onSeePhoneAccounts;
+
   /// Whether a card [cardWidth] wide draws what may not break: the address at
-  /// its seams and the phone on one line, each beside its button, and the
-  /// words of the name and of the ban.
-  static bool holds(TextFit fit, double cardWidth, AdminClientDetail detail) =>
+  /// its seams and the phone on one line, each beside its button, the words
+  /// of the name and of the ban, and « Voir ces comptes » on one line.
+  ///
+  /// The words of [alsoOn] are not asked: each is narrower than the number
+  /// above it, which is already held on one line beside its button.
+  static bool holds(
+    BuildContext context,
+    TextFit fit,
+    double cardWidth,
+    AdminClientDetail detail,
+  ) =>
       AdminOwnerCard.holds(
         fit,
         cardWidth,
@@ -51,7 +71,24 @@ class AdminClientCard extends StatelessWidget {
         ),
         for (final line in suspensionOf(detail))
           (text: line, style: AdminProfileCard.valueStyle),
-      ]);
+      ]) &&
+      (alsoOn(detail) == null ||
+          AdminReadCard.holdsButton(
+            context,
+            fit,
+            cardWidth,
+            ClientLabels.seePhoneAccounts,
+            padded: false,
+          ));
+
+  /// What is said, under the client's number, of the other accounts that
+  /// carry it. Null when nothing is: no number (a blank one is none: its
+  /// link would search nothing), no other account, or a server that does not
+  /// count them.
+  static String? alsoOn(AdminClientDetail detail) =>
+      (detail.client.phoneNumber ?? '').trim().isEmpty
+      ? null
+      : ClientLabels.phoneAlsoOn(detail.phoneAlsoOn);
 
   /// What is said of the client's ban, a line each. Nothing against a server
   /// that does not send [AdminClientDetail.bookings]: it sends no suspension
@@ -73,7 +110,7 @@ class AdminClientCard extends StatelessWidget {
       status: client.status,
       rows: [
         (kOwnerCardEmail, _email(client)),
-        (kOwnerCardPhone, _phone(client)),
+        (kOwnerCardPhone, _phone()),
         (
           'Inscrit le',
           Text(
@@ -116,17 +153,35 @@ class AdminClientCard extends StatelessWidget {
     );
   }
 
-  static Widget _phone(AdminClient client) {
+  Widget _phone() {
+    final client = detail.client;
     final number = client.phoneNumber;
     if (number == null) {
       return Text(ClientLabels.noPhone, style: AdminOwnerContact.mutedStyle);
     }
+    final also = alsoOn(detail);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AdminOwnerPhoneRow(phone: number),
         if (adminClientPhoneUnproven(client))
           _under(ClientLabels.phoneUnverified),
+        if (also != null) ...[
+          _under(also),
+          // No padding at its sides: no wider than its words, and flush with
+          // the sentence it follows. Its 48 dp of height are the theme's.
+          TextButton(
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: AppTheme.spacingS),
+              alignment: Alignment.centerLeft,
+            ),
+            onPressed: () => onSeePhoneAccounts(number),
+            child: const Text(
+              ClientLabels.seePhoneAccounts,
+              semanticsLabel: ClientLabels.seePhoneAccountsHeard,
+            ),
+          ),
+        ],
       ],
     );
   }
