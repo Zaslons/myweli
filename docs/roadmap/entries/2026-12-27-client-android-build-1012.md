@@ -1,4 +1,4 @@
-- 🟡 **MyWeli sur Google Play, étapes 5 à 7 : le premier build Android est sur le téléphone du propriétaire (docs, B0.10, 2026-12-27).**
+- 🟢 **MyWeli sur Google Play, étapes 5 à 7 : le premier build Android est sur le téléphone du propriétaire (docs, B0.10, 2026-12-27).**
   Le build **1012** (0.0.1), fait par le propriétaire depuis `cb6187b8`, est lu puis publié sur la piste de **test interne**, pour
   lui seul. Lu dans le fichier : huit permissions, position approximative seulement, aucun identifiant publicitaire, TLS corrigé,
   pages de 16 Ko, même certificat d'envoi que MyWeli Pro ([play-store-forms.md](../../design/play-store-forms.md) §8.7). Ses
@@ -13,3 +13,4 @@
   la session gardée ne s'ouvre plus, l'app l'efface et continue. Les deux apps sont concernées (BACKLOG B0.30).
   L'alerte Sentry qui devait changer avant ce build attend un jour où son site s'ouvre (décision 470) ; les erreurs se lisent par
   l'API. **Rien n'est encore saisi dans les formulaires de Play**, et le test fermé n'a pas commencé.
+  *Fusionné le 2026-12-27 à 19:41 UTC (`48993fa4`), [PR #1043](https://github.com/Zaslons/myweli/pull/1043).*

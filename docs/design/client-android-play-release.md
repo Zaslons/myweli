@@ -159,7 +159,7 @@ phone, by cable. Times are UTC.
 
 | # | Result |
 |---|---|
-| 1 | Passed: starts, no crash. The server got its first calls at 18:28, under `MyWeli/0.0.1+1012 (com.myweli.app; Android)`. Sentry not read yet |
+| 1 | Passed: starts, no crash. The server got its first calls at 18:28, under `MyWeli/0.0.1+1012 (com.myweli.app; Android)`. Sentry: no error received (§11) |
 | 2, 3 | Passed (« Both work »): e-mail code 200 at 18:31; `/auth/google` 200 at 18:32 |
 | 4 | The owner was asked to report an Apple button, and reported none |
 | 5, 7 | Passed (« All works »): search, the salon's page, a favourite added then removed, « Itinéraire », « À propos », « Aide & Support ». Every call answered 200 or 204 |
@@ -349,6 +349,15 @@ These are estimates. A request for more testing adds at least 14 days.
     « com.myweli.app (unreviewed) », until it has reviewed it.
 - 2026-12-27, **step 7, the device pass:** done with the owner in five groups; the
   results, what stays unverified and the backup finding are in §6.
+- 2026-12-27, on the owner's « Yes, all three »:
+  - *The store tag* `store/android/consumer/1012` is on `cb6187b8`, read back on the
+    server.
+  - *Sentry, 19:11 UTC:* the release `com.myweli.app@0.0.1+1012` does not exist there
+    (404), while Pro's `com.myweli.pro@0.0.2+960`, the control, answers with its 2
+    `newGroups`. Sessions are off, so the first **error** creates it: none was
+    received. The bundle carries the right Sentry address, and Sentry starts on the
+    phone. **UNVERIFIED:** a real report from this app on Android; none was sent.
+  - *The records* are merged: #1043, 19:41 UTC, `48993fa4`.
 
 ## 12. The owner's answers (2026-12-27)
 
