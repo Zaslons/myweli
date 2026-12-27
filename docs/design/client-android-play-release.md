@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Module** | release (mobile, client flavour `com.myweli.app`; Play Console) |
-| **Status** | **Draft, waiting for the owner's sign-off.** Nothing is built, uploaded or typed in the console. The eight questions of §12 are open. |
+| **Status** | **Approved 2026-12-27:** « approve as recommended but they can book in the real salon, I will warn it » (§12, decisions 161, 164 and 466 to 470). Step 1 is done (§11). Nothing is built, uploaded or typed in the console. |
 | **Last updated** | 2026-12-27 |
-| **BACKLOG items** | B0.10 · decisions 161 and 164 (both open, asked again in §12) |
+| **BACKLOG items** | B0.10 · decisions 161, 164, 466 to 470 |
 | **PRD ref / phase** | V1 · NFR-PERF-002 (APK < 30 MB) |
 | **ROADMAP entry** | [2026-12-27-client-android-play-plan.md](../roadmap/entries/2026-12-27-client-android-play-plan.md) |
 | **Skills checked** | myweli-dev-guardrails · myweli-verification-guardrails |
@@ -34,14 +34,14 @@ took: internal track, closed test, production access, production.
 | Part | State | What is missing |
 |---|---|---|
 | The code | Observed: `git diff f9389e3d origin/main -- mobile backend web` is empty, so `main` is the code of build 1007, the one Apple is reviewing | Nothing. Cut the bundle before another app change merges, or compare again |
-| The version | `consumer: 0.0.1` in `mobile/store_versions.yaml`; decision 464 says 0.0.1 on Play too | Recorded: Play holds an August upload that says 1.0.0, never public. Its track and build number are UNVERIFIED (§4, step 1). A higher build number is what Play needs; a lower version name being accepted is inferred |
+| The version | `consumer: 0.0.1` in `mobile/store_versions.yaml`; decision 464 says 0.0.1 on Play too | Observed in the console: four August uploads, all 1.0.0, builds 524, 526, 530 and 535; 535 is on the internal track. Ours will be above 1000, which is what Play needs. A lower version name being accepted is inferred |
 | Signing | Observed on the owner's Mac: the upload key, `key.properties` and `sentry-cli` | Nothing |
 | Google sign-in | Recorded 2026-08-26: Play's certificate for this app (`b73647c6…`) read from an installed APK and registered; sign-in then worked | Proof on the new build (§6, row 3) |
-| Texts and forms | Written, play-store-forms §8.1 to §8.5 | Typing them, and one change to the reviewer's instructions (§8) |
+| Texts and forms | Written, play-store-forms §8.1 to §8.5. Observed: 1 of the dashboard's 12 set-up tasks is done, trader status | Typing the other 11, and one change to the reviewer's instructions (§8) |
 | Images | A trial was made on scratch copies (§3) | The tool change, the owner's look, the upload |
-| Trader status | Recorded: declared 2026-11-19, among two changes waiting in the publishing overview | Read back |
+| Trader status | Observed: declared; it waits in the publishing overview with the French listing | It leaves with the first review |
 | The precise location form | Not needed: this app asks for the approximate position only | Read on the bundle |
-| The closed test | Never started | 12 testers for 14 days (§7) |
+| The closed test | Observed: never started, 0 testers, and required (§7.1) | 12 testers for 14 days |
 
 **One difference matters more than the others.** Pro was tested on private test
 salons. The client app shows public salons only, and today there is **one, a
@@ -66,7 +66,7 @@ console takes 9:16 or 16:9 only (recorded with Pro's), and theirs is taller
 captures at 1080 × 1920 and cut the iPhone status bar off, as was done for Pro.
 Observed on the result: captions whole, nothing important cut, no 09:41.
 
-Three things stay visible. I judge them acceptable, and the owner decides (Q6):
+Three things stay visible. The owner accepted them (decision 469):
 
 - the iPhone's back arrow « ‹ » on some frames;
 - dates of 29 and 30 December 2026 inside three frames, which will be past;
@@ -86,27 +86,27 @@ never a go-ahead. After every save in the console, the page is read back.
 | # | Step | Who | Evidence |
 |---|---|---|---|
 | 0 | This plan | the owner signs off, then says merge | the PR |
-| 1 | **Look at the console, read-only.** Where August's upload sits and its number; what waits in the publishing overview; whether production is locked behind 12 testers and 14 days | the owner signs in; Claude reads. Yes first | §11 |
+| 1 | **Look at the console, read-only.** *Done 2026-12-27* | Claude, on the owner's yes | §11 |
 | 2 | **The images and texts PR:** §3's tools, the reviewer's instructions (§8), the testers' guide in French and English (§7.2) | Claude; the owner looks at the images | the PR |
 | 3 | **Sentry's alert** (§9) | the owner, or Claude in the browser on a yes | the rule read back |
-| 4 | **The owner talks to the public salon** and gets its agreement: test requests may arrive. The review account's are signed « Test MyWeli »; the owner gives the salon the names of the other people who will book | the owner | their word |
+| 4 | **The owner warns the public salon, before step 6:** test requests will arrive for about three weeks, from people it does not know. The review account's are signed « Test MyWeli » | the owner | their word |
 | 5 | **The bundle** (§5) | the owner, in their own Terminal; Claude reads the file | §8.7's table filled in |
-| 6 | Upload to the **internal** track; tick the « OG TESTER » list (the owner alone) for the pass | yes for the upload, yes for the release | the track read back |
+| 6 | Upload to the **internal** track. Its testers' list, « OG TESTER » (the owner alone), is already ticked (observed) | yes for the upload, yes for the release | the track read back |
 | 7 | **The device pass** (§6) | the owner holds the phone; Claude reads the log and Sentry | §6 filled in |
 | 8 | **Type the forms and the images,** play-store-forms §8. The owner types the review account's code | yes | each page read back, never the sign-in details in a screenshot |
 | 9 | **The closed track:** every country Play offers, the testers' group, the same release promoted, sent to Google's review | yes to send | the track read back |
 | 10 | **14 days** with at least 12 testers. Weekly read of the count, the feedback and Sentry. A fix, if needed, goes to the same track: Pro's count survived one (recorded) | Claude reads; yes for any new build | the dashboard's day count |
 | 11 | « Publication gérée » **on**, then **apply for production access** with answers written from what really happened | yes for each | the application's text |
 | 12 | **Production:** every country, the tested release promoted, sent to review. A first release cannot be staged | yes | the overview read back |
-| 13 | **Publish** | yes, decision 164's condition (§12, Q2) and LAUNCH §3's week after the iPhone (Q1) | the public page read without an account |
+| 13 | **Publish** | yes, about 5 public salons (decision 164) and a week after the iPhone app (LAUNCH §3) | the public page read without an account |
 | 14 | Read Sentry the same day and at 24 h and 48 h; the records PR. Then its own web PR: `appStoreUrl()` in `web/lib/appStore.ts` gives the Android link to everyone once it is set, iPhones included | Claude; merge on a yes | the entry |
 
 **While Apple is reviewing:** nothing changes in front of `api.myweli.com`, on
 the pages the app opens, or in the review account's code. Steps 1 to 7 touch
-none of them. The upload of step 6 is what brings Google's robots (§8): step 1
-reads that no sign-in details are saved for them yet. Step 9 gives Google the **same review account** as Apple: someone
-who deletes it signs the other reviewer out, who can sign in again
-(client-review-account §5). So step 9 waits for Apple's answer if it is a
+none of them. The upload of step 6 is what brings Google's robots (§8); no
+sign-in details are saved for them today (observed, step 1). Step 9 gives
+Google the **same review account** as Apple: someone who deletes it signs the
+other reviewer out, who can sign in again (client-review-account §5). So step 9 waits for Apple's answer if it is a
 matter of a few days, and otherwise goes on the owner's word.
 
 ## 5. The bundle
@@ -156,15 +156,19 @@ the owner's old Samsung stands in if it starts, and LAUNCH §6.3's box stays ope
 
 ## 7. The closed test
 
-### 7.1 Does the rule apply again?
+### 7.1 Does the rule apply again? Yes
 
-**Plan on yes.** Observed on Google's page
-([14151465](https://support.google.com/googleplay/android-developer/answer/14151465)):
-a personal account created after 13 November 2023 must run a closed test « for
-their app », with at least 12 testers opted in for the last 14 days without a
-break. It says nothing about a developer who already has an app in production.
-The app's own dashboard decides, and step 1 reads it. If production is open
-there, steps 9 to 11 shrink to one short closed release.
+**Observed on 2026-12-27, on MyWeli's own dashboard in the console.** Production
+is locked, with three conditions of its own: publish a closed test, « Avoir au
+moins 12 testeurs inscrits à votre test fermé » (« 0 testeur actuellement
+inscrit »), and run it « pour au moins 14 jours ». MyWeli Pro's test does not
+count for it.
+
+Google's page says the same for every personal account created after 13 November
+2023 ([14151465](https://support.google.com/googleplay/android-developer/answer/14151465)).
+An organisation's account is not under the rule. It needs a registered company
+and a D-U-N-S number, and no page of Google says that changing the account frees
+an app that already exists. So it is not a shortcut today.
 
 ### 7.2 Who tests, and what they may do
 
@@ -177,10 +181,12 @@ there, steps 9 to 11 shrink to one short closed release.
   abroad cannot answer that alone.
 - **The owner's own address stays out of the 12.** Google says someone opted in
   to the internal test cannot join the closed one.
-- **The booking rule.** The guide lets everyone search, open salons, choose a
-  service and a time, and **stop before « Confirmer la réservation »**. Only the
-  owner and the people they name make real bookings, at the salon that was
-  warned. The guide says it first, in capitals.
+- **Testers may book at the real salon** (decision 466, the owner's change to the
+  plan). It answers Google's question about real use better than a test that
+  stops before the last button. The salon is a working business, so the guide
+  asks each tester for **one booking, on a later day, cancelled from the app
+  afterwards unless they really go**. Cancelling is a feature to test too, and it
+  gives the time back to a real client.
 
 A public « test salon » is **not** proposed: real clients would see it, and
 Apple was told on 2026-12-27 that the app lists one real salon.
@@ -208,10 +214,11 @@ Apple was told on 2026-12-27 that the app lists one real salon.
 
 - **Robots** open every uploaded bundle for a few minutes and tap at random. For
   Pro they had the demo account (decision 57), and one changed a demo salon's
-  setting. Here a random tap can book the real salon, or delete the account
-  Apple's reviewer is using. So: **do not give robots the account** (Q4). They
-  may still sign in with a Google account of their own (Google's page), so after
-  each upload the bookings made that hour are counted, read-only, on a yes.
+  setting. Here a random tap can book the real salon again and again, or delete the
+  account Apple's reviewer is using. So: **robots do not get the account**
+  (decision 467). They may still sign in with a Google account of their own
+  (Google's page), so after the first upload the bookings made that hour are
+  counted, read-only, on a yes.
 
 ## 9. Security & monitoring
 
@@ -221,7 +228,7 @@ Apple was told on 2026-12-27 that the app lists one real salon.
   release only, the highest version in the project. Pro's 0.0.2 is above the
   client's 0.0.1, so a new client problem would e-mail nobody. The fix, recorded
   as due before this app's first store build, is to remove that condition. The
-  cost: a few more e-mails, about old builds too (Q7).
+  cost: a few more e-mails, about old builds too (decision 470).
 - Testers open real accounts in production. Nothing of theirs is deleted without
   the owner's word.
 - Threat model: no change.
@@ -256,40 +263,39 @@ These are estimates. A request for more testing adds at least 14 days.
 
 **Outcome log** (one line per step, with its date and what was read):
 
-- 2026-12-27: the plan is written. No console read, no build.
+- 2026-12-27: the plan is written, then approved the same day.
+- 2026-12-27, **step 1, the console, read only.** On the owner's approval of
+  question 8. Nothing was typed, ticked or saved.
+  - *Dashboard:* « Application (brouillon) », production « Inactif », 1 set-up
+    task of 12 done (trader status). Sign-in details are among the 11 left, so
+    neither reviewers nor robots have an account today.
+  - *Production access:* the three conditions of §7.1, none met.
+  - *Uploads:* 524, 526, 530 and 535, all « 1.0.0 ». 535 is on the internal track
+    since 28 August, « Accessible aux testeurs internes ».
+  - *Internal testers:* « OG TESTER », one person, ticked.
+  - *Closed track:* « Tests fermés - Alpha » exists, with no release.
+  - *Publishing overview:* « Publication gérée désactivée »; two changes wait, the
+    French listing and trader status; sending is locked until set-up is finished.
 
-## 12. Questions for the owner
+## 12. The owner's answers (2026-12-27)
 
-1. **Decision 161: do we start Google's closed test now, or wait for more salons?**
-   *Recommended: start now, as soon as the bundle passes on your phone. The
-   iPhone app still goes public first.*
-   - Now: public possible from about 18 January, likely between 20 January and
-     1 February (§10).
-   - After the first salons: 3 to 5½ weeks **after the day it starts**.
-   - The iPhone first: LAUNCH §3 asks that it be live and stable for a week
-     before Android. I recommend keeping that week. Android is then public at
-     least 7 days after the iPhone app, even if Google is ready sooner.
-2. **Decision 164: how many public salons before the app goes public?**
-   *Recommended: about 5, in at least 3 of the 5 categories.* It is a business
-   choice. My reason: with one salon, a client opens the app and finds nothing to
-   choose from. This would hold only the last « publish » click, on both stores.
-   Tests and reviews go on meanwhile.
-   - If 5 salons are public by mid-January: no day lost, the iPhone's week
-     included.
-   - If not: the app is ready and waits for them.
-   - No minimum: public as soon as Google agrees, with whatever salons are there.
-3. **Testers and the real salon.** *Recommended: you warn the salon; testers stop
-   before « Confirmer la réservation »; only you and people you name really book.*
-4. **Google's robots and the review account.** *Recommended: do not give it to
-   them.* This differs from Pro (decision 57). Reviewers still get it.
-5. **Who are the 12 testers?** *Recommended: Testers Community again (about $20,
-   which you order and pay), plus 5 to 10 people you know in Abidjan.*
-6. **The images.** *Recommended: the six approved screens at Play's size, and the
-   banner with « Réservez votre salon de beauté à Abidjan, sans appel. »* You see
-   them all before anything is uploaded.
-7. **Sentry's alert.** *Recommended: remove the « latest release » condition, so
-   that every new problem in either app e-mails you.*
-8. **May I look at the client app's pages in the Play Console, reading only?**
-   You sign in; I change nothing. *Recommended: yes, it is step 1.*
+« approve as recommended but they can book in the real salon, I will warn it ».
 
-Countries follow decisions 114 and 117, as for Pro: every one Play offers.
+| Q | Decision | Answer |
+|---|---|---|
+| 1 | 161 | The iPhone app goes public first. Google's closed test starts now, as soon as the bundle passes on the owner's phone. Android is public at least 7 days after the iPhone app (LAUNCH §3) |
+| 2 | 164 | About **5 public salons, in at least 3 of the 5 categories**, before either app goes public. Only the last « publish » waits for them; tests and reviews go on |
+| 3 | 466 | **Changed by the owner:** testers may book at the real public salon. The owner warns it |
+| 4 | 467 | Google's robots do not get the review account; its reviewers do |
+| 5 | 468 | Testers Community again, ordered and paid by the owner, plus 5 to 10 people they know in Abidjan |
+| 6 | 469 | The six approved screens at Play's size, and the banner with « Réservez votre salon de beauté à Abidjan, sans appel. » The owner sees them all before the upload |
+| 7 | 470 | Sentry: the « latest release » condition is removed, so every new problem in either app e-mails the owner |
+| 8 | – | The read-only look at the console: yes, done the same day (§11) |
+
+Waiting instead for the first salons would have cost 3 to 5½ weeks from the day
+the test started. If 5 salons are public by mid-January, no day is lost, the
+iPhone's week included.
+
+Countries follow decisions 114 and 117, as for Pro: every one Play offers. This
+approval covers the plan. Each upload, console change, submission, invitation and
+merge still waits for its own yes.
