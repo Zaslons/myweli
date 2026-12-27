@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Approved by the owner on 2026-12-27** (« Approve as recommended », §11). Being built |
+| **Status** | **Approved by the owner on 2026-12-27** (« Approve as recommended », §11). **Built the same day**, on the branch `fix/android-backup-off`; ships with the next Android build of each app |
 | **Owner** | the project owner: each store build, each upload |
 | **Last updated** | 2026-12-27 |
 | **Apps** | « MyWeli », `com.myweli.app` · « MyWeli Pro », `com.myweli.pro`. Android only |
@@ -108,9 +108,10 @@ and `res/xml/data_extraction_rules.xml` excludes the **nine** places Android kno
 sections, `cloud-backup` and `device-transfer`: `root`, `file`, `database`, `sharedpref`, `external`, and
 the four `device_…` ones.
 
-- **Nine, because « root » does not cover the others.** Android walks each place on its own, and an
-  exclusion of `root` leaves the settings and the databases in the copy (`BackupAgent.onFullBackup`,
-  Android 16). **[I]** from the source; §8 tries it.
+- **Nine, because « root » does not cover the others.** Android walks each place on its own
+  (`BackupAgent.onFullBackup`, Android 16). **[O]** Tried: with `root` alone, the copy still carries the
+  session files, the settings and the databases off the phone. The same app then drops them at the
+  restore; another reader of that copy would not.
 - **`cloud-backup` too**, though `allowBackup` already covers it: a section left out means « copy
   everything », so the file must not depend on the other line.
 - **No `fullBackupContent`.** It is the rules file of Android 11 and earlier. There, `allowBackup="false"`
@@ -120,7 +121,7 @@ the four `device_…` ones.
 ## 4. What a person loses
 
 **Updating the app loses nothing.** The copy is only read at a new install. A person who is signed in stays
-signed in. **[I]**; §8 tries it.
+signed in. **[O]** tried in both apps (§8).
 
 **After a new install, or on a new phone:**
 
@@ -142,7 +143,7 @@ of ours speaks of these copies, so no page changes. **[O]** searched in `web/lib
 - **Copies already on Google.** The new build refuses them: Android checks `allowBackup` again before a
   restore, « in case the backup happened […] from the version of the app where these rules were not
   enforced » (Android 16 source, same rule in 11). A copy from an old phone meets the new app's
-  exclusions at the restore. **[I]**; §8 tries both. The old copy itself stays with Google until Google
+  exclusions at the restore. **[O]** both tried, in both apps (§8). The old copy itself stays with Google until Google
   removes it, or the person does. **[U]** when.
 - **Phones that keep an old build** go on being copied until they update. That does no harm: a new
   install always gets the newest build.
@@ -152,8 +153,9 @@ of ours speaks of these copies, so no page changes. **[O]** searched in `web/lib
 
 ## 6. The check on the built app
 
-`tool/verify_android_backup.sh <app.apk | app.aab>`, beside `verify_android_permissions.sh` and built like
-it. It reads the **merged** manifest and the **packed** rules file with Google's `aapt2`, so it also sees
+`tool/verify_android_backup.py <app.apk | app.aab>`, beside `verify_android_tls.py`. (The draft said a
+shell script; reading nested rules is safer in Python, which the other two store checks already use.) It
+reads the **merged** manifest and the **packed** rules file with Google's `aapt2`, so it also sees
 what a library adds. It accepts only:
 
 1. `allowBackup` present and false; no `fullBackupContent`, no `backupAgent`;
@@ -167,7 +169,11 @@ Refused = exit 1. Nothing to judge (no `aapt2`, another app, an unreadable file)
 `tool/release_build.sh` on the bundle of **either** app, before anything says how to send it. A refused
 bundle is renamed, as for the other checks there. CI does not build Pro, so without the second place Pro
 would be read by hand. `aapt2` reads a store bundle once its parts are put back in an APK's order:
-**[O]** done on 1012 and 960.
+**[O]** done on 1012 and 960: both are refused.
+
+**The release Mac sets no `ANDROID_HOME`** **[O]**, and the sibling checks look nowhere else. So this one
+also reads `sdk.dir` in `mobile/android/local.properties`, which Flutter writes at each build. Without it,
+the next store build would have been refused for want of a tool.
 
 ## 7. Security and performance
 
@@ -175,20 +181,52 @@ Less data leaves the phone; no new surface, no new permission, no secret. No eff
 
 ## 8. Testing
 
-- **The check's verdicts**, on saved readings, on every pull request
-  (`backend/test/infra/android_backup_test.dart`): the good app of each flavour; then one fault at a time:
-  the line missing, `true`, the rules missing, a section missing, each of the nine places missing, an
-  `include`, an empty reading.
-- **Its two places**: CI's step (after the build, not skippable), and the store script
-  (`mobile/test/infra/release_build_test.dart`).
-- **Each guard is seen red** on a committed fault, and the list goes in this spec.
-- **A real release build of each app**, read by the check.
-- **On the emulator (Android 16)**, both apps, the copy on Google and from phone to phone: nothing comes
-  back; a copy made by today's build is refused by the new one; an update over today's build keeps every
-  file; and, to prove each half is needed, the same tries with `allowBackup` alone and with `root` alone.
-- **Not covered here:** Android 11 and earlier (no such emulator on this Mac: read in the source only),
-  and a maker's own copying app, such as Samsung's Smart Switch. **[U]** The owner can check the first
-  build on the Galaxy: uninstall, install from Google Play, and MyWeli must ask its questions again.
+**The check's verdicts**, on readings saved from real builds, on every pull request
+(`backend/test/infra/android_backup_test.dart`, 54 tests): the good app of each flavour, one fault at a
+time, and every way to have nothing to judge. **Its two places:** CI's step, in the same file; the store
+script, run for real in `mobile/test/infra/release_build_test.dart` (7 tests more).
+
+**Real release builds, read by the check on 2026-12-27:**
+
+| Build | Verdict |
+|---|---|
+| The change: APK and store bundle of each app (4 files) | accepted |
+| `main` as it was: client APK, Pro APK, and the store bundles 1012 and 960 | refused |
+| The change with `allowBackup` alone; the change with `root` alone | refused, each for its own reason |
+| The change, with MyWeli Pro's **own** manifest switching the copy back on; the shared one is untouched | refused: « allowBackup is true » |
+
+**On the emulator (Android 16), 2026-12-27.** The same files placed by hand each time; read after the
+install and before the first opening.
+
+| The build that is copied → the build that receives | Copy on Google | From phone to phone |
+|---|---|---|
+| today's client → today's client (the control) | everything comes back | everything comes back |
+| today's Pro → today's Pro (the control) | everything comes back | everything comes back |
+| the new client → the new client | no copy (« Backup is not allowed ») | the copy is empty, refused; nothing comes back |
+| the new Pro → the new Pro | no copy | the copy is empty, refused; nothing comes back |
+| today's client → the new client (an old copy) | nothing comes back | nothing comes back |
+| today's Pro → the new Pro (an old copy) | nothing comes back | nothing comes back |
+| `allowBackup` alone → the same | not tried | **everything comes back**: this is why the rules file exists |
+| `root` alone → the same | not tried | a copy is made; nothing comes back |
+| `root` alone → today's client, to see what that copy held | not tried | session files, settings and databases |
+
+**An update** of today's build to the new one keeps every file, byte for byte, in both apps.
+
+*A trap for whoever tries this again:* the restore that Android runs at an install follows the rules of the
+copy on Google, even for a phone-to-phone copy. The first tries here did that, and `allowBackup` alone
+looked enough. The phone-to-phone restore has to be asked for (`bmgr restore <set> <package>`).
+
+**Each guard seen red:** 55 faults put one at a time into the committed files, each caught by the test written for
+it, with a control that stays green: 40 in the check (each rule, each of the nine places, each way to have
+nothing to judge, both kinds of app file), 8 in CI's step, 7 in the store script. The first run caught 54:
+a refusal that did not stop the store script went unnoticed, because the script stopped later on another
+error. The test now asks that the refusal be the script's last word. The bad builds of the table above are
+seven more, on real apps.
+
+**Not covered:** Android 11 and earlier (no such emulator on this Mac: read in the source only), and a
+maker's own copying app, such as Samsung's Smart Switch. **[U]** The owner can check the first build on the
+Galaxy: uninstall, install from Google Play, and MyWeli must ask its questions again. The effect on the
+notification question (§2.2) stays **[I]**: the files are seen to come back, the question was not watched.
 
 ## 9. Rollout
 
@@ -198,8 +236,8 @@ cut or uploaded here. Going back is removing the two attributes.
 ## 10. Definition of done
 
 - [x] The owner's answers recorded (§11).
-- [ ] Manifest, rules file, check, tests; every guard seen red.
-- [ ] A release build of each app read by the check; the emulator's tries written here.
+- [x] Manifest, rules file, check, tests; every guard seen red (§8).
+- [x] A release build of each app read by the check; the emulator's tries written here (§8).
 - [ ] Pull request open, checks green, not merged.
 
 ## 11. The owner's answers
