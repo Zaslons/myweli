@@ -45,9 +45,21 @@
     <uses-feature
         android:name="android.hardware.screen.portrait"
         android:required="false" />
+    <!-- No copy of the apps' data, on Google or on the next phone (B0.30,
+         decisions 485 and 486, docs/design/android-backup-off.md). Android
+         copies an app that says nothing, and puts the copy back before the
+         first launch: the saved session without its key, which never leaves a
+         phone, and « already asked » notes that keep a new install from asking
+         about notifications. What matters is on our server.
+         allowBackup alone stops the copy on Google; for the copy from phone to
+         phone, Android 12 and later ignore it and read dataExtractionRules.
+         The built app is read by tool/verify_android_backup.py: the client's in
+         CI, either app's at each store build. -->
     <application
         android:label="@string/app_name"
         android:name="${applicationName}"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:networkSecurityConfig="@xml/network_security_config">

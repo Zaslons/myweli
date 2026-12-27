@@ -2,12 +2,12 @@
 
 | | |
 |---|---|
-| **Status** | **Draft, waiting for the owner's answers (§11).** Nothing is built |
-| **Owner** | the project owner: the answers of §11, each store build, each upload |
+| **Status** | **Approved by the owner on 2026-12-27** (« Approve as recommended », §11). Being built |
+| **Owner** | the project owner: each store build, each upload |
 | **Last updated** | 2026-12-27 |
 | **Apps** | « MyWeli », `com.myweli.app` · « MyWeli Pro », `com.myweli.pro`. Android only |
 | **PRD ref / phase** | Store release of the V1 apps · V1 |
-| **BACKLOG item** | B0.30, found by B0.10's device pass ([#1043](https://github.com/Zaslons/myweli/pull/1043)) · decisions 485–488 once answered |
+| **BACKLOG item** | B0.30, found by B0.10's device pass ([#1043](https://github.com/Zaslons/myweli/pull/1043)) · decisions 485–488 |
 | **ROADMAP entry** | written with the build (§9) |
 | **Skills checked** | myweli-dev-guardrails · myweli-verification-guardrails |
 
@@ -197,14 +197,16 @@ cut or uploaded here. Going back is removing the two attributes.
 
 ## 10. Definition of done
 
-- [ ] The owner's answers recorded (§11).
+- [x] The owner's answers recorded (§11).
 - [ ] Manifest, rules file, check, tests; every guard seen red.
 - [ ] A release build of each app read by the check; the emulator's tries written here.
 - [ ] Pull request open, checks green, not merged.
 
-## 11. Questions for the owner
+## 11. The owner's answers
 
-| # | Question | Recommended | The other way |
+**2026-12-27: « Approve as recommended ».** All four are the recommended answer. Decisions 485 to 488.
+
+| # | Question | Decided | The other way, not taken |
 |---|---|---|---|
 | 485 | Switch the copy on Google off, in both apps? | **Yes.** It never saves a sign-in, and it brings back wrong memories | Keep it for the commune and the stories only, and leave out the rest. More rules to keep right, for two small comforts |
 | 486 | Also refuse the copy from an old phone to a new one? | **Yes.** It has the same defect | Leave it: a salon that changes phone may never be offered notifications |
