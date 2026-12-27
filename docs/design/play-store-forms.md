@@ -1466,4 +1466,4 @@ biométriques, retirées le jour même (F5). Ce n'est pas l'AAB signé : celui-l
 | Adresses | `https://api.myweli.com`, et les cinq pages de `myweli.com` que l'app ouvre ; aucune adresse de test |
 | La signature | le même certificat d'envoi que MyWeli Pro (SHA-256 `24:3E:BA:0B…79:C5`) |
 | Le téléchargement | 11,7 à 12,3 Mo selon le téléphone (calcul de `bundletool`), pour un budget de 30 Mo |
-| Sentry | **pas encore envoyé** : les symboles, les trois tables Dart et la table R8 attendent le oui du propriétaire |
+| Sentry | envoyé le 2026-12-27 à 17:59 UTC, sur le oui du propriétaire, puis relu sur le serveur : pour chacun des trois `.symbols`, le fichier, ses sources et sa table Dart (`dartsymbolmap`), et la table R8 `48be259b…` (`proguard`). Dix fichiers, absents de la liste juste avant |

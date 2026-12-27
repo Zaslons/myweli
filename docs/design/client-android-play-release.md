@@ -301,8 +301,13 @@ These are estimates. A request for more testing adds at least 14 days.
   cut by the owner in their own Terminal at 17:40 UTC. Every read of
   play-store-forms §8.7 passes and no form's answer changes. Between build 1007,
   the iPhone build Apple is reviewing, and this commit, no file of the app
-  changed. Sentry's files are not sent yet, and there is no store tag: it waits
-  until Play has saved the bundle.
+  changed. There is no store tag yet: it waits until Play has saved the bundle.
+  - *Sentry's files,* sent at 17:59 UTC on the owner's « Yes, send them », then read
+    on the server: ten new files, none of them there before. For the R8 mapping
+    sentry-cli printed « Nothing to upload », as it did for Pro's build 794, yet the
+    server lists it, created at that moment.
+  - *Not done:* the release `com.myweli.app@0.0.1+1012` was not created by hand. The
+    app's first report should create it (inferred); it is read after the device pass.
 
 ## 12. The owner's answers (2026-12-27)
 
