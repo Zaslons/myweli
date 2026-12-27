@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Module** | release (mobile, client flavour `com.myweli.app`; Play Console) |
-| **Status** | **Approved 2026-12-27:** « approve as recommended but they can book in the real salon, I will warn it » (§12, decisions 161, 164 and 466 to 470). Steps 1 and 2 are done (§11): the images and the texts are approved. Step 5: the bundle, build 1012, is cut and read. Nothing is uploaded or typed in the console. |
+| **Status** | **Approved 2026-12-27:** « approve as recommended but they can book in the real salon, I will warn it » (§12, decisions 161, 164 and 466 to 470). Steps 1 and 2 are done (§11): the images and the texts are approved. Step 5: the bundle, build 1012, is cut and read. Step 6: it is on the internal track as a draft, not published. No form is typed yet. |
 | **Last updated** | 2026-12-27 |
 | **BACKLOG items** | B0.10 · decisions 161, 164, 466 to 470 |
 | **PRD ref / phase** | V1 · NFR-PERF-002 (APK < 30 MB) |
@@ -308,6 +308,16 @@ These are estimates. A request for more testing adds at least 14 days.
     server lists it, created at that moment.
   - *Not done:* the release `com.myweli.app@0.0.1+1012` was not created by hand. The
     app's first report should create it (inferred); it is read after the device pass.
+- 2026-12-27, **step 4:** the owner warned the salon (their word, « Warned, upload it »).
+- 2026-12-27, **step 6, the upload:** the owner dragged the bundle into the console
+  in their Chrome; Claude's browser tool takes files up to 10 MB. Then read:
+  - *The draft:* « 1012 (0.0.1) » on the internal track, saved; 535 « Non inclus »;
+    no release notes.
+  - *The preview:* « La release est prête », no error, no warning. No device lost
+    or gained against 535: phones 12,736, tablets 6,990, desktop 77, car 30, TV 8,
+    XR 2. A new install downloads 12.2 MB, an update 5.49 MB.
+  - *Testers:* « OG TESTER », one person, ticked.
+  - *Not published:* that waits for its own yes.
 
 ## 12. The owner's answers (2026-12-27)
 
