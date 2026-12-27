@@ -594,6 +594,15 @@ void main() {
           final o = out(r);
           expect(r.exitCode, 1, reason: o);
           expect(o, contains(says));
+          // The refusal is the last word. Without its `exit`, the script goes
+          // on and stops at the next check instead, on the file it renamed.
+          expect(
+            '${r.stderr}'.trimRight(),
+            endsWith(
+              'Renamed to mobile/build/app/outputs/bundle/'
+              '${flavour}Release/app-$flavour-release.aab.refused.',
+            ),
+          );
           expect(o, isNot(contains('debug-files upload')));
           expect(o, isNot(contains('set-commits')));
           expect(aab(flavour).existsSync(), isFalse, reason: 'uploadable');
