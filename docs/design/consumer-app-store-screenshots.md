@@ -2444,3 +2444,10 @@ submitted: if a later one is, the comparison is read again against it.
 **Still to do,** each on the owner's word: the Sentry commands; and, in the listing's lot, the version
 renamed « 1.0 » → 0.0.1 and build 1007 attached to it
 ([app-store-forms-client.md](app-store-forms-client.md) §0 point 2 and §1).
+
+**Later the same day: all done, and build 1007 is the one submitted.** The Sentry commands were run by the
+owner; the version was renamed and the build attached; the twelve frames were read back again on that
+version, twelve of twelve; and the owner sent it to App Review at 11:25 UTC
+([app-store-forms-client.md](app-store-forms-client.md) §11). No frame has to be compared again. **The
+review notes went in empty, so decision 429's sentence, which says that the screenshots show
+demonstration salons, is not in front of the reviewer.**
