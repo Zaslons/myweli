@@ -10,6 +10,7 @@ import '../../../core/constants/booking_horizons.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/text_styles.dart';
+import '../../../core/utils/booked_service_names.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/salon_id.dart';
 import '../../../core/utils/salon_time.dart';
@@ -826,9 +827,11 @@ class _ArtistChips extends StatelessWidget {
 }
 
 /// A booking on the day's timeline (docs/design/app-pro-client-name-
-/// legibility.md §4.3): the time, then the client's name on its own line,
-/// « N prestations », and one line of chips — the status, the absences, the
-/// deposit.
+/// legibility.md §4.3): the time, then the client's name on its own line, what
+/// was booked, and one line of chips — the status, the absences, the deposit.
+///
+/// **Every service is named, never cut** (docs/design/pro-cards-name-
+/// services.md §3): a booking can be accepted from here without being opened.
 class _TimelineCard extends StatelessWidget {
   const _TimelineCard({
     required this.appt,
@@ -866,7 +869,10 @@ class _TimelineCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tz = context.read<ProAuthProvider>().salonTimezone;
+    // Watched: a service renamed in « Services » is renamed here too.
+    final auth = context.watch<ProAuthProvider>();
+    final tz = auth.salonTimezone;
+    final services = bookedServiceNamesIn(auth.activeSalon, appt).join(', ');
     final end = appt.appointmentDate.add(
       Duration(minutes: appt.durationMinutes ?? 30),
     );
@@ -879,10 +885,11 @@ class _TimelineCard extends StatelessWidget {
         border: Border(left: BorderSide(color: _statusColor, width: 3)),
       ),
       // **The time gives way to a long word** (§4.3): it stands beside the
-      // name while the name's widest piece fits there, and above it when it
-      // does not — « Kouakoussou » is 200dp at 2×, beside a time that leaves
-      // 195 at 360. Measured on this booking's strings, here, so it is decided
-      // again when the width, the text size or the name changes.
+      // text while the widest piece of the name and of the services fits
+      // there, and above it when one does not — at 2×, « Kouakoussou » is
+      // 200dp and « Photorajeunissement » 235, beside a time that leaves 195
+      // at 360. Measured on this booking's strings, here, so it is decided
+      // again when the width, the text size or the words change.
       child: LayoutBuilder(
         builder: (context, box) {
           final fit = TextFit.of(context);
@@ -898,10 +905,11 @@ class _TimelineCard extends StatelessWidget {
           final nameStyle = AppTextStyles.bodyLarge.copyWith(
             fontWeight: FontWeight.w500,
           );
-          final besideTime = fit.holds(
-            box.maxWidth - timeWidth - AppTheme.spacingM,
-            [(text: name, style: nameStyle)],
-          );
+          final besideTime = fit
+              .holds(box.maxWidth - timeWidth - AppTheme.spacingM, [
+                (text: name, style: nameStyle),
+                (text: services, style: AppTextStyles.bodySmall),
+              ]);
           final start = Text(
             startText,
             style: AppTextStyles.titleMedium.copyWith(
@@ -927,16 +935,13 @@ class _TimelineCard extends StatelessWidget {
                   decoration: cancelled ? TextDecoration.lineThrough : null,
                 ),
               ),
-              Text(
-                Formatters.count(
-                  appt.serviceIds.length,
-                  'prestation',
-                  'prestations',
+              if (services.isNotEmpty)
+                Text(
+                  services,
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
                 ),
-                style: AppTextStyles.bodySmall.copyWith(
-                  color: AppColors.textSecondary,
-                ),
-              ),
               const SizedBox(height: AppTheme.spacingXS),
               // The status leads the line. At the card's right edge,
               // « Confirmé » alone took 111dp from the name at 360 × 2×.

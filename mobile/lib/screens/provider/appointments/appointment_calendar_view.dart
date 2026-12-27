@@ -4,18 +4,14 @@ import 'package:provider/provider.dart';
 
 import '../../../core/constants/booking_horizons.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/theme/colors.dart';
-import '../../../core/theme/text_styles.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/salon_time.dart';
-import '../../../core/utils/status_colors.dart';
-import '../../../core/utils/status_labels.dart';
 import '../../../models/appointment.dart';
 import '../../../providers/pro_auth_provider.dart';
 import '../../../widgets/common/app_card.dart';
-import '../../../widgets/common/app_chip.dart';
 import '../../../widgets/common/empty_state.dart';
 import '../../../widgets/common/myweli_month_grid.dart';
+import '../../../widgets/pro/pro_booking_card.dart';
 
 class AppointmentCalendarView extends StatefulWidget {
   final List<Appointment> appointments;
@@ -157,8 +153,11 @@ class _AppointmentCalendarViewState extends State<AppointmentCalendarView> {
                 itemCount: appointments.length,
                 itemBuilder: (context, index) {
                   final appointment = appointments[index];
-                  return _AppointmentCard(
-                    appointment: appointment,
+                  return ProBookingCard(
+                    booking: appointment,
+                    title: Formatters.formatTime(
+                      toSalonTime(appointment.appointmentDate, tz: _tz),
+                    ),
                     onTap: () =>
                         context.push('/pro/appointment/${appointment.id}'),
                   );
@@ -208,77 +207,6 @@ class _AppointmentCalendarViewState extends State<AppointmentCalendarView> {
               _selectedAppointments.value = _forDay(day);
             });
           },
-        ),
-      ),
-    );
-  }
-}
-
-class _AppointmentCard extends StatelessWidget {
-  final Appointment appointment;
-  final VoidCallback onTap;
-
-  const _AppointmentCard({required this.appointment, required this.onTap});
-
-  Color _getStatusColor(AppointmentStatus status) =>
-      appointmentStatusColor(status);
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppTheme.spacingM),
-      child: AppCard(
-        padding: EdgeInsets.zero,
-        child: ListTile(
-          onTap: onTap,
-          leading: CircleAvatar(
-            backgroundColor: _getStatusColor(
-              appointment.status,
-            ).withValues(alpha: 0.2),
-            child: Icon(
-              Icons.calendar_today,
-              color: _getStatusColor(appointment.status),
-              size: AppTheme.iconS,
-            ),
-          ),
-          title: Text(
-            Formatters.formatTime(
-              toSalonTime(
-                appointment.appointmentDate,
-                tz: context.read<ProAuthProvider>().salonTimezone,
-              ),
-            ),
-            style: AppTextStyles.titleMedium.copyWith(
-              color: AppColors.textPrimary,
-            ),
-          ),
-          subtitle: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: AppTheme.spacingXS),
-              Text(
-                Formatters.count(
-                  appointment.serviceIds.length,
-                  'service',
-                  'services',
-                ),
-              ),
-              Text(
-                Formatters.formatCurrency(
-                  appointment.totalPrice,
-                  // The booking's own currency first (appointment-currency-
-                  // stamp.md §5.3): the salon's today is only the fallback.
-                  currency:
-                      appointment.currency ??
-                      context.read<ProAuthProvider>().salonCurrency,
-                ),
-              ),
-            ],
-          ),
-          trailing: AppChip.status(
-            label: StatusLabels.of(appointment.status),
-            tone: appointmentStatusTone(appointment.status),
-          ),
         ),
       ),
     );

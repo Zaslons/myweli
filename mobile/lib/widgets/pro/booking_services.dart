@@ -13,9 +13,6 @@ import '../../models/provider.dart';
 ///
 /// The page said who comes, when, and for how much, and never for what.
 /// **Never cut here** — a name wraps. **No service, no block.**
-///
-/// The names come from the salon the session holds, never from the catalogue's
-/// own read (`ProServiceProvider`): a Collaborateur is refused that one.
 class BookingServices extends StatelessWidget {
   const BookingServices({
     super.key,
@@ -31,10 +28,7 @@ class BookingServices extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final names = bookedServiceNames(
-      booking,
-      salonServices: salon?.id == booking.providerId ? salon?.services : null,
-    );
+    final names = bookedServiceNamesIn(salon, booking);
     if (names.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(bottom: AppTheme.spacingM),

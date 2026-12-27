@@ -6,21 +6,17 @@ import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/colors.dart';
-import '../../../core/theme/text_styles.dart';
 import '../../../core/utils/app_clock.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/salon_id.dart';
 import '../../../core/utils/salon_time.dart';
-import '../../../core/utils/status_colors.dart';
-import '../../../core/utils/status_labels.dart';
 import '../../../models/appointment.dart';
 import '../../../providers/pro_appointment_provider.dart';
 import '../../../providers/pro_auth_provider.dart';
 import '../../../widgets/common/app_async_view.dart';
-import '../../../widgets/common/app_card.dart';
-import '../../../widgets/common/app_chip.dart';
 import '../../../widgets/common/app_skeleton.dart';
 import '../../../widgets/common/screen_title.dart';
+import '../../../widgets/pro/pro_booking_card.dart';
 import 'appointment_calendar_view.dart';
 
 class AppointmentListScreen extends StatefulWidget {
@@ -273,8 +269,14 @@ class _AppointmentListScreenState extends State<AppointmentListScreen>
                         itemCount: appointments.length,
                         itemBuilder: (context, index) {
                           final appointment = appointments[index];
-                          return _AppointmentCard(
-                            appointment: appointment,
+                          return ProBookingCard(
+                            booking: appointment,
+                            title: Formatters.formatDateTime(
+                              toSalonTime(
+                                appointment.appointmentDate,
+                                tz: authProvider.salonTimezone,
+                              ),
+                            ),
                             onTap: () => context.push(
                               '/pro/appointment/${appointment.id}',
                             ),
@@ -286,89 +288,6 @@ class _AppointmentListScreenState extends State<AppointmentListScreen>
           ],
         ),
       ],
-    );
-  }
-}
-
-class _AppointmentCard extends StatelessWidget {
-  final Appointment appointment;
-  final VoidCallback onTap;
-
-  const _AppointmentCard({required this.appointment, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppTheme.spacingM),
-      child: AppCard(
-        padding: EdgeInsets.zero,
-        child: ListTile(
-          onTap: onTap,
-          title: Text(
-            Formatters.formatDateTime(
-              toSalonTime(
-                appointment.appointmentDate,
-                tz: context.read<ProAuthProvider>().salonTimezone,
-              ),
-            ),
-            style: AppTextStyles.titleMedium.copyWith(
-              color: AppColors.textPrimary,
-            ),
-          ),
-          subtitle: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Module clients C1c: who booked + the no-show badge.
-              Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      appointment.clientDisplayName ??
-                          appointment.clientName ??
-                          'Client',
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  if ((appointment.clientNoShowCount ?? 0) >= 1) ...[
-                    const SizedBox(width: AppTheme.spacingXS),
-                    Text(
-                      appointment.clientNoShowCount == 1
-                          ? '· 1 absence'
-                          : '· ${appointment.clientNoShowCount} absences',
-                      style: AppTextStyles.bodySmall.copyWith(
-                        color: (appointment.clientNoShowCount ?? 0) >= 2
-                            ? AppColors.error
-                            : AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-              Text(
-                Formatters.count(
-                  appointment.serviceIds.length,
-                  'service',
-                  'services',
-                ),
-              ),
-              Text(
-                Formatters.formatCurrency(
-                  appointment.totalPrice,
-                  // The booking's own currency first (appointment-currency-
-                  // stamp.md §5.3): the salon's today is only the fallback.
-                  currency:
-                      appointment.currency ??
-                      context.read<ProAuthProvider>().salonCurrency,
-                ),
-              ),
-            ],
-          ),
-          trailing: AppChip.status(
-            label: StatusLabels.of(appointment.status),
-            tone: appointmentStatusTone(appointment.status),
-          ),
-        ),
-      ),
     );
   }
 }

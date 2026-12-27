@@ -1,4 +1,5 @@
 import '../../models/appointment.dart';
+import '../../models/provider.dart';
 import '../../models/service.dart';
 import 'formatters.dart';
 import 'revenue_wording.dart';
@@ -38,3 +39,16 @@ List<String> bookedServiceNames(
   }
   return names;
 }
+
+/// [bookedServiceNames] with [salon], the one the session holds
+/// (`ProAuthProvider.activeSalon`): another salon than [booking]'s says nothing
+/// about it. « Détails », « Ma journée », « Calendrier » and the list all name
+/// services through here (docs/design/pro-cards-name-services.md §6).
+///
+/// Never from the catalogue's own read (`ProServiceProvider`): a Collaborateur
+/// is refused that one.
+List<String> bookedServiceNamesIn(Provider? salon, Appointment booking) =>
+    bookedServiceNames(
+      booking,
+      salonServices: salon?.id == booking.providerId ? salon?.services : null,
+    );
