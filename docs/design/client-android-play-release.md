@@ -112,6 +112,13 @@ Google the **same review account** as Apple: someone who deletes it signs the
 other reviewer out, who can sign in again (client-review-account §5). So step 9 waits for Apple's answer if it is a
 matter of a few days, and otherwise goes on the owner's word.
 
+**Apple's first answer, 2026-12-27 20:22 UTC, is not an approval** (told by the
+session that handles the App Store; not read here): build 1007 rejected under
+guideline 2.1, « Information Needed - New App Submission ». No fault named; a
+recording made on a physical iPhone and written answers are asked for. The review
+goes on, so the three rules above stay, and « Apple's answer » now means the
+approval of 0.0.1.
+
 ## 5. The bundle
 
 The owner runs it in their own Terminal, in the main checkout, which is one
@@ -230,8 +237,15 @@ Apple was told on 2026-12-27 that the app lists one real salon.
 - **Content written by users.** Google wants reporting and blocking « as is
   reasonable » for the kind of content. The app has « Signaler » on reviews and
   the terms at sign-in, but no way to block a person. There is no messaging and
-  no public profile, so I judge the risk low. If Google asks, it is a new
-  feature with its own plan.
+  no public profile.
+  **Corrected on 2026-12-27:** the same page (9876937) goes further for content
+  anyone can read, « such as social networking apps and blogger apps »: such an
+  app must let people report users and content, **and block users**. Our reviews
+  are public, so the rule may apply as written; whether Google applies it to
+  salon reviews is not known. The risk is real, not low. MyWeli Pro, which shows
+  the same reviews, was approved (observed). Apple's message of the same day
+  mentions « blocking mechanisms » too. Blocking is a new feature, with its own
+  plan and the owner's sign-off.
 
 ## 8. Google's reviewers and robots
 
