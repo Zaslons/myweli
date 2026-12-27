@@ -1182,6 +1182,9 @@ Feedback or a bug? Write to support@myweli.com (English is fine), or leave priva
 Store : [app-store-forms-client.md](app-store-forms-client.md). **Les sections 1 à 7 sont celles de MyWeli Pro :** ne rien
 en recopier ici.
 
+L'ordre des étapes, du build à la publication : [client-android-play-release.md](client-android-play-release.md) (brouillon du
+2026-12-27, en attente de l'accord du propriétaire). Il propose de changer le texte du §8.2, qui nomme encore un salon.
+
 **Avant le test fermé** (la décision 161 dira quand ; la Sécurité des données est due dès ce moment-là) :
 
 1. le feu vert du propriétaire (sa réponse à la décision 328, qui touche au §8.4, est « oui », le 2026-12-04) ;
