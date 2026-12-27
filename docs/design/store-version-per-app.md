@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Approved by the owner on 2026-12-26 (« Approve as recommended », the four questions of §11 = decisions 462–465), and built the same day on the branch `chore/store-version-per-app`** (§14 says what was built, where it differs from the plan, and which fault each guard was seen red on). **Merged on 2026-12-26** on the owner's « Merge 1036 » (#1036, `f9389e3d`). **The first store build that carries its own number is cut (2026-12-27): MyWeli's build 1007.** Its IPA says 0.0.1; Apple validated it, took its upload and processed it as valid, so a 0.0.1 is accepted for an app whose earlier builds say 0.0.2; its tag is made (§15). Read against the code before the answers by an independent reader: ten findings, none blocking, each checked in the files and taken in (§13). |
+| **Status** | **Approved by the owner on 2026-12-26 (« Approve as recommended », the four questions of §11 = decisions 462–465), and built the same day on the branch `chore/store-version-per-app`** (§14 says what was built, where it differs from the plan, and which fault each guard was seen red on). **Merged on 2026-12-26** on the owner's « Merge 1036 » (#1036, `f9389e3d`). **The first store build that carries its own number is cut (2026-12-27): MyWeli's build 1007.** Its IPA says 0.0.1; Apple validated it, took its upload and processed it as valid, so a 0.0.1 is accepted for an app whose earlier builds say 0.0.2; its tag is made (§15). **The page is renamed 0.0.1, build 1007 is attached, and the version was submitted to App Review by the owner the same day** ([app-store-forms-client.md](app-store-forms-client.md) §11). Read against the code before the answers by an independent reader: ten findings, none blocking, each checked in the files and taken in (§13). |
 | **Owner** | the project owner: the answers of §11, each store build, each upload, each change on a store's page |
 | **Last updated** | 2026-12-27 |
 | **Apps** | « MyWeli », `com.myweli.app` (never released to the public) · « MyWeli Pro », `com.myweli.pro` (App Store: 0.0.1 public, 0.0.2 approved and waiting; Google Play: 0.0.2 public) |
@@ -363,8 +363,9 @@ Each step waits for the one before. Nothing touches production.
 
 **Where it stands (2026-12-27).** Steps 1 to 5 are done: the answers and the pull request (§14), then
 the build, its comparison, its upload and its tag (§15;
-[consumer-app-store-screenshots.md](consumer-app-store-screenshots.md) §19.17). Step 6 is open, in the
-listing's lot. Step 7 is §15 and its roadmap entry.
+[consumer-app-store-screenshots.md](consumer-app-store-screenshots.md) §19.17). Step 6 was done by
+the owner the same day, and read back ([app-store-forms-client.md](app-store-forms-client.md) §11).
+Step 7 is §15 and its roadmap entry.
 
 **MyWeli Pro needs no build now.** Its next App Store build needs its line raised to 0.0.3 first:
 0.0.2 is approved there, and an approved version takes no new build (§5.1) [I]. That is not new: with
@@ -422,9 +423,9 @@ decisions 462 to 465, and decision 163 is marked replaced there.
 | That `--build-name` reaches the IPA and the bundle on a store build | **The IPA: seen on build 1007 (§15) [O].** The Android bundle [I]: the script's read-back (§3.3), at the first Android build cut with the flag |
 | That an export never changes the numbers the build was given [O on builds 1005 and 1007] | the same read-back |
 | That a later Android build tool writes the bundle's manifest the same way [I] | the same read-back: it refuses what it cannot read |
-| Whether build 1005 was uploaded | Not with the script's tool from this Mac: its day has a validation log and no upload log [O, §15]. Any other way [U]: the owner; or TestFlight's list in App Store Connect |
-| Which client builds App Store Connect holds from before the store tags (2026-12-16), and at which versions [U] | TestFlight's list in App Store Connect |
-| Who tests the client app through TestFlight [U] | the owner |
+| ~~Whether build 1005 was uploaded~~ | **It was not (2026-12-27):** its day has a validation log and no upload log (§15), and TestFlight's « Build Uploads » lists two uploads for this app, 978 and 1007 [O] |
+| ~~Which client builds App Store Connect holds, and at which versions~~ | **Read in TestFlight on 2026-12-27:** 978 (0.0.2) and 1007 (0.0.1), no other [O] |
+| Who tests the client app through TestFlight | Two groups, « test » and « test 1 »; build 978 has 2 installs, build 1007 none, read on 2026-12-27 at the submission, before the owner's try of 1007 [O]. Who they are [U]: the owner |
 | How Sentry lists and orders a 0.0.1 after a 0.0.2 on this project [I] | Sentry's page, after the first report of the new build |
 | Which track of Google Play holds August's client upload, and that Google Play takes a 0.0.1 after it [U, I] | Play Console; MyWeli's first upload there |
 
@@ -653,3 +654,8 @@ for, never the absence of an error.
 0.0.1 after a 0.0.2; Google Play's answer to a 0.0.1; the build's row in App Store Connect, where no
 page was opened. **Still to do,** each on the owner's word: the Sentry commands the script printed;
 the version of the listing renamed « 1.0 » → 0.0.1 and the build attached (§9 step 6).
+
+**Done later the same day.** The owner ran the Sentry commands (10:41 to 10:44 UTC). Sentry's server was
+read at 10:46 UTC: the obfuscation map and the archive's five debug identifiers are there, and the
+release `com.myweli.app@0.0.1+1007` holds 29 commits, the last one `f9389e3d`. The owner renamed the
+version and attached the build; both were read back on the page.
