@@ -1183,7 +1183,7 @@ Store : [app-store-forms-client.md](app-store-forms-client.md). **Les sections 1
 en recopier ici.
 
 L'ordre des étapes, du build à la publication : [client-android-play-release.md](client-android-play-release.md) (approuvé le
-2026-12-27). Son étape 2 changera le texte du §8.2, qui nomme encore un salon.
+2026-12-27). Son étape 2 a changé le texte du §8.2, qui ne nomme plus de salon.
 
 **Avant le test fermé** (décision 161, 2026-12-27 : dès que l'AAB passe sur le téléphone ; la Sécurité des données est due dès ce moment-là) :
 
@@ -1449,3 +1449,21 @@ Les lectures de Pro ([android-play-release.md](android-play-release.md)), avec c
 **Vu le 2026-12-04,** sur le manifeste fusionné de la version de production (`processConsumerReleaseMainManifest`, depuis
 `55bd8628`) : `com.myweli.app`, API 36, `ACCESS_COARSE_LOCATION` seule pour la position, aucun `AD_ID`, et les deux permissions
 biométriques, retirées le jour même (F5). Ce n'est pas l'AAB signé : celui-là se relit avant l'envoi.
+
+**Lu le 2026-12-27 sur l'AAB signé :** build **1012**, version 0.0.1, depuis `cb6187b8`, fabriqué par le propriétaire dans son Terminal ;
+65 443 790 octets, SHA-256 qui finit par `b134165545024`. **Aucune réponse du §8 ne change.**
+
+| Lecture | Lu |
+|---|---|
+| Le paquet | `com.myweli.app`, 0.0.1, 1012 (le contrôle refuse le même fichier si on demande 1011) ; Android 7 au minimum (API 24), API 36 visée |
+| Les permissions | huit, celles de la liste et aucune autre : position approximative seule, ni `ACCESS_FINE_LOCATION`, ni `AD_ID`, ni biométrie (le contrôle refuse la même liste avec `AD_ID` en plus) |
+| L'écran en portrait | facultatif |
+| La version minimale | `{"status":"ok"}` pour 1012. Le numéro 1 reçoit la même réponse : aucun minimum n'est posé pour cette app |
+| TLS | Dart 3.13.7 et les 8 empreintes bloquées, dans les trois `libflutter.so` |
+| R8 | la marque `release` / `full` 8.11.18 dans les deux `classes*.dex` ; `proguard.map` dans l'AAB, identique à celui du disque |
+| Pages de 16 Ko | les 18 bibliothèques sont alignées sur 16 Ko au moins, et `zipalign -P 16` passe sur les APK tirés de l'AAB |
+| Symboles | absents des 18 bibliothèques ; les trois `.symbols` portent l'identifiant de leur `libapp.so` |
+| Adresses | `https://api.myweli.com`, et les cinq pages de `myweli.com` que l'app ouvre ; aucune adresse de test |
+| La signature | le même certificat d'envoi que MyWeli Pro (SHA-256 `24:3E:BA:0B…79:C5`) |
+| Le téléchargement | 11,7 à 12,3 Mo selon le téléphone (calcul de `bundletool`), pour un budget de 30 Mo |
+| Sentry | envoyé le 2026-12-27 à 17:59 UTC, sur le oui du propriétaire, puis relu sur le serveur : pour chacun des trois `.symbols`, le fichier, ses sources et sa table Dart (`dartsymbolmap`), et la table R8 `48be259b…` (`proguard`). Dix fichiers, absents de la liste juste avant |

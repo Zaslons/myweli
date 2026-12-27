@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Module** | release (mobile, client flavour `com.myweli.app`; Play Console) |
-| **Status** | **Approved 2026-12-27:** « approve as recommended but they can book in the real salon, I will warn it » (§12, decisions 161, 164 and 466 to 470). Steps 1 and 2 are done (§11): the images and the texts are approved. No bundle is cut; nothing is uploaded or typed in the console. |
+| **Status** | **Approved 2026-12-27:** « approve as recommended but they can book in the real salon, I will warn it » (§12, decisions 161, 164 and 466 to 470). Steps 1 and 2 are done (§11): the images and the texts are approved. Step 5: the bundle, build 1012, is cut and read. Step 6: it is on the internal track, for the owner alone. Step 7: the device pass is done on the Galaxy A73, with parts of rows 6, 8 and 9 and all of row 11 left unverified (§6). Next: the forms and the images (step 8). No form is typed yet. |
 | **Last updated** | 2026-12-27 |
 | **BACKLOG items** | B0.10 · decisions 161, 164, 466 to 470 |
 | **PRD ref / phase** | V1 · NFR-PERF-002 (APK < 30 MB) |
@@ -91,11 +91,11 @@ never a go-ahead. After every save in the console, the page is read back.
 | 0 | This plan | the owner signs off, then says merge | the PR |
 | 1 | **Look at the console, read-only.** *Done 2026-12-27* | Claude, on the owner's yes | §11 |
 | 2 | **The images and texts PR:** §3's tools, the reviewer's instructions (§8), the testers' guide in French and English (§7.2) | Claude; the owner looks at the images. *Built and approved 2026-12-27* | the PR |
-| 3 | **Sentry's alert** (§9) | the owner, or Claude in the browser on a yes | the rule read back |
+| 3 | **Sentry's alert** (§9). *Postponed 2026-12-27, on the owner's « Yes, go ahead »: Sentry's website does not open from where they are. It no longer holds steps 5 to 13; the reads of §9 stand in for it* | the owner, the day the website opens | the rule read back |
 | 4 | **The owner warns the public salon, before step 6:** test requests will arrive for about three weeks, from people it does not know. The review account's are signed « Test MyWeli » | the owner | their word |
-| 5 | **The bundle** (§5) | the owner, in their own Terminal; Claude reads the file | §8.7's table filled in |
-| 6 | Upload to the **internal** track. Its testers' list, « OG TESTER » (the owner alone), is already ticked (observed) | yes for the upload, yes for the release | the track read back |
-| 7 | **The device pass** (§6) | the owner holds the phone; Claude reads the log and Sentry | §6 filled in |
+| 5 | **The bundle** (§5). *Cut and read 2026-12-27: build 1012* | the owner, in their own Terminal; Claude reads the file | §8.7's table filled in |
+| 6 | *Done 2026-12-27.* Upload to the **internal** track. Its testers' list, « OG TESTER » (the owner alone), is already ticked (observed) | yes for the upload, yes for the release | the track read back |
+| 7 | *Done 2026-12-27, except parts of rows 6, 8 and 9 and all of row 11 (§6).* **The device pass** | the owner holds the phone; Claude reads the log and Sentry | §6 filled in |
 | 8 | **Type the forms and the images,** play-store-forms §8. The owner types the review account's code | yes | each page read back, never the sign-in details in a screenshot |
 | 9 | **The closed track:** every country Play offers, the testers' group, the same release promoted, sent to Google's review | yes to send | the track read back |
 | 10 | **14 days** with at least 12 testers. Weekly read of the count, the feedback and Sentry. A fix, if needed, goes to the same track: Pro's count survived one (recorded) | Claude reads; yes for any new build | the dashboard's day count |
@@ -152,6 +152,32 @@ A line nobody could observe stays UNVERIFIED.
 | 10 | Killed and reopened: still signed in; « Se déconnecter » signs out | screen |
 | 11 | On the owner's Orange fibre Wi-Fi, where Pro's build 785 could not connect: rows 1, 2 and 5 | screen, server log |
 | 12 | Cold start time over 5 runs (budget: 95 % under 3.5 s) | `adb shell am start -W` |
+
+**Results, 2026-12-27, build 1012** (Galaxy A73, Android 14, installed from Play).
+« Screen » is the owner's word; the rest was read in the server's log or on the
+phone, by cable. Times are UTC.
+
+| # | Result |
+|---|---|
+| 1 | Passed: starts, no crash. The server got its first calls at 18:28, under `MyWeli/0.0.1+1012 (com.myweli.app; Android)`. Sentry not read yet |
+| 2, 3 | Passed (« Both work »): e-mail code 200 at 18:31; `/auth/google` 200 at 18:32 |
+| 4 | The owner was asked to report an Apple button, and reported none |
+| 5, 7 | Passed (« All works »): search, the salon's page, a favourite added then removed, « Itinéraire », « À propos », « Aide & Support ». Every call answered 200 or 204 |
+| 6 | Passed (« All as expected »): MyWeli's own question first; two refusals; « Ouvrir les réglages » from the commune chooser; allowed there; the dot. On the phone: approximate location granted. **UNVERIFIED:** the phone's location turned off, and the circle's radius |
+| 8 | Passed (« All worked »): booked 18:42, accepted by the salon 19:02:43, cancelled 19:03:11. **UNVERIFIED:** what the salon saw of the cancellation |
+| 9 | Passed: notifications allowed after the booking; « Réservation confirmée » reached the phone one second after the salon's answer, and the tap opened that booking. The cancellation's notice also came within a second. **UNVERIFIED:** a tap on that one, which the start-up measure below cleared from the phone first |
+| 10 | Passed: still signed in after being closed; signing out answered 204. A session older than its access token renewed itself (401, then `/auth/refresh` 200) |
+| 11 | **UNVERIFIED:** the owner is not near that Wi-Fi |
+| 12 | Passed: 1.07 to 1.29 s over 5 cold starts, median 1.15 s. A 2022 mid-range phone, not the reference one |
+
+Android stopped the app once, during row 6: it does so to any app whose permission
+is taken back in the settings (`PERMISSION CHANGE`). It is not a crash.
+
+**Found, and not blocking:** at the install, Android put back the data of an older
+install from its automatic backup. The saved session's key cannot be restored, so
+the storage library reported « Failed to unwrap key », erased the old session and
+went on; it did not come back after the sign-in. Both apps are concerned: neither
+manifest says anything about backups. Filed as BACKLOG B0.30.
 
 **Known gaps:** the deposit proof cannot be tried, as the public salon asks for
 no deposit. The reference low-end phone (Android 9, 2 to 3 GB) is not available:
@@ -234,6 +260,15 @@ Apple was told on 2026-12-27 that the app lists one real salon.
   client's 0.0.1, so a new client problem would e-mail nobody. The fix, recorded
   as due before this app's first store build, is to remove that condition. The
   cost: a few more e-mails, about old builds too (decision 470).
+  - **Postponed on 2026-12-27.** Sentry's website answers 403 from where the
+    owner is, in any browser, and our key cannot touch alerts. Asked whether the
+    first Android build can go before the change, the owner said « Yes, go ahead ».
+  - **Until then:** a read of the release's own `newGroups` through Sentry's API,
+    each on the owner's yes: after the first upload, on each day of the closed
+    test this session is open, then at the publish, at 24 h and at 48 h. These
+    reads need someone to make them, so they are weaker than an e-mail.
+  - The alert « more than 3 users in 1 h » has no such condition, so it covers
+    this app too. No real problem has tested it yet.
 - Testers open real accounts in production. Nothing of theirs is deleted without
   the owner's word.
 - Threat model: no change.
@@ -288,6 +323,32 @@ These are estimates. A request for more testing adds at least 14 days.
   - *Found on the way, not fixed here:* what a client types in « Notes
     (optionnel) » when booking is never shown to the salon, in the Pro app or on
     the website (read in the code). So the guides do not use it.
+- 2026-12-27, **step 5, the bundle:** build 1012, version 0.0.1, from `cb6187b8`,
+  cut by the owner in their own Terminal at 17:40 UTC. Every read of
+  play-store-forms §8.7 passes and no form's answer changes. Between build 1007,
+  the iPhone build Apple is reviewing, and this commit, no file of the app
+  changed. There is no store tag yet: it waits until Play has saved the bundle.
+  - *Sentry's files,* sent at 17:59 UTC on the owner's « Yes, send them », then read
+    on the server: ten new files, none of them there before. For the R8 mapping
+    sentry-cli printed « Nothing to upload », as it did for Pro's build 794, yet the
+    server lists it, created at that moment.
+  - *Not done:* the release `com.myweli.app@0.0.1+1012` was not created by hand. The
+    app's first report should create it (inferred); it is read after the device pass.
+- 2026-12-27, **step 4:** the owner warned the salon (their word, « Warned, upload it »).
+- 2026-12-27, **step 6, the upload:** the owner dragged the bundle into the console
+  in their Chrome; Claude's browser tool takes files up to 10 MB. Then read:
+  - *The draft:* « 1012 (0.0.1) » on the internal track, saved; 535 « Non inclus »;
+    no release notes.
+  - *The preview:* « La release est prête », no error, no warning. No device lost
+    or gained against 535: phones 12,736, tablets 6,990, desktop 77, car 30, TV 8,
+    XR 2. A new install downloads 12.2 MB, an update 5.49 MB.
+  - *Testers:* « OG TESTER », one person, ticked.
+  - *Published* to that track on the owner's « Yes, publish it ». Read back after a
+    reload: « Accessible aux testeurs internes », 27 December 18:10, « Non examinée ».
+    535 is no longer there. Google shows the app under a temporary name,
+    « com.myweli.app (unreviewed) », until it has reviewed it.
+- 2026-12-27, **step 7, the device pass:** done with the owner in five groups; the
+  results, what stays unverified and the backup finding are in §6.
 
 ## 12. The owner's answers (2026-12-27)
 

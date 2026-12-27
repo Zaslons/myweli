@@ -564,6 +564,8 @@ Each has its own roadmap entry, a records follow-up, and the owner's merge. Neit
   *Added 2026-12-22, before the first store build of this app:* alert `1425724` no longer has its
   « latest release » condition. With it, only one of the two apps can send a « new problem » e-mail
   ([observability-error-reporting.md](observability-error-reporting.md) §8.3).
+  *2026-12-27: no longer a condition of the Android build, on the owner's « Yes, go ahead »; the change
+  itself is still owed ([client-android-play-release.md](client-android-play-release.md) §9).*
 
 ## 8. Edge cases the packets must not miss
 

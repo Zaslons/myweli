@@ -379,8 +379,10 @@ were the test, and it failed them in silence.
   Every new issue in `production` would then e-mail the owner, old builds
   included, which decision 44 did not ask for: the owner's word first. It
   needs Sentry's website, not reachable for now, as the API token cannot touch
-  alerts. Due before the client app's first store build
-  ([consumer-store-packet.md](consumer-store-packet.md) §7.2). Until then, a
+  alerts. ~~Due before the client app's first store build~~
+  ([consumer-store-packet.md](consumer-store-packet.md) §7.2). *2026-12-27: the
+  owner approved the change (decision 470), and let that build go before it,
+  « Yes, go ahead », while the website stays closed to them.* Until then, a
   rollout reads the release's own `newGroups`
   ([android-play-release.md](android-play-release.md) §8).
 - **`1425732` and `1425742` do not have this condition.** No real problem has
