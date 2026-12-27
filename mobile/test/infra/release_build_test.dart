@@ -553,6 +553,62 @@ void main() {
     });
   });
 
+  // docs/design/android-backup-off.md §6 (decision 488) — run for real: the
+  // REAL tool/verify_android_backup.py judges the bundle the stub `flutter`
+  // wrote, through a stub `aapt2` (its verdicts, one fault at a time, are in
+  // backend/test/infra/android_backup_test.dart). CI builds the client only,
+  // so this is the one automatic check that reads MyWeli Pro.
+  group('Android: a bundle whose data Android may copy is not shipped', () {
+    late _ReleaseRepo repo;
+    setUp(() => repo = _ReleaseRepo());
+    tearDown(() => repo.dispose());
+
+    String out(ProcessResult r) => '${r.stdout}${r.stderr}';
+    File aab(String flavour) => File(
+      '${repo.work.path}/mobile/build/app/outputs/bundle/'
+      '${flavour}Release/app-$flavour-release.aab',
+    );
+
+    for (final (flavour, id) in [
+      ('consumer', 'com.myweli.app'),
+      ('pro', 'com.myweli.pro'),
+    ]) {
+      test('$flavour: a bundle that says no passes, and the notes follow', () {
+        final r = repo.run('android', flavour);
+        final o = out(r);
+        expect(r.exitCode, 0, reason: o);
+        expect(o, contains('OK: $id lets Android copy nothing'));
+        expect(o, contains('debug-files upload'));
+        expect(aab(flavour).existsSync(), isTrue);
+      });
+
+      // `silent` is the defect itself: a manifest that says nothing. `broken`
+      // is no verdict at all, and no verdict is not a pass.
+      for (final (fault, says) in [
+        ('silent', '$id: allowBackup is not there'),
+        ('broken', 'nothing to judge'),
+      ]) {
+        test('$flavour: a $fault bundle is refused, renamed, and nothing says '
+            'how to send it', () {
+          final r = repo.run('android', flavour, env: {'STUB_BACKUP': fault});
+          final o = out(r);
+          expect(r.exitCode, 1, reason: o);
+          expect(o, contains(says));
+          expect(o, isNot(contains('debug-files upload')));
+          expect(o, isNot(contains('set-commits')));
+          expect(aab(flavour).existsSync(), isFalse, reason: 'uploadable');
+          expect(File('${aab(flavour).path}.refused').existsSync(), isTrue);
+        });
+      }
+    }
+
+    test('iOS: there is no such copy to refuse, and nothing is read', () {
+      final r = repo.run('ios', 'pro', env: {'STUB_BACKUP': 'silent'});
+      expect(r.exitCode, 0, reason: out(r));
+      expect(out(r), isNot(contains('verify_android_backup')));
+    });
+  });
+
   // docs/design/store-version-per-app.md §8 (decisions 462–465) — run for
   // real. Both apps are one Flutter project, so `pubspec.yaml` has one version
   // line for the two: raised to 0.0.2 for MyWeli Pro's second release, it made
@@ -1678,6 +1734,17 @@ class _ReleaseRepo {
     File('${work.path}/tool/store_artifact_version.py').writeAsStringSync(
       File('../tool/store_artifact_version.py').readAsStringSync(),
     );
+    // The real check of Android's copy too (android-backup-off.md §6): it reads
+    // the bundle with the stub `aapt2` below. That one sits in an SDK the stub
+    // `flutter` names in local.properties, as the real one does at each build;
+    // `run` empties ANDROID_HOME, which the release Mac does not set.
+    File('${work.path}/tool/verify_android_backup.py').writeAsStringSync(
+      File('../tool/verify_android_backup.py').readAsStringSync(),
+    );
+    final aapt2 = File('${root.path}/sdk/build-tools/36.0.0/aapt2')
+      ..createSync(recursive: true)
+      ..writeAsStringSync(_stubAapt2);
+    Process.runSync('chmod', ['+x', aapt2.path]);
     Directory('${work.path}/mobile').createSync();
     // Three numbers that are nobody else's: the versions file's two differ
     // from the pubspec's, and from this repository's own file, so a script
@@ -1693,7 +1760,9 @@ class _ReleaseRepo {
     File(
       '${work.path}/infra/mobile/96-verify-google-identity.mjs',
     ).writeAsStringSync('// stub\n');
-    File('${work.path}/.gitignore').writeAsStringSync('mobile/build/\n');
+    File(
+      '${work.path}/.gitignore',
+    ).writeAsStringSync('mobile/build/\nmobile/android/local.properties\n');
     _git(['init', '-q', '-b', 'main']);
     commit('base');
     // `-b main` on the bare repository too: its HEAD otherwise follows the
@@ -1793,6 +1862,8 @@ case "$*" in
       printf '# R8 mapping\n' > "build/app/outputs/mapping/${flavor}Release/mapping.txt"
     fi
     python3 -I "$(dirname "$0")/stub_outputs.py" android "$map" "$symbols" "$flavor"
+    mkdir -p android
+    echo "sdk.dir=$STUB_SDK" > android/local.properties
     aab="build/app/outputs/bundle/${flavor}Release/app-$flavor-release.aab"
     if [ -f "$aab" ]; then
       python3 -I ../tool/store_artifact_version.py --stamp "$aab" "$name" "$number"
@@ -1947,6 +2018,9 @@ exit "${STUB_VALIDATE_EXIT:-0}"
     environment: {
       'PATH': '${stubs.path}:${Platform.environment['PATH']}',
       'STUB_LOG': '${root.path}/log',
+      'STUB_SDK': '${root.path}/sdk',
+      'ANDROID_HOME': '',
+      'ANDROID_SDK_ROOT': '',
       'ASC_KEY_ID': 'KEY123',
       'ASC_ISSUER_ID': 'issuer-uuid',
       ...env,
@@ -2038,6 +2112,50 @@ List<String> _zipNames(File f) {
   return (r.stdout as String).trim().split('\n');
 }
 
+/// `aapt2`, for the three questions tool/verify_android_backup.py asks. It
+/// answers about the file it is GIVEN, in an APK's order: a bundle handed over
+/// as it is has no AndroidManifest.xml at its root, and is an error here as it
+/// is for the real one. STUB_BACKUP=silent prints a manifest that says nothing
+/// about the copy; `broken` fails.
+const _stubAapt2 = r'''#!/usr/bin/env python3
+import os
+import sys
+import zipfile
+
+which = os.environ.get('STUB_BACKUP', 'good')
+if which == 'broken':
+    sys.exit('error: the stub was asked to fail')
+app = zipfile.ZipFile(sys.argv[-1])
+package = app.read('resources.pb').decode()
+RULES = 'res/xml/data_extraction_rules.xml'
+android = 'A: http://schemas.android.com/apk/res/android:'
+if sys.argv[1:4] == ['dump', 'xmltree', '--file']:
+    app.getinfo(sys.argv[4])
+    if sys.argv[4] == 'AndroidManifest.xml':
+        print('  E: manifest (line=2)')
+        print(f'    A: package="{package}" (Raw: "{package}")')
+        print('      E: application (line=9)')
+        if which == 'good':
+            print(f'        {android}allowBackup(0x01010280)=false (Raw: "false")')
+            print(f'        {android}dataExtractionRules(0x0101063e)='
+                  '@xml/data_extraction_rules (Raw: "@xml/data_extraction_rules")')
+    elif sys.argv[4] == RULES:
+        print('E: data-extraction-rules (line=13)')
+        for section in ('cloud-backup', 'device-transfer'):
+            print(f'    E: {section} (line=14)')
+            for place in ('root', 'file', 'database', 'sharedpref'):
+                for domain in (place, f'device_{place}'):
+                    print('        E: exclude (line=15)')
+                    print(f'          A: domain="{domain}" (Raw: "{domain}")')
+                    print('          A: path="." (Raw: ".")')
+            print('        E: exclude (line=16)')
+            print('          A: domain="external" (Raw: "external")')
+            print('          A: path="." (Raw: ".")')
+elif sys.argv[1:3] == ['dump', 'resources']:
+    print('    resource 0x7f120000 xml/data_extraction_rules')
+    print(f'      () (file) {RULES} type=protoXML')
+''';
+
 /// The files a build leaves for Sentry, written by the stub `flutter`:
 /// `stub_outputs.py <android|ios> <map> <symbols folder> <flavour>`, run from
 /// mobile/. STUB_MAP picks the map (good, none, odd, object, empty, space,
@@ -2095,6 +2213,10 @@ if kind == 'android':
         with zipfile.ZipFile(aab, 'a') as z:
             z.writestr('BUNDLE-METADATA/com.android.tools.build.obfuscation/'
                        'proguard.map', '# R8 mapping\n')
+            # What the stub `aapt2` reads: which app this is, and its rules.
+            z.writestr('base/resources.pb', {
+                'consumer': 'com.myweli.app', 'pro': 'com.myweli.pro'}[flavor])
+            z.writestr('base/res/xml/data_extraction_rules.xml', 'rules')
             leak(z, 'base/assets/flutter_assets')
 else:
     debug_file(f'{symbols}/app.ios-arm64.symbols')

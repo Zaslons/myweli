@@ -960,6 +960,15 @@ jobs:
       - name: Play — the client APK asks for the permissions we list, no other
         run: bash ../tool/verify_android_permissions.sh build/app/outputs/flutter-apk/app-consumer-release.apk
 
+      # Android copies an app that says nothing, to the person's Google account
+      # and to their next phone, and puts the copy back before the first launch
+      # (B0.30). Read in the MERGED manifest and the packed rules file: a
+      # library's manifest could switch the copy back on with no line of ours
+      # changing. docs/design/android-backup-off.md.
+      # Guarded: backend/test/infra/android_backup_test.dart.
+      - name: Android copies nothing of the client's data
+        run: python3 -I ../tool/verify_android_backup.py build/app/outputs/flutter-apk/app-consumer-release.apk
+
       - name: Enforce the <30 MB budget (NFR-PERF-002)
         run: |
           APK=build/app/outputs/flutter-apk/app-consumer-release.apk
