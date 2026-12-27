@@ -190,7 +190,7 @@ other may move.
 
 1. The owner's answers.
 2. **One pull request**, on PR #1042's branch, which holds the naming rule. It is **merged after it**, and PR #1042 comes
-   after PR #1041, which waits for Apple's answer on MyWeli 0.0.1. If both are merged by then, it starts from `main`.
+   after PR #1041, which waits until Apple has approved MyWeli 0.0.1. If both are merged by then, it starts from `main`.
 3. CI only runs on a pull request aimed at `main`, so until then the app's whole suite runs on the Mac, in one piece.
 4. It is merged only on the owner's word. Nothing to deploy: salons get it with the next MyWeli Pro build.
 
