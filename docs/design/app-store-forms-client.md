@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Status** | **La fiche est remplie et la version 0.0.1 (build 1007) est en revue chez Apple** : envoyée par le propriétaire le 2026-12-27 à 11:25 UTC, état lu « Waiting for Review », publication manuelle (§11). Les notes de revue, vides à l'envoi, **sont ajoutées le même jour, dans une version qui ne nomme aucun salon** (§11) ; celles du §6 attendent toujours un nom (décision 302). Textes écrits le 2026-12-04 d'après la spec [consumer-store-packet.md](consumer-store-packet.md) (approuvée le 2026-12-01, décisions 297 à 305) |
+| **Status** | **La version 0.0.1 (build 1007) est de nouveau en revue chez Apple** : envoyée le 2026-12-27 à 11:25 UTC (§11), refusée le même jour par une demande d'informations qui ne nomme aucun défaut, puis **répondue et renvoyée le 2026-12-28 à 07:38 UTC, avec le même build** (§12). État lu : « Waiting for Review », publication manuelle. Les notes de revue en place chez Apple sont celles du **§12** ; celles du §6 attendent toujours un nom de salon (décision 302). Textes écrits le 2026-12-04 d'après la spec [consumer-store-packet.md](consumer-store-packet.md) (approuvée le 2026-12-01, décisions 297 à 305) |
 | **Owner** | le propriétaire : chaque saisie dans App Store Connect, et le code du compte de revue |
-| **Last updated** | 2026-12-27 (**la fiche remplie, relue et envoyée en revue, §11** ; le build 1007 : fait, validé et reçu par Apple, étiqueté, §0 point 2) · 2026-12-26 (le bloc `SCREENSHOTS` des notes de revue, décision 429 ; les captures envoyées, §0 point 3 ; l'Apple ID de la fiche, §1 ; **la version de la fiche : 0.0.1, décision 462, §1** ; le texte de la fiche date du 2026-12-04) |
+| **Last updated** | 2026-12-28 (**la réponse d'Apple, la nôtre et le renvoi, §12**) · 2026-12-27 (la fiche remplie, relue et envoyée en revue, §11 ; le build 1007 : fait, validé et reçu par Apple, étiqueté, §0 point 2) · 2026-12-26 (le bloc `SCREENSHOTS` des notes de revue, décision 429 ; les captures envoyées, §0 point 3 ; l'Apple ID de la fiche, §1 ; **la version de la fiche : 0.0.1, décision 462, §1** ; le texte de la fiche date du 2026-12-04) |
 | **App** | « MyWeli », `com.myweli.app`, iPhone seulement (§8) |
 | **BACKLOG** | B0.10, B3 |
 | **Le dossier de MyWeli Pro** | [app-store-forms.md](app-store-forms.md). Deux apps, deux dossiers : ne rien recopier de l'un dans l'autre |
@@ -17,7 +17,7 @@ le §10 dit qui peut le vérifier.
 
 ## 0 · Ce qui manque avant de soumettre
 
-**La version est partie en revue le 2026-12-27** (§11). Ce qui suit reste la liste d'avant l'envoi ; ce qui y manquait ce
+**La version est partie en revue le 2026-12-27** (§11), et de nouveau le 2026-12-28 (§12). Ce qui suit reste la liste d'avant l'envoi ; ce qui y manquait ce
 jour-là est dit point par point.
 
 1. **Des salons publics** (décision 164), et l'accord de l'un d'eux pour la revue (décision 302). **Pas fait à l'envoi :**
@@ -279,8 +279,10 @@ section.
 **Il reste en place entre deux revues :** Google demande un accès qui marche toujours. Pour fermer le compte :
 [client-review-account.md](client-review-account.md) §6.
 
-**Au 2026-12-27, ce qui est dans App Store Connect n'est pas mot pour mot le texte ci-dessous** : deux phrases y changent, et
-aucun salon n'y est nommé (§11). App Store Connect accepte de les enregistrer pendant « Waiting for Review ».
+**Ce qui est dans App Store Connect n'est pas le texte ci-dessous.** Depuis le 2026-12-28, les notes en place sont celles du
+**§12**, écrites pour répondre à Apple ; du 27 au 28, c'était le texte ci-dessous avec deux phrases changées (§11). Aucune des
+deux versions ne nomme de salon. À la prochaine soumission, partir de ce qu'App Store Connect affiche : il reprend en
+principe les notes sur la version suivante (INFERRED). Il accepte de les enregistrer pendant « Waiting for Review ».
 
 **Avant de coller les notes :**
 
@@ -497,6 +499,8 @@ Un seul écart : on ne l'envoie pas.
 | Que le code saisi dans la fiche est le bon | il a six chiffres ; il n'est pas comparé au secret. La connexion du propriétaire avec ce compte marche (§11) : le code marche ; que la fiche porte le même est déduit |
 | ~~Que le build 1007 marche sur un iPhone~~ | essayé par le propriétaire le 2026-12-27 (§11) |
 | ~~Que les notes de revue s'enregistrent pendant « Waiting for Review »~~ | oui, fait et relu le 2026-12-27 (§11). Qu'un relecteur déjà passé les lise : UNVERIFIED |
+| Qu'Apple accepte la réponse du §12, sans moyen de bloquer une personne | sa prochaine réponse |
+| Que le relecteur ouvre les deux enregistrements | rien ne le dit ; ils sont visibles dans le fil, relus après l'envoi |
 
 ---
 
@@ -547,3 +551,92 @@ l'envoi à 11:42 UTC, aucune réservation n'a été demandée.
 **Pendant la revue,** les règles de MyWeli Pro (BACKLOG B0.1) valent ici aussi : pas de nouveau `DEMO_CLIENT_CODE`, rien de changé
 devant `api.myweli.com`, les pages du site que l'app ouvre restent telles quelles, et une réponse le jour même à tout message
 d'Apple. L'approbation ne publie rien : le propriétaire appuie sur « Release ».
+
+---
+
+## 12 · Apple demande des informations, la réponse et le renvoi (2026-12-27 et 28)
+
+**Ce qu'Apple a répondu,** le 2026-12-27 à 20:22 UTC : version « Rejected », envoi « Unresolved Issues », règle 2.1, « Information
+Needed - New App Submission ». **Aucun défaut n'est nommé.** Apple veut sept choses, dans une réponse **et** dans les notes de revue :
+
+1. un enregistrement d'écran fait sur un vrai appareil : l'ouverture de l'app, un parcours courant, la création d'un compte, la
+   connexion, la suppression du compte, le contenu écrit par les utilisateurs avec son signalement et son blocage, le contenu payant
+   s'il y en a ;
+2. le but de l'app et son public ;
+3. comment accéder à ses fonctions principales ;
+4. les services externes dont elle dépend ;
+5. ce qui change d'une région à l'autre ;
+6. les autorisations, si le secteur est réglementé ou le contenu protégé ;
+7. ce qui s'achète dans l'app.
+
+**Ce qui est fait, le 2026-12-28,** sur le « Signed in, send it » du propriétaire, qui avait approuvé le texte la veille
+(« Approve the reply ») et reçu sa version finale avec les deux enregistrements :
+
+| Quoi | Heure (UTC) | Relu |
+|---|---|---|
+| Notes de revue remplacées par le texte ci-dessous ; aucun autre champ ne change | vers 07:35 | identiques sur le serveur d'Apple, par somme de contrôle |
+| Réponse envoyée, même texte, deux enregistrements joints | 07:37:38 | dans le fil, les deux fichiers avec leur taille exacte |
+| **« Resubmit to App Review »** | **07:38:28** | **« Waiting for Review »** ; un élément, version 0.0.1, **build 1007**, `MANUAL` |
+
+**Les deux enregistrements,** faits par le propriétaire sur son iPhone 17 Pro, iOS 27.2.1. Ils ne sont pas dans le dépôt : le premier
+montre son adresse et son numéro. Réduits avant l'envoi (720 × 1566, sans son ni métadonnées).
+
+| | Ce qu'il montre | Durée, poids |
+|---|---|---|
+| **A** | **le build 1007**, sur le vrai serveur : l'ouverture, un salon, connexion, déconnexion, reconnexion, une réservation et son annulation, la suppression du compte, puis la création d'un nouveau | 2 min 45 s, 8,0 Mo |
+| **B** | **une version d'essai de la même app**, avec les salons d'exemple : un avis publié, puis « Signaler » sur l'avis d'une autre personne | 70 s, 2,7 Mo |
+
+- **Pourquoi deux.** Le seul salon public n'a aucun avis : « Signaler » n'y est visible nulle part. La réponse dit ce qu'est B.
+- **La carte de B** affiche « API KEY REQUIRED » : une version construite sans `CARTO_BASEMAPS_KEY` fait cela
+  ([map-basemap-key.md](map-basemap-key.md)). Le build 1007 a la clé, et A montre la vraie carte. La réponse le dit aussi.
+- **Ce que A a changé en production :** le compte client du propriétaire supprimé, puis recréé ; une demande de réservation chez le
+  salon public, annulée dans la foulée.
+- **La version d'essai remplace l'app de TestFlight** sur l'iPhone, parce qu'elle porte le même identifiant. Après B, remettre le 1007
+  depuis TestFlight.
+
+**L'ordre qui marche.** « Resubmit to App Review » reste gris tant que la version n'est pas modifiée. Enregistrer les notes, envoyer la
+réponse avec ses pièces jointes, puis « Update Review » sur la page de la version : le bouton s'allume. La réponse accepte 4 000
+caractères et plusieurs fichiers. Ouverte par son adresse directe, la page de l'envoi s'est affichée deux fois sans ses textes ni ses
+boutons ; ouverte depuis la liste « App Review », elle les a.
+
+**Le risque connu : bloquer une personne.** Apple cite un moyen de blocage. L'app cliente a « Signaler », les avis masqués et les
+comptes suspendus ; un client ne peut pas en bloquer un autre. La réponse décrit ce qui existe et ne prétend rien de plus. Si Apple
+l'exige, il faut un bouton, donc un nouveau build.
+
+**Le texte en place,** dans la réponse et dans les notes. Poids : 3 565 octets (3 519 caractères) sur 4 000. Chaque bouton, champ
+ou onglet qu'il cite est retrouvé dans le code le 2026-12-28 ; **aucun essai ne tient ce bloc**, contrairement à celui du §6.
+
+```text
+1. SCREEN RECORDINGS
+Two are attached, made on an iPhone 17 Pro with iOS 27.2.1.
+A: the submitted build, 0.0.1 (1007). Launch, browsing, a salon, signing in, out and in again, a booking and its cancellation, deleting the account, then creating a new one.
+B: reviews and « Signaler » (report). The real salon has no review yet, so B uses the same app code with sample salons. That test version has no map key, so its small map reads « API KEY REQUIRED »; the submitted build shows the real map, as in A.
+
+2. PURPOSE
+MyWeli helps people in Abidjan, Côte d'Ivoire, find and book a beauty salon (hair, barber, nails, spa, massage). Usually they must call or message a salon to learn its prices and free times. MyWeli shows both and takes the request at any hour; the client then follows, moves or cancels the booking. The app is in French.
+
+3. HOW TO USE IT
+No setup or sample file is needed. Salons, services, prices, team, reviews and the map are open to all, signed out.
+Sign in: person icon at the top right of « Accueil » > « Se connecter ». Type the user name from App Review Information under « Votre e-mail », tap « Continuer avec e-mail », type its password in « Code à 6 chiffres », tap « Se connecter ». The code is fixed; no e-mail is sent. This account cannot change its e-mail or publish a review; all else works.
+Book: open the salon > « Réserver », choose a service and a time > « Confirmer » > « Confirmer la réservation ». It shows « En attente » until the salon accepts. The app lists one salon today, a real business that receives a real request: please choose a later day, at 9:00 or after, then cancel it in « Rendez-vous » > « Annuler le rendez-vous ».
+Delete the account: person icon > « Supprimer mon compte », type SUPPRIMER, tap « Supprimer définitivement ». Cancel any future booking first. Signing in again reopens the review account.
+Location is asked only when the client taps « Près de moi », « Continuer » on the map or the map's location button. The coordinates stay on the phone. Outside Abidjan, please refuse it, or the map opens with no salon around you.
+
+4. EXTERNAL SERVICES
+Google Cloud (server, database), Cloudflare (network, photos), Apple and Google (sign-in), Resend (sign-in codes by e-mail), Firebase Cloud Messaging (notifications), Sentry (error reports), CARTO and OpenStreetMap (map), Vercel (help and legal pages). No payment processor, no AI service. On a tap the app can open a maps app, the phone, WhatsApp or Wave (Mobile Money).
+
+5. REGIONS
+The app works the same in every region. Its salons are all in the Abidjan area, with prices in FCFA.
+
+6. REGULATED INDUSTRY, PROTECTED MATERIAL
+Neither: beauty services only, no medical care. Salons supply their own details and photos, and we approve each salon before it appears. The screenshots on the store page show demonstration salons made for them. The salons you will find in the app are real.
+
+7. IN-APP PURCHASE
+None: MyWeli sells nothing and has no paid content. A salon may ask for a deposit for a service given in person (3.1.3(e)); the client pays the salon directly, outside the app, and may attach a screenshot as proof. MyWeli never handles the money. Today's salon asks for none.
+
+USER CONTENT
+Only a client whose booking was completed can post a review. Every review has « Signaler ». Our team reads the reports, hides reviews that break our terms (myweli.com/cgu) and can suspend an abusive account, which then can no longer sign in. Users cannot message each other. Contact: Profil > « Aide & Support ».
+```
+
+**À relire si l'un de ces faits change pendant la revue :** un autre salon devient public, ou celui d'aujourd'hui demande un acompte.
+Les règles de la fin du §11 valent toujours.
