@@ -545,6 +545,18 @@ else
     exit 1
   fi
   read_back_numbers "$AAB"
+  # **Android copies neither app's data** (docs/design/android-backup-off.md §6,
+  # decision 488). Read in the bundle, where a library's manifest or this
+  # flavour's own could switch the copy back on. CI builds the client only, so
+  # this is the one automatic check that reads MyWeli Pro. No verdict (exit 2)
+  # is a refusal too.
+  echo "→ python3 -I tool/verify_android_backup.py mobile/$AAB"
+  if ! python3 -I "$REPO/tool/verify_android_backup.py" "$AAB"; then
+    mv "$AAB" "$AAB.refused"
+    echo "::error:: Android may copy this app's data, or the bundle could not be" >&2
+    echo "          read (above). Renamed to mobile/$AAB.refused." >&2
+    exit 1
+  fi
   # **No mapping, no release.** The one sign inside this script that R8 ran:
   # AGP writes mapping.txt whenever it minifies. A bundle without one was
   # built unshrunk (a `--no-shrink`, a plugin that stopped turning R8 on) —
