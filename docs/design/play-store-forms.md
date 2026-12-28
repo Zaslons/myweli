@@ -1390,8 +1390,9 @@ MyWeli : la production est verrouillée, « 0 testeur actuellement inscrit », e
 dès que l'AAB passe sur le téléphone du propriétaire (décision 161). Les testeurs peuvent réserver au salon public, que le
 propriétaire prévient (décision 466).
 
-**Qui** (décision 468) : les testeurs payés de Testers Community, par leur groupe Google, et 5 à 10 personnes que le propriétaire connaît
-à Abidjan, par un groupe à créer pour MyWeli. Les deux groupes s'ajoutent sur la même piste. L'adresse du propriétaire n'en fait
+**Qui** (décision 468, changée par le propriétaire le 2026-12-28 : « Paid testers only ») : les testeurs payés de Testers Community, par
+leur groupe Google. Le guide français ci-dessous attend, pour le jour où 5 à 10 personnes d'Abidjan s'ajoutent, par le groupe
+`myweli-testeurs@googlegroups.com`, créé ce jour-là et sur aucune piste. Les deux groupes s'ajoutent sur la même piste. L'adresse du propriétaire n'en fait
 pas partie : elle est déjà au test interne.
 
 **Avant d'envoyer un guide,** remplacer :
@@ -1528,7 +1529,7 @@ de page publique.
 Sans attendre l'approbation d'Apple, sur le mot du propriétaire ; envoyé sur son « Yes, send it ». Même chemin que Pro (§0.5).
 
 - **La piste « Tests fermés - Alpha » :** vide au départ. Relu après rechargement : « Ciblé(s) (178) », les groupes Google avec
-  `testers-community@googlegroups.com`, les commentaires à `support@myweli.com`. Le groupe des proches à Abidjan reste à créer.
+  `testers-community@googlegroups.com`, les commentaires à `support@myweli.com`. Pas d'autre groupe (§8.6).
 - **La version :** « Créer une version », puis « Ajouter à partir de la bibliothèque » : la 1012 (0.0.1), celle du test interne. C'est plus
   simple que « Promouvoir la release » (§0.5). « La release est prête », sans erreur ni avertissement, sans notes de version.
 - **Les vérifications rapides** n'ont rien trouvé. Pas de blocage sur le mode portrait, contrairement à la 788 de Pro.

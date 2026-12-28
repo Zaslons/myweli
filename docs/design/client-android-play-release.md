@@ -220,7 +220,11 @@ an app that already exists. So it is not a shortcut today.
 - **Paid testers again:** Testers Community, the « Pro » offer, $20 last time
   (owner-reported). It brought at least 12 for the whole time. The owner orders
   and pays.
-- **And people the owner knows in Abidjan,** through a Google Group of ours,
+- **Changed by the owner on 2026-12-28: « Paid testers only ».** MyWeli Pro was
+  accepted with paid testers alone. The next point stays possible later: our group,
+  `myweli-testeurs@googlegroups.com`, exists, is on no track, and needs a change
+  sent to Google first.
+- ~~**And**~~ *(not now)* **People the owner knows in Abidjan,** through a Google Group of ours,
   added beside theirs. Google asks whether the testers used the app as real
   clients would, and can ask for more testing if they did not. Paid testers
   abroad cannot answer that alone.
@@ -241,7 +245,8 @@ Apple was told on 2026-12-27 that the app lists one real salon.
 ### 7.3 Risks of a refusal
 
 - **« Not enough engagement »** (Google's words for asking 14 more days): the
-  people in Abidjan are the answer.
+  people in Abidjan are the answer. *(2026-12-28: accepted risk, paid testers only
+  for now; they can be added if Google asks for more.)*
 - **An app that looks empty,** with one salon. Inferred, not a written rule.
 - **Content written by users.** Google wants reporting and blocking « as is
   reasonable » for the kind of content. The app has « Signaler » on reviews and
@@ -396,8 +401,8 @@ These are estimates. A request for more testing adds at least 14 days.
   sent on the owner's « Yes, send it ».
   - *The track,* read back after a reload: 178 countries and regions, « Reste du
     monde » included; the group `testers-community@googlegroups.com`; feedback to
-    `support@myweli.com`. The group of people in Abidjan does not exist yet: it is
-    added later, as a change of its own.
+    `support@myweli.com`. No other group: paid testers only, on the owner's word
+    that day (§7.2).
   - *The release:* 1012 (0.0.1), the bundle of step 6, taken from the console's
     library; « La release est prête », no error, no warning, no release notes.
   - *Before sending:* Google's quick checks found nothing. `/health` 200;
@@ -430,7 +435,7 @@ These are estimates. A request for more testing adds at least 14 days.
 | 2 | 164 | About **5 public salons, in at least 3 of the 5 categories**, before either app goes public. Only the last « publish » waits for them; tests and reviews go on |
 | 3 | 466 | **Changed by the owner:** testers may book at the real public salon. The owner warns it |
 | 4 | 467 | Google's robots do not get the review account; its reviewers do |
-| 5 | 468 | Testers Community again, ordered and paid by the owner, plus 5 to 10 people they know in Abidjan |
+| 5 | 468 | Testers Community again, ordered and paid by the owner, ~~plus 5 to 10 people they know in Abidjan~~ *(2026-12-28: « Paid testers only »)* |
 | 6 | 469 | The six approved screens at Play's size, and the banner with « Réservez votre salon de beauté à Abidjan, sans appel. » The owner sees them all before the upload |
 | 7 | 470 | Sentry: the « latest release » condition is removed, so every new problem in either app e-mails the owner |
 | 8 | – | The read-only look at the console: yes, done the same day (§11) |

@@ -8,5 +8,6 @@
   demanderait un changement du serveur pendant la revue d'Apple.
   **Pas vérifié :** que quelqu'un chez Google ait utilisé ce compte ; que le code tapé est le bon. L'accès à la production aura son
   propre examen.
-  **Ensuite, au propriétaire :** commander Testers Community, créer un groupe Google pour 5 à 10 personnes à Abidjan, prévenir le
-  salon. Les 14 jours comptent à partir de 12 testeurs inscrits (aujourd'hui 0).
+  **Testeurs payés seulement,** choix du propriétaire ce jour-là (décision 468 modifiée) : MyWeli Pro a été acceptée ainsi. Risque
+  accepté : Google peut demander un test plus long s'il juge l'usage trop faible.
+  **Ensuite, au propriétaire :** commander Testers Community et prévenir le salon. Les 14 jours comptent à partir de 12 testeurs inscrits (aujourd'hui 0).
