@@ -1548,8 +1548,8 @@ checking rather than assuming:
       *(2026-11-20: closed. MyWeli Pro's answer went with step 8's review
       and was published on 2026-11-19; the publishing overview holds nothing
       pending (play-store-forms §0.5). MyWeli's own answer still waits for
-      that app's first review request.)* *(2026-12-28: still so, with the rest
-      of MyWeli's forms, play-store-forms §8.8.)*
+      that app's first review request.)* *(2026-12-28: MyWeli's went with its
+      closed test and was published the same day, play-store-forms §8.9.)*
 
 ---
 

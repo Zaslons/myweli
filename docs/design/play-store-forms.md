@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Status** | **MyWeli Pro est publique sur Google Play depuis le 2026-12-22 à 15:04 UTC (§0.8)** : le build 960, dans tous les pays, avec la fiche du §1 et la déclaration de localisation du §5.1. **2026-12-22, avant la publication : Google a approuvé l'accès à la production ; tout est envoyé à l'examen à 14:16 UTC (§0.7).** **2026-12-18, l'étape 10 : « Publication gérée » est activée et la demande d'accès à la production est envoyée ~~; la réponse de Google est attendue~~ (§0.6).** **2026-12-16, décision 339 : la fiche Play de MyWeli Pro a son propre texte** — une nouvelle description courte et une nouvelle description complète, écrites à partir du rapport ASO de Testers Community et relues contre l'app ; le nom ne change pas ; enregistrée dans la console le même jour, relue ~~, pas encore envoyée à l'examen~~ (§0.6), publiée le 2026-12-22 (§0.8). **2026-12-15 : la 956 remplace la 794 dans le test fermé** ; elle porte les trois corrections des testeurs (#982), promue, envoyée à l'examen et approuvée le même jour, à 16:45 UTC ; l'étape 9 est faite, ses trois conditions cochées dans le tableau de bord (§0.5). **2026-11-20, le soir : la 794 remplace la 788 dans le test fermé** : promue dans la même piste, envoyée à l'examen et approuvée le même soir (§0.5). **2026-11-20, décision 152 : la description complète gagne un bloc « POUR VOTRE MÉTIER » (§1)** *(enregistré dans la console le 2026-12-16, avec la fiche de la décision 339)***.** **2026-11-19 et 20, l'étape 8 : le test fermé est actif.** La piste « Tests fermés - Alpha » vise 178 pays et régions, ses testeurs sont le groupe de Testers Community, et la version 788 y est promue ; envoyée à l'examen, elle est publiée le 19 novembre, « Disponible pour certains testeurs » (§0.5). **2026-11-19, dans la console (l'étape 7 d'[android-play-release.md](android-play-release.md)) : la description, les instructions des relecteurs et la Sécurité des données enregistrées et relues ; le statut de professionnel déclaré pour le compte, puis pour MyWeli Pro et MyWeli ; l'e-mail public du développeur devient `support@myweli.com` ; rien n'est envoyé pour examen (§0.4).** **2026-11-19 : l'inscription revient dans l'app Android (B0.17, décisions 116 à 123)** — la description, les instructions des relecteurs, la sécurité des données et le test fermé ; ce qui a changé est au §0.3. **2026-11-11 : mis à jour après la sortie iOS (décisions 110 à 115)** — l'ordre de la sortie Android, du build à la production, est dans [android-play-release.md](android-play-release.md) ; ce qui a changé ici est au §0.2. **Ré-audité le 2026-10-28 (BACKLOG B0.10)** contre le binaire, la politique publiée, l'étiquette App Store relue ce jour-là et les règles Play en vigueur. **MyWeli Pro seule pour l'instant** (décision 51) ; la saisie se fait dans le volet navigateur, formulaire par formulaire, montré au propriétaire avant chaque enregistrement (décision 53) ; les images, que le volet ne peut pas joindre, importées dans Chrome. **Dans la console le 2026-10-28 : tout le « Contenu de l'application » et la fiche, images comprises, enregistrés et relus ; rien envoyé pour examen (§0.1).** Historique : rédigé 2026-08-28 ; corrigé 2026-09-24 (libellés de connexion, adresse et numéro Mobile Money) ; 2026-10-05 (plus de choix d'offre dans l'app Pro Android) ; 2026-10-13 (texte d'accès amendé, verrou de suppression du compte démo) ; **2026-11-14 (B0.19) : l'URL de suppression devient `https://myweli.com/pro/suppression-compte`, en ligne et lue ce jour-là (§4) ; rien n'est encore saisi dans la console, c'est l'étape 7 d'android-play-release.** |
-| **Portée** | **MyWeli Pro** (`com.myweli.pro`) maintenant. MyWeli, l'app cliente (`com.myweli.app`), au §8, réécrit le 2026-12-04 : **saisi et relu dans la console le 2026-12-27 et le 28 (§8.8)**, rien n'est envoyé pour examen. |
+| **Portée** | **MyWeli Pro** (`com.myweli.pro`) maintenant. MyWeli, l'app cliente (`com.myweli.app`), au §8, réécrit le 2026-12-04 : **saisi et relu dans la console le 2026-12-27 et le 28 (§8.8)**, envoyé avec le test fermé le 2026-12-28 à 10:35 UTC, approuvé à 10:44 (§8.9). |
 | **Source de vérité** | La politique de confidentialité publiée (`/politique-confidentialite`) et le binaire — un formulaire qui les contredit est un rejet ET une exposition légale (LAUNCH.md §6.3) |
 | **Règle** | Chaque réponse ci-dessous est dérivée du code, du binaire ou de la politique, jamais inventée. En cas de doute en saisissant : STOP, on vérifie. |
 | **Garde-fous** | `mobile/test/infra/play_store_forms_test.dart` (le §8 a son groupe : la description de l'App Store mot pour mot, les limites, les libellés, et les deux étiquettes ligne à ligne ; pour Pro : longueurs du §1 contre les limites de Play ; le texte de connexion du §2 sous les 500 caractères que compte la console, et ses libellés contre l'écran de connexion Pro) · `mobile/test/infra/app_review_notes_test.dart` (la phrase du compte démo, le verrou de suppression) · le même test, §1 : la phrase de la décision 121 et le bloc « POUR VOTRE MÉTIER » qui nomme chaque catégorie de `salon_categories.dart` (décision 152) ; depuis la décision 339, le mot-clé « gestion de salon » dans les trois champs et au plus trois fois dans la description, aucun prix ni moyen de payer, la durée d'essai du serveur et les opérateurs Mobile Money de l'app ; §2 : la consigne « do not create a salon » ; §6 : les libellés cités aux testeurs (écran de connexion Pro, carte d'invitation, écrans d'inscription Android), dans les deux guides, et la version d'Android, les jours d'invitation et d'essai, les places, lus dans le code · `web/tests/pro-account-deletion-page.test.tsx` et `web/tests/e2e/pro-account-deletion.spec.ts` (la page de l'URL de suppression du §4) |
@@ -1390,15 +1390,16 @@ MyWeli : la production est verrouillée, « 0 testeur actuellement inscrit », e
 dès que l'AAB passe sur le téléphone du propriétaire (décision 161). Les testeurs peuvent réserver au salon public, que le
 propriétaire prévient (décision 466).
 
-**Qui** (décision 468) : les testeurs payés de Testers Community, par leur groupe Google, et 5 à 10 personnes que le propriétaire connaît
-à Abidjan, par un groupe à créer pour MyWeli. Les deux groupes s'ajoutent sur la même piste. L'adresse du propriétaire n'en fait
+**Qui** (décision 468, changée par le propriétaire le 2026-12-28 : « Paid testers only ») : les testeurs payés de Testers Community, par
+leur groupe Google. Le guide français ci-dessous attend, pour le jour où 5 à 10 personnes d'Abidjan s'ajoutent, par le groupe
+`myweli-testeurs@googlegroups.com`, créé ce jour-là et sur aucune piste. Les deux groupes s'ajoutent sur la même piste. L'adresse du propriétaire n'en fait
 pas partie : elle est déjà au test interne.
 
 **Avant d'envoyer un guide,** remplacer :
 
 - `[LIEN DU GROUPE]` : le lien `https://groups.google.com/g/…` du groupe créé pour MyWeli, que tout le monde peut rejoindre. Le guide
   anglais n'en a pas : ces testeurs arrivent par le groupe de Testers Community.
-- `[LIEN DU TEST]` : le lien d'inscription que la console affiche pour la piste fermée de **MyWeli**, de la forme
+- `[LIEN DU TEST]` : le lien d'inscription que la console affiche pour la piste fermée de **MyWeli** *(lu le 2026-12-28)* :
   `https://play.google.com/apps/testing/com.myweli.app`. Celui de Pro finit par `com.myweli.pro` : ne pas les confondre.
 
 Le mot TEST devant le nom est ce que le salon voit : le Pro lui montre le nom du client. *Lu dans le code le 2026-12-27 :* il ne lui
@@ -1493,7 +1494,7 @@ biométriques, retirées le jour même (F5). Ce n'est pas l'AAB signé : celui-l
 ### 8.8 Dans la console, le 2026-12-27 et le 28 — l'étape 8
 
 Sur le « Yes, fill them in » du propriétaire, dans son Chrome. Chaque page est relue après un rechargement. **Rien n'est envoyé pour
-examen :** à chaque « Accéder à "Vue d'ensemble de la publication" ? » la réponse est « Pas maintenant ». Lu dans cette vue le 28 :
+examen à cette étape** *(envoyé plus tard le même jour, §8.9)* **:** à chaque « Accéder à "Vue d'ensemble de la publication" ? » la réponse est « Pas maintenant ». Lu dans cette vue le 28 :
 neuf changements attendent, « Publication gérée désactivée », et le bouton d'envoi est verrouillé tant que les étapes suivantes du
 tableau de bord ne sont pas faites.
 
@@ -1522,3 +1523,21 @@ tableau de bord ne sont pas faites.
 
 **Pas vérifié :** que le code tapé est le bon (il n'est ni lu ni comparé) ; l'affichage public des coordonnées, l'app n'ayant pas encore
 de page publique.
+
+### 8.9 Dans la console, le 2026-12-28 — l'étape 9, le test fermé
+
+Sans attendre l'approbation d'Apple, sur le mot du propriétaire ; envoyé sur son « Yes, send it ». Même chemin que Pro (§0.5).
+
+- **La piste « Tests fermés - Alpha » :** vide au départ. Relu après rechargement : « Ciblé(s) (178) », les groupes Google avec
+  `testers-community@googlegroups.com`, les commentaires à `support@myweli.com`. Pas d'autre groupe (§8.6).
+- **La version :** « Créer une version », puis « Ajouter à partir de la bibliothèque » : la 1012 (0.0.1), celle du test interne. C'est plus
+  simple que « Promouvoir la release » (§0.5). « La release est prête », sans erreur ni avertissement, sans notes de version.
+- **Les vérifications rapides** n'ont rien trouvé. Pas de blocage sur le mode portrait, contrairement à la 788 de Pro.
+- **« Envoyer 16 modifications pour examen »**, confirmé à 10:35 UTC : les 7 de la piste et les 9 du §8.8. Les vérifications
+  rapides sont repassées, puis la console dit, à 10:36 UTC : « Vos modifications sont en cours d'examen ». « Publication
+  gérée » est désactivée : l'approbation ouvre le test aussitôt, aux membres du groupe seulement.
+- **Approuvé et publié à 10:44, neuf minutes après.** Relu à 10:47 UTC : « Dernière publication le 28 décembre 2026 », rien en attente ;
+  la piste « Actif », la 1012 « Disponible pour certains testeurs » ; « Conformité aux règles » : « Aucun problème détecté ». L'app n'est
+  pas publique : sans compte, sa page répond 404 (témoin, celle de MyWeli Pro : 200).
+- **Le compteur :** « 0 testeur actuellement inscrit ». Les 14 jours attendent 12 testeurs.
+- **Pas vérifié :** que quelqu'un chez Google ait utilisé le compte de revue. La production a son propre examen.

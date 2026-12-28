@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Module** | release (mobile, client flavour `com.myweli.app`; Play Console) |
-| **Status** | **Approved 2026-12-27:** « approve as recommended but they can book in the real salon, I will warn it » (§12, decisions 161, 164 and 466 to 470). Steps 1 and 2 are done (§11): the images and the texts are approved. Step 5: the bundle, build 1012, is cut and read. Step 6: it is on the internal track, for the owner alone. Step 7: the device pass is done on the Galaxy A73, with parts of rows 6, 8 and 9 and all of row 11 left unverified (§6). Step 8, done 2026-12-28: every form, text and image is saved in the console and read back; nothing is sent to Google's review. Next: the closed track (step 9), once Apple has approved 0.0.1 or on the owner's word. |
+| **Status** | **Approved 2026-12-27:** « approve as recommended but they can book in the real salon, I will warn it » (§12, decisions 161, 164 and 466 to 470). Steps 1 and 2 are done (§11): the images and the texts are approved. Step 5: the bundle, build 1012, is cut and read. Step 6: it is on the internal track, for the owner alone. Step 7: the device pass is done on the Galaxy A73, with parts of rows 6, 8 and 9 and all of row 11 left unverified (§6). Step 8, done 2026-12-28: every form, text and image is saved in the console and read back; nothing is sent to Google's review. **Step 9, 2026-12-28: the closed test is live.** Sent to Google at 10:35 UTC, without waiting for Apple, on the owner's word; approved and published at 10:44. Next: 12 testers for 14 days (step 10). |
 | **Last updated** | 2026-12-28 |
 | **BACKLOG items** | B0.10 · decisions 161, 164, 466 to 470 |
 | **PRD ref / phase** | V1 · NFR-PERF-002 (APK < 30 MB) |
@@ -97,7 +97,7 @@ never a go-ahead. After every save in the console, the page is read back.
 | 6 | *Done 2026-12-27.* Upload to the **internal** track. Its testers' list, « OG TESTER » (the owner alone), is already ticked (observed) | yes for the upload, yes for the release | the track read back |
 | 7 | *Done 2026-12-27, except parts of rows 6, 8 and 9 and all of row 11 (§6).* **The device pass** | the owner holds the phone; Claude reads the log and Sentry | §6 filled in |
 | 8 | *Done 2026-12-27 and 28 (play-store-forms §8.8).* **Type the forms and the images,** play-store-forms §8. The owner types the review account's code, and fills in the age rating themselves: its terms forbid automatic programs | yes | each page read back, never the sign-in details in a screenshot |
-| 9 | **The closed track:** every country Play offers, the testers' group, the same release promoted, sent to Google's review | yes to send | the track read back |
+| 9 | *Done 2026-12-28, live at 10:44 (§11).* **The closed track:** every country Play offers, the testers' group, the same release promoted, sent to Google's review | yes to send | the track read back |
 | 10 | **14 days** with at least 12 testers. Weekly read of the count, the feedback and Sentry. A fix, if needed, goes to the same track: Pro's count survived one (recorded) | Claude reads; yes for any new build | the dashboard's day count |
 | 11 | « Publication gérée » **on**, then **apply for production access** with answers written from what really happened | yes for each | the application's text |
 | 12 | **Production:** every country, the tested release promoted, sent to review. A first release cannot be staged | yes | the overview read back |
@@ -120,6 +120,13 @@ recording made on a physical iPhone and written answers are asked for. The revie
 goes on, so the three rules above stay, and « Apple's answer » now means the
 approval of 0.0.1. **Answered on 2026-12-28; the same build is back in review
 since 07:38 UTC** ([app-store-forms-client.md](app-store-forms-client.md) §12).
+
+**Step 9 did not wait for that approval,** on the owner's word of 2026-12-28:
+« we can just start the closed test ». They also asked about a second review
+account. One account serves both stores: deleted, it is made again at the next
+sign-in, so the worst case is a reviewer who has to sign in again. A second one
+needs a server change while Apple reviews. The rules above hold during a review by
+Google too: its next ones are a new build, a change of testers and production.
 
 ## 5. The bundle
 
@@ -213,7 +220,11 @@ an app that already exists. So it is not a shortcut today.
 - **Paid testers again:** Testers Community, the « Pro » offer, $20 last time
   (owner-reported). It brought at least 12 for the whole time. The owner orders
   and pays.
-- **And people the owner knows in Abidjan,** through a Google Group of ours,
+- **Changed by the owner on 2026-12-28: « Paid testers only ».** MyWeli Pro was
+  accepted with paid testers alone. The next point stays possible later: our group,
+  `myweli-testeurs@googlegroups.com`, exists, is on no track, and needs a change
+  sent to Google first.
+- ~~**And**~~ *(not now)* **People the owner knows in Abidjan,** through a Google Group of ours,
   added beside theirs. Google asks whether the testers used the app as real
   clients would, and can ask for more testing if they did not. Paid testers
   abroad cannot answer that alone.
@@ -234,7 +245,8 @@ Apple was told on 2026-12-27 that the app lists one real salon.
 ### 7.3 Risks of a refusal
 
 - **« Not enough engagement »** (Google's words for asking 14 more days): the
-  people in Abidjan are the answer.
+  people in Abidjan are the answer. *(2026-12-28: accepted risk, paid testers only
+  for now; they can be added if Google asks for more.)*
 - **An app that looks empty,** with one salon. Inferred, not a written rule.
 - **Content written by users.** Google wants reporting and blocking « as is
   reasonable » for the kind of content. The app has « Signaler » on reviews and
@@ -385,6 +397,33 @@ These are estimates. A request for more testing adds at least 14 days.
   - *Published at once, on the owner's yes:* the two public contact details.
   - *Since build 1012:* #1045 changed the Android app (no automatic backup). `main`
     is no longer the code of the bundle in test; the next build carries it.
+- 2026-12-28, **step 9, the closed track « Tests fermés - Alpha »:** prepared, then
+  sent on the owner's « Yes, send it ».
+  - *The track,* read back after a reload: 178 countries and regions, « Reste du
+    monde » included; the group `testers-community@googlegroups.com`; feedback to
+    `support@myweli.com`. No other group: paid testers only, on the owner's word
+    that day (§7.2).
+  - *The release:* 1012 (0.0.1), the bundle of step 6, taken from the console's
+    library; « La release est prête », no error, no warning, no release notes.
+  - *Before sending:* Google's quick checks found nothing. `/health` 200;
+    `/client-version` for `com.myweli.app`, Android, build 1012: `ok` (control,
+    build −1: `update_required`); the privacy, deletion, support and terms pages 200
+    (control, an absent page: 404).
+  - *Sent at 10:35 UTC:* « Envoyer 16 modifications pour examen », the 7 of the track
+    and the 9 of step 8. « Publication gérée » is off: an approval opens the test at
+    once, to the group's members only.
+  - *The testers' link,* read in the console:
+    `https://play.google.com/apps/testing/com.myweli.app`.
+  - *Approved and published at 10:44,* nine minutes later. Read at 10:47 UTC:
+    « Dernière publication le 28 décembre 2026 », nothing pending; the track « Actif »,
+    1012 « Disponible pour certains testeurs »; « Conformité aux règles »: « Aucun
+    problème détecté »; the temporary name is gone. Without an account, the public
+    page answers 404 (control, MyWeli Pro's: 200).
+  - *The counter:* « 0 testeur actuellement inscrit ». The first of the three
+    conditions of §7.1 is ticked.
+  - **UNVERIFIED:** whether anyone at Google used the review account or read the
+    reviews' rules (§7.3). An approval this fast proves neither; production has its
+    own review.
 
 ## 12. The owner's answers (2026-12-27)
 
@@ -396,7 +435,7 @@ These are estimates. A request for more testing adds at least 14 days.
 | 2 | 164 | About **5 public salons, in at least 3 of the 5 categories**, before either app goes public. Only the last « publish » waits for them; tests and reviews go on |
 | 3 | 466 | **Changed by the owner:** testers may book at the real public salon. The owner warns it |
 | 4 | 467 | Google's robots do not get the review account; its reviewers do |
-| 5 | 468 | Testers Community again, ordered and paid by the owner, plus 5 to 10 people they know in Abidjan |
+| 5 | 468 | Testers Community again, ordered and paid by the owner, ~~plus 5 to 10 people they know in Abidjan~~ *(2026-12-28: « Paid testers only »)* |
 | 6 | 469 | The six approved screens at Play's size, and the banner with « Réservez votre salon de beauté à Abidjan, sans appel. » The owner sees them all before the upload |
 | 7 | 470 | Sentry: the « latest release » condition is removed, so every new problem in either app e-mails the owner |
 | 8 | – | The read-only look at the console: yes, done the same day (§11) |
