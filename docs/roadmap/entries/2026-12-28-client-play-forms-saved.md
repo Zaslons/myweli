@@ -1,4 +1,4 @@
-- 🟡 **MyWeli sur Google Play, étape 8 : tous les formulaires, les textes et les images sont enregistrés dans la console et relus (docs, B0.10, 2026-12-28).**
+- 🟢 **MyWeli sur Google Play, étape 8 : tous les formulaires, les textes et les images sont enregistrés dans la console et relus (docs, B0.10, 2026-12-28).**
   La fiche et ses huit images, la catégorie, les onze déclarations et les coordonnées publiques, sur le « Yes, fill them in » du
   propriétaire ; il a tapé le code du relecteur et rempli lui-même la classification par âge, dont les conditions interdisent les
   programmes automatiques ([play-store-forms.md](../../design/play-store-forms.md) §8.8). La configuration demandée par Google est
@@ -11,3 +11,4 @@
   **Pas vérifié :** que le code tapé est le bon (il n'est ni lu ni comparé) ; les textes alternatifs des images ne sont pas saisis, la
   console n'a pas montré de champ pour eux.
   **Ensuite :** le test fermé, quand Apple aura approuvé la 0.0.1 ou sur le mot du propriétaire. L'alerte Sentry (étape 3) attend toujours.
+  *Fusionné le 2026-12-28 à 09:35 UTC (`d4d8f17c`), [PR #1047](https://github.com/Zaslons/myweli/pull/1047).*
