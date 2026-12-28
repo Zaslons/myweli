@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Module** | backend: the store-review demo (`DemoResetService.tickIfDue`, its due-gate only) |
-| **Status** | **Approved 2026-11-30.** The owner answered the two questions of §11 at once, « Approve as recommended »: decisions 289–290 in BACKLOG, batch 16. Read once by an independent reviewer told to refute it against the code: no blocker, its points folded in (§13). **Merged** on the owner's « Merge and build » (#933, `8eda0b92`). **Built 2026-11-30** (§8.4), on the same word, in its own backend PR, branch `fix/b16-2-demo-reset-cadence`. **Merged** on the owner's « Merge it » (#938, `3f717193`). **Deployed 2026-11-30** on the owner's « Deploy it » and « Yes, approve it » (`myweli-api-00067-ffv`, image `3f71719`) and read back (§9.1). The read after the first reset this rule decides (2026-12-08 03:30 UTC), on the owner's word. |
+| **Status** | **Approved 2026-11-30.** The owner answered the two questions of §11 at once, « Approve as recommended »: decisions 289–290 in BACKLOG, batch 16. Read once by an independent reviewer told to refute it against the code: no blocker, its points folded in (§13). **Merged** on the owner's « Merge and build » (#933, `8eda0b92`). **Built 2026-11-30** (§8.4), on the same word, in its own backend PR, branch `fix/b16-2-demo-reset-cadence`. **Merged** on the owner's « Merge it » (#938, `3f717193`). **Deployed 2026-11-30** on the owner's « Deploy it » and « Yes, approve it » (`myweli-api-00067-ffv`, image `3f71719`) and read back (§9.1). **Read after 2026-12-28** (§9.2): the reset ran on 2026-12-01, 12-08, 12-15 and 12-22, 7 nights apart, and on no other night. |
 | **Owner** | the project owner: the answers, the build's go, the merge, the deploy and the read after it, each on the owner's word |
-| **Last updated** | 2026-12-01 |
+| **Last updated** | 2026-12-28 |
 | **PRD ref / phase** | the store-review account (threat T69) · V1 |
 | **ROADMAP entry** | [2026-11-30-demo-reset-cadence-spec.md](../roadmap/entries/2026-11-30-demo-reset-cadence-spec.md) (the spec) · [2026-11-30-demo-reset-cadence-b16-2.md](../roadmap/entries/2026-11-30-demo-reset-cadence-b16-2.md) (the build) · [2026-11-30-records-demo-reset-cadence-deploy.md](../roadmap/entries/2026-11-30-records-demo-reset-cadence-deploy.md) (the merge and deploy) |
 | **Skills checked** | myweli-backend-guardrails · [BACKEND.md](../BACKEND.md) §5 (decision 223: contracts on both twins), §7 (T69) |
@@ -272,6 +272,23 @@ The same stale « subscriptions cron » is in two more places:
 
 *2026-12-01:* that reset ran (`demo_reset ran` at 03:30:03 UTC; `last_reset_at` 03:30:01.768 UTC), and the read after it finds the demo equal to its snapshot ([demo-reset-restore.md](demo-reset-restore.md) §9.1). Under this rule the next is due from 2026-12-07 15:30:01 UTC, so on the tick of 2026-12-08 03:30 UTC.
 
+### 9.2 The read after (step 3, 2026-12-28)
+
+On the owner's « do it », at 12:08 UTC: Cloud Run's logs only (`gcloud logging read`, 2026-11-28 onwards), no database. **The reset is weekly.**
+
+| Reset | The call arrived (UTC) | Since the last reset's call | Under the old rule (exactly 7 days) |
+|---|---|---|---|
+| 2026-12-01 | 03:30:01.762 | 8 days − 0.14 s (from the stored 2026-11-23 03:30:01.902) | due |
+| 2026-12-08 | 03:30:01.873 | 7 days + 0.111 s | due |
+| 2026-12-15 | 03:30:01.851 | 7 days − 0.022 s | **not due** |
+| 2026-12-22 | 03:30:01.784 | 7 days − 0.067 s | **not due** |
+
+- **One `demo_reset ran` line on each of these four nights,** and on no other. The control: the maintenance call answered 200 on each of the 30 nights from 2026-11-29 to 2026-12-28.
+- **No `demo_reset REFUSED` line,** and no line at WARNING or above between 03:29 and 03:35 on the four nights.
+- **A correction to §9 and §9.1.** They call 2026-12-08 the first reset this rule decides. By the arrival times, the old rule would have run it too: the call came 0.111 s later in its second. The first night where the two rules differ is 2026-12-15, then 2026-12-22.
+- **How sure:** the table compares the calls' arrival times, not the stored `last_reset_at`, which is a few milliseconds later (6 ms on 2026-12-01). The margin of 2026-12-15 is small, 22 ms; that of 2026-12-22, 67 ms, is the stronger proof.
+- **Not read:** the database, so neither `last_reset_at` nor what the resets put back.
+
 ---
 
 ## 10. Definition of done (for the build)
@@ -330,3 +347,4 @@ Numbered from **289**, after B16.4's 284–288.
 - **2026-11-30, answered:** « Approve as recommended », both (decisions 289–290, batch 16 in the BACKLOG).
 - **2026-11-30, merged and built** (§8.4), on the owner's « Merge and build »: the spec merged (#933, `8eda0b92`, the tree of `main` that of the tested head); red first on both twins for §8.1's reason, then green; m1–m5 red with their texts.
 - **2026-11-30, merged and deployed** (§9.1): #938 merged on the owner's « Merge it » (`3f717193`, the tree of `main` that of the tested head); deployed on « Deploy it » and « Yes, approve it » (`myweli-api-00067-ffv`, image `3f71719`); read back: `/health` 200, no warning, production checks 13 of 13.
+- **2026-12-28, read after** (§9.2), on the owner's « do it », the logs only: four resets, 7 nights apart, none on another night. The old rule would have missed 2026-12-15 and 2026-12-22, not 2026-12-08, which §9 had expected to be the first difference.

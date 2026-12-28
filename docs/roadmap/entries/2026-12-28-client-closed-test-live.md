@@ -1,4 +1,4 @@
-- 🟡 **MyWeli sur Google Play, étape 9 : le test fermé est ouvert (docs, B0.10, 2026-12-28).**
+- 🟢 **MyWeli sur Google Play, étape 9 : le test fermé est ouvert (docs, B0.10, 2026-12-28).** Fusionné le 2026-12-28 (#1048, `b4258e97`) ; l’arbre de `main` est celui de la tête testée (12 contrôles sur 12).
   Envoyé à Google à 10:35 UTC sur le « Yes, send it » du propriétaire, sans attendre l'approbation d'Apple, sur son mot aussi ;
   **approuvé et publié à 10:44** ([play-store-forms.md](../../design/play-store-forms.md) §8.9). Seize modifications : la piste, et tous
   les formulaires de l'étape 8.

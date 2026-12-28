@@ -421,12 +421,12 @@ Branch `fix/b16-2-demo-reset` from `main` (`afd2de97`). Two commits: the tests r
 | `verified`, `featured` | `false`, `false` |
 
 - **Step 4's three checks pass:** the tick answered `ran`; the live demo equals the snapshot (services, hours, pairs); the `rating` column equals the document. The owner's « Let the reset restore » took effect. **B16.2 is done.**
-- **Next:** the reset of 2026-12-08 at 03:30 UTC is the first the weekly rule decides. Its logs are read on the owner's word ([demo-reset-cadence.md](demo-reset-cadence.md) §9.1).
+- **Next:** the reset of 2026-12-08 at 03:30 UTC is the first the weekly rule decides. Its logs are read on the owner's word ([demo-reset-cadence.md](demo-reset-cadence.md) §9.1). *2026-12-28:* read. It ran, and so did those of 2026-12-15 and 2026-12-22, 7 nights apart (that spec's §9.2).
 
 **2026-12-15, a store reviewer's change between two resets.** Google's test emulator signed in to the demo account at 04:35 UTC, an hour after that morning's reset (03:30:04), and set the deposit to 30 % (`depositPercentage` 0 → 0.3).
 - **Read** on the owner's word, read-only (a read-only session and transaction; the probe write refused): the only difference from the snapshot ([android-play-release.md](android-play-release.md) §11).
 - **The demo's limits held:** publishing and adding a member answered 403.
-- **Left to the next reset,** on the owner's « Leave it to the reset »; it restores the profile, so the 0 % comes back. Until then, a reviewer sees a 30 % deposit.
+- **Left to the next reset,** on the owner's « Leave it to the reset »; it restores the profile, so the 0 % comes back. Until then, a reviewer sees a 30 % deposit. *2026-12-28:* that reset ran on 2026-12-22 at 03:30 UTC (the logs); that the deposit is 0 % again follows from the code and was not read.
 
 ---
 

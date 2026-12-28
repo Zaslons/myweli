@@ -1,0 +1,11 @@
+- 🟡 **Registre : la réinitialisation du salon de démonstration est bien hebdomadaire en production, lue dans les journaux ; la cadence de B16.2 est close (documentation · 2026-12-28 — BACKLOG B16.2, décisions 289–290).** Branche `docs/demo-reset-cadence-read`, créée depuis `main` (`b4258e97`), sur le « Yes, write it » du propriétaire. Documentation seule : aucun code ne change, rien n’est construit ni déployé. Spec : [demo-reset-cadence.md](../../design/demo-reset-cadence.md) §9.2.
+  - **La lecture,** le 2026-12-28 à 12:08 UTC, sur le « do it » du propriétaire : les journaux de Cloud Run seuls, pas la base.
+    - une ligne `demo_reset ran` les 1er, 8, 15 et 22 décembre à 03:30 UTC, à 7 soirs d’écart, et aucun autre soir ;
+    - le contrôle : l’appel de la maintenance a répondu 200 chacun des 30 soirs du 2026-11-29 au 2026-12-28 ;
+    - aucun refus, et aucune ligne de niveau WARNING ou plus haut autour des quatre réinitialisations.
+  - **Une correction :** la spec disait que celle du 8 décembre serait la première que décide la nouvelle règle. L’ancienne l’aurait laissée passer aussi : l’appel est arrivé 0,111 s plus tard dans sa seconde. La différence commence le 15 décembre (0,022 s trop tôt pour l’ancienne règle), puis le 22 (0,067 s).
+  - **La limite :** ces écarts comparent l’arrivée des appels, pas l’instant que garde la base. La marge du 15 décembre est petite ; celle du 22 est la preuve la plus solide.
+  - **Le changement d’un relecteur, laissé à la réinitialisation suivante** (l’acompte passé à 30 % le 2026-12-15) : celle du 22 décembre a eu lieu. Que l’acompte soit revenu à 0 % se déduit du code ; la base n’a pas été lue.
+  - **Trois entrées passent au vert,** chacune avec sa fusion relue (l’arbre de `main` égal à la tête testée, un parent, aucune ligne d’attribution, 12 contrôles sur 12) : #1022 (`d3b20f28`), #1033 (`6dfde615`) et #1048 (`b4258e97`).
+  - **Mis à jour :** la spec de la cadence (le statut, une §9.2, le journal), deux lignes datées au §9.1 de demo-reset-restore.md, la ligne de l’index des specs, et BACKLOG (la ligne 16, B16.2 et une ligne datée sous l’ordre proposé).
+  - **Reste :** la fusion de cette PR, sur le mot du propriétaire. Rien d’autre sur la cadence.
