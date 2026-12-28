@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Status** | **MyWeli Pro est publique sur Google Play depuis le 2026-12-22 à 15:04 UTC (§0.8)** : le build 960, dans tous les pays, avec la fiche du §1 et la déclaration de localisation du §5.1. **2026-12-22, avant la publication : Google a approuvé l'accès à la production ; tout est envoyé à l'examen à 14:16 UTC (§0.7).** **2026-12-18, l'étape 10 : « Publication gérée » est activée et la demande d'accès à la production est envoyée ~~; la réponse de Google est attendue~~ (§0.6).** **2026-12-16, décision 339 : la fiche Play de MyWeli Pro a son propre texte** — une nouvelle description courte et une nouvelle description complète, écrites à partir du rapport ASO de Testers Community et relues contre l'app ; le nom ne change pas ; enregistrée dans la console le même jour, relue ~~, pas encore envoyée à l'examen~~ (§0.6), publiée le 2026-12-22 (§0.8). **2026-12-15 : la 956 remplace la 794 dans le test fermé** ; elle porte les trois corrections des testeurs (#982), promue, envoyée à l'examen et approuvée le même jour, à 16:45 UTC ; l'étape 9 est faite, ses trois conditions cochées dans le tableau de bord (§0.5). **2026-11-20, le soir : la 794 remplace la 788 dans le test fermé** : promue dans la même piste, envoyée à l'examen et approuvée le même soir (§0.5). **2026-11-20, décision 152 : la description complète gagne un bloc « POUR VOTRE MÉTIER » (§1)** *(enregistré dans la console le 2026-12-16, avec la fiche de la décision 339)***.** **2026-11-19 et 20, l'étape 8 : le test fermé est actif.** La piste « Tests fermés - Alpha » vise 178 pays et régions, ses testeurs sont le groupe de Testers Community, et la version 788 y est promue ; envoyée à l'examen, elle est publiée le 19 novembre, « Disponible pour certains testeurs » (§0.5). **2026-11-19, dans la console (l'étape 7 d'[android-play-release.md](android-play-release.md)) : la description, les instructions des relecteurs et la Sécurité des données enregistrées et relues ; le statut de professionnel déclaré pour le compte, puis pour MyWeli Pro et MyWeli ; l'e-mail public du développeur devient `support@myweli.com` ; rien n'est envoyé pour examen (§0.4).** **2026-11-19 : l'inscription revient dans l'app Android (B0.17, décisions 116 à 123)** — la description, les instructions des relecteurs, la sécurité des données et le test fermé ; ce qui a changé est au §0.3. **2026-11-11 : mis à jour après la sortie iOS (décisions 110 à 115)** — l'ordre de la sortie Android, du build à la production, est dans [android-play-release.md](android-play-release.md) ; ce qui a changé ici est au §0.2. **Ré-audité le 2026-10-28 (BACKLOG B0.10)** contre le binaire, la politique publiée, l'étiquette App Store relue ce jour-là et les règles Play en vigueur. **MyWeli Pro seule pour l'instant** (décision 51) ; la saisie se fait dans le volet navigateur, formulaire par formulaire, montré au propriétaire avant chaque enregistrement (décision 53) ; les images, que le volet ne peut pas joindre, importées dans Chrome. **Dans la console le 2026-10-28 : tout le « Contenu de l'application » et la fiche, images comprises, enregistrés et relus ; rien envoyé pour examen (§0.1).** Historique : rédigé 2026-08-28 ; corrigé 2026-09-24 (libellés de connexion, adresse et numéro Mobile Money) ; 2026-10-05 (plus de choix d'offre dans l'app Pro Android) ; 2026-10-13 (texte d'accès amendé, verrou de suppression du compte démo) ; **2026-11-14 (B0.19) : l'URL de suppression devient `https://myweli.com/pro/suppression-compte`, en ligne et lue ce jour-là (§4) ; rien n'est encore saisi dans la console, c'est l'étape 7 d'android-play-release.** |
-| **Portée** | **MyWeli Pro** (`com.myweli.pro`) maintenant. MyWeli, l'app cliente (`com.myweli.app`), au §8, réécrit le 2026-12-04 : prêt, rien n'est saisi. |
+| **Portée** | **MyWeli Pro** (`com.myweli.pro`) maintenant. MyWeli, l'app cliente (`com.myweli.app`), au §8, réécrit le 2026-12-04 : **saisi et relu dans la console le 2026-12-27 et le 28 (§8.8)**, rien n'est envoyé pour examen. |
 | **Source de vérité** | La politique de confidentialité publiée (`/politique-confidentialite`) et le binaire — un formulaire qui les contredit est un rejet ET une exposition légale (LAUNCH.md §6.3) |
 | **Règle** | Chaque réponse ci-dessous est dérivée du code, du binaire ou de la politique, jamais inventée. En cas de doute en saisissant : STOP, on vérifie. |
 | **Garde-fous** | `mobile/test/infra/play_store_forms_test.dart` (le §8 a son groupe : la description de l'App Store mot pour mot, les limites, les libellés, et les deux étiquettes ligne à ligne ; pour Pro : longueurs du §1 contre les limites de Play ; le texte de connexion du §2 sous les 500 caractères que compte la console, et ses libellés contre l'écran de connexion Pro) · `mobile/test/infra/app_review_notes_test.dart` (la phrase du compte démo, le verrou de suppression) · le même test, §1 : la phrase de la décision 121 et le bloc « POUR VOTRE MÉTIER » qui nomme chaque catégorie de `salon_categories.dart` (décision 152) ; depuis la décision 339, le mot-clé « gestion de salon » dans les trois champs et au plus trois fois dans la description, aucun prix ni moyen de payer, la durée d'essai du serveur et les opérateurs Mobile Money de l'app ; §2 : la consigne « do not create a salon » ; §6 : les libellés cités aux testeurs (écran de connexion Pro, carte d'invitation, écrans d'inscription Android), dans les deux guides, et la version d'Android, les jours d'invitation et d'essai, les places, lus dans le code · `web/tests/pro-account-deletion-page.test.tsx` et `web/tests/e2e/pro-account-deletion.spec.ts` (la page de l'URL de suppression du §4) |
@@ -1175,7 +1175,7 @@ Feedback or a bug? Write to support@myweli.com (English is fine), or leave priva
 
 ---
 
-## 8 · MyWeli (l'app cliente) — réécrit le 2026-12-04, rien n'est saisi
+## 8 · MyWeli (l'app cliente) — réécrit le 2026-12-04, saisi le 2026-12-27 et le 28
 
 `com.myweli.app`. Écrit d'après la spec [consumer-store-packet.md](consumer-store-packet.md) (§5, approuvée le
 2026-12-01, décisions 297 à 305) ; remplace les textes du 2026-08-28, faux sur quatre points. Le pendant App
@@ -1183,7 +1183,8 @@ Store : [app-store-forms-client.md](app-store-forms-client.md). **Les sections 1
 en recopier ici.
 
 L'ordre des étapes, du build à la publication : [client-android-play-release.md](client-android-play-release.md) (approuvé le
-2026-12-27). Son étape 2 a changé le texte du §8.2, qui ne nomme plus de salon.
+2026-12-27). Son étape 2 a changé le texte du §8.2, qui ne nomme plus de salon. **Ce qui est dans la console, et ce qu'elle a
+montré d'inattendu : §8.8.**
 
 **Avant le test fermé** (décision 161, 2026-12-27 : dès que l'AAB passe sur le téléphone ; la Sécurité des données est due dès ce moment-là) :
 
@@ -1200,7 +1201,7 @@ L'ordre des étapes, du build à la publication : [client-android-play-release.m
   `Coiffure, barbier, onglerie, spa, massage : réservez votre salon à Abidjan.` (75 caractères sur 80)
 - **Catégorie** : Appli → **Beauté**.
 - **Adresse e-mail** : `support@myweli.com`. **Site Web** : `https://myweli.com/support`. **Téléphone** : aucun.
-- **Icône, bannière, captures** : faites et approuvées par le propriétaire le 2026-12-27 (décision 469), pas encore envoyées. Voir plus bas.
+- **Icône, bannière, captures** : faites et approuvées par le propriétaire le 2026-12-27 (décision 469), dans la console le même jour (§8.8). Voir plus bas.
 
 **Description complète de MyWeli** (coller telle quelle ; celle de l'App Store, mot pour mot, décision 113) :
 
@@ -1242,7 +1243,8 @@ python3 tool/app_store_screenshots/feature_graphic.py --app client --raw build/a
 - **Ce qui reste visible,** accepté par le propriétaire (décision 469) : la flèche de retour (‹) d'iOS, les dates des 29 et 30 décembre
   2026, et des salons inventés pour la prise de vue.
 
-**Le texte alternatif** de chaque image (140 caractères au plus ; ce que lit un lecteur d'écran) :
+**Le texte alternatif** de chaque image (140 caractères au plus ; ce que lit un lecteur d'écran). **Pas saisi :** aucun champ pour lui
+trouvé dans la console le 2026-12-27, ni dans la fiche ni dans le détail d'une image (nom, tags, recadrage) :
 
 | Image | Texte alternatif |
 |---|---|
@@ -1268,7 +1270,9 @@ autre jour puis d'annuler. Le propriétaire prévient le salon public avant le p
 
 **Les robots de Google n'ont pas ce compte** (décision 467, le contraire de Pro) : si la console propose de l'utiliser pour les tests
 automatiques, refuser. Un robot qui touche au hasard réserverait chez un vrai salon, ou supprimerait le compte que le relecteur
-d'Apple utilise aussi.
+d'Apple utilise aussi. **La console l'active d'elle-même,** et l'interrupteur n'apparaît qu'une fois les identifiants ajoutés :
+« Obtenez un retour sur l'expérience offerte par votre appli en autorisant Google à utiliser ces identifiants pour la tester… ».
+Le désactiver, enregistrer, puis relire la page (§8.8).
 
 **Instructions de connexion de MyWeli** (en anglais, dans « Toute autre information requise pour accéder à votre appli » ;
 472 caractères sur 500) :
@@ -1283,7 +1287,9 @@ après, est annulé tout seul si le relecteur l'oublie, au plus tard le lendemai
 
 ### 8.3 Classification du contenu (questionnaire IARC)
 
-Catégorie **« Utilitaire, productivité, communication ou autre »**, comme Pro :
+**C'est le propriétaire qui le remplit, à la main.** L'envoyer, c'est accepter les conditions de l'IARC
+([lues le 2026-12-27](https://web.iarcservices.com/terms)), et elles interdisent d'y accéder avec un « robot » ou un autre programme
+automatique. E-mail : `support@myweli.com`. Catégorie, au libellé de la console : **« Tous les autres types d'applications »**.
 
 | Question | Réponse |
 |---|---|
@@ -1293,7 +1299,22 @@ Catégorie **« Utilitaire, productivité, communication ou autre »**, comme Pr
 | Achats numériques dans l'app ? | **Non.** L'acompte va du client au salon, hors de l'app |
 | Contenu généré par les utilisateurs : modération | « Signaler » sur chaque avis ; notre équipe lit les signalements et masque les avis contraires aux règles |
 
-Résultat attendu : **Tout public / PEGI 3**, avec la mention « Interaction entre utilisateurs » (INFÉRÉ, comme Pro).
+**La partie « Partage de contenu utilisateur »,** question par question (libellés copiés de la page par le propriétaire, 2026-12-28) :
+
+| Question de la console (abrégée) | Réponse | Pourquoi |
+|---|---|---|
+| Interagir ou échanger du contenu avec d'autres utilisateurs | **Oui** | des avis publics, avec texte et photos ; l'aide de Google (11070862) cite « User reviews » |
+| Contenu des utilisateurs, source principale du contenu | **Non** | les salons et la réservation ; les avis s'y ajoutent (aide 12994051) |
+| Partage public de nudité autorisé | **Non** | un tel avis est masqué ; les CGU disent « contenu illicite » sans nommer la nudité (BACKLOG B0.31) |
+| Partage public de violence explicite et réelle autorisé | **Non** | de même |
+| Bloquer des utilisateurs ou leur contenu | **Non** | un client ne peut bloquer personne |
+| Signaler des utilisateurs ou leur contenu | **Oui** | « Signaler » sur chaque avis |
+| Modération des conversations | **Non** | aucune conversation dans l'app |
+| Interactions limitées aux amis invités | **Non** | les avis sont publics |
+
+**Résultat, lu le 2026-12-28 :** 3 ans et plus (IARC), PEGI 3, ESRB « Tout public », USK et ClassInd tous publics, avec
+**« Interactivité des utilisateurs » dans les sept régions**, comme Pro. **C'est cette mention qu'il faut relire :** un premier envoi, la
+veille, donnait les mêmes âges sans elle (§8.8). Le jour où un client peut bloquer une personne, le questionnaire est à refaire.
 
 ### 8.4 Sécurité des données
 
@@ -1343,8 +1364,9 @@ que l'app collecte ces données (NON VÉRIFIÉ : aucune trouvée le 2026-12-04).
 **Pourquoi trois finalités aux données des journaux de requêtes :** la politique dit qu'ils « servent au diagnostic et à la sécurité ».
 Chez Google, le diagnostic est « Analyses ». Chez Apple, les deux sont dans « App Functionality ».
 
-Les libellés « Autres actions », « Interactions avec l'appli » et « Position approximative » sont ceux de l'aide de Google en
-français (INFÉRÉ) : les relire à l'écran en saisissant.
+**Les libellés de la console** (lus le 2026-12-27) diffèrent un peu de ce tableau, sans changer une réponse : « Fonctionnement de
+l'appli », « Gestion des comptes », « Analyse », « Infos financières », « Emplacement », « ID de l'appareil ou autres ID ».
+**Laissée vide :** la question facultative sur la suppression d'une partie des données sans supprimer le compte.
 Apple range les plantages sous « App Functionality », Google sous « Analyses » : chacun sa définition, comme pour Pro.
 
 ### 8.5 Les autres déclarations du « Contenu de l'application »
@@ -1354,7 +1376,7 @@ Apple range les plantages sous « App Functionality », Google sous « Analyses 
 | Politique de confidentialité | `https://myweli.com/politique-confidentialite` | aussi liée dans l'app (Profil → « À propos ») |
 | Annonces | **Non** | aucun SDK publicitaire |
 | Identifiant publicitaire | **Non** | aucun `AD_ID` dans le manifeste fusionné ; relu sur l'AAB (§8.7) |
-| Public cible et contenu | **18 ans et plus** ; pas destinée aux enfants | décision 304 |
+| Public cible et contenu | **18 ans et plus** ; pas destinée aux enfants. « Limiter l'accès à mon appli pour les utilisateurs identifiés comme mineurs » (facultatif) : **pas coché** | décision 304 ; cocher cacherait l'app aux mineurs dans Google Play, ce que personne n'a décidé |
 | Actualités · Applications gouvernementales · COVID-19 | **Non** | — |
 | Fonctionnalités financières | **Aucune** de la liste | aucun paiement traité |
 | Applications de santé | **Aucune** fonctionnalité de santé | la beauté n'est pas la santé au sens de Play |
@@ -1467,3 +1489,36 @@ biométriques, retirées le jour même (F5). Ce n'est pas l'AAB signé : celui-l
 | La signature | le même certificat d'envoi que MyWeli Pro (SHA-256 `24:3E:BA:0B…79:C5`) |
 | Le téléchargement | 11,7 à 12,3 Mo selon le téléphone (calcul de `bundletool`), pour un budget de 30 Mo |
 | Sentry | envoyé le 2026-12-27 à 17:59 UTC, sur le oui du propriétaire, puis relu sur le serveur : pour chacun des trois `.symbols`, le fichier, ses sources et sa table Dart (`dartsymbolmap`), et la table R8 `48be259b…` (`proguard`). Dix fichiers, absents de la liste juste avant |
+
+### 8.8 Dans la console, le 2026-12-27 et le 28 — l'étape 8
+
+Sur le « Yes, fill them in » du propriétaire, dans son Chrome. Chaque page est relue après un rechargement. **Rien n'est envoyé pour
+examen :** à chaque « Accéder à "Vue d'ensemble de la publication" ? » la réponse est « Pas maintenant ». Lu dans cette vue le 28 :
+neuf changements attendent, « Publication gérée désactivée », et le bouton d'envoi est verrouillé tant que les étapes suivantes du
+tableau de bord ne sont pas faites.
+
+- **La fiche (fr-FR) :** nom, description courte et description complète égaux au §8.1 par somme de contrôle SHA-256 ; icône,
+  bannière et six captures, dans l'ordre ; « Prête à être envoyée pour examen ». Déclaration sur l'IA : « Ne pas signaler les éléments »
+  (décision 59). Catégorie : Beauté ; aucun tag.
+- **Les onze déclarations du « Contenu de l'application » :** plus aucune n'attend (« Vous savez tout ! »). Règles de confidentialité,
+  annonces, identifiant publicitaire, applis gouvernementales, fonctionnalités financières, santé, informations de connexion,
+  classification, cible, sécurité des données, et le statut de professionnel, déclaré le 2026-11-19.
+- **Sécurité des données :** l'aperçu de Google, relu après l'enregistrement en brouillon puis comparé une dernière fois au §8.4 avant
+  l'enregistrement définitif : 15 types, 6 « Facultatif », aucune donnée partagée, les finalités du §8.4. Google garde le
+  dernier « Enregistrer » fermé tant que « Cible et contenu » n'est pas fait.
+- **Informations de connexion :** le code est tapé par le propriétaire, jamais lu ; les instructions égales au §8.2 par somme de contrôle.
+  La case « accès complet à toutes les fonctionnalités », que Google exige, est cochée : l'app n'a pas de partie payante.
+  - **Trouvé en relisant :** l'interrupteur des tests automatiques était resté **activé**. Désactivé, enregistré, relu deux fois,
+    dont une le lendemain (décision 467). Aucun build n'a été envoyé entre-temps.
+- **Classification du contenu,** envoyée deux fois par le propriétaire (heures de la console) :
+  - *27 décembre, 21:35 :* 3+ et PEGI 3, mais **sans** « Interactivité des utilisateurs », alors que la page de Pro, lue comme témoin, la
+    montre pour ses sept régions. La question sur les échanges avait donc sans doute reçu « Non ».
+  - *28 décembre, 08:56 :* refaite avec les réponses du §8.3 et l'adresse `support@myweli.com` ; la mention est là, sept fois sur sept.
+- **Coordonnées publiques :** `support@myweli.com` et `https://myweli.com/support`, sans téléphone, sur le « yes, save them » du
+  propriétaire. Google les publie aussitôt, sans examen (« Modification publiée »). Il redemande une confirmation après le premier
+  « Enregistrer et publier » : sans elle, rien n'est enregistré, et seule la relecture l'a montré.
+- **Le tableau de bord :** la configuration est finie et la section « Tests fermés » est ouverte. L'accès à la production demande
+  toujours une version de test fermé, 12 testeurs inscrits (aujourd'hui 0) et 14 jours.
+
+**Pas vérifié :** que le code tapé est le bon (il n'est ni lu ni comparé) ; l'affichage public des coordonnées, l'app n'ayant pas encore
+de page publique.

@@ -1523,6 +1523,9 @@ checking rather than assuming:
       its second half: the App Store label declares « Search History » only
       after the owner's step for decision 144, which nobody has read back
       yet.)*
+      *(2026-12-27: MyWeli's form is completed in the console and read back
+      (play-store-forms §8.8); a test holds its rows against its App Store
+      label. The box waits only for Pro's half.)*
 - [x] **Play's precise-location declaration** (`ACCESS_FINE_LOCATION`),
       mandatory from **2027-01-27** (Google's policy announcement of
       2026-10-29). *(Added 2026-11-11: android-play-release.md §7.1,
@@ -1545,7 +1548,8 @@ checking rather than assuming:
       *(2026-11-20: closed. MyWeli Pro's answer went with step 8's review
       and was published on 2026-11-19; the publishing overview holds nothing
       pending (play-store-forms §0.5). MyWeli's own answer still waits for
-      that app's first review request.)*
+      that app's first review request.)* *(2026-12-28: still so, with the rest
+      of MyWeli's forms, play-store-forms §8.8.)*
 
 ---
 

@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | **Module** | release (mobile, client flavour `com.myweli.app`; Play Console) |
-| **Status** | **Approved 2026-12-27:** « approve as recommended but they can book in the real salon, I will warn it » (§12, decisions 161, 164 and 466 to 470). Steps 1 and 2 are done (§11): the images and the texts are approved. Step 5: the bundle, build 1012, is cut and read. Step 6: it is on the internal track, for the owner alone. Step 7: the device pass is done on the Galaxy A73, with parts of rows 6, 8 and 9 and all of row 11 left unverified (§6). Next: the forms and the images (step 8). No form is typed yet. |
-| **Last updated** | 2026-12-27 |
+| **Status** | **Approved 2026-12-27:** « approve as recommended but they can book in the real salon, I will warn it » (§12, decisions 161, 164 and 466 to 470). Steps 1 and 2 are done (§11): the images and the texts are approved. Step 5: the bundle, build 1012, is cut and read. Step 6: it is on the internal track, for the owner alone. Step 7: the device pass is done on the Galaxy A73, with parts of rows 6, 8 and 9 and all of row 11 left unverified (§6). Step 8, done 2026-12-28: every form, text and image is saved in the console and read back; nothing is sent to Google's review. Next: the closed track (step 9), once Apple has approved 0.0.1 or on the owner's word. |
+| **Last updated** | 2026-12-28 |
 | **BACKLOG items** | B0.10 · decisions 161, 164, 466 to 470 |
 | **PRD ref / phase** | V1 · NFR-PERF-002 (APK < 30 MB) |
 | **ROADMAP entry** | [2026-12-27-client-android-play-plan.md](../roadmap/entries/2026-12-27-client-android-play-plan.md) |
@@ -96,7 +96,7 @@ never a go-ahead. After every save in the console, the page is read back.
 | 5 | **The bundle** (§5). *Cut and read 2026-12-27: build 1012* | the owner, in their own Terminal; Claude reads the file | §8.7's table filled in |
 | 6 | *Done 2026-12-27.* Upload to the **internal** track. Its testers' list, « OG TESTER » (the owner alone), is already ticked (observed) | yes for the upload, yes for the release | the track read back |
 | 7 | *Done 2026-12-27, except parts of rows 6, 8 and 9 and all of row 11 (§6).* **The device pass** | the owner holds the phone; Claude reads the log and Sentry | §6 filled in |
-| 8 | **Type the forms and the images,** play-store-forms §8. The owner types the review account's code | yes | each page read back, never the sign-in details in a screenshot |
+| 8 | *Done 2026-12-27 and 28 (play-store-forms §8.8).* **Type the forms and the images,** play-store-forms §8. The owner types the review account's code, and fills in the age rating themselves: its terms forbid automatic programs | yes | each page read back, never the sign-in details in a screenshot |
 | 9 | **The closed track:** every country Play offers, the testers' group, the same release promoted, sent to Google's review | yes to send | the track read back |
 | 10 | **14 days** with at least 12 testers. Weekly read of the count, the feedback and Sentry. A fix, if needed, goes to the same track: Pro's count survived one (recorded) | Claude reads; yes for any new build | the dashboard's day count |
 | 11 | « Publication gérée » **on**, then **apply for production access** with answers written from what really happened | yes for each | the application's text |
@@ -107,10 +107,19 @@ never a go-ahead. After every save in the console, the page is read back.
 **While Apple is reviewing:** nothing changes in front of `api.myweli.com`, on
 the pages the app opens, or in the review account's code. Steps 1 to 7 touch
 none of them. The upload of step 6 is what brings Google's robots (§8); no
-sign-in details are saved for them today (observed, step 1). Step 9 gives
+sign-in details are saved for them today (observed, step 1). *(2026-12-28: the
+reviewers' details are saved, and the robots' switch is off, §11.)* Step 9 gives
 Google the **same review account** as Apple: someone who deletes it signs the
 other reviewer out, who can sign in again (client-review-account §5). So step 9 waits for Apple's answer if it is a
 matter of a few days, and otherwise goes on the owner's word.
+
+**Apple's first answer, 2026-12-27 20:22 UTC, is not an approval** (told by the
+session that handles the App Store; not read here): build 1007 rejected under
+guideline 2.1, « Information Needed - New App Submission ». No fault named; a
+recording made on a physical iPhone and written answers are asked for. The review
+goes on, so the three rules above stay, and « Apple's answer » now means the
+approval of 0.0.1. **Answered on 2026-12-28; the same build is back in review
+since 07:38 UTC** ([app-store-forms-client.md](app-store-forms-client.md) §12).
 
 ## 5. The bundle
 
@@ -159,7 +168,7 @@ phone, by cable. Times are UTC.
 
 | # | Result |
 |---|---|
-| 1 | Passed: starts, no crash. The server got its first calls at 18:28, under `MyWeli/0.0.1+1012 (com.myweli.app; Android)`. Sentry not read yet |
+| 1 | Passed: starts, no crash. The server got its first calls at 18:28, under `MyWeli/0.0.1+1012 (com.myweli.app; Android)`. Sentry: no error received (§11) |
 | 2, 3 | Passed (« Both work »): e-mail code 200 at 18:31; `/auth/google` 200 at 18:32 |
 | 4 | The owner was asked to report an Apple button, and reported none |
 | 5, 7 | Passed (« All works »): search, the salon's page, a favourite added then removed, « Itinéraire », « À propos », « Aide & Support ». Every call answered 200 or 204 |
@@ -230,8 +239,15 @@ Apple was told on 2026-12-27 that the app lists one real salon.
 - **Content written by users.** Google wants reporting and blocking « as is
   reasonable » for the kind of content. The app has « Signaler » on reviews and
   the terms at sign-in, but no way to block a person. There is no messaging and
-  no public profile, so I judge the risk low. If Google asks, it is a new
-  feature with its own plan.
+  no public profile.
+  **Corrected on 2026-12-27:** the same page (9876937) goes further for content
+  anyone can read, « such as social networking apps and blogger apps »: such an
+  app must let people report users and content, **and block users**. Our reviews
+  are public, so the rule may apply as written; whether Google applies it to
+  salon reviews is not known. The risk is real, not low. MyWeli Pro, which shows
+  the same reviews, was approved (observed). Apple's message of the same day
+  mentions « blocking mechanisms » too. Blocking is a new feature, with its own
+  plan and the owner's sign-off.
 
 ## 8. Google's reviewers and robots
 
@@ -349,6 +365,26 @@ These are estimates. A request for more testing adds at least 14 days.
     « com.myweli.app (unreviewed) », until it has reviewed it.
 - 2026-12-27, **step 7, the device pass:** done with the owner in five groups; the
   results, what stays unverified and the backup finding are in §6.
+- 2026-12-27, on the owner's « Yes, all three »:
+  - *The store tag* `store/android/consumer/1012` is on `cb6187b8`, read back on the
+    server.
+  - *Sentry, 19:11 UTC:* the release `com.myweli.app@0.0.1+1012` does not exist there
+    (404), while Pro's `com.myweli.pro@0.0.2+960`, the control, answers with its 2
+    `newGroups`. Sessions are off, so the first **error** creates it: none was
+    received. The bundle carries the right Sentry address, and Sentry starts on the
+    phone. **UNVERIFIED:** a real report from this app on Android; none was sent.
+  - *The records* are merged: #1043, 19:41 UTC, `48993fa4`.
+- 2026-12-27 and 28, **step 8, the forms and the images,** on the owner's « Yes,
+  fill them in ». Everything is saved and read back after a reload; the detail is in
+  play-store-forms §8.8. Nothing is sent to Google's review.
+  - *Set-up:* finished. The dashboard's « Tests fermés » section is open.
+  - *Two mistakes found by reading back:* the switch that lets Google's robots use
+    the review account was on by default (turned off, decision 467); and the first
+    age rating lacked « Interactivité des utilisateurs », which Pro's has in all seven
+    regions. The owner sent the questionnaire again; the mention is there.
+  - *Published at once, on the owner's yes:* the two public contact details.
+  - *Since build 1012:* #1045 changed the Android app (no automatic backup). `main`
+    is no longer the code of the bundle in test; the next build carries it.
 
 ## 12. The owner's answers (2026-12-27)
 
