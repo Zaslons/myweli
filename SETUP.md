@@ -120,7 +120,9 @@ dart pub global activate dart_frog_cli
 Then:
 
 ```bash
-cd backend && cp .env.example .env && dart pub global run dart_frog_cli:dart_frog dev
+cd backend && dart pub get && \
+  DATABASE_URL=postgres://postgres:postgres@localhost:5432/myweli \
+  dart pub global run dart_frog_cli:dart_frog dev
 ```
 
 The long invocation is deliberate: `dart pub global activate` installs the
@@ -129,13 +131,12 @@ default**, so the short `dart_frog dev` fails with *command not found* even
 though the CLI is installed. Add `export PATH="$PATH:$HOME/.pub-cache/bin"` to
 your `~/.zshrc` if you prefer the short form.
 
-Then edit `.env` — the one line that matters locally is:
+**Pass settings as environment variables, as above.** The server reads the
+environment only: a `backend/.env` file is ignored without a message, and
+without `DATABASE_URL` the API runs in memory and forgets everything at each
+restart. `backend/.env.example` lists every setting.
 
-```
-DATABASE_URL=postgres://postgres:postgres@localhost:5432/myweli
-```
-
-Leave `ENV=dev`. That is what keeps the guards off (so nothing has to be
+Leave `ENV` unset (it means `dev`). That is what keeps the guards off (so nothing has to be
 configured to boot) and what lets the demo salons seed and OTP responses return
 `devCode` inline, so you can sign in without an SMS channel. `ENV=staging` and
 `ENV=prod` both turn the guards on and every "must be set" check becomes real —
@@ -155,7 +156,9 @@ serves regardless. In a non-interactive shell, run the generated entrypoint
 directly instead:
 
 ```bash
-dart pub global run dart_frog_cli:dart_frog build && dart build/bin/server.dart
+dart pub global run dart_frog_cli:dart_frog build && \
+  DATABASE_URL=postgres://postgres:postgres@localhost:5432/myweli \
+  dart build/bin/server.dart
 ```
 
 ### 3. Point a client at it
