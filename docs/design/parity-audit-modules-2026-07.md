@@ -63,7 +63,7 @@
 
 | # | Finding | Severity | Detail |
 |---|---|---|---|
-| 2.10 | ~~Booking notes missing on web~~ **FIXED 2026-07-11** (« Notes (optionnel) » textarea on the confirm step; BFF forwards notes) | ✅ fixed | App confirmation has « Note (optionnel) » sent with the booking (salons see it in the journal). Web confirm step has no notes field and the BFF doesn't forward one |
+| 2.10 | ~~Booking notes missing on web~~ **FIXED 2026-07-11** (« Notes (optionnel) » textarea on the confirm step; BFF forwards notes) | ✅ fixed | App confirmation has « Note (optionnel) » sent with the booking (~~salons see it in the journal~~ — *correction 2026-12-27: false. No screen of a salon, in the app or on the website, ever showed it; see [salon-sees-booking-note.md](salon-sees-booking-note.md)*). Web confirm step has no notes field and the BFF doesn't forward one |
 | 2.11 | ~~Mobile-web summary not sticky~~ **FIXED 2026-07-11** (the app's pinned Total + « Confirmer » bottom bar under lg; desktop aside unchanged) | ✅ fixed | The app hub pins Total + « Confirmer » at the bottom permanently; on mobile web the summary/CTA is the last block below the sections — scroll required to confirm. `lg:` is sticky; small screens should get the app's fixed bottom bar |
 | 2.12 | Hub flow parity | ✅ | Order-free hub, three orderings, capability dim/drop, earliest-slot auto-pick, variants, silent re-validation, deposit sheet — verified at K2 (built 2026-07-10) |
 

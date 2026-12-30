@@ -35,6 +35,7 @@ import '../../../widgets/common/empty_state.dart';
 import '../../../widgets/common/screen_title.dart';
 import '../../../widgets/common/timed_cached_image.dart';
 import '../../../widgets/pro/booking_contact.dart';
+import '../../../widgets/pro/booking_note.dart';
 
 class ProAppointmentDetailScreen extends StatefulWidget {
   final String appointmentId;
@@ -337,6 +338,9 @@ class _ProAppointmentDetailScreenState
                   ),
                 ),
                 const SizedBox(height: AppTheme.spacingM),
+                // Before the number, whose read can still change its height,
+                // and above « Accepter » (salon-sees-booking-note.md §3.2).
+                BookingNote(booking: appointment),
                 BookingContact(
                   booking: appointment,
                   read: _booking.read,

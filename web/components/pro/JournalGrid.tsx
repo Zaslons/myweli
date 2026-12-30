@@ -24,6 +24,7 @@ import {
   snapToQuarter,
   statusKey,
 } from "../../lib/pro/journal";
+import { bookingNote } from "../../lib/pro/today";
 import type { ProAppointment } from "../../lib/pro/today";
 import { salonFormatter } from "../../lib/time";
 import { JournalPanel } from "./JournalPanel";
@@ -344,6 +345,7 @@ function JournalColumn({
       {appts.map((a) => {
         const box = blockBox(a, openMin, tz);
         const draggable = !readOnly && isDraggable(a);
+        const note = bookingNote(a);
         return (
           <button
             key={a.id}
@@ -359,7 +361,7 @@ function JournalColumn({
             onClick={() => onSelect(a)}
             aria-label={`${a.clientDisplayName ?? a.clientName ?? "Client"}, ${statusLabelFr(
               statusKey(a),
-            )}`}
+            )}${note ? `, ${note.label.toLowerCase()}` : ""}`}
             // ds-ignore: py-[2px] is below the 4px grid floor — a 15-min block
             // is ~15px tall, so 4px padding would clip the label. (The label is
             // text-labelSmall now; `leading-tight` still overrides the token's
@@ -386,6 +388,9 @@ function JournalColumn({
                   ? formatFcfa(a.totalPrice, a.currency ?? currency)
                   : ""}
                 {a.depositAmount && a.depositAmount > 0 ? " · ₣" : ""}
+                {/* That there is one, never what it says: a screen at the
+                    counter is read by the next client. The panel has it whole. */}
+                {note ? " · Note" : ""}
               </span>
             ) : null}
           </button>

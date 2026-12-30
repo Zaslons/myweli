@@ -29,6 +29,7 @@ import '../../../widgets/common/empty_state.dart';
 import '../../../widgets/common/myweli_date_picker.dart';
 import '../../../widgets/common/myweli_date_time_picker.dart';
 import '../../../widgets/common/screen_title.dart';
+import '../../../widgets/pro/booking_note.dart';
 import '../../../widgets/team/pro_invitations_card.dart';
 
 /// « Ma journée » — the pro-app day timeline (module `journal` J1b,
@@ -426,53 +427,83 @@ class _ProJournalScreenState extends State<ProJournalScreen> {
     bool arrived,
   ) async {
     final ownMode = _ownMode;
+    final note = a.writtenNote;
     await showModalBottomSheet<void>(
       context: context,
+      // As tall as its lines, and scrolling past the screen: at 200 % the
+      // default nine sixteenths of a phone cut the last actions off.
+      isScrollControlled: true,
+      useSafeArea: true,
       builder: (_) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (!ownMode && a.status == AppointmentStatus.pending) ...[
-              _sheetAction(Icons.check, 'Accepter', () => journal.accept(a.id)),
-              _sheetAction(
-                Icons.close,
-                'Refuser',
-                // A refusal, not an absence (app-journal-refuser.md).
-                () => journal.reject(a.id),
-                destructive: false,
-              ),
-            ],
-            if (a.status == AppointmentStatus.confirmed) ...[
-              if (!ownMode && !arrived)
-                _sheetAction(
-                  Icons.login,
-                  'Client arrivé',
-                  () => journal.arrive(a.id),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // What the client wrote, before « Accepter »: its first lines, and
+              // the whole of it on the booking's page.
+              if (note != null)
+                ListTile(
+                  leading: const Icon(Icons.sticky_note_2_outlined),
+                  title: Text(BookingNote.labelOf(a)),
+                  // On one line first: cut at a line break the client typed,
+                  // Flutter draws no « … », and the rest of the note would be
+                  // missing without a sign.
+                  subtitle: Text(
+                    note.replaceAll(RegExp(r'\s+'), ' '),
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    context.push('/pro/appointment/${a.id}');
+                  },
                 ),
-              _sheetAction(
-                Icons.done_all,
-                'Terminé',
-                () => journal.complete(a.id),
-              ),
-              _sheetAction(
-                Icons.person_off,
-                'Non présenté',
-                () => journal.noShow(a.id),
-              ),
+              if (!ownMode && a.status == AppointmentStatus.pending) ...[
+                _sheetAction(
+                  Icons.check,
+                  'Accepter',
+                  () => journal.accept(a.id),
+                ),
+                _sheetAction(
+                  Icons.close,
+                  'Refuser',
+                  // A refusal, not an absence (app-journal-refuser.md).
+                  () => journal.reject(a.id),
+                  destructive: false,
+                ),
+              ],
+              if (a.status == AppointmentStatus.confirmed) ...[
+                if (!ownMode && !arrived)
+                  _sheetAction(
+                    Icons.login,
+                    'Client arrivé',
+                    () => journal.arrive(a.id),
+                  ),
+                _sheetAction(
+                  Icons.done_all,
+                  'Terminé',
+                  () => journal.complete(a.id),
+                ),
+                _sheetAction(
+                  Icons.person_off,
+                  'Non présenté',
+                  () => journal.noShow(a.id),
+                ),
+              ],
+              if (!ownMode &&
+                  a.status != AppointmentStatus.cancelled &&
+                  a.status != AppointmentStatus.completed &&
+                  a.status != AppointmentStatus.noShow)
+                ListTile(
+                  leading: const Icon(Icons.schedule),
+                  title: const Text('Reprogrammer'),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    _reschedule(journal, a);
+                  },
+                ),
             ],
-            if (!ownMode &&
-                a.status != AppointmentStatus.cancelled &&
-                a.status != AppointmentStatus.completed &&
-                a.status != AppointmentStatus.noShow)
-              ListTile(
-                leading: const Icon(Icons.schedule),
-                title: const Text('Reprogrammer'),
-                onTap: () {
-                  Navigator.of(context).pop();
-                  _reschedule(journal, a);
-                },
-              ),
-          ],
+          ),
         ),
       ),
     );
@@ -932,6 +963,17 @@ class _TimelineCard extends StatelessWidget {
                       size: AppTheme.iconXS,
                       color: AppColors.textTertiary,
                       semanticLabel: 'Acompte',
+                    ),
+                  // A booking can be accepted from here without being opened
+                  // (docs/design/salon-sees-booking-note.md §3.3).
+                  // There is a note, and whose — never what it says: the next
+                  // client reads this screen too.
+                  if (appt.writtenNote != null)
+                    Icon(
+                      Icons.sticky_note_2_outlined,
+                      size: AppTheme.iconXS,
+                      color: AppColors.textTertiary,
+                      semanticLabel: BookingNote.labelOf(appt),
                     ),
                 ],
               ),

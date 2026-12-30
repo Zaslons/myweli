@@ -123,6 +123,7 @@ class ContactWorld {
     String? artistId,
     String? clientName,
     String? clientPhone,
+    String? notes,
     DateTime? createdAt,
   }) async {
     final row = {
@@ -141,7 +142,7 @@ class ContactWorld {
       'currency': 'XOF',
       'clientName': clientName,
       'clientPhone': clientPhone,
-      'notes': null,
+      'notes': notes,
       'depositScreenshotUrl': null,
       'createdAt': (createdAt ?? DateTime.utc(2030)).toIso8601String(),
     };
@@ -395,6 +396,53 @@ void clientContactContract(Future<ContactWorld> Function() make) {
       hasLength(1),
       reason: 'only what was given is recorded',
     );
+  });
+
+  // docs/design/salon-sees-booking-note.md §4: MyWeli Pro and its website show
+  // what these two reads send. A Collaborateur prepares before the day, so the
+  // off-day mask leaves the note where it takes the name.
+  test('the note a client wrote: read by its salon, and by a Collaborateur on '
+      'their own bookings, any day, until the client is erased', () async {
+    const note = 'Allergie à l’ammoniaque';
+    final c = await w.client(phone: numberA);
+    final staff = (await w.member('staff', artistId: 'artist1')).accountId;
+    final tomorrow = w.now.add(const Duration(days: 1));
+    await w.booking(
+      'own',
+      userId: c.id,
+      artistId: 'artist1',
+      at: tomorrow,
+      notes: note,
+    );
+    await w.booking(
+      'colleague',
+      userId: c.id,
+      artistId: 'artist2',
+      at: tomorrow.add(const Duration(hours: 1)),
+      notes: 'For the colleague',
+    );
+    Future<List<Object?>> day(String account) async {
+      final r = await w.journal.dayFor(account, 'provider1', tomorrow);
+      expect(r.error, isNull);
+      return [
+        for (final a
+            in (r.data!['appointments'] as List).cast<Map<String, dynamic>>())
+          a['notes'],
+      ];
+    }
+
+    expect((await w.read(owner, 'own'))['notes'], note);
+    expect(await day(owner), [note, 'For the colleague']);
+
+    final row = await w.read(staff, 'own');
+    expect(row['notes'], note);
+    expect(row.containsKey('clientDisplayName'), isFalse, reason: 'masked');
+    expect(await day(staff), [note], reason: 'and no colleague’s');
+    expect(await w.refusal(staff, 'colleague'), 'forbidden');
+
+    await w.appts.anonymizeUser(c.id);
+    expect((await w.read(owner, 'own'))['notes'], isNull);
+    expect(await day(staff), [null]);
   });
 
   // Libreville is UTC+1: at 23:30 UTC its day has turned and Abidjan's has not.

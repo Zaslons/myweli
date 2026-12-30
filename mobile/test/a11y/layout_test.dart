@@ -1212,6 +1212,14 @@ void main() {
       testWidgets('a pro booking, with its client’s number, fits $at', (
         tester,
       ) async {
+        // And with what they wrote, as long as the website lets it be
+        // (salon-sees-booking-note.md §3.2): never cut, so never declared.
+        final bookings = MockData.appointments;
+        final i = bookings.indexWhere((a) => a.id == 'appointment1');
+        bookings[i] = bookings[i].copyWith(
+          notes: 'Allergie à l’ammoniaque, cheveux fragiles. ' * 11,
+        );
+        addTearDown(MockData.resetAppointments);
         final auth = await signInPro(tester);
         await pumpPushedAtWidth(
           tester,
@@ -1232,6 +1240,7 @@ void main() {
           findsOneWidget,
           reason: 'C: the number is the subject, and only the read brings it',
         );
+        expect(find.text('Note du client'), findsOneWidget);
         for (final label in ['Appeler', 'WhatsApp']) {
           expectNoMidWordBreak(tester, label, 'a pro booking at $at');
         }

@@ -138,7 +138,7 @@ void main() {
       w = world();
       owner = await w.owner('provider1');
       awa = await w.client(phone: number);
-      await w.booking('b', userId: awa.id);
+      await w.booking('b', userId: awa.id, notes: 'Cheveux fragiles');
     });
 
     test('its salon: the list’s row, plus the contact, never cached, and as '
@@ -167,6 +167,9 @@ void main() {
         ),
       );
       final row = (all['items'] as List).single as Map<String, dynamic>;
+      // The note is on both: the list's row opens the page at once
+      // (docs/design/salon-sees-booking-note.md §3.2).
+      expect(row['notes'], 'Cheveux fragiles');
       expect(one..remove('clientContact'), row);
     });
 

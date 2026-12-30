@@ -6948,7 +6948,17 @@ components:
                 Whether the client proved the number with a code. While SMS is
                 off nothing new can be proven; a number proven before stays so
                 until it is changed.
-        notes: { type: string, nullable: true }
+        notes:
+          type: string
+          nullable: true
+          description: >
+            What the client wrote when booking, or the salon when it entered
+            the booking itself (`userId` is `manual`). As it was sent: blanks
+            around it included, no limit applied here. The salon gets it on
+            each of its reads, and a Collaborateur on their own bookings on
+            any day: the off-day mask leaves it. It may be about health, so no
+            notification and no e-mail carries it. What a client wrote is null
+            once their account is erased; the salon's own note stays.
         depositScreenshotUrl: { type: string, nullable: true }
         createdAt: { type: string, format: date-time }
         arrivedAt:
